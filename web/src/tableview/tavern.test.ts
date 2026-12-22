@@ -199,6 +199,21 @@ describe('mountTavern', () => {
     }
   });
 
+  it('keeps sealed bids private in the desktop scoreboard, then shows progress', async () => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1440);
+    mount();
+    startSoloGame();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(all('.rail .li')).toHaveLength(4);
+    expect(all('.rail .li.current')).toHaveLength(1);
+    expect(app.querySelector('.rail .round-key')?.textContent).toBe('Bid status · Points');
+    expect(all('.rail .li .ready').map((el) => el.textContent)).toEqual(['Ready', 'Ready', 'Ready']);
+    key('#bid', '1');
+    click('[data-act="bid"]');
+    await vi.advanceTimersByTimeAsync(600);
+    expect(app.querySelector('.rail .round-key')?.textContent).toBe('Tricks won / bid · Points');
+  });
+
   describe('the bid sheet', () => {
     const send = (): HTMLButtonElement => {
       const el = app.querySelector<HTMLButtonElement>('.bidsheet [data-act="bid"]');

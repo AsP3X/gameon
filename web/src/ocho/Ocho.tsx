@@ -986,6 +986,9 @@ function Table({
           {ranked(view).map(({ seat, score }) => (
             <li key={seat} className={seat === view.you ? 'oc-self' : ''}>
               <span>{seat === view.you ? 'You' : nameOf(seat)}</span>
+              <small>
+                {view.counts[seat]} {view.counts[seat] === 1 ? 'card' : 'cards'}
+              </small>
               <strong>{score}</strong>
             </li>
           ))}

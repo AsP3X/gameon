@@ -597,7 +597,7 @@ body .curtain .btn {
 .oc-match-rail {
   display: none;
 }
-@media (min-width: 1200px) and (min-height: 680px) {
+@media (min-width: 1024px) and (min-height: 640px) {
   #gameon .oc-table-page {
     position: relative;
     --score-width: clamp(270px, 24vw, 350px);

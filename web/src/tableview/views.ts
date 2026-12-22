@@ -557,7 +557,7 @@ function railView(v: TableView): string {
   const many = v.seats.length > 5,
     shown = v.lastTrick != null && v.phase !== 'bidding' && v.phase !== 'roundEnd';
   return `<aside class="rail${many ? ' many' : ''}${ui.just === 'rail' ? ' in' : ''}" aria-label="Scoreboard and last trick">
-    <span class="label">Scoreboard</span>${boardBody(scoreView(), false)}
+    <span class="label">Scoreboard</span><span class="round-key">${v.phase === 'bidding' ? 'Bid status' : 'Tricks won / bid'} · Points</span>${boardBody(scoreView(), false, v)}
     ${many ? '<button class="btn ghost" data-act="fullBoard">Full scoreboard</button>' : ''}
     <span class="label rail-last">Last trick</span>
     <div class="rail-trick">${shown ? lastBody(v) : '<p class="muted">No trick played yet this round.</p>'}</div>
@@ -627,7 +627,7 @@ export function resultsSheet(): string {
   </div></div>`;
 }
 /** The standings and the table of rounds: the body of the scoreboard sheet, and of the rail at a desk. */
-function boardBody(v: ScoreView, editable: boolean): string {
+function boardBody(v: ScoreView, editable: boolean, live?: TableView): string {
   const n = v.seats.length,
     tot = Rules.totals(v.log, v.cfg, n),
     run = fill(n, 0);
@@ -646,7 +646,7 @@ function boardBody(v: ScoreView, editable: boolean): string {
             .join('')}</tr>`,
     )
     .join('');
-  return `<div class="lb">${rank.map((x, k) => `<div class="li"><span class="rank ${k < 3 ? 'r' + (k + 1) : ''}">${k + 1}</span>${avatar(v.seats[x.i], 'sm')}<span class="grow pname">${esc(v.seats[x.i].name)}</span><span class="total">${x.t}</span></div>`).join('')}</div>
+  return `<div class="lb">${rank.map((x, k) => `<div class="li${live?.me === x.i ? ' current' : ''}"><span class="rank ${k < 3 ? 'r' + (k + 1) : ''}">${k + 1}</span>${avatar(v.seats[x.i], 'sm')}<span class="grow pname">${esc(v.seats[x.i].name)}</span>${live ? seatBid(live, x.i) : ''}<span class="total">${x.t}</span></div>`).join('')}</div>
     ${
       body
         ? `<div class="tablewrap"><table><thead><tr><th>Rd</th>${v.seats.map((p) => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>

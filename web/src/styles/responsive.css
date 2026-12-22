@@ -701,29 +701,29 @@
   }
 
   /* ---------- new game: the sections in columns, the button on the right ---------- */
-  #app:has(.footbar [data-act='start']) > .wrap {
+  #app:has(.footbar :is([data-act='start'], [data-act='trkStart'])) > .wrap {
     max-width: 1360px;
     padding-inline: 40px;
   }
-  #app:has(.footbar [data-act='start']) > .wrap > .stack {
+  #app:has(.footbar :is([data-act='start'], [data-act='trkStart'])) > .wrap > .stack {
     display: block;
     columns: 2;
     column-gap: 32px;
   }
-  #app:has(.footbar [data-act='start']) > .wrap > .stack > section {
+  #app:has(.footbar :is([data-act='start'], [data-act='trkStart'])) > .wrap > .stack > section {
     break-inside: avoid;
     margin-bottom: 22px;
   }
   /* The bar's padding is the page's, so the button ends at the columns' edge at every width. */
-  #app:has(.footbar [data-act='start']) > .footbar {
+  #app:has(.footbar :is([data-act='start'], [data-act='trkStart'])) > .footbar {
     padding-inline: 40px;
   }
-  #app:has(.footbar [data-act='start']) > .footbar > div {
+  #app:has(.footbar :is([data-act='start'], [data-act='trkStart'])) > .footbar > div {
     max-width: 1280px;
     display: flex;
     justify-content: flex-end;
   }
-  #app:has(.footbar [data-act='start']) > .footbar .btn {
+  #app:has(.footbar :is([data-act='start'], [data-act='trkStart'])) > .footbar .btn {
     width: 320px;
   }
 
@@ -820,7 +820,7 @@
   .rail-trick .cardrow .slot .card {
     --w: 56px;
   }
-  #app:has(.footbar [data-act='start']) > .wrap > .stack {
+  #app:has(.footbar :is([data-act='start'], [data-act='trkStart'])) > .wrap > .stack {
     columns: 3;
   }
 }

@@ -14,6 +14,7 @@ import './styles/skullking.css';
 import './styles/ocho.css';
 import './styles/responsive.css';
 import './styles/flows.css';
+import './styles/desktop.css';
 import { App } from './App';
 import { registerWorker } from './pwa';
 import { loadMusic } from './sound/music';
