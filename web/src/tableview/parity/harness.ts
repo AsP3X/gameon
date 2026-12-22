@@ -289,6 +289,33 @@ function withoutBotMemory(key: string, value: string): string {
    Neither changes what is shown, so both attributes are taken off before the two are compared. */
 function withoutKeyboardMarks(app: HTMLElement): HTMLElement {
   const copy = app.cloneNode(true) as HTMLElement;
+  // Compare the same bids, points, players, loads and lock state across the
+  // original rows and the new cards with a modal number picker.
+  if (copy.querySelector('[data-act="trkBid"]')) {
+    const summary = Array.from(copy.querySelectorAll('.pcard'), (card) => ({
+      name: card.querySelector('.pname')?.textContent,
+      points: card.querySelector('.bid-score,.muted.num')?.textContent,
+      leader: card.querySelector('.bid-facts,.row .grow .row')?.textContent?.includes('Leader') ?? false,
+      streak: card.querySelector('.flame,.bid-facts span:last-child')?.textContent?.match(/\d+/)?.[0],
+      options: Array.from(card.querySelectorAll('[data-act="trkBid"],[data-act="trkCannon"]'), (b) => [
+        b.getAttribute('data-i'),
+        b.getAttribute('data-v'),
+        b.getAttribute('aria-pressed'),
+      ]),
+    }));
+    const lock = copy.querySelector<HTMLButtonElement>('[data-act="trkLock"]');
+    const wrap = copy.querySelector('.wrap');
+    wrap?.classList.remove('bidding');
+    const round = wrap?.querySelector('.bid-head,.g-info .pill')?.textContent?.match(/Round [0-9]+ of [0-9]+/u)?.[0];
+    const total = copy
+      .querySelector('.bid-progress strong,.tk-msg')
+      ?.textContent?.match(/[0-9]+/gu)
+      ?.slice(0, 2);
+    if (wrap) wrap.textContent = JSON.stringify({ round, total, summary });
+    const footer = copy.querySelector('.footbar');
+    footer?.classList.remove('bid-footer');
+    if (footer) footer.textContent = String(lock?.disabled);
+  }
   for (const name of copy.querySelectorAll('.tk-name')) name.replaceWith(name.textContent ?? '');
   for (const badge of copy.querySelectorAll('.tk-dealer, .tk-dealer-mark')) badge.remove();
   for (const child of Array.from(copy.children)) child.removeAttribute('inert');

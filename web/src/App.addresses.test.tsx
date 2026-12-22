@@ -267,12 +267,12 @@ describe("the browser's Back and Forward move the screen", () => {
     open();
     click('#gameon a[href="/skull-king/score"]');
     click('[data-act="trkStart"]');
-    const sheet = $('#app .g-top')?.textContent;
-    expect(sheet).toBeTruthy();
+    const sheet = $('#app .bid-head')?.textContent;
+    expect(sheet).toContain('Round 1 of 10');
     back();
     expect(screen()).toBe('home');
     forward();
-    expect($('#app .g-top')?.textContent).toBe(sheet);
+    expect($('#app .bid-head')?.textContent).toBe(sheet);
     expect(places.path()).toBe('/skull-king/score');
   });
 });

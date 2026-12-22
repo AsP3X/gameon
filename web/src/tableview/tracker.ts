@@ -2,14 +2,14 @@
    Same Rules.scoreSeat and round-record shape as the bot game, its own saved state, and the shared
    end-of-game finale. What its buttons do is in trackerActions.ts.
    Ported from the legacy build (legacy/Skull King Tavern.html, "Score tracker") without changing behavior. */
-import { drawDealer, trackedName } from './dealer';
+import { dealerToken, drawDealer, trackedName } from './dealer';
 import { Rules } from '../game';
 import type { Score } from '../game';
 import { fill } from '../game/util';
 import type { RoundRecord, Seat } from '../protocol/generated';
 import { avatar, cardHTML, ICON, mascot } from './art';
 import type { FaceCard } from './art';
-import { esc, initial, sgn, toneOf } from './dom';
+import { cssColor, esc, initial, sgn, toneOf } from './dom';
 import { COLORS, prefs, session, ui } from './state';
 import type { ScoreView, TrackerConfig, TrackerRecord, TrackerState, TrackPrefs } from './state';
 import { Store } from './store';
@@ -176,13 +176,18 @@ export function trkSetupView(): string {
     </div></div>
   <div class="footbar"><div><button class="btn" data-act="trkStart">Start scoring</button></div></div>`;
 }
-function trkHeader(t: TrackerState): string {
+function trkHeader(t: TrackerState, bidding = false): string {
   const R = trkRound(t),
     idx = t.edit != null ? t.edit : t.cur,
     done = t.log.filter((r) => r.done).length;
   const pct = Math.max(4, ((done + (t.phase === 'tricks' && t.edit == null ? 0.5 : 0)) / t.schedule.length) * 100);
   const from = ui.lastPct == null ? pct : ui.lastPct;
   ui.lastPct = pct;
+  if (bidding)
+    return `<div class="tk-top bid-head">
+  <button class="icon-btn" data-act="home" aria-label="Save and leave">${ICON.x}</button>
+  <div><strong>${ICON.skull} Skull King</strong>Round ${idx + 1} of ${t.schedule.length} &nbsp; · &nbsp; ${R.cards} ${R.cards === 1 ? 'card' : 'cards'}${t.cfg.scoring === 'rascal' ? ` · ${10 * R.cards} pts at stake` : ''}</div>
+  <button class="icon-btn" data-act="trkBoard" aria-label="Scoreboard">${ICON.table}</button></div>`;
   return `<div class="tk-top">
     <div class="g-top"><button class="icon-btn" data-act="home" aria-label="Save and leave">${ICON.x}</button>
       <div class="bar grow" role="progressbar" aria-valuemin="0" aria-valuemax="${t.schedule.length}" aria-valuenow="${done}"><i style="width:${from}%" data-to="${pct}"></i></div>
@@ -220,28 +225,46 @@ function trkBidView(t: TrackerState): string {
       <button data-act="trkCannon" data-i="${i}" data-v="0" aria-pressed="${!R.cannon[i]}">Grapeshot<small>${10 * R.cards} / ${5 * R.cards} / 0</small></button>
       <button data-act="trkCannon" data-i="${i}" data-v="1" aria-pressed="${!!R.cannon[i]}">Cannonball<small>${15 * R.cards} or 0</small></button></div>`
         : '';
-      return `<div class="pcard"><div class="row">${avatar(p)}<div class="grow"><div class="pname">${trackedName(t, i)}</div>
-        <div class="row" style="gap:8px"><span class="muted num" style="font-size:14px">${tot[i]} pts</span>${anyDone && tot[i] === lead ? '<span class="pill gold" style="padding:1px 8px">Leader</span>' : ''}${flame(trkStreak(t, i))}</div></div>
-        ${R.bids[i] != null ? `<span class="pill ${R.bids[i] === 0 ? 'soft' : 'blue'} ${ui.just && ui.just.startsWith(`tb:${i}:`) ? 'pop' : ''}">Bid ${R.bids[i]}</span>` : ''}</div>
-      <div class="chips" role="group" aria-label="Bid for ${esc(p.name)}">${chips}</div>${load}</div>`;
+      const bid = R.bids[i],
+        name = esc(p.name),
+        token = dealerToken(t, i),
+        leader = anyDone && tot[i] === lead,
+        streak = trkStreak(t, i);
+      const change = (direction: -1 | 1) =>
+        `<button data-act="trkAdjust" data-i="${i}" data-d="${direction}" aria-label="${direction < 0 ? 'Decrease' : 'Increase'} bid for ${name}" ${(direction < 0 ? !bid : bid === R.cards) ? 'disabled' : ''}>${direction < 0 ? '−' : '+'}</button>`;
+      return `<div class="pcard bid-card" style="--seat:${cssColor(p.color)}">
+      <div class="bid-person">
+        <div class="bid-face"><span class="avatar" aria-hidden="true">${initial(p.name)}</span>${token}${leader ? ICON.crown : ''}</div>
+        <strong class="pname">${name}</strong>
+        <span class="bid-score">${tot[i]} pts</span>
+        <div class="bid-facts">${token ? '<span>Dealer</span>' : ''}${leader ? `<span>${ICON.crown}Leader</span>` : ''}${streak >= 2 ? `<span>${ICON.flame}${streak} in a row</span>` : ''}</div>
+      </div>
+      <div class="bid-controls" role="group" aria-label="Bid for ${name}">
+      ${change(-1)}
+      <button class="bid-value" id="bid-value-${i}" data-act="trkPick" data-i="${i}" aria-haspopup="dialog" aria-label="Bid for ${name}, ${bid ?? 'not entered'}">${bid ?? '–'}</button>
+      ${change(1)}
+      <small>${bid == null ? 'Tap to pick' : 'Tricks bid'}</small>
+      </div>
+      <dialog class="bid-picker" aria-labelledby="pick-${i}">
+      <div class="row"><h2 class="grow" id="pick-${i}">Bid for ${name}</h2><button data-act="trkDismiss" aria-label="Close picker">${ICON.x}</button></div>
+      <div class="bid-options">${chips}</div></dialog>${load}</div>`;
     })
     .join('');
-  const all = R.bids.every((b) => b != null),
+  const entered = R.bids.filter((b) => b != null).length,
+    all = entered === t.seats.length,
     sum = R.bids.reduce<number>((a, b) => a + (b || 0), 0);
-  const mood = !all
-    ? ''
-    : sum > R.cards
-      ? `<span class="pill red">Overbid by ${sum - R.cards}</span>`
-      : sum < R.cards
-        ? `<span class="pill blue">Underbid by ${R.cards - sum}</span>`
-        : '<span class="pill green">Bids match the tricks</span>';
-  return `<div class="wrap">${trkHeader(t)}
-    <div class="stack stagger" style="margin-top:6px">
-      <div class="row" style="align-items:flex-end"><div class="grow"><h1>Place your bids</h1><p class="muted">Yo-ho-ho! Fists down on three.</p></div>${mascot('wink', 'sm')}</div>
-      ${cards}</div></div>
-  <div class="footbar"><div class="stack" style="gap:10px">
-    <div class="tk-msg"><span class="muted">Total bids <b class="num" style="color:var(--fg)">${sum}</b> for ${R.cards} ${R.cards === 1 ? 'trick' : 'tricks'}</span>${mood}</div>
-    <button class="btn ${all && ui.just && ui.just.startsWith('tb:') ? 'wake' : ''}" data-act="trkLock" ${all ? '' : 'disabled'}>Lock in bids</button></div></div>`;
+  const next = t.seats[R.bids.findIndex((b) => b == null)];
+  const difference = sum - R.cards;
+  return `<div class="wrap bidding">${trkHeader(t, true)}
+    <div class="bid-intro"><h1>Call your tricks</h1><p>Tap a number to pick a bid, or use − and +.</p></div>
+    <div class="bid-list">${cards}</div></div>
+  <div class="footbar bid-footer"><div>
+    <div class="bid-progress" id="bid-progress" role="status" aria-atomic="true">
+    <strong>${sum} ${sum === 1 ? 'bid' : 'bids'} for ${R.cards} ${R.cards === 1 ? 'trick' : 'tricks'}</strong>
+    <span>${all ? `${ICON.check} All ${entered} entered` : `${entered} of ${t.seats.length} entered`}</span></div>
+    <button class="btn" data-act="trkLock" aria-describedby="bid-progress" ${all ? '' : 'disabled'}>${all ? ICON.check : '<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>'} Lock in bids</button>
+    <small>${next ? `Waiting for ${esc(next.name)}` : difference ? `${difference > 0 ? 'Overbid' : 'Underbid'} by ${Math.abs(difference)}` : 'You can still change any bid.'}</small>
+  </div></div>`;
 }
 function trkTricksView(t: TrackerState): string {
   const R = trkRound(t),

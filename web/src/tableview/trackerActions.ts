@@ -95,7 +95,37 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
     go('track');
     showDealerDraw(session.trk);
   },
-  trkBid(d) {
+  trkPick(_, el) {
+    const picker = el.closest('.bid-card')?.querySelector('dialog');
+    if (!picker) return;
+    el.focus({ preventScroll: true });
+    picker.showModal();
+    (
+      picker.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ??
+      picker.querySelector<HTMLButtonElement>('.chip')
+    )?.focus();
+  },
+  trkDismiss(_, el) {
+    el.closest('dialog')?.close();
+  },
+  trkAdjust(d, el) {
+    const i = Number(d.i);
+    const round = trkRound();
+    const value = clamp((round.bids[i] ?? 0) + Number(d.d), 0, round.cards);
+    if (value === 0 || value === round.cards)
+      el.closest('.bid-card')?.querySelector<HTMLButtonElement>('.bid-value')?.focus({ preventScroll: true });
+    trkSet(
+      (r) => {
+        r.bids[i] = value;
+      },
+      `tb:${i}:${value}`,
+      'bidTick',
+      value,
+    );
+  },
+  trkBid(d, el) {
+    const picker = el.closest('dialog');
+    if (picker?.open) picker.close();
     trkSet(
       (R) => {
         R.bids[Number(d.i)] = Number(d.v);

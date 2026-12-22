@@ -1,0 +1,2 @@
+# Physical bidding
+Claude, you are the callee. Read AGENTS.md and applicable rules. On dev 9abbdbd compact physical bidding into scannable rows with one-tap 44px choices, dealer, scores, leader, streak, pending vs bid zero, sticky total and progress and clear lock state. Support mobile and desktop. Preserve rules, tracker state, existing actions, accessible names and dealer flight. Only edit web/src/tableview/tracker.ts and web/src/styles/bidding.css. No git, commands or agents. Report edits. Caller handles integration, tests, Quill and commit.

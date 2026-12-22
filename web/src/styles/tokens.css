@@ -118,3 +118,12 @@
     --rise: 22px;
   }
 }
+
+:root {
+  --ledger: light-dark(#f9f5e9, var(--night));
+  --ledger-card: light-dark(#fffef9, var(--night-panel));
+  --ledger-edge: light-dark(#dfd9c8, var(--night-chip));
+  --ledger-button: light-dark(#f1eee4, var(--night-chip));
+  --ledger-accent: light-dark(#096055, var(--lime));
+  --ledger-serif: Georgia, 'Times New Roman', serif;
+}
