@@ -1,0 +1,898 @@
+/* Shared GameOn surface and action hierarchy. Card faces keep their game colours. */
+body .btn,
+#gameon .btn,
+#online .btn,
+#app .btn {
+  border-radius: 999px;
+  box-shadow: none;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 16px;
+  font-weight: 900;
+  min-height: 48px;
+}
+body .btn:not(.ghost, .red, .gold, :disabled),
+#gameon .btn:not(.ghost, .red, .gold, :disabled) {
+  background: var(--action);
+  color: var(--on-action);
+}
+body .btn.red:not(:disabled) {
+  background: var(--danger);
+  color: var(--white);
+}
+body .btn.ghost:not(:disabled),
+#gameon .btn.ghost:not(:disabled) {
+  border: 0;
+  background: var(--soft);
+  color: var(--fg);
+}
+body .btn:disabled {
+  color: var(--muted);
+}
+body .btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+body .btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+body .icon-btn,
+body .go-sheet-close,
+body .oc-step {
+  background: var(--soft);
+  color: var(--fg);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  min-height: 44px;
+  min-width: 44px;
+}
+body :is(.mini-seg, .seg) button,
+body .chip,
+body .lastbtn,
+body .sk-bots button,
+body .go-bar-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+body
+  :is(
+    .seg button,
+    .mini-seg button,
+    .chip,
+    .oc-choice,
+    .sk-bots button,
+    .go-shelves button,
+    .go-invite button[type='button']
+  ) {
+  border: 0;
+  border-radius: 16px;
+  background: var(--soft);
+  box-shadow: none;
+  color: var(--fg);
+  font-weight: 800;
+  text-transform: none;
+  letter-spacing: 0;
+}
+body
+  :is(
+    .seg button,
+    .mini-seg button,
+    .chip,
+    .sk-bots button,
+    .go-shelves button,
+    .go-invite button
+  )[aria-pressed='true'],
+#gameon .oc-choice.oc-on {
+  background: var(--action);
+  color: var(--on-action);
+  box-shadow: none;
+}
+body .seg button[aria-pressed='true'] small,
+#gameon .oc-choice.oc-on :is(small, b) {
+  color: inherit;
+}
+body .mini-seg {
+  border: 0;
+  background: none;
+  gap: 4px;
+}
+body .mini-seg button {
+  padding-inline: 8px;
+}
+body :is(.label, .oc-label, .go-seat-label) {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.055em;
+  color: var(--muted);
+}
+body input:not([type='range'], [type='checkbox'], [type='radio']) {
+  border-radius: 14px;
+  min-height: 46px;
+  background: var(--soft);
+  color: var(--fg);
+  border: 1px solid var(--line);
+}
+body input::placeholder {
+  color: var(--muted);
+}
+body :is(.go-banner, .notice, .alert) {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: none;
+  padding: 14px 18px;
+}
+body .alert {
+  background: var(--red-bg);
+  color: var(--red-ink);
+}
+body :is(.go-text-link, .go-link, .sk-back, .oc-back) {
+  min-height: 44px;
+  align-items: center;
+}
+body
+  :is(
+    .go-card,
+    .go-auth,
+    .go-seat,
+    .go-tables,
+    .go-sheet-panel,
+    .go-doc-block,
+    .go-doc-way,
+    .go-saved,
+    .go-plus,
+    .go-ladder-list,
+    .go-lib-find-card,
+    .go-soon,
+    .go-way,
+    .go-cta-panel,
+    .plate,
+    .oc-panel,
+    .oc-block,
+    .oc-way,
+    .oc-score,
+    .oc-won,
+    .toggle,
+    .sheet,
+    .sk-stats,
+    .sk-rules,
+    .go-chip
+  ) {
+  border-radius: 20px;
+  box-shadow: none;
+  border: 1px solid var(--line);
+}
+body
+  :is(
+    .go-quarter,
+    .go-best,
+    .go-doc-way,
+    .go-lib-find-card,
+    .go-saved,
+    .go-account-card,
+    .go-who,
+    .on-intro,
+    .on-season,
+    .oc-score-meta,
+    .oc-won-head
+  ) {
+  background: var(--soft);
+  border: 0;
+  border-radius: 20px;
+  padding: 20px;
+}
+body :is(.go-ladder-list, .go-played, .oc-rows, .on-crew) li:nth-child(odd),
+body .member {
+  background: var(--soft);
+  border-radius: 14px;
+}
+body .go-ladder-list li:has([aria-current]),
+body .oc-rows .oc-lead {
+  background: var(--green-bg);
+}
+body :is(.go-nav, .sk-bar, .oc-back-bar, .oc-top) {
+  border-color: var(--line);
+  box-shadow: none;
+}
+#gameon .go-link,
+#gameon .go-text-link {
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 800;
+  font-size: 16px;
+}
+#gameon .go-link {
+  display: inline-flex;
+  align-items: center;
+}
+#gameon .go-hero .go-in {
+  min-height: 0;
+  gap: 20px;
+  padding-block: 20px 12px;
+}
+#gameon .go-hero h1 {
+  order: -4;
+  text-align: left;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+#gameon .go-hero .go-facts {
+  order: -3;
+  justify-content: flex-start;
+  border: 0;
+  padding: 0;
+  gap: 6px 18px;
+}
+#gameon .go-hero .go-jump {
+  order: -2;
+}
+#gameon .go-door,
+#gameon .go-lib-game {
+  background: var(--blue-bg);
+  border: 0;
+  box-shadow: none;
+  border-radius: 24px;
+}
+#gameon .go-door:nth-child(2),
+#gameon .go-lib-game:has(.ocho) {
+  background: var(--gold-bg);
+}
+#gameon .go-lib-art {
+  background: none;
+}
+#gameon .go-door {
+  gap: 12px;
+  padding: 24px;
+}
+#gameon .go-door-name > span {
+  display: none;
+}
+#gameon .go-door-name h2,
+#gameon .go-lib-text h2,
+#gameon .sk-identity h1 {
+  font-family: var(--f-ui);
+  font-weight: 900;
+  letter-spacing: -0.025em;
+}
+#gameon .go-door-name h2 span,
+#gameon .go-lib-text h2 span {
+  color: inherit;
+}
+#gameon .go-door-art {
+  order: -1;
+}
+#gameon .go-door .go-fan {
+  --fan-w: clamp(50px, 21cqi, 105px);
+}
+#gameon .go-door p {
+  font-size: 17px;
+  font-weight: 700;
+}
+#gameon .go-door .btn {
+  margin-top: 8px;
+  min-height: 54px;
+}
+#gameon .go-jump,
+#gameon .sk-jump {
+  background: var(--table-felt);
+  color: var(--white);
+  border: 0;
+  border-radius: 22px;
+  box-shadow: none;
+  padding: 22px;
+  --muted: var(--table-muted);
+  --action: var(--lime);
+  --on-action: var(--ink);
+}
+#gameon .go-jump-text h2,
+#gameon .sk-jump-text b {
+  color: var(--white);
+}
+.go-invite {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px 20px;
+  font-weight: 800;
+}
+.go-invite summary {
+  cursor: pointer;
+  min-height: 48px;
+  padding-block: 12px;
+}
+.go-invite strong {
+  color: var(--blue-ink);
+  margin-left: 8px;
+}
+.go-invite form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  background: var(--soft);
+  border-radius: 22px;
+  padding: 20px;
+}
+.go-invite form > div {
+  display: flex;
+  gap: 6px;
+}
+.go-invite button[type='button'] {
+  min-height: 48px;
+  padding: 10px 18px;
+  cursor: pointer;
+}
+.go-invite label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#gameon .go-invite input {
+  width: 170px;
+  background: var(--bg);
+  font-size: 18px;
+  padding: 10px;
+  text-transform: uppercase;
+}
+.go-invite p {
+  color: var(--red-ink);
+  width: 100%;
+}
+.go-invite .btn {
+  width: auto;
+}
+#gameon .go-lib-rules {
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 699px) {
+  #gameon .go-hero {
+    padding-block: 0;
+  }
+  #gameon .go-hero .go-facts {
+    font-size: 13px;
+    gap: 4px 9px;
+  }
+  #gameon .go-door,
+  #gameon .go-lib-game {
+    display: grid;
+    grid-template-columns: 35% minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 6px;
+    padding: 18px 12px;
+    align-items: center;
+    text-align: left;
+  }
+  #gameon .go-door-art {
+    grid-row: 1/4;
+    align-self: center;
+  }
+  #gameon .go-door .go-fan,
+  #gameon .go-lib-art .go-fan {
+    --fan-w: clamp(28px, 10vw, 54px);
+  }
+  #gameon .go-door-name h2,
+  #gameon .go-lib-text h2 {
+    font-size: 24px;
+  }
+  #gameon .go-door p {
+    font-size: 14px;
+  }
+  #gameon .go-door .btn,
+  #gameon .go-lib-game .btn {
+    min-width: 0;
+    width: 100%;
+    padding: 10px 6px;
+    min-height: 46px;
+    font-size: 15px;
+  }
+  #gameon .go-lib-art {
+    grid-row: 1/3;
+    min-width: 0;
+  }
+  #gameon .go-lib-text {
+    gap: 0;
+  }
+  #gameon .go-lib-rules {
+    font-size: 15px;
+  }
+  .go-invite {
+    padding-inline: 16px;
+  }
+  .go-invite form {
+    display: grid;
+  }
+  .go-invite .btn {
+    width: 100%;
+  }
+}
+@media (min-width: 700px) {
+  #gameon .go-doors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #gameon .go-door {
+    padding: 30px 20px;
+  }
+  #gameon .go-hero h1 {
+    font-size: clamp(42px, 4.2vw, 60px);
+  }
+  #gameon .go-jump {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #gameon .go-jump .btn {
+    width: auto;
+  }
+}
+#gameon :is(.sk-way, .sk-real),
+body .on-body .sk-way,
+body .oc-rows > li,
+body .on-crew .member {
+  border: 0;
+  background: var(--soft);
+  box-shadow: none;
+  border-radius: 18px;
+  padding: 16px;
+}
+#gameon .sk-way:hover,
+body .on-body .sk-way:hover {
+  background: var(--blue-bg);
+}
+body .sk-felt,
+body .sk-solo-body section,
+body .on-grid section {
+  border-radius: 22px;
+  box-shadow: none;
+}
+body :is(.oc-code, .on-code, .go-best, .oc-won-head) {
+  background: var(--gold-bg);
+  border: 0;
+  border-radius: 18px;
+  padding: 18px;
+}
+body .oc-code-value,
+body .on-code .code {
+  font-family: var(--f-ui);
+  font-size: 28px;
+  letter-spacing: 0.1em;
+  color: var(--fg);
+}
+body .oc-code-input,
+body #table-code {
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+body :is(.oc-rows > li, .member) {
+  gap: 12px;
+}
+body .queue-seats .found {
+  background: var(--green-bg);
+  color: var(--green-ink);
+}
+body .sheet .in {
+  border-radius: 22px;
+}
+body .sheet h2,
+body .end h2 {
+  font-family: var(--f-ui);
+  letter-spacing: -0.02em;
+}
+body .sheet tbody tr:nth-child(even),
+body .end .row {
+  background: var(--soft);
+}
+body .sheet tbody tr.me {
+  background: var(--blue-bg);
+}
+/* Night Table uses its own high-contrast palette inside either shell theme. */
+#app:has(.game, .curtain),
+#gameon .oc-table-page,
+body .curtain,
+body .game {
+  --bg: var(--night);
+  --card: var(--night-panel);
+  --soft: var(--night-chip);
+  --felt: var(--table-felt);
+  --fg: var(--white);
+  --muted: var(--table-muted);
+  --line: var(--night-chip);
+  --green-ink: var(--lime);
+  --blue-ink: var(--ice);
+  --action: var(--lime);
+  --on-action: var(--ink);
+  --blue-bg: var(--night-chip);
+  --green-bg: var(--table-felt);
+  --gold-bg: var(--night-panel);
+  color: var(--fg);
+  background: var(--bg);
+  color-scheme: dark;
+}
+body .game .felt,
+#gameon .oc-table-page .oc-felt {
+  background: var(--table-felt);
+  border: 0;
+  border-radius: 26px;
+  box-shadow: none;
+}
+body .game .seat,
+#gameon .oc-seat {
+  background: var(--night-chip);
+  border-radius: 20px;
+}
+body .game .seat.turn,
+body .game .mebar.turn,
+#gameon .oc-you {
+  background: var(--night-panel);
+  border-color: var(--lime);
+}
+body .game .rail,
+#gameon .oc-match-rail {
+  background: var(--night-panel);
+  border-radius: 22px;
+  border: 0;
+}
+body .game .status,
+#gameon .oc-status,
+body .game .rail .label {
+  color: var(--lime);
+}
+body .game .bidsheet,
+body .curtain {
+  background: var(--night);
+  color: var(--white);
+}
+body .game .bid-thumb,
+body .game .bid-fill {
+  background: var(--lime);
+}
+body .game .bid-out {
+  color: var(--lime);
+}
+body .game .lastbtn {
+  color: var(--white);
+  text-transform: none;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+body .curtain .btn {
+  max-width: 360px;
+}
+#gameon .oc-namer-slices {
+  clip-path: none;
+  gap: 6px;
+  width: calc(var(--w) * 0.9);
+  grid-template-areas: 'red blue' 'green yellow';
+}
+#gameon .oc-namer-wheel {
+  background: none;
+}
+#gameon .oc-namer-hub {
+  display: none;
+}
+#gameon .oc-namer .oc-slice {
+  border-radius: 16px;
+  color: var(--white);
+  font-weight: 900;
+  font-size: 16px;
+}
+.oc-slice::after {
+  content: attr(aria-label);
+}
+#gameon .oc-slice.red {
+  background: var(--danger);
+}
+#gameon .oc-slice.green {
+  background: var(--forest);
+}
+#gameon .oc-slice.blue {
+  background: var(--ocean);
+}
+#gameon .oc-slice.yellow {
+  background: var(--gold);
+  color: var(--ink);
+}
+#gameon .oc-slice:hover {
+  filter: brightness(1.1);
+}
+.oc-match-rail {
+  display: none;
+}
+@media (min-width: 1200px) and (min-height: 680px) {
+  #gameon .oc-table-page {
+    position: relative;
+    --score-width: clamp(270px, 24vw, 350px);
+  }
+  #gameon .oc-table-page .oc-table {
+    width: calc(100% - var(--score-width));
+    margin: 0;
+    padding-inline: 24px;
+  }
+  #gameon .oc-match-rail {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    top: 92px;
+    right: 24px;
+    bottom: 24px;
+    width: calc(var(--score-width) - 24px);
+    padding: 22px;
+    overflow: auto;
+  }
+  #gameon .oc-match-rail ol {
+    display: grid;
+    gap: 8px;
+  }
+  .oc-match-rail li {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    background: var(--soft);
+    padding: 13px 16px;
+    border-radius: 14px;
+    font-weight: 800;
+  }
+  .oc-match-rail li span {
+    overflow-wrap: anywhere;
+  }
+  .oc-match-rail .oc-self {
+    background: var(--felt);
+  }
+  .oc-match-rail h3 {
+    color: var(--lime);
+    margin-bottom: 10px;
+  }
+  .oc-match-rail p {
+    color: var(--muted);
+  }
+  .oc-match-rail .btn {
+    margin-top: auto;
+  }
+}
+body :is(button, a, summary, input, [tabindex='0']):focus-visible,
+#gameon a:focus-visible {
+  outline: 3px solid var(--blue-ink);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+.go-fan.trio img {
+  display: block;
+  width: var(--fan-w);
+  height: auto;
+  border-radius: 6%;
+  box-shadow: 0 4px 8px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+#gameon .go-door .oc-fan {
+  --oc-fan-w: clamp(50px, 21cqi, 105px);
+}
+.oc-fan > .oc-card:nth-child(2) {
+  transform: none;
+  z-index: 1;
+}
+.oc-fan > .oc-card:nth-child(3) {
+  transform: translateY(6%) rotate(16deg);
+}
+#gameon .go-hero .go-in,
+.go-invite {
+  max-width: 1160px;
+  margin-inline: auto;
+}
+#gameon .go-door-art {
+  min-height: 185px;
+}
+#gameon .go-lib-art {
+  overflow: visible;
+}
+#gameon .go-shelves button[aria-pressed='true'] {
+  color: var(--on-action);
+  background: var(--action);
+  box-shadow: none;
+}
+#gameon .go-shelves button {
+  min-height: 44px;
+}
+#gameon .go-hero .go-facts li {
+  font-weight: 700;
+}
+#gameon .go-door-name h2,
+#gameon .go-hero h1 {
+  font-weight: 800;
+}
+#gameon .sk-identity h1 span {
+  color: var(--green-ink);
+}
+#gameon .sk-way-go {
+  color: var(--muted);
+}
+#gameon .oc-table-page .oc-you {
+  padding: 6px 12px;
+  border-radius: 16px;
+}
+#gameon .oc-table-page .oc-you .pill.gold {
+  color: var(--lime);
+}
+body .game .rail {
+  padding: 18px;
+  gap: 16px;
+}
+body .game .felt .empty {
+  color: var(--table-muted);
+}
+body .game .rail > .label {
+  font-size: 19px;
+  text-transform: none;
+  color: var(--fg);
+  letter-spacing: 0;
+}
+body .game .rail .lb {
+  border: none;
+}
+body .game .rail .lb > div {
+  border-radius: 14px;
+  background: var(--night-chip);
+  margin-bottom: 6px;
+}
+@media (max-width: 699px) {
+  #gameon .go-door-art {
+    min-height: 0;
+  }
+  #gameon .go-hero .go-facts {
+    font-size: 12px;
+    gap: 5px;
+  }
+  #gameon .go-door .oc-fan,
+  #gameon .go-lib-art .oc-fan {
+    --oc-fan-w: clamp(27px, 9vw, 49px);
+  }
+  #gameon .go-door .go-fan,
+  #gameon .go-lib-art .go-fan {
+    --fan-w: clamp(28px, 10vw, 54px);
+  }
+  #gameon .go-lib-art {
+    height: auto;
+  }
+  #gameon .go-hero h1 {
+    font-size: clamp(23px, 6.7vw, 36px);
+  }
+  #gameon .go-hero .go-in {
+    gap: 14px;
+  }
+  #gameon .oc-table-page .oc-felt {
+    min-height: clamp(320px, 51dvh, 530px);
+  }
+  #gameon .oc-table-page .oc-hand .oc-card {
+    --w: clamp(56px, 18vw, 90px);
+  }
+  #gameon .oc-seat {
+    padding-block: 6px;
+    align-self: center;
+  }
+}
+@media (min-width: 700px) and (max-width: 999px) {
+  #gameon .go-lib-art .oc-fan {
+    --oc-fan-w: 50px;
+  }
+}
+@media (min-height: 750px) and (min-width: 1200px) {
+  #gameon .oc-table-page .oc-hand .oc-card {
+    --w: clamp(85px, 7.4vw, 114px);
+  }
+  #gameon .oc-table-page .oc-hand li {
+    margin-inline: 4px;
+  }
+}
+
+/* Short hands fit discrete tap targets. Keep the slider's keyboard and drag semantics. */
+.game .compact-bid {
+  height: 60px;
+  display: grid;
+  align-items: center;
+}
+.game .compact-bid .bid-out,
+.game .compact-bid .bid-track {
+  display: none;
+}
+.game .compact-bid .bid-stops {
+  display: flex;
+  gap: 6px;
+  position: static;
+  width: 100%;
+  height: auto;
+}
+.game .compact-bid .bid-stops span {
+  position: static;
+  flex: 1;
+  margin: 0;
+  line-height: 48px;
+  border-radius: 24px;
+  background: var(--night-chip);
+  color: var(--white);
+  font-size: 18px;
+}
+.game .compact-bid .bid-stops .on {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+/* In 2v2 the partner sits alone across the top. Keep even a large hand in one scrollable row. */
+#gameon .oc-seat[data-slot='t2']:has(.oc-partner-hand) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 6px;
+  padding: 6px 10px;
+}
+#gameon .oc-seat .oc-partner-hand {
+  grid-column: 1/-1;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  justify-content: safe center;
+}
+#gameon .oc-seat .oc-partner-hand .oc-mini {
+  width: 34px;
+  height: 42px;
+}
+@media (max-width: 699px) {
+  #gameon .oc-table-page .oc-hand {
+    justify-content: safe center;
+    overflow-x: auto;
+    padding: 32px 14px 22px;
+  }
+  #gameon .oc-table-page .oc-hand li {
+    min-width: max(46px, 11vw);
+    rotate: 0deg !important;
+    translate: none !important;
+  }
+  #gameon .oc-table-page .oc-hand .oc-corner {
+    align-self: flex-start;
+  }
+  #gameon .oc-table-page .oc-hand li:has(:focus-visible) {
+    z-index: 2;
+  }
+  #gameon .oc-table-page .oc-hand li:last-child {
+    flex-basis: clamp(56px, 18vw, 90px);
+  }
+}
+
+/* Keep long draw chains reachable without squeezing the middle cards to slivers. */
+@media (min-width: 700px) {
+  #gameon .oc-table-page .oc-hand:has(li:nth-child(11)) {
+    overflow-x: auto;
+    justify-content: safe center;
+    padding: 22px 18px 6px;
+  }
+  #gameon .oc-table-page .oc-hand:has(li:nth-child(11)) li {
+    min-width: 58px;
+    rotate: 0deg !important;
+    translate: none !important;
+  }
+  #gameon .oc-table-page .oc-hand:has(li:nth-child(11)) li:last-child {
+    flex-basis: 114px;
+  }
+}
+
+/* Reserve space for account names on small phones, including long single words. */
+@media (max-width: 440px) {
+  #gameon .go-who .go-who-avatar {
+    width: 52px;
+    height: 52px;
+    font-size: 23px;
+  }
+  #gameon .go-who h1 {
+    font-size: clamp(21px, 6.2vw, 26px);
+    text-wrap: balance;
+  }
+}

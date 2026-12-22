@@ -4,12 +4,25 @@
    than they were there, so that text in them is at least 4.5:1 on the backgrounds it stands on.
    Only custom properties (and the colour scheme they belong to) live here; rules are in tavern.css. */
 :root {
+  --ink: #132b33;
+  --night: #131f24;
+  --night-panel: #20343d;
+  --night-chip: #304950;
+  --table-muted: #c2d7de;
+  --table-felt: #174b46;
+  --lime: #a6f26b;
+  --ice: #a9e5ff;
+  --danger: #bb2538;
+  --forest: #187451;
+  --ocean: #196ac4;
+  --action: var(--ink);
+  --on-action: var(--white);
   --bg: #ffffff;
   --card: #ffffff;
-  --soft: #f7f7f7;
+  --soft: #edf3f4;
   --line: #e5e5e5;
-  --fg: #3c3c3c;
-  --muted: #6b6b6b;
+  --fg: var(--ink);
+  --muted: #49636b;
   --faint: #afafaf;
   --felt: #f1f7fa;
   --green: #58cc02;
@@ -22,11 +35,11 @@
   --red-ink: #c41a1a;
   --blue: #1cb0f6;
   --blue-d: #1899d6;
-  --blue-bg: #ddf4ff;
+  --blue-bg: #ddf3ff;
   --blue-ink: #0a6a9f;
   --gold: #ffc800;
   --gold-d: #e5a400;
-  --gold-bg: #fff5d3;
+  --gold-bg: #fff1c7;
   /* What is written on gold, in both themes: the legacy build's own value for its gold button. */
   --gold-ink: #4b3800;
   --orange: #ff9600;
@@ -56,12 +69,14 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #131f24;
+    --bg: var(--night);
+    --action: var(--lime);
+    --on-action: var(--ink);
     --card: #131f24;
     --soft: #1b2a31;
     --line: #37464f;
     --fg: #f1f7fb;
-    --muted: #8ea3ae;
+    --muted: #aec5ce;
     --faint: #52656f;
     --felt: #172a33;
     --green-bg: #1f3322;
@@ -77,12 +92,14 @@
   }
 }
 :root[data-theme='dark'] {
-  --bg: #131f24;
+  --bg: var(--night);
+  --action: var(--lime);
+  --on-action: var(--ink);
   --card: #131f24;
   --soft: #1b2a31;
   --line: #37464f;
   --fg: #f1f7fb;
-  --muted: #8ea3ae;
+  --muted: #aec5ce;
   --faint: #52656f;
   --felt: #172a33;
   --green-bg: #1f3322;

@@ -45,6 +45,10 @@ export interface GameOnProps {
 }
 
 export function GameOn({ online, state, route, go, up, back, onJoin, ocho: given }: GameOnProps) {
+  const [invite, setInvite] = useState('');
+  useEffect(() => {
+    if (route.page !== 'ocho') setInvite('');
+  }, [route.page]);
   const [own] = useState(() => given ?? new OchoClient(ochoTransport));
   const ocho = given ?? own;
   // At Games and at Ocho's table the player is on their way in: a browser without a session gets
@@ -67,7 +71,7 @@ export function GameOn({ online, state, route, go, up, back, onJoin, ocho: given
     <GoContext value={go}>
       <div id="gameon">
         {route.page === 'ocho' || route.page === 'ochoTeams' ? (
-          <OchoPage key={route.page} ocho={ocho} who={who} teams={route.page === 'ochoTeams'} go={go} />
+          <OchoPage invite={invite} key={route.page} ocho={ocho} who={who} teams={route.page === 'ochoTeams'} go={go} />
         ) : route.page === 'ochoRules' ? (
           <OchoRules />
         ) : route.page === 'games' ? (
@@ -108,7 +112,15 @@ export function GameOn({ online, state, route, go, up, back, onJoin, ocho: given
         ) : route.page === 'suggest' ? (
           <SuggestPage who={who} onBack={toFooter} />
         ) : (
-          <Landing online={online} who={who} season={season} />
+          <Landing
+            onOchoInvite={(code) => {
+              setInvite(code);
+              go(AT.ocho);
+            }}
+            online={online}
+            who={who}
+            season={season}
+          />
         )}
       </div>
     </GoContext>

@@ -251,6 +251,25 @@ afterEach(() => {
 });
 
 describe('the landing', () => {
+  it('checks an invitation before opening the Skull King join screen', async () => {
+    await openAt('/');
+    await type('.go-invite input', 'ABC');
+    await submit();
+    expect($('.go-invite [role=alert]')).not.toBeNull();
+    await type('.go-invite input', 'k7n4px');
+    await submit();
+    expect(places.path()).toBe('/skull-king/online/join/K7N4PX');
+  });
+
+  it('prefills an Ocho invitation without claiming a seat', async () => {
+    await openAt('/');
+    await press('Ocho');
+    await type('.go-invite input', 'k7n4px');
+    await submit();
+    expect(document.querySelector<HTMLInputElement>('.oc-code-input')?.value).toBe('K7N4PX');
+    expect(ochoServer.sent.some((frame) => frame.t === 'ocho.join')).toBe(false);
+  });
+
   it('shows a visitor the way in and gives them no session', async () => {
     await openAt('/');
     expect($('#gameon h1')?.textContent).toBe('Game night, switched on.');
@@ -1098,6 +1117,7 @@ describe('Games', () => {
     expect($('.go-chip')?.getAttribute('aria-label')).toBe('Anne, your profile');
     expect($('.go-chip-text small')?.textContent).toBe('Captain');
     expect(Array.from(document.querySelectorAll('#gameon a'), (a) => a.textContent)).not.toContain('Sign in');
+    expect($('.go-mobile-ranked')?.getAttribute('href')).toBe('/skull-king/ranked');
     // Their seat, in the phone's sheet.
     await sheet('You');
     expect($('dialog .go-seat-who b')?.textContent).toBe('Anne');

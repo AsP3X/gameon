@@ -416,7 +416,7 @@ export function bidSheet(cards: number): string {
   ).join('');
   return `<div class="bidsheet${rise ? ' rise' : ''}" role="group" aria-labelledby="bid-title">
       <h2 id="bid-title">Your bid</h2>
-      <div class="bidslider${set ? ' set' : ''}" id="bid" role="slider" tabindex="0" aria-labelledby="bid-title" aria-valuemin="0" aria-valuemax="${cards}" aria-valuenow="${bid ?? 0}" aria-valuetext="${set ? bidText(bid) : 'No bid yet'}" style="--v:${bid ?? 0};--max:${cards}">
+      <div class="bidslider${cards <= 5 ? ' compact-bid' : ''}${set ? ' set' : ''}" id="bid" role="slider" tabindex="0" aria-labelledby="bid-title" aria-valuemin="0" aria-valuemax="${cards}" aria-valuenow="${bid ?? 0}" aria-valuetext="${set ? bidText(bid) : 'No bid yet'}" style="--v:${bid ?? 0};--max:${cards}">
         <span class="bid-out num" aria-hidden="true">${set ? bid : 'Slide to set your bid'}</span>
         <span class="bid-track"><i class="bid-fill"></i><i class="bid-thumb"></i></span>
         <span class="bid-stops" aria-hidden="true">${stops}</span>

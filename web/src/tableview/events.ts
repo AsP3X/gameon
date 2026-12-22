@@ -254,6 +254,15 @@ function dragBid(x: number): void {
   const s = bidSlider(),
     track = s && $('.bid-track', s.root);
   if (!s || !track) return;
+  if (s.root.classList.contains('compact-bid')) {
+    const bounds = s.root.getBoundingClientRect();
+    const index = Math.min(
+      s.max,
+      Math.max(0, Math.floor(((x - bounds.left) / Math.max(1, bounds.width)) * (s.max + 1))),
+    );
+    if (index !== ui.bidPick) pickBid(index, false);
+    return;
+  }
   const thumb = $('.bid-thumb', track)?.offsetWidth ?? 0,
     box = track.getBoundingClientRect();
   const at = Math.min(s.max, Math.max(0, ((x - box.left - thumb / 2) / Math.max(1, box.width - thumb)) * s.max));

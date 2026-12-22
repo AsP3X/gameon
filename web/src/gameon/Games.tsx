@@ -30,41 +30,14 @@ import { FootLinks, Footer, GoContext, Link, Nav, useTitle, useWide } from './Fr
 import type { Who } from './Frame';
 import { Icon } from './icons';
 import { DOORS, Shelves } from './Landing';
-import { savedGame, savedTitle } from './saved';
-import type { SavedGame } from './saved';
+import { Jump, resumeOf } from './Resume';
+import { savedGame } from './saved';
 
 type Load = 'loading' | 'failed' | 'ready';
 /** Skull King's public tables with a free seat, kept while they are read again. */
 type SkTables = { state: Load; open: LobbySummary[] };
 type Game = 'sk' | 'ocho';
 const GAME_NAME: Record<Game, string> = { sk: 'Skull King', ocho: 'Ocho' };
-
-/** A game that is not over: what it is, how far it got, and where it goes on. */
-interface Resume {
-  mode: string;
-  line: string;
-  to: string;
-}
-
-/** The way back into a game that is not over: a seat the server keeps, or the game saved on this device. */
-function resumeOf(me: Me | null, seated: boolean, saved: SavedGame | null): Resume | null {
-  const active = me?.active ?? null,
-    running = active?.kind === 'game',
-    waiting = !running && (seated || active?.kind === 'lobby');
-  if (running || waiting)
-    return {
-      mode: 'your table',
-      line: running ? 'Game running · your seat is kept' : 'Waiting to start · your seat is kept',
-      to: AT.online,
-    };
-  if (saved)
-    return {
-      mode: savedTitle(saved),
-      line: `Round ${saved.round} of ${saved.rounds} · saved on this device`,
-      to: AT.table,
-    };
-  return null;
-}
 
 /** The live games the shelf shows, one row each: its art, its name and line, how to play it, and Play. */
 function LiveGames({ shelf }: { shelf: Shelf }) {
@@ -77,7 +50,7 @@ function LiveGames({ shelf }: { shelf: Shelf }) {
           name = ocho ? 'go-ocho-title' : 'go-sk-title';
         return (
           <li key={door.id} className="go-lib-game" aria-labelledby={name}>
-            <span className={ocho ? 'go-lib-art ocho' : 'go-lib-art sk'}>{ocho ? <OchoFan /> : <CardFan trio />}</span>
+            <span className={ocho ? 'go-lib-art ocho' : 'go-lib-art sk'}>{ocho ? <OchoFan /> : <CardFan />}</span>
             <div className="go-lib-text">
               {ocho ? (
                 <h2 id={name}>{door.name}</h2>
@@ -89,7 +62,7 @@ function LiveGames({ shelf }: { shelf: Shelf }) {
               <p>{door.line}</p>
               <Link
                 to={ocho ? AT.ochoRules : AT.howToPlay}
-                className="go-text-link wide-only"
+                className="go-text-link go-lib-rules"
                 label={ocho ? 'How to play Ocho' : undefined}
               >
                 How to play
@@ -102,24 +75,6 @@ function LiveGames({ shelf }: { shelf: Shelf }) {
         );
       })}
     </ul>
-  );
-}
-
-/** The way back into a game that is not over: what it is, how far it got, and Continue. */
-function Jump({ resume }: { resume: Resume }) {
-  return (
-    <section className="go-jump" aria-labelledby="go-jump-title">
-      <div className="go-jump-text">
-        <h2 id="go-jump-title">
-          <span className="go-sr">Jump back in: </span>Skull King
-        </h2>
-        <b>{resume.mode}</b>
-        <span>{resume.line}</span>
-      </div>
-      <Link to={resume.to} className="btn go-btn">
-        Continue
-      </Link>
-    </section>
   );
 }
 
@@ -765,6 +720,11 @@ export function Games({ online, ocho, who, seated, season, onJoin }: GamesProps)
           </div>
           {resume && <Jump resume={resume} />}
           <LiveGames shelf={shelf} />
+          {me && !me.guest && !wide && (
+            <Link to={AT.ranked} className="btn blue go-btn full go-mobile-ranked">
+              Skull King · Find a ranked game
+            </Link>
+          )}
           <div className="go-lib-cols wide-only">
             {tablesHere && (
               <section className="go-lib-find" aria-labelledby="go-find-title">

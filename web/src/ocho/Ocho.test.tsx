@@ -244,6 +244,11 @@ describe('the table waiting', () => {
 });
 
 describe('the table', () => {
+  it('orders the match rail by the server totals', async () => {
+    await atTable(aView({ counts: [3, 4, 2, 5], scores: [10, 90, 40, 20] }), 4);
+    expect(texts('.oc-match-rail li strong')).toEqual(['90', '40', '20', '10']);
+  });
+
   it('draws the other seats by count only, the piles, the colour and the direction', async () => {
     await atTable(aView());
     expect(texts('.oc-seat-name')).toEqual(['Ana', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus']);

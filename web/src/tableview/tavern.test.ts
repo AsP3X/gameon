@@ -215,6 +215,21 @@ describe('mountTavern', () => {
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 16));
     };
 
+    it('selects the tapped half of a one-card bid and keeps keyboard control', () => {
+      mount();
+      click('[data-act="setup"]');
+      click('[data-act="start"]');
+      layOutTrack();
+      pointer('pointerdown', 230, '.compact-bid');
+      pointer('pointerup', 230);
+      expect(send().textContent).toBe('Bid 1');
+      pointer('pointerdown', 70, '.compact-bid');
+      pointer('pointerup', 70);
+      expect(send().textContent).toBe('Bid 0');
+      key('#bid', 'ArrowRight');
+      expect(send().textContent).toBe('Bid 1');
+    });
+
     it('offers nothing until the slider is touched, and 0 is a bid like any other', () => {
       mount();
       startSoloGame();

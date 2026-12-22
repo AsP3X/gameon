@@ -29,6 +29,7 @@ Nothing in this folder, unless the owner names that file in the current request.
 | `202` | Closed. The Open games dialog is in the app, commits `027f220` and `841ee72`. `npm test`: 859 passed. `design/gameon.pen` is saved, 7,637,940 bytes, 2026-10-17 23:30, and not committed. |
 | `203` | Closed. The Open games dialog picks Ocho's player count with a slider, commit `fbe91e2`. Games and Ocho sit-down tests: 82 passed. `design/gameon.pen` is saved, 7,673,732 bytes, 2026-10-17 23:39, and not committed. |
 | `204` | Closed. The wide Open games dialog is a two-column card. Table sits above Match, and the player stops stay inside the column. Commits `8aba21a` and `9e5247b`. Games and Ocho tests: 82 passed. `design/gameon.pen` is saved, 7,690,711 bytes, 2026-10-18 00:04, and not committed. |
+| `205` | Closed as a prompt. Claude CLI returned HTTP 429 `credits_required`, “Fable 5.1 requires usage credits.” Codex implemented the approved Quill flows locally under the credits exception. Web check and build passed, 863 tests passed, 20 mock/PWA and 16 live Rust browser checks passed across runs. Pencil MCP timed out identifying the open file twice, leaving `design/web.pen` sync outstanding. |
 
 `171` was never written. Leave that gap.
 

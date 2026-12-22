@@ -53,13 +53,13 @@ export function freePort(): Promise<number> {
 }
 
 /** `vp dev` on a port of its own, with `/api` sent to `api`. Resolves when it serves the page. */
-async function startDevServer(api: string): Promise<{ url: string; stop(): void }> {
+async function startDevServer(api: string, target: Stage['target']): Promise<{ url: string; stop(): void }> {
   // A free port, unless one is asked for: a server that checks `Origin` may know only the usual one.
   const port = Number(process.env.SKT_E2E_PORT) || (await freePort()),
     url = `http://localhost:${port}`;
   const child: ChildProcess = spawn('npx', ['vp', 'dev', '--port', String(port), '--strictPort'], {
     cwd: WEB,
-    env: { ...process.env, SKT_API_TARGET: api, SKT_E2E: '' },
+    env: { ...process.env, SKT_API_TARGET: api, ...(target === 'mock' ? { SKT_GAME_TARGET: api } : {}), SKT_E2E: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
     // Its own process group, so stopping it takes the tools it started along.
     detached: true,
@@ -86,10 +86,15 @@ async function startDevServer(api: string): Promise<{ url: string; stop(): void 
 /** A Chromium to drive: the Chrome or Edge on this machine, or the one Playwright installed. */
 export async function launch(): Promise<Browser> {
   const headless = process.env.SKT_E2E_HEADED !== '1';
+  const executablePath = process.env.SKT_E2E_CHROMIUM;
+  if (executablePath) return chromium.launch({ executablePath, headless, args: ['--disable-gpu'] });
   const failures: string[] = [];
   for (const channel of ['chrome', 'msedge', undefined]) {
     try {
-      return await chromium.launch({ channel, headless });
+      return await chromium.launch({
+        channel,
+        headless,
+      });
     } catch (e) {
       failures.push(`${channel ?? 'bundled chromium'}: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`);
     }
@@ -121,7 +126,7 @@ export async function openStage(): Promise<Stage> {
       closers.push(() => host.close());
       [api, target] = [host.url, 'mock'];
     }
-    const dev = await startDevServer(api);
+    const dev = await startDevServer(api, target);
     closers.push(() => dev.stop());
     const browser = await launch();
     closers.push(() => browser.close());

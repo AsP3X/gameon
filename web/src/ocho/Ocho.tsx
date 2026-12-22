@@ -142,13 +142,27 @@ export function ChoiceButton(props: { label: string; sub?: string; on: boolean; 
   );
 }
 
-function SitDown({ ocho, who, teams: teamsAtFirst }: { ocho: OchoClient; who: Who; teams: boolean }) {
+function SitDown({
+  ocho,
+  who,
+  teams: teamsAtFirst,
+  invite,
+}: {
+  invite?: string;
+  ocho: OchoClient;
+  who: Who;
+  teams: boolean;
+}) {
   const title = useTitle('GameOn · Ocho');
   const state = useSyncExternalStore(ocho.subscribe, ocho.getState);
   const [players, setPlayers] = useState(4);
   const [teams, setTeams] = useState(teamsAtFirst);
   const [to500, setTo500] = useState(teamsAtFirst);
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(invite ?? '');
+  const inviteField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (invite) inviteField.current?.focus();
+  }, [invite]);
   const [seated, setSeated] = useState(false);
   const { busy, error, setError, send } = useSender(ocho);
   const ready = state.link === 'online' && who.is === 'player';
@@ -236,6 +250,7 @@ function SitDown({ ocho, who, teams: teamsAtFirst }: { ocho: OchoClient; who: Wh
           <h2 id="oc-join-title">Join with a code</h2>
           <div className="oc-join-row">
             <input
+              ref={inviteField}
               className="oc-code-input"
               aria-label="Table code"
               value={code}
@@ -965,6 +980,24 @@ function Table({
           </div>
         </div>
       </main>
+      <aside className="oc-match-rail" aria-label="Match score">
+        <h2>Match score</h2>
+        <ol>
+          {ranked(view).map(({ seat, score }) => (
+            <li key={seat} className={seat === view.you ? 'oc-self' : ''}>
+              <span>{seat === view.you ? 'You' : nameOf(seat)}</span>
+              <strong>{score}</strong>
+            </li>
+          ))}
+        </ol>
+        <div>
+          <h3>{mine ? 'Your turn' : 'At the table'}</h3>
+          <p>{status}</p>
+        </div>
+        <Link className="btn ghost" to={AT.ochoRules}>
+          How to play
+        </Link>
+      </aside>
       <div ref={layer} className="oc-fx" aria-hidden="true"></div>
     </div>
   );
@@ -1128,6 +1161,7 @@ function Won({
 /* ---------- the page ---------- */
 
 export interface OchoPageProps {
+  invite?: string;
   ocho: OchoClient;
   who: Who;
   /** Sit down with Teams chosen: the shelf's "Teams" way. */
@@ -1136,7 +1170,7 @@ export interface OchoPageProps {
 }
 
 /** Ocho's one address for playing: sit down, the table waiting, or the table, as the server says. */
-export function OchoPage({ ocho, who, teams, go }: OchoPageProps) {
+export function OchoPage({ ocho, who, teams, go, invite }: OchoPageProps) {
   const state = useSyncExternalStore(ocho.subscribe, ocho.getState);
   const player = who.is === 'player';
   const meId = who.is === 'player' ? who.me.user.id : null;
@@ -1178,7 +1212,7 @@ export function OchoPage({ ocho, who, teams, go }: OchoPageProps) {
     return <Table ocho={ocho} view={view} nameOf={nameOf} sounds={sounds} />;
   }
   if (lobby) return <Waiting ocho={ocho} lobby={lobby} meId={meId} />;
-  return <SitDown ocho={ocho} who={who} teams={teams} />;
+  return <SitDown invite={invite} ocho={ocho} who={who} teams={teams} />;
 }
 
 /* ---------- how to play ---------- */

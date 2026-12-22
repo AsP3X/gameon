@@ -1,0 +1,13 @@
+# GameOn approved web redesign
+
+You are Claude, the callee, working on Skull King Tavern ($HOME/Documents/development/gameon). Do this work yourself. Do not run claude or grok. Read AGENTS.md and relevant docs/agent-rules, PRODUCT.md, web/src/router/addresses.ts. Starting at fe83dd6 on the dedicated local branch feature/claude-gameon-screen-flows with clean web sources. Gates pending. Owner approved the entire GameOn Quill screen flow for implementation.
+
+Only edit web UI, styles and corresponding tests under web/, excluding protocol/generated, engines, server and wire logic. Do not alter unrelated files. No git writes, commits, branches, push, publish or deploy. I will run gates and UI smoke, and close the handover. Use approved Quill boards as design reference, leave them untouched. Do not edit .pen files directly. Report any design sync limitation. No external tools, agents, browsing or network. Use local Read, Glob, Grep, Edit and Write.
+
+Implement the full design in this run across all screens. Read PNGs at $HOME/Documents/Codex/GameOn/Concepts/ (Game-shelf, Night-table, Open-invitation, 01-Games through 10-Desktop-Ocho). Keep real brand, art, local fonts, all routes and existing game choices/actions. Match the established layouts, typography and colours, including white/ink #132B33, soft #EDF3F4, sky #DDF3FF and sand #FFF1C7 for the two games, deep #131F24 tables with #174B46 felt, #304950 panels, #A6F26B highlighted action with dark ink, large pill buttons, side score rail on wide desktop and compact phone prompts. Define semantic tokens, respect both themes, focus, reduced motion, contrast, 44px targets including Human/Bot, 360px and short landscape. Keep every existing feature, link, accessible label, test hook and API. Preserve local rules and online server authority, hidden information and timers. No protocol changes.
+
+1. Shared shell, landing, game catalog, how-to, accounts, profile, ladder, static pages. Two equal game choices, contextual resume using existing state and working six-character join for either game using existing join flows.
+2. Guest, online, ranked, queue, lobby, setup, recovery and error states.
+3. Skull King setup, solo, one screen, scorekeeping, legacy renderer bid/trick/hand, score and results, menu and privacy curtains. Real desktop scoreboard alongside playfield using existing view fields.
+4. Ocho setup/teams, waiting, draw/play/keep, wild named colour controls, scores/results, desktop score panel. No fake data.
+5. Add regression coverage for new behavior. Do not weaken tests. Report changes and gaps. I will verify vp check, vp test, vp build, e2e and actual browser flows. Do not leave only a plan.

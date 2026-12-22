@@ -2,10 +2,10 @@
    the mascot sits on), and the cards of Skull King. The cards and the mascot are the renderer's own
    artwork (src/tableview/art.ts), which is HTML in strings. Every string put on the page here is
    built from constants of this file: nothing a player typed and nothing the server sent. */
-import { CardBack, CardFace } from '../ocho/cards';
+import { CardFace } from '../ocho/cards';
 import type { Card } from '../ocho/wire';
-import { cardHTML, mascot } from '../tableview/art';
-import type { FaceCard } from '../tableview/art';
+import { mascot } from '../tableview/art';
+
 import { Icon } from './icons';
 import type { IconName } from './icons';
 import { WORDMARK_BOX, WORDMARK_GAME, WORDMARK_ON } from './wordmark';
@@ -59,41 +59,28 @@ export function Mascot() {
   return <span className="go-mascot" aria-hidden="true" dangerouslySetInnerHTML={{ __html: MASCOT }} />;
 }
 
-const FAN: FaceCard[] = [
-  { kind: 'sk' },
-  { kind: 'mermaid' },
-  { kind: 'num', suit: 'black', rank: 14 },
-  { kind: 'pirate' },
-  { kind: 'num', suit: 'yellow', rank: 14 },
-];
-const TRIO: FaceCard[] = [{ kind: 'pirate' }, { kind: 'sk' }, { kind: 'mermaid' }];
-const html = (cards: FaceCard[]): string => cards.map((card) => `<div>${cardHTML(card)}</div>`).join('');
-const FAN_HTML = html(FAN);
-const TRIO_HTML = html(TRIO);
-
-/** Five cards of Skull King, held as a hand. Decoration: the text next to it says what the game is. */
-export function CardFan({ trio = false }: { trio?: boolean }) {
+// Web-sized copies of design/card-art/fronts. Playable cards still use the renderer.
+export function CardFan() {
   return (
-    <div
-      className={trio ? 'go-fan trio' : 'go-fan'}
-      aria-hidden="true"
-      dangerouslySetInnerHTML={{ __html: trio ? TRIO_HTML : FAN_HTML }}
-    />
+    <div className="go-fan trio" aria-hidden="true">
+      {['mermaid', 'skull-king', 'pirate'].map((name) => (
+        <div key={name}>
+          <img src={'/cards/' + name + '.jpg'} alt="" width="104" height="146" />
+        </div>
+      ))}
+    </div>
   );
 }
 
-/** A few of Ocho's cards, fanned, with its back in front. Decoration: the text beside says what the game is. */
 const OCHO_FAN: Card[] = [
-  { id: 0, color: 'red', kind: { number: 3 } },
-  { id: 1, color: 'blue', kind: { number: 7 } },
-  { id: 2, color: 'green', kind: { number: 5 } },
-  { id: 3, color: 'yellow', kind: { number: 8 } },
+  { id: 0, color: 'blue', kind: { number: 3 } },
+  { id: 1, color: 'red', kind: { number: 8 } },
+  { id: 2, color: 'green', kind: { number: 6 } },
 ];
 
 export function OchoFan() {
   return (
     <div className="oc-fan" aria-hidden="true">
-      <CardBack />
       {OCHO_FAN.map((card) => (
         <CardFace key={card.id} card={card} />
       ))}

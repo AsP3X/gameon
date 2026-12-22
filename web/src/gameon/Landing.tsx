@@ -3,7 +3,11 @@
    season first. It is the page a visitor with no session sees, and it gives them none: it asks the
    server who they are and nothing more. The season is the server's (`GET /config`), and so are the
    three at the top of the ladder (`GET /ladder`, which anybody may read). */
-import { useEffect, useRef, useState } from 'react';
+import { Jump, resumeOf } from './Resume';
+import { savedGame } from './saved';
+import { joinAt } from '../router/addresses';
+import { GoContext } from './Frame';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import type { Online } from '../net/online';
 import type { LadderEntry, Season } from '../protocol/generated';
@@ -61,13 +65,86 @@ export const DOORS: Door[] = [
  * The top of the landing: the two live games side by side, as two equal felts, each with its own
  * Play. On a phone they stack, Skull King first. What it costs to sit down is the line under them.
  */
-function Hero({ title }: { title: RefObject<HTMLHeadingElement | null> }) {
+function Invitation({ onOchoInvite }: Pick<LandingProps, 'onOchoInvite'>) {
+  const go = useContext(GoContext);
+  const [code, setCode] = useState('');
+  const [game, setGame] = useState('Skull King');
+  const [error, setError] = useState(false);
+  return (
+    <details className="go-invite">
+      <summary>
+        Have a table code? <strong>Join a table →</strong>
+      </summary>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const value = code.trim().toUpperCase();
+          if (game === 'Ocho' && /^[A-Z0-9]{6}$/.test(value)) {
+            onOchoInvite(value);
+            return;
+          }
+          const path = joinAt(value);
+          if (!path) {
+            setError(true);
+            return;
+          }
+          go(path);
+        }}
+      >
+        <div role="group" aria-label="Choose a game">
+          {['Skull King', 'Ocho'].map((name) => (
+            <button
+              type="button"
+              key={name}
+              aria-pressed={game === name}
+              onClick={() => {
+                setGame(name);
+                setError(false);
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <label>
+          Table code
+          <input
+            name="code"
+            autoComplete="off"
+            autoCapitalize="characters"
+            aria-invalid={error}
+            value={code}
+            onChange={(e) => {
+              setCode(e.target.value);
+              setError(false);
+            }}
+            placeholder="6 characters"
+            maxLength={6}
+          />
+        </label>
+        <button type="submit" className="btn go-btn">
+          Continue to {game}
+        </button>
+        {error && <p role="alert">Check the six letters or numbers in your {game} code.</p>}
+      </form>
+    </details>
+  );
+}
+
+function Hero({
+  title,
+  who,
+  onOchoInvite,
+}: { title: RefObject<HTMLHeadingElement | null> } & Pick<LandingProps, 'who' | 'onOchoInvite'>) {
+  const [saved] = useState(savedGame);
+  const resume = resumeOf(who.is === 'player' ? who.me : null, false, saved);
   return (
     <section className="go-hero" aria-labelledby="go-hero-title">
       <div className="go-in">
         <h1 id="go-hero-title" tabIndex={-1} ref={title}>
           Game night, <span className="go-accent">switched on.</span>
         </h1>
+        {resume && <Jump resume={resume} />}
         <ul className="go-doors" aria-label="Live games">
           {DOORS.map((door) => (
             <li key={door.id} className="go-door" aria-labelledby={door.id}>
@@ -94,6 +171,7 @@ function Hero({ title }: { title: RefObject<HTMLHeadingElement | null> }) {
           ))}
         </ul>
       </div>
+      <Invitation onOchoInvite={onOchoInvite} />
     </section>
   );
 }
@@ -185,6 +263,7 @@ function Podium({ top }: { top: LadderEntry[] }) {
 }
 
 export interface LandingProps {
+  onOchoInvite: (code: string) => void;
   online: Online;
   who: Who;
   /** The live season, null when the server has none, undefined until it has said. */
@@ -316,7 +395,7 @@ function Ways({ heading }: { heading: RefObject<HTMLHeadingElement | null> }) {
   );
 }
 
-export function Landing({ online, who, season }: LandingProps) {
+export function Landing({ online, who, season, onOchoInvite }: LandingProps) {
   const title = useTitle('GameOn · Game night, switched on');
   const ways = useRef<HTMLHeadingElement>(null);
   const wide = useWide();
@@ -344,7 +423,7 @@ export function Landing({ online, who, season }: LandingProps) {
     <>
       <Nav page="landing" who={who} onWays={toWays} />
       <main className="go-wide">
-        <Hero title={title} />
+        <Hero title={title} who={who} onOchoInvite={onOchoInvite} />
         {!wide && ranked}
         <Ways heading={ways} />
         {wide && ranked}
