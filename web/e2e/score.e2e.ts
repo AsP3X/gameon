@@ -26,6 +26,14 @@ it.each([390, 1440])(
       const cancel = button('Cancel game');
       expect(await cancel.count()).toBe(0);
       await button('Save and leave').click();
+      expect(await cancel.getAttribute('title')).toBe('Cancel game');
+      expect(await cancel.innerText()).toBe('');
+      const [link, icon] = await Promise.all([score.boundingBox(), cancel.boundingBox()]);
+      if (!icon || !link) throw new Error('Missing scoresheet controls');
+      expect(icon.y).toBe(link.y);
+      expect(icon.height).toBe(link.height);
+      expect(icon.width).toBeGreaterThanOrEqual(44);
+      expect(icon.width).toBeLessThanOrEqual(icon.height);
       await cancel.press('Enter');
       expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Keep scoring');
       await page.keyboard.press('Escape');

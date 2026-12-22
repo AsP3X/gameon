@@ -246,14 +246,28 @@ function RealTable({ behind }: { behind: boolean }) {
         {live && (
           <button
             type="button"
-            className="btn ghost sk-cancel"
+            className="btn red sk-cancel"
+            aria-label="Cancel game"
+            title="Cancel game"
             data-act="trkCancel"
             aria-haspopup="dialog"
             onClick={() => {
               cancelling.current = true;
             }}
           >
-            Cancel game
+            <svg
+              aria-hidden="true"
+              width="23"
+              height="23"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7" />
+            </svg>
           </button>
         )}
       </span>

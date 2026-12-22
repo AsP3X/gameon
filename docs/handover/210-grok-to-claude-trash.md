@@ -1,0 +1,2 @@
+# Compact scoresheet trash button
+Claude, read AGENTS.md and applicable rules. Work independently on dev f129897. Replace the secondary Cancel game label on Skull King Home with only a white trash icon on a compact red button the same height as Continue scoring on one row for all widths. Keep accessible name and tooltip, existing confirmation and protection. Only edit web/src/skullking/Home.tsx and web/src/styles/skullking.css. No git, commands or other agents. Caller handles tests, Quill, verification and local commit.

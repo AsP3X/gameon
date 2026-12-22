@@ -34,6 +34,7 @@ Nothing in this folder, unless the owner names that file in the current request.
 | `207` | Closed as a prompt. Claude CLI exited 1 with “Fable 5.1 requires usage credits.” Codex restored grid centering on wide Skull King scoreboard avatars under the credits exception. Web check, 864 tests, build and five live solo checks passed. Verified the Quill table reference uses names only. |
 | `208` | Closed as a prompt. Claude CLI exited 1 with “Fable 5.1 requires usage credits.” Codex added confirmed cancellation of unfinished physical scoresheets under the credits exception. Saved and verified the tracker and confirmation in Quill. Web check, 866 tests, production build and both tracker browser tests passed. Verified the saved one-screen game and completed ranked record survived discard. |
 | `209` | Closed as a prompt. Claude CLI exited 1 with “Fable 5.1 requires usage credits.” Codex moved cancellation to the Skull King overview under the credits exception. Verified the updated Quill tracker and both overview layouts. Web check, 866 tests, production build and both browser regressions passed. A separate saved game and ranked record survived discard. |
+| `210` | Closed as a prompt. Claude CLI exited 1 with “Fable 5.1 requires usage credits.” Codex implemented the compact red cancel icon under the credits exception. Verified both Quill overview boards and five browser widths. Web check, 866 tests, build and both scoring tests on mock and local services passed. |
 
 `171` was never written. Leave that gap.
 
