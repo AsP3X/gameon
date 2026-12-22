@@ -10,7 +10,7 @@ import { avatar, cardBack, cardHTML, ICON, mascot } from './art';
 import type { FaceCard } from './art';
 import { awards } from './awards';
 import { pileSize } from './deal';
-import { dealerAt } from './dealer';
+import { dealerAt, trackedName } from './dealer';
 import { esc, initial, sgn, toneOf, whole } from './dom';
 import { hasMouse, layout, tapWord } from './layout';
 import {
@@ -647,7 +647,7 @@ function boardBody(v: ScoreView, editable: boolean, live?: TableView): string {
             .join('')}</tr>`,
     )
     .join('');
-  return `<div class="lb">${rank.map((x, k) => `<div class="li${live?.me === x.i ? ' current' : ''}"><span class="rank ${k < 3 ? 'r' + (k + 1) : ''}">${k + 1}</span>${avatar(v.seats[x.i], 'sm')}<span class="grow pname">${esc(v.seats[x.i].name)}</span>${live ? seatBid(live, x.i) : ''}<span class="total">${x.t}</span></div>`).join('')}</div>
+  return `<div class="lb">${rank.map((x, k) => `<div class="li${live?.me === x.i ? ' current' : ''}"><span class="rank ${k < 3 ? 'r' + (k + 1) : ''}">${k + 1}</span>${avatar(v.seats[x.i], 'sm')}<span class="grow pname">${session.trk && session.trk.log === v.log && !session.trk.finished ? trackedName(session.trk, x.i) : esc(v.seats[x.i].name)}</span>${live ? seatBid(live, x.i) : ''}<span class="total">${x.t}</span></div>`).join('')}</div>
     ${
       body
         ? `<div class="tablewrap"><table><thead><tr><th>Rd</th>${v.seats.map((p) => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>

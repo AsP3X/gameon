@@ -78,9 +78,13 @@ it('keeps the drawn dealer through reload, rotation and round corrections', asyn
       () => JSON.parse(localStorage.getItem('skullking-tavern.tracker.v1') ?? '{}').firstDealer as number,
     );
     const label = (i: number) => 'Dealer · Pirate ' + (i + 1) + ' · Seat ' + (i + 1);
-    const dealer = () => page.locator('.tk-dealer').innerText();
+    const dealer = () => page.locator('.pcard .tk-dealer').getAttribute('aria-label');
     expect(await page.locator('.draw-winner strong').innerText()).toBe('Pirate ' + (seat + 1));
+    await page.waitForTimeout(2300);
+    expect(await button('Start bidding').isVisible()).toBe(true);
     await button('Start bidding').click();
+    expect(await page.locator('.tk-top .tk-dealer').count()).toBe(0);
+    expect(await page.locator('.pcard').nth(seat).locator('.tk-dealer').innerText()).toBe('D');
     await expect.poll(dealer).toBe(label(seat));
     await page.reload();
     await expect.poll(dealer).toBe(label(seat));
@@ -92,9 +96,11 @@ it('keeps the drawn dealer through reload, rotation and round corrections', asyn
           .click();
       await act(phase === 'trkBid' ? 'trkLock' : 'trkCheck');
     }
+    expect(await page.locator('.sheet .tk-dealer').getAttribute('aria-label')).toBe(label(seat));
     await act('trkNext');
     await expect.poll(dealer).toBe(label((seat + 1) % 4));
     await act('trkBoard');
+    expect(await page.locator('.sheet .tk-dealer').getAttribute('aria-label')).toBe(label((seat + 1) % 4));
     const row = page.locator('.editable[data-r="0"]');
     expect(await row.locator('.cell').nth(seat).locator('.tk-dealer-mark').innerText()).toBe('Dealer');
     await row.click();

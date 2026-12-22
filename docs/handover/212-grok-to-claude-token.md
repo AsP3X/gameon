@@ -1,0 +1,2 @@
+# Dealer token
+Claude, you are the callee. Read AGENTS.md and relevant rules. On dev 1d5aa81 extend physical scoring dealer reveal to 3000ms with skip and reduced motion preserved. Move header dealer label to a gold D token by the correct player in bids, tricks, round results and current scoreboard. Preserve history, accessible dealer name and focus. Update affected regression checks. Only edit relevant web/src/tableview, web/src/styles and web/e2e/score.e2e.ts files. No git, shell or other agents. Report edits. Caller handles Quill, gates and commit.

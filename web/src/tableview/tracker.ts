@@ -2,7 +2,7 @@
    Same Rules.scoreSeat and round-record shape as the bot game, its own saved state, and the shared
    end-of-game finale. What its buttons do is in trackerActions.ts.
    Ported from the legacy build (legacy/Skull King Tavern.html, "Score tracker") without changing behavior. */
-import { dealerAt, drawDealer } from './dealer';
+import { drawDealer, trackedName } from './dealer';
 import { Rules } from '../game';
 import type { Score } from '../game';
 import { fill } from '../game/util';
@@ -180,7 +180,6 @@ function trkHeader(t: TrackerState): string {
   const R = trkRound(t),
     idx = t.edit != null ? t.edit : t.cur,
     done = t.log.filter((r) => r.done).length;
-  const dealer = dealerAt(t);
   const pct = Math.max(4, ((done + (t.phase === 'tricks' && t.edit == null ? 0.5 : 0)) / t.schedule.length) * 100);
   const from = ui.lastPct == null ? pct : ui.lastPct;
   ui.lastPct = pct;
@@ -189,7 +188,7 @@ function trkHeader(t: TrackerState): string {
       <div class="bar grow" role="progressbar" aria-valuemin="0" aria-valuemax="${t.schedule.length}" aria-valuenow="${done}"><i style="width:${from}%" data-to="${pct}"></i></div>
       <button class="icon-btn" data-act="trkBoard" aria-label="Scoreboard">${ICON.table}</button></div>
     <div class="g-info"><span class="pill blue">Round ${idx + 1} of ${t.schedule.length}</span><span class="pill soft">${R.cards} ${R.cards === 1 ? 'card' : 'cards'} dealt</span>
-      ${t.cfg.scoring === 'rascal' ? `<span class="pill gold">${10 * R.cards} pts at stake</span>` : ''}${t.edit != null ? '<span class="pill red">Editing</span>' : ''}<span class="tk-dealer" tabindex="-1" role="status">Dealer · ${esc(t.seats[dealer].name)} · Seat ${dealer + 1}</span></div></div>`;
+      ${t.cfg.scoring === 'rascal' ? `<span class="pill gold">${10 * R.cards} pts at stake</span>` : ''}${t.edit != null ? '<span class="pill red">Editing</span>' : ''}</div></div>`;
 }
 function trkStepper(k: string, i: number, v: number | null, min: number, max: number): string {
   const just = ui.just,
@@ -221,7 +220,7 @@ function trkBidView(t: TrackerState): string {
       <button data-act="trkCannon" data-i="${i}" data-v="0" aria-pressed="${!R.cannon[i]}">Grapeshot<small>${10 * R.cards} / ${5 * R.cards} / 0</small></button>
       <button data-act="trkCannon" data-i="${i}" data-v="1" aria-pressed="${!!R.cannon[i]}">Cannonball<small>${15 * R.cards} or 0</small></button></div>`
         : '';
-      return `<div class="pcard"><div class="row">${avatar(p)}<div class="grow"><div class="pname">${esc(p.name)}</div>
+      return `<div class="pcard"><div class="row">${avatar(p)}<div class="grow"><div class="pname">${trackedName(t, i)}</div>
         <div class="row" style="gap:8px"><span class="muted num" style="font-size:14px">${tot[i]} pts</span>${anyDone && tot[i] === lead ? '<span class="pill gold" style="padding:1px 8px">Leader</span>' : ''}${flame(trkStreak(t, i))}</div></div>
         ${R.bids[i] != null ? `<span class="pill ${R.bids[i] === 0 ? 'soft' : 'blue'} ${ui.just && ui.just.startsWith(`tb:${i}:`) ? 'pop' : ''}">Bid ${R.bids[i]}</span>` : ''}</div>
       <div class="chips" role="group" aria-label="Bid for ${esc(p.name)}">${chips}</div>${load}</div>`;
@@ -312,7 +311,7 @@ function trkTricksView(t: TrackerState): string {
     </div>`
         : '';
       return `<div class="pcard ${sc ? sc.kind : ''}">
-      <div class="row">${avatar(p)}<div class="grow"><div class="pname">${esc(p.name)}</div>${preview}</div>${o.cannonball && R.cannon[i] ? '<span class="pill red">Cannonball</span>' : ''}</div>
+      <div class="row">${avatar(p)}<div class="grow"><div class="pname">${trackedName(t, i)}</div>${preview}</div>${o.cannonball && R.cannon[i] ? '<span class="pill red">Cannonball</span>' : ''}</div>
       <div class="row" style="gap:6px"><span class="label">Bid</span><span class="grow"></span>${trkStepper('bids', i, R.bids[i], 0, R.cards)}</div>
       <div class="chips" role="group" aria-label="Tricks won by ${esc(p.name)}">${chips}</div>
       <button class="disclose ${ui.just === `to:${i}` ? 'just' : ''}" data-act="trkOpen" data-i="${i}" aria-expanded="${open}"><span>Bonus cards ${raw ? `<b>+${raw}</b>` : ''}</span>${ICON.chev}</button>
@@ -382,7 +381,7 @@ export function trkResultsSheet(): string {
       const extra = [s.bonus ? `bonus +${s.bonus}` : '', s.wager ? `bet ${sgn(s.wager)}` : '']
         .filter(Boolean)
         .join(' · ');
-      return `<div class="res pop" style="animation-delay:${i * 70}ms">${avatar(p, 'sm')}<div class="grow"><div class="row" style="gap:6px"><b class="pname" style="font-size:15px">${esc(p.name)}</b>${flame(st)}</div>
+      return `<div class="res pop" style="animation-delay:${i * 70}ms">${avatar(p, 'sm')}<div class="grow"><div class="row" style="gap:6px"><b class="pname" style="font-size:15px">${trackedName(t, i)}</b>${flame(st)}</div>
       <small class="muted" style="display:block;font-size:12px">${lab} · bid ${R.bids[i]}, won ${R.tricks[i]}${extra ? ' · ' + extra : ''}</small></div>
       <span class="pts ${toneOf(s.total)}" data-count="${s.total}">0</span></div>`;
     })

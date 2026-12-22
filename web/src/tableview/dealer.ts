@@ -20,6 +20,13 @@ export function dealerAt(t: TrackerState, round = t.edit ?? t.cur): number {
   return ((Number.isInteger(first) && first >= 0 && first < t.seats.length ? first : 0) + round) % t.seats.length;
 }
 
+/** Keep the marker beside the name even when the player's name needs truncation. */
+export function trackedName(t: TrackerState, i: number): string {
+  const name = esc(t.seats[i].name);
+  if (dealerAt(t) !== i) return name;
+  return `<span class="tk-name">${name}</span><span class="tk-dealer" role="img" tabindex="-1" aria-label="Dealer · ${name} · Seat ${i + 1}" title="Dealer">D</span>`;
+}
+
 let stop: (() => void) | undefined;
 export function stopDealerDraw(): void {
   stop?.();
@@ -90,7 +97,7 @@ export function showDealerDraw(t: TrackerState): void {
     status.textContent = `${winner.name} deals first · Seat ${seat + 1}`;
     button.textContent = 'Start bidding';
     Sound.dealer('reveal', signal);
-    timer = window.setTimeout(() => close(true), 1900);
+    timer = window.setTimeout(() => close(true), 3000);
   };
   const skip = () => (dialog.classList.contains('landed') ? close(true) : reveal());
   button.addEventListener('click', skip, { signal });
@@ -110,7 +117,7 @@ export function showDealerDraw(t: TrackerState): void {
     { signal },
   );
   window.addEventListener('pagehide', () => close(false), { signal });
-  // Reduced motion goes straight to the named dealer in the persistent round header.
+  // Reduced motion goes straight to the named dealer on the player row.
   if (reduced()) {
     focusDealer();
     Sound.dealer('reveal', signal);

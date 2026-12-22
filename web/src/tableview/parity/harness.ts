@@ -289,6 +289,7 @@ function withoutBotMemory(key: string, value: string): string {
    Neither changes what is shown, so both attributes are taken off before the two are compared. */
 function withoutKeyboardMarks(app: HTMLElement): HTMLElement {
   const copy = app.cloneNode(true) as HTMLElement;
+  for (const name of copy.querySelectorAll('.tk-name')) name.replaceWith(name.textContent ?? '');
   for (const badge of copy.querySelectorAll('.tk-dealer, .tk-dealer-mark')) badge.remove();
   for (const child of Array.from(copy.children)) child.removeAttribute('inert');
   for (const dialog of Array.from(copy.querySelectorAll('.sheet, .curtain'))) dialog.removeAttribute('tabindex');
