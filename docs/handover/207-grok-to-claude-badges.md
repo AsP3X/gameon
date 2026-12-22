@@ -1,0 +1,2 @@
+# Center the desktop scoreboard initials
+Claude, handle this UI fix yourself. Read AGENTS.md and applicable rules. On dev at 204ac7e the 1440px rail changes .avatar to inline-flex, moving glyphs 10–11px left of center. Restore the shared centered grid only in that rule in web/src/styles/desktop.css. Preserve all other styling and files. No delegation, git or other commands. The caller handles Quill verification, browser regression checks, web gates and commit.

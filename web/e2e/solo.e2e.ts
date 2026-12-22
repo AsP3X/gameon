@@ -62,6 +62,30 @@ describe('a solo game on the server', () => {
     expect(solo.errors).toEqual([]);
   }, 120_000);
 
+  it('centers every initial in its desktop scoreboard badge', async () => {
+    const page = solo.page;
+    const original = page.viewportSize();
+    try {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const badges = page.locator('.rail .li .avatar');
+      await badges.first().waitFor();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const offsets = await badges.evaluateAll((nodes) =>
+        nodes.map((badge) => {
+          const range = document.createRange();
+          range.selectNodeContents(badge);
+          const text = range.getBoundingClientRect();
+          const circle = badge.getBoundingClientRect();
+          return Math.abs(text.left + text.width / 2 - circle.left - circle.width / 2);
+        }),
+      );
+      expect(offsets).toHaveLength(3);
+      expect(Math.max(...offsets)).toBeLessThanOrEqual(1);
+    } finally {
+      if (original) await page.setViewportSize(original);
+    }
+  });
+
   it('reloads in the middle of a trick to the same hand, with no card played while the page was away', async () => {
     // Play until it is this seat's turn with a card already on the table.
     await until(
