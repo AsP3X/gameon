@@ -280,7 +280,7 @@ body :is(.go-nav, .sk-bar, .oc-back-bar, .oc-top) {
   box-shadow: none;
   padding: 22px;
   --muted: var(--table-muted);
-  --action: var(--lime);
+  --action: var(--green);
   --on-action: var(--ink);
 }
 #gameon .go-jump-text h2,
@@ -498,7 +498,7 @@ body .game {
   --line: var(--night-chip);
   --green-ink: var(--lime);
   --blue-ink: var(--ice);
-  --action: var(--lime);
+  --action: var(--green);
   --on-action: var(--ink);
   --blue-bg: var(--night-chip);
   --green-bg: var(--table-felt);

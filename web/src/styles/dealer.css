@@ -217,8 +217,8 @@ body:has(.dealer-draw.transferring) .pcard .tk-dealer {
   font-size: 16px;
 }
 .dealer-draw.landed button {
-  color: var(--night);
-  background: var(--lime);
+  color: var(--ink);
+  background: var(--green);
   border-color: transparent;
 }
 .dealer-draw button:focus-visible {

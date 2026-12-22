@@ -70,7 +70,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --bg: var(--night);
-    --action: var(--lime);
+    --action: var(--green);
     --on-action: var(--ink);
     --card: #131f24;
     --soft: #1b2a31;
@@ -93,7 +93,7 @@
 }
 :root[data-theme='dark'] {
   --bg: var(--night);
-  --action: var(--lime);
+  --action: var(--green);
   --on-action: var(--ink);
   --card: #131f24;
   --soft: #1b2a31;

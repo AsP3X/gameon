@@ -101,6 +101,12 @@ it('keeps the drawn dealer through reload, rotation and round corrections', asyn
     expect(await page.locator('.draw-winner strong').innerText()).toBe('Pirate ' + (seat + 1));
     await page.waitForTimeout(2300);
     expect(await button('Start bidding').isVisible()).toBe(true);
+    expect(
+      await button('Start bidding').evaluate((el) => [
+        getComputedStyle(el).backgroundColor,
+        getComputedStyle(el).color,
+      ]),
+    ).toEqual(['rgb(88, 204, 2)', 'rgb(19, 43, 51)']);
     expect(await page.locator('.draw-winner .draw-token').innerText()).toBe('D');
     await button('Start bidding').click();
     await page.locator('.transferring > .draw-token').waitFor();

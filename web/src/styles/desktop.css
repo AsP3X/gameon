@@ -340,7 +340,7 @@
     background: var(--table-felt);
     color: var(--white);
     --muted: var(--table-muted);
-    --action: var(--lime);
+    --action: var(--green);
     --on-action: var(--ink);
     justify-content: center;
   }
