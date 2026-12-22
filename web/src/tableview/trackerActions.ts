@@ -232,6 +232,25 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
       render();
     } else trkFinish();
   },
+  trkCancel() {
+    if (ui.screen !== 'track' || !session.trk || session.trk.finished) return;
+    ui.sheet = 'trkCancel';
+    render();
+    document
+      .querySelector<HTMLButtonElement>('#app .sheet button[data-act="closeSheet"]')
+      ?.focus({ preventScroll: true });
+  },
+  trkDiscard() {
+    if (ui.screen !== 'track' || ui.sheet !== 'trkCancel' || !session.trk || session.trk.finished) return;
+    if (!Tracker.discard(session.trk)) {
+      ui.sheet = 'trkDiscardFailed';
+      return render();
+    }
+    session.trk = null;
+    patchUi({ lastPct: null, open: {} });
+    go('trackSetup');
+    document.querySelector<HTMLInputElement>('#tcrew-0')?.focus({ preventScroll: true });
+  },
   trkBoard() {
     ui.sheet = 'trkBoard';
     render();

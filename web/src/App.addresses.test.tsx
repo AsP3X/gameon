@@ -211,6 +211,48 @@ describe("the browser's Back and Forward move the screen", () => {
     expect(places.entries()).toEqual({ paths: ['/skull-king', '/skull-king/table'], at: 1 });
   });
 
+  it('keeps an unfinished scoresheet until confirmed and forgets only that game across reloads', () => {
+    const key = 'skullking-tavern.tracker.v1';
+    open('/skull-king/score');
+    click('[data-act="trkStart"]');
+    click('[data-act="trkBid"][data-i="0"][data-v="1"]');
+    const saved = localStorage.getItem(key);
+    expect(saved).toBeTruthy();
+    const others = ['skullking-tavern.game.v2', 'skullking-tavern.stats.v1', 'ocho-test'];
+    for (const k of others) localStorage.setItem(k, '{"record":1}');
+    const cancel = '[data-act="trkCancel"]';
+    $(cancel)?.focus();
+    click(cancel);
+    expect(document.activeElement?.textContent).toBe('Keep scoring');
+    click('.sheet button[data-act="closeSheet"]');
+    expect(document.activeElement).toBe($(cancel));
+    expect(localStorage.getItem(key)).toBe(saved);
+    close();
+    load();
+    expect($('[data-act="trkBid"][data-i="0"][aria-pressed="true"]')?.textContent).toBe('1');
+    click(cancel);
+    click('[data-act="trkDiscard"]');
+    expect(localStorage.getItem(key)).toBeNull();
+    expect($('[data-act="trkStart"]')).not.toBeNull();
+    for (const k of others) expect(localStorage.getItem(k)).toBe('{"record":1}');
+    close();
+    load();
+    click('[data-act="trkStart"]');
+    expect($('[data-act="trkBid"][aria-pressed="true"]')).toBeNull();
+  });
+
+  it('protects an already finished scoresheet saved by another tab', () => {
+    const key = 'skullking-tavern.tracker.v1';
+    open('/skull-king/score');
+    click('[data-act="trkStart"]');
+    click('[data-act="trkCancel"]');
+    const completed = JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? '{}'), finished: true });
+    localStorage.setItem(key, completed);
+    click('[data-act="trkDiscard"]');
+    expect(localStorage.getItem(key)).toBe(completed);
+    expect($('#tk-title')?.textContent).toBe('Could not discard game');
+  });
+
   it('goes from the scoresheet to the home screen and back to the same sheet', () => {
     open();
     click('#gameon a[href="/skull-king/score"]');

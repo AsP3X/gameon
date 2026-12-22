@@ -20,6 +20,18 @@ export const Tracker = {
     const t = Store.get<TrackerState>(Tracker.KEY);
     return t && t.version === 1 ? t : null;
   },
+  /** Never remove a finished sheet or one another tab has since changed. */
+  discard(current: TrackerState): boolean {
+    if (current.finished) return false;
+    try {
+      const saved = localStorage.getItem(Tracker.KEY);
+      if (saved !== null && saved !== JSON.stringify(current)) return false;
+      localStorage.removeItem(Tracker.KEY);
+      return true;
+    } catch {
+      return false;
+    }
+  },
   save(): void {
     Store.set(Tracker.KEY, session.trk);
   },
@@ -172,7 +184,7 @@ function trkHeader(t: TrackerState): string {
   return `<div class="tk-top">
     <div class="g-top"><button class="icon-btn" data-act="home" aria-label="Save and leave">${ICON.x}</button>
       <div class="bar grow" role="progressbar" aria-valuemin="0" aria-valuemax="${t.schedule.length}" aria-valuenow="${done}"><i style="width:${from}%" data-to="${pct}"></i></div>
-      <button class="icon-btn" data-act="trkBoard" aria-label="Scoreboard">${ICON.table}</button></div>
+      <button class="btn ghost tk-cancel" data-act="trkCancel" aria-haspopup="dialog">Cancel game</button><button class="icon-btn" data-act="trkBoard" aria-label="Scoreboard">${ICON.table}</button></div>
     <div class="g-info"><span class="pill blue">Round ${idx + 1} of ${t.schedule.length}</span><span class="pill soft">${R.cards} ${R.cards === 1 ? 'card' : 'cards'} dealt</span>
       ${t.cfg.scoring === 'rascal' ? `<span class="pill gold">${10 * R.cards} pts at stake</span>` : ''}${t.edit != null ? '<span class="pill red">Editing</span>' : ''}</div></div>`;
 }
@@ -321,6 +333,15 @@ function trkTricksView(t: TrackerState): string {
 export function trackScreen(): string {
   const t = trkNow();
   return t.phase === 'bid' && t.edit == null ? trkBidView(t) : trkTricksView(t);
+}
+
+export function trkCancelSheet(failed = false): string {
+  return `<div class="sheet-scrim" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tk-title" aria-describedby="tk-info"><div class="in">
+    <h2 id="tk-title">${failed ? 'Could not discard game' : 'Cancel this game?'}</h2>
+    <p id="tk-info">${failed ? 'The saved game changed or storage is unavailable. Reload before editing to avoid overwriting another scoresheet.' : 'Only the scores and progress in this unfinished game will be lost. Your other games and records will stay saved.'}</p>
+    <button class="btn ghost" data-act="closeSheet">${failed ? 'Close' : 'Keep scoring'}</button>
+    ${failed ? '' : '<button class="btn red" data-act="trkDiscard">Discard game</button>'}
+  </div></div>`;
 }
 
 export function trkResultsSheet(): string {

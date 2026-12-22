@@ -148,6 +148,8 @@ export type Sheet =
   | 'peek'
   | 'leave'
   | 'trkResults'
+  | 'trkCancel'
+  | 'trkDiscardFailed'
   | 'trkBoard'
   | 'welcome';
 
