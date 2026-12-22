@@ -322,7 +322,22 @@
     justify-self: start;
   }
 }
+.sk-real-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#gameon .sk-real-row .sk-cancel {
+  width: auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 15px;
+  margin-inline-start: auto;
+  color: var(--fg);
+}
 #gameon .sk-real {
+  flex: 1 1 255px;
   display: flex;
   align-items: center;
   gap: 12px;

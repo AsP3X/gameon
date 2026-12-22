@@ -317,8 +317,6 @@ function withoutDeal(app: HTMLElement): HTMLElement {
    can be pressed. Everything around it is still compared as markup. */
 function pageHtml(page: HTMLElement): string {
   const app = withoutCounts(withoutDeal(withoutKeyboardMarks(page)));
-  // The original tracker only supports saving and leaving. Cancellation has its own flow tests.
-  app.querySelector('.tk-top [data-act="trkCancel"]')?.remove();
   // The port's home screen offers "Play online" next to "Play", in a row the legacy page does not
   // have. What is compared is the button both builds share.
   const row = app.querySelector('.play-row'),

@@ -208,15 +208,27 @@ function Stats() {
 }
 
 /** The scoresheet for a game played with real cards: a new one, or the one that is running. */
-function RealTable() {
+function RealTable({ behind }: { behind: boolean }) {
+  const section = useRef<HTMLElement>(null);
+  const cancelling = useRef(false);
+  // Wait until Home is interactive again. Discard replaces the cancel control with the setup link.
+  useEffect(() => {
+    if (!behind && cancelling.current) {
+      cancelling.current = false;
+      const root = section.current;
+      (root?.querySelector<HTMLElement>('.sk-cancel') ?? root?.querySelector<HTMLElement>('.sk-real'))?.focus({
+        preventScroll: true,
+      });
+    }
+  }, [behind]);
   const sheet = session.trk,
     live = sheet != null && !sheet.finished;
   return (
-    <section className="sk-block sk-real-block" aria-labelledby="sk-real-title">
+    <section ref={section} className="sk-block sk-real-block" aria-labelledby="sk-real-title">
       <h2 className="label" id="sk-real-title">
         At a real table
       </h2>
-      <span onClickCapture={() => Sound.play('tap')}>
+      <span className="sk-real-row" onClickCapture={() => Sound.play('tap')}>
         <Link to={AT.score} className="sk-real">
           <LegacyIcon icon="pencil" />
           <span className="sk-real-text">
@@ -231,6 +243,19 @@ function RealTable() {
             <Icon name="chevronRight" />
           </span>
         </Link>
+        {live && (
+          <button
+            type="button"
+            className="btn ghost sk-cancel"
+            data-act="trkCancel"
+            aria-haspopup="dialog"
+            onClick={() => {
+              cancelling.current = true;
+            }}
+          >
+            Cancel game
+          </button>
+        )}
       </span>
     </section>
   );
@@ -323,7 +348,7 @@ export function SkullKingHome({ online, state, go, onRejoin, behind }: SkullKing
               forgetButton={forgetButton}
             />
             <Stats />
-            <RealTable />
+            <RealTable behind={behind} />
             {/* The rules are one of the renderer's sheets: `data-act` is how it is asked for one. */}
             <button type="button" className="sk-rules" data-act="rules">
               <Icon name="info" />

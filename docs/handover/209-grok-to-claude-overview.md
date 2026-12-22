@@ -1,0 +1,2 @@
+# Move the real-game cancellation control
+Claude, read AGENTS.md and relevant rules. Handle this yourself. On dev 1aadb2c move the tracker Cancel game control to Skull King Home RealTable, only next to Continue scoring for unfinished scoresheets. Preserve confirmation, safe focus, storage checks and other data. Return to the overview after discard. Remove the active button and obsolete parity exception, adjust related tests. Only edit affected web client code and tests. No git, other commands or agents. Caller handles Quill, verification and commit.
