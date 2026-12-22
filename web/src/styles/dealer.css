@@ -141,6 +141,34 @@
   letter-spacing: 0.1em;
   color: var(--white);
 }
+.draw-winner b {
+  position: relative;
+}
+.draw-token {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  transform: scale(1.6);
+  pointer-events: none;
+}
+body:has(.dealer-draw.transferring) .pcard .tk-dealer {
+  visibility: hidden;
+}
+.dealer-draw.transferring,
+.dealer-draw.transferring::backdrop {
+  background: transparent;
+}
+.transferring .draw-stage {
+  background-color: var(--night);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  pointer-events: none;
+}
+.transferring .draw-token {
+  position: fixed;
+  inset: 0 auto auto 0;
+  transform-origin: top left;
+}
 .draw-card b {
   display: grid;
   place-items: center;
@@ -212,6 +240,34 @@
   .draw-card {
     height: 145px;
     gap: 6px;
+  }
+  .draw-winner b {
+    position: relative;
+  }
+  .draw-token {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    transform: scale(1.6);
+    pointer-events: none;
+  }
+  body:has(.dealer-draw.transferring) .pcard .tk-dealer {
+    visibility: hidden;
+  }
+  .dealer-draw.transferring,
+  .dealer-draw.transferring::backdrop {
+    background: transparent;
+  }
+  .transferring .draw-stage {
+    background-color: var(--night);
+    opacity: 0;
+    transition: opacity 200ms ease-out;
+    pointer-events: none;
+  }
+  .transferring .draw-token {
+    position: fixed;
+    inset: 0 auto auto 0;
+    transform-origin: top left;
   }
   .draw-card b {
     width: 42px;

@@ -82,7 +82,12 @@ it('keeps the drawn dealer through reload, rotation and round corrections', asyn
     expect(await page.locator('.draw-winner strong').innerText()).toBe('Pirate ' + (seat + 1));
     await page.waitForTimeout(2300);
     expect(await button('Start bidding').isVisible()).toBe(true);
+    expect(await page.locator('.draw-winner .draw-token').innerText()).toBe('D');
     await button('Start bidding').click();
+    await page.locator('.transferring > .draw-token').waitFor();
+    expect(await page.locator('.pcard .tk-dealer').isVisible()).toBe(false);
+    await page.locator('.dealer-draw').waitFor({ state: 'detached' });
+    expect(await page.locator('.pcard .tk-dealer').isVisible()).toBe(true);
     expect(await page.locator('.tk-top .tk-dealer').count()).toBe(0);
     expect(await page.locator('.pcard').nth(seat).locator('.tk-dealer').innerText()).toBe('D');
     await expect.poll(dealer).toBe(label(seat));

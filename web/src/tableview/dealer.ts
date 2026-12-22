@@ -37,7 +37,8 @@ export function showDealerDraw(t: TrackerState): void {
   stopDealerDraw();
   const seat = dealerAt(t),
     winner = t.seats[seat];
-  const focusDealer = () => document.querySelector<HTMLElement>('.tk-dealer')?.focus({ preventScroll: true });
+  const rowBadge = () => document.querySelector<HTMLElement>('.pcard .tk-dealer');
+  const focusDealer = () => rowBadge()?.focus({ preventScroll: true });
   const dialog = document.createElement('dialog');
   if (typeof dialog.showModal !== 'function') return;
   Sound.unlock();
@@ -51,6 +52,7 @@ export function showDealerDraw(t: TrackerState): void {
     roll.abort();
     cancelAnimationFrame(frame);
     window.clearTimeout(timer);
+    dialog.classList.remove('transferring');
     if (dialog.open) dialog.close();
     dialog.remove();
     stop = undefined;
@@ -88,18 +90,57 @@ export function showDealerDraw(t: TrackerState): void {
       `color-mix(in srgb, ${cards[i].color} ${(1 - position + i) * 100}%, ${cards[i + 1].color})`,
     );
   };
+  // Keep one visible token in the modal until the real row takes over on the final frame.
+  const token = document.createElement('span');
+  token.className = 'tk-dealer draw-token';
+  token.setAttribute('aria-hidden', 'true');
+  token.textContent = 'D';
+  const transfer = () => {
+    window.clearTimeout(timer);
+    const badge = rowBadge();
+    if (!badge || !token.isConnected || reduced()) return close(true);
+    const start = token.getBoundingClientRect();
+    const rect = badge.getBoundingClientRect();
+    const top = document.querySelector('.tk-top')?.getBoundingClientRect().bottom ?? 0;
+    const bottom = document.querySelector('.footbar')?.getBoundingClientRect().top ?? innerHeight;
+    if (rect.top < top + 8 || rect.bottom > bottom - 8) {
+      badge.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+    dialog.classList.add('transferring');
+    dialog.append(token);
+    const began = performance.now();
+    const move = (now: number) => {
+      if (!badge.isConnected || reduced()) return close(true);
+      // Re-read the destination through reflows, orientation changes and scrolling.
+      const end = badge.getBoundingClientRect();
+      if (!end.width || !end.height) return close(true);
+      const t = Math.min(1, Math.max(0, (now - began) / 550));
+      const progress = 1 - (1 - t) ** 2.5;
+      const x = start.x + (end.x - start.x) * progress;
+      const y = start.y + (end.y - start.y) * progress - 34 * Math.sin(Math.PI * progress);
+      token.style.transform = `translate3d(${x}px,${y}px,0) scale(${(start.width + (end.width - start.width) * progress) / token.offsetWidth})`;
+      if (t === 1) return close(true);
+      frame = requestAnimationFrame(move);
+    };
+    move(began);
+  };
   const reveal = () => {
     cancelAnimationFrame(frame);
     roll.abort();
     paint(target);
     dialog.classList.add('landed');
+    dialog.querySelector('.draw-winner b')?.append(token);
     heading.textContent = 'First dealer';
     status.textContent = `${winner.name} deals first · Seat ${seat + 1}`;
     button.textContent = 'Start bidding';
     Sound.dealer('reveal', signal);
-    timer = window.setTimeout(() => close(true), 3000);
+    timer = window.setTimeout(transfer, 3000);
   };
-  const skip = () => (dialog.classList.contains('landed') ? close(true) : reveal());
+  const skip = () => {
+    if (dialog.classList.contains('transferring')) return close(true);
+    if (dialog.classList.contains('landed')) return transfer();
+    reveal();
+  };
   button.addEventListener('click', skip, { signal });
   dialog.addEventListener(
     'cancel',

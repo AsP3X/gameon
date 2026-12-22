@@ -1,0 +1,2 @@
+# Dealer transfer
+Claude, you are the callee. Read AGENTS.md and relevant rules. On dev 3c727c5 animate the physical dealer token from the reveal to the selected player badge in 550ms, including continue. Keep the 3s hold, reduced motion and safe cancellation. Only edit web/src/tableview/dealer.ts and web/src/styles/dealer.css. No git, shell or other agents. Report edits. Caller handles Quill, tests, gates and commit.
