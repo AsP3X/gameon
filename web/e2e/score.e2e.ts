@@ -405,3 +405,54 @@ it.each([390, 1366])(
   },
   45000,
 );
+
+it.each(['light', 'dark'] as const)(
+  'matches enabled scoresheet actions to the progress bar in %s mode',
+  async (colorScheme) => {
+    const page = await stage.browser.newPage({
+      colorScheme,
+      reducedMotion: 'reduce',
+      viewport: { width: colorScheme === 'light' ? 390 : 1366, height: 844 },
+    });
+    try {
+      await page.goto(new URL('/skull-king/score', stage.url).href);
+      const button = (name: string) => page.getByRole('button', { name, exact: true });
+      if (await button('Come in').isVisible()) await button('Come in').click();
+      const action = (name: string) => page.locator('[data-act="' + name + '"]');
+      const color = (name: string) =>
+        action(name).evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
+      const start = await color('trkStart');
+      await action('trkStart').click();
+      const pending = await color('trkLock');
+      expect(await action('trkLock').isDisabled()).toBe(true);
+      for (let i = 0; i < 4; i++) {
+        await page.locator('.bid-toggle').nth(i).click();
+        await page.keyboard.press(i === 0 ? 'End' : 'Home');
+      }
+      const ready = await color('trkLock');
+      expect(await action('trkLock').isEnabled()).toBe(true);
+      await action('trkLock').click();
+      const bar = await page.locator('.tk-top .bar > i').evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(ready[0]).toBe(bar);
+      expect(pending[0]).not.toBe(bar);
+      expect(start).toEqual(ready);
+      for (let i = 0; i < 4; i++)
+        await page.locator('[data-act="trkTrick"][data-i="' + i + '"][data-v="' + (i === 0 ? 1 : 0) + '"]').click();
+      expect(await color('trkCheck')).toEqual(ready);
+      await action('trkCheck').click();
+      expect(await color('trkNext')).toEqual(ready);
+      const luminance = (rgb: string) =>
+        (rgb.match(/\d+/g) ?? []).reduce((sum, v, i) => {
+          const x = Number(v) / 255;
+          return sum + [0.2126, 0.7152, 0.0722][i] * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+        }, 0);
+      for (const pair of [ready, pending]) {
+        const [bg, fg] = pair.map(luminance);
+        expect((Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05)).toBeGreaterThanOrEqual(4.5);
+      }
+    } finally {
+      await page.close();
+    }
+  },
+  45000,
+);

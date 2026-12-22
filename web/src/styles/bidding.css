@@ -337,11 +337,19 @@
   margin: 0;
   font-size: 14px;
 }
+/* Match the physical scoresheet's progress bar. Result tones and secondary actions keep their own colours. */
+#app
+  .btn:is([data-act='trkStart'], [data-act='trkLock'], [data-act='trkCheck'], [data-act='trkNext']):not(
+    .red,
+    .gold,
+    :disabled
+  ) {
+  background: var(--green);
+  color: var(--ink);
+}
 #app .bid-footer .btn {
   width: 100%;
-  background: var(--ledger-accent);
-  color: var(--on-action);
-  box-shadow: 0 4px color-mix(in srgb, var(--ledger-accent), var(--night));
+  box-shadow: 0 4px var(--green-d);
   display: flex;
   gap: 8px;
   align-items: center;
