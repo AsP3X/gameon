@@ -2,8 +2,10 @@
    from its own origin. The mixer plays a sound's synthesised recipe until its takes are in, and for
    good if they never arrive.
 
-   The takes in samples/ are 16-bit mono WAV: every browser decodes it, and it starts on the first
+   Dealer cues use MP3. The recorded card takes in samples/ are 16-bit mono WAV: every browser decodes it, and it starts on the first
    sample (MP3 and AAC put silence in front). How they were made is in the web README. */
+import shuffle from './samples/dealer-shuffle.mp3';
+import reveal from './samples/dealer-reveal.mp3';
 import cardPlayA from './samples/card-play-a.wav';
 import cardPlayB from './samples/card-play-b.wav';
 import cardPlayC from './samples/card-play-c.wav';
@@ -27,6 +29,20 @@ async function fetchTake(url: string): Promise<ArrayBuffer | null> {
     // Offline, or the request was blocked: the sound has one take fewer.
     return null;
   }
+}
+
+export async function loadDealerSounds(): Promise<void> {
+  await Promise.all(
+    (
+      [
+        ['shuffle', shuffle],
+        ['reveal', reveal],
+      ] as const
+    ).map(async ([cue, url]) => {
+      const file = await fetchTake(url);
+      if (file) Sound.prepareDealer(cue, file);
+    }),
+  );
 }
 
 /** Fetch every recorded take and hand it to the mixer. A take that cannot be fetched is left out. */

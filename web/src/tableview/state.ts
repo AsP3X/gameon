@@ -117,6 +117,8 @@ export interface TrackerRecord extends RoundRecord {
   cannon: boolean[];
 }
 export interface TrackerState {
+  /** Zero-based index into seats. Absent on pre-draw saves. */
+  firstDealer?: number;
   version: 1;
   seats: SeatConfig[];
   cfg: TrackerConfig;

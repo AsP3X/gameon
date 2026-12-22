@@ -2,6 +2,7 @@
    Same Rules.scoreSeat and round-record shape as the bot game, its own saved state, and the shared
    end-of-game finale. What its buttons do is in trackerActions.ts.
    Ported from the legacy build (legacy/Skull King Tavern.html, "Score tracker") without changing behavior. */
+import { dealerAt, drawDealer } from './dealer';
 import { Rules } from '../game';
 import type { Score } from '../game';
 import { fill } from '../game/util';
@@ -57,6 +58,7 @@ export function trkCreate(names: string[], cfg: TrackerConfig): TrackerState {
   const schedule = Rules.FORMATS[cfg.format].seq.map((c) => Math.min(c, max));
   return {
     version: 1,
+    firstDealer: drawDealer(seats.length),
     seats,
     cfg,
     schedule,
@@ -178,6 +180,7 @@ function trkHeader(t: TrackerState): string {
   const R = trkRound(t),
     idx = t.edit != null ? t.edit : t.cur,
     done = t.log.filter((r) => r.done).length;
+  const dealer = dealerAt(t);
   const pct = Math.max(4, ((done + (t.phase === 'tricks' && t.edit == null ? 0.5 : 0)) / t.schedule.length) * 100);
   const from = ui.lastPct == null ? pct : ui.lastPct;
   ui.lastPct = pct;
@@ -186,7 +189,7 @@ function trkHeader(t: TrackerState): string {
       <div class="bar grow" role="progressbar" aria-valuemin="0" aria-valuemax="${t.schedule.length}" aria-valuenow="${done}"><i style="width:${from}%" data-to="${pct}"></i></div>
       <button class="icon-btn" data-act="trkBoard" aria-label="Scoreboard">${ICON.table}</button></div>
     <div class="g-info"><span class="pill blue">Round ${idx + 1} of ${t.schedule.length}</span><span class="pill soft">${R.cards} ${R.cards === 1 ? 'card' : 'cards'} dealt</span>
-      ${t.cfg.scoring === 'rascal' ? `<span class="pill gold">${10 * R.cards} pts at stake</span>` : ''}${t.edit != null ? '<span class="pill red">Editing</span>' : ''}</div></div>`;
+      ${t.cfg.scoring === 'rascal' ? `<span class="pill gold">${10 * R.cards} pts at stake</span>` : ''}${t.edit != null ? '<span class="pill red">Editing</span>' : ''}<span class="tk-dealer" tabindex="-1" role="status">Dealer · ${esc(t.seats[dealer].name)} · Seat ${dealer + 1}</span></div></div>`;
 }
 function trkStepper(k: string, i: number, v: number | null, min: number, max: number): string {
   const just = ui.just,

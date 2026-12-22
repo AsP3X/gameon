@@ -10,6 +10,7 @@ import { avatar, cardBack, cardHTML, ICON, mascot } from './art';
 import type { FaceCard } from './art';
 import { awards } from './awards';
 import { pileSize } from './deal';
+import { dealerAt } from './dealer';
 import { esc, initial, sgn, toneOf, whole } from './dom';
 import { hasMouse, layout, tapWord } from './layout';
 import {
@@ -641,7 +642,7 @@ function boardBody(v: ScoreView, editable: boolean, live?: TableView): string {
               const s = scored(v.cfg, R, i);
               if (!s) return '<td class="cell"></td>';
               run[i] += s.total;
-              return `<td class="cell"><b class="${toneOf(s.total)}">${sgn(s.total)}</b><small>${R.bids[i]}/${R.tricks[i]}${s.bonus ? ' ★' + s.bonus : ''}${s.wager ? ' $' + s.wager : ''} · ${run[i]}</small></td>`;
+              return `<td class="cell"><b class="${toneOf(s.total)}">${sgn(s.total)}</b><small>${R.bids[i]}/${R.tricks[i]}${s.bonus ? ' ★' + s.bonus : ''}${s.wager ? ' $' + s.wager : ''} · ${run[i]}</small>${session.trk && v.log === session.trk.log && dealerAt(session.trk, r) === i ? '<small class="tk-dealer-mark">Dealer</small>' : ''}</td>`;
             })
             .join('')}</tr>`,
     )

@@ -40,6 +40,7 @@ import {
 import type { OnlineHooks, Place } from './state';
 import { recordGame } from './stats';
 import { Store } from './store';
+import { showDealerDraw } from './dealer';
 import { Tracker, trkCreate, trkNow } from './tracker';
 import { TRK_ACTIONS } from './trackerActions';
 import { abilityToast, deadlineRing, movesStandings, ratingLine, roundResults, scored, seatBid } from './views';
@@ -669,7 +670,8 @@ export const ACTIONS: Record<string, ActionFn | undefined> = {
       );
       Tracker.save();
       patchUi({ lastPct: 0, open: {} });
-      return go('track');
+      go('track');
+      return showDealerDraw(session.trk);
     }
     // A solo game is set up on a page of its own: the next one starts there, not from the last crew.
     if (stage.soloAgain && session.table?.localSeats.length === 1) return stage.soloAgain();

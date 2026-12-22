@@ -1,0 +1,2 @@
+# Starting dealer
+Claude, read AGENTS.md and applicable rules. Work independently on dev 34b321d. Implement a fair starting dealer for physical Skull King scoresheets, persisted across resume, rotating by seating order on each round including edits. Show a skippable cinematic reel of the actual players with colour fades and a reveal on start and rematch only. Respect reduced motion and focus. Only edit web/src/tableview and relevant styles and tests. No git, commands or other agents. Caller handles audio, Quill, verification and commit.

@@ -21,6 +21,7 @@ it.each([390, 1440])(
       const score = page.locator('a[href="/skull-king/score"]');
       await score.click();
       await button('Start scoring').click();
+      expect(await page.locator('.dealer-draw').count()).toBe(0);
       const bid = button('Pirate 1 bids 1');
       await bid.click();
       const cancel = button('Cancel game');
@@ -62,3 +63,46 @@ it.each([390, 1440])(
   },
   60_000,
 );
+
+it('keeps the drawn dealer through reload, rotation and round corrections', async () => {
+  const page = await stage.browser.newPage({ reducedMotion: 'no-preference' });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const act = (name: string) => page.locator('[data-act="' + name + '"]').click();
+  try {
+    page.setDefaultTimeout(6000);
+    await page.goto(new URL('/skull-king/score', stage.url).href);
+    if (await button('Come in').isVisible()) await button('Come in').click();
+    await button('Start scoring').click();
+    await button('Skip shuffle').press('Enter');
+    const seat = await page.evaluate(
+      () => JSON.parse(localStorage.getItem('skullking-tavern.tracker.v1') ?? '{}').firstDealer as number,
+    );
+    const label = (i: number) => 'Dealer · Pirate ' + (i + 1) + ' · Seat ' + (i + 1);
+    const dealer = () => page.locator('.tk-dealer').innerText();
+    expect(await page.locator('.draw-winner strong').innerText()).toBe('Pirate ' + (seat + 1));
+    await button('Start bidding').click();
+    await expect.poll(dealer).toBe(label(seat));
+    await page.reload();
+    await expect.poll(dealer).toBe(label(seat));
+    expect(await page.locator('.dealer-draw').count()).toBe(0);
+    for (const phase of ['trkBid', 'trkTrick']) {
+      for (let i = 0; i < 4; i++)
+        await page
+          .locator('[data-act="' + phase + '"][data-i="' + i + '"][data-v="' + (i === 0 ? 1 : 0) + '"]')
+          .click();
+      await act(phase === 'trkBid' ? 'trkLock' : 'trkCheck');
+    }
+    await act('trkNext');
+    await expect.poll(dealer).toBe(label((seat + 1) % 4));
+    await act('trkBoard');
+    const row = page.locator('.editable[data-r="0"]');
+    expect(await row.locator('.cell').nth(seat).locator('.tk-dealer-mark').innerText()).toBe('Dealer');
+    await row.click();
+    await expect.poll(dealer).toBe(label(seat));
+    await act('trkSave');
+    await page.locator('.sheet button[data-act="closeSheet"]').click();
+    await expect.poll(dealer).toBe(label((seat + 1) % 4));
+  } finally {
+    await page.close();
+  }
+}, 60000);

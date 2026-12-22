@@ -1,5 +1,6 @@
 /* The scorekeeper's model: a new sheet, a new round, and the validation of a round that was typed in. */
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { dealerAt, drawDealer } from './dealer';
 import type { TrackerConfig, TrackerRecord, TrackerState } from './state';
 import { trkCreate, trkNewRecord, trkRound, trkValidate, trkView } from './tracker';
 
@@ -23,6 +24,36 @@ function sheet(over: Partial<TrackerConfig> = {}): { t: TrackerState; R: Tracker
   return { t, R };
 }
 
+describe('dealers', () => {
+  it('rejects biased tail values before selecting a seat', () => {
+    const bytes = [255, 254, 5];
+    vi.stubGlobal('crypto', {
+      getRandomValues(out: Uint8Array) {
+        out[0] = bytes.shift() ?? 0;
+        return out;
+      },
+    });
+    try {
+      expect(drawDealer(3)).toBe(2);
+      expect(bytes).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it('rotates in seating order and follows an edit after resuming', () => {
+    const { t } = sheet();
+    t.firstDealer = 2;
+    t.cur = 1;
+    expect([0, 1, 2, 3].map((r) => dealerAt(t, r))).toEqual([2, 0, 1, 2]);
+    expect(dealerAt(t)).toBe(0);
+    t.edit = 0;
+    expect(dealerAt(JSON.parse(JSON.stringify(t)))).toBe(2);
+    delete t.firstDealer;
+    expect(dealerAt(t)).toBe(0);
+    t.edit = null;
+    expect(dealerAt(t)).toBe(1);
+  });
+});
 describe('trkCreate', () => {
   it('names the unnamed, seats everybody as a human and opens round 1', () => {
     const t = trkCreate(['Anne', '  ', 'Calico'], cfg());

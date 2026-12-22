@@ -270,6 +270,12 @@ async function openPort(): Promise<Stage> {
    taken off before the two saves are compared. */
 const GAME_KEY = 'skullking-tavern.game.v2';
 function withoutBotMemory(key: string, value: string): string {
+  // The legacy tracker had no dealer. Compare every other field of the scoresheet.
+  if (key === 'skullking-tavern.tracker.v1') {
+    const sheet = JSON.parse(value) as Record<string, unknown> | null;
+    if (sheet) delete sheet.firstDealer;
+    return JSON.stringify(sheet);
+  }
   const saved = key === GAME_KEY ? (JSON.parse(value) as Record<string, unknown> | null) : null;
   if (!saved) return value; // another key, or the `null` a finished game leaves behind
   const { roundPlays: _roundPlays, peeked: _peeked, ...legacyShape } = saved;
@@ -283,6 +289,7 @@ function withoutBotMemory(key: string, value: string): string {
    Neither changes what is shown, so both attributes are taken off before the two are compared. */
 function withoutKeyboardMarks(app: HTMLElement): HTMLElement {
   const copy = app.cloneNode(true) as HTMLElement;
+  for (const badge of copy.querySelectorAll('.tk-dealer, .tk-dealer-mark')) badge.remove();
   for (const child of Array.from(copy.children)) child.removeAttribute('inert');
   for (const dialog of Array.from(copy.querySelectorAll('.sheet, .curtain'))) dialog.removeAttribute('tabindex');
   return copy;

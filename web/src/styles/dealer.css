@@ -1,0 +1,201 @@
+.cell .tk-dealer-mark {
+  display: block;
+  background: var(--gold-bg);
+  color: var(--fg);
+  border-radius: 6px;
+  font-weight: 900;
+}
+.tk-dealer {
+  border-radius: 20px;
+  background: var(--gold-bg);
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 900;
+  padding: 5px 12px;
+  overflow-wrap: anywhere;
+}
+.dealer-draw {
+  --slot: clamp(150px, 22vw, 236px);
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  background: var(--night);
+  color: var(--white);
+  text-align: center;
+  overflow: auto;
+  font-family: inherit;
+}
+.dealer-draw::backdrop {
+  background: var(--night);
+}
+.draw-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100%;
+  padding-block: max(26px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--tint) 52%, var(--night)), transparent 75%);
+}
+.draw-brand {
+  font-size: 15px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-weight: 900;
+  color: var(--table-muted);
+}
+.draw-brand span {
+  margin-inline: 8px;
+  color: var(--lime);
+}
+.dealer-draw h1 {
+  font-weight: 900;
+  font-size: clamp(30px, 5vw, 62px);
+  letter-spacing: -0.04em;
+  line-height: 1.12;
+  margin: 12px 0 0;
+  color: var(--white);
+}
+.draw-window {
+  width: min(100%, 1200px);
+  overflow: hidden;
+  position: relative;
+  margin-block: clamp(10px, 3vh, 36px);
+  padding-block: 30px;
+  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+}
+.draw-window::before,
+.draw-window::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 26px;
+  height: 16px;
+  background: var(--gold);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.draw-window::before {
+  top: 0;
+}
+.draw-window::after {
+  bottom: 0;
+  transform: translateX(-50%) rotate(180deg);
+}
+.draw-reel {
+  display: flex;
+  width: var(--slot);
+  margin-inline: auto;
+  will-change: transform;
+}
+.draw-slot {
+  flex: 0 0 100%;
+  min-width: 0;
+  padding: 6px;
+}
+.draw-card {
+  position: relative;
+  border: 2px solid color-mix(in srgb, var(--seat) 68%, var(--white));
+  border-radius: 22px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--seat) 43%, var(--night)), var(--night));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2vh, 24px);
+  padding: 12px 8px;
+  height: clamp(200px, 34vh, 300px);
+}
+.draw-card small {
+  font-weight: 900;
+  text-transform: uppercase;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: var(--white);
+}
+.draw-card b {
+  display: grid;
+  place-items: center;
+  background: var(--seat);
+  color: var(--letter);
+  border-radius: 50%;
+  width: clamp(64px, 9vw, 90px);
+  aspect-ratio: 1;
+  font-size: clamp(32px, 5vw, 48px);
+  font-weight: 900;
+  box-shadow: inset 0 -5px #0002;
+}
+.draw-card strong {
+  font-weight: 900;
+  line-height: 1.15;
+  font-size: clamp(16px, 2vw, 22px);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.landed .draw-slot:not(.draw-winner) {
+  opacity: 0.42;
+}
+.landed .draw-winner .draw-card {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+.dealer-draw p {
+  color: var(--white);
+  font-size: clamp(17px, 2vw, 24px);
+  font-weight: 800;
+  max-width: 94%;
+  overflow-wrap: anywhere;
+}
+.dealer-draw button {
+  margin-top: 24px;
+  min-height: 48px;
+  padding: 12px 28px;
+  border: 1px solid #ffffff75;
+  border-radius: 40px;
+  background: var(--night);
+  color: var(--white);
+  font-weight: 900;
+  font-size: 16px;
+}
+.dealer-draw.landed button {
+  color: var(--night);
+  background: var(--lime);
+  border-color: transparent;
+}
+.dealer-draw button:focus-visible {
+  outline: 3px solid var(--white);
+  outline-offset: 4px;
+}
+@media (max-height: 560px) {
+  .draw-stage {
+    padding: 12px 0;
+  }
+  .draw-brand {
+    display: none;
+  }
+  .dealer-draw h1 {
+    font-size: 24px;
+    margin: 0;
+  }
+  .draw-window {
+    margin-block: 4px;
+    padding-block: 20px;
+  }
+  .draw-card {
+    height: 145px;
+    gap: 6px;
+  }
+  .draw-card b {
+    width: 42px;
+    font-size: 22px;
+  }
+  .dealer-draw button {
+    margin-top: 8px;
+  }
+}

@@ -1,5 +1,6 @@
 /* Score tracker: what its buttons do. The state and the screens are in tracker.ts.
    Ported from the legacy build (legacy/Skull King Tavern.html, "tracker actions") without changing behavior. */
+import { showDealerDraw } from './dealer';
 import { clamp } from '../game/util';
 import { Sound } from '../sound/sound';
 import type { SoundName } from '../sound/sound';
@@ -92,6 +93,7 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
     Sound.play('start');
     patchUi({ lastPct: 0, open: {} });
     go('track');
+    showDealerDraw(session.trk);
   },
   trkBid(d) {
     trkSet(

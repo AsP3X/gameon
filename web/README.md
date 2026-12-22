@@ -560,3 +560,10 @@ stays a lift; each fix should come with its own test.
 - Escape closes a sheet without the closing animation or sound.
 - `tavern.css` still carries the legacy's literal colours next to the tokens. New code uses tokens
   only; the old rules move over as their screens are touched.
+
+### Physical scoresheet dealer cues
+
+Original ElevenLabs Sound Effects v2 recordings in `src/sound/samples/` are bundled and cached with the web app.
+`dealer-shuffle.mp3` (generation `1cQjsEF3CAHHTZl5SwB1`) runs for four seconds.
+`dealer-reveal.mp3` (generation `IXIrQjdkeYFnV9RqW61G`) marks the dealer with a 1.2-second sting.
+Both use the effects volume and mute controls.

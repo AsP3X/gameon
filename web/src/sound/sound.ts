@@ -2,10 +2,10 @@
    Ported from the legacy build (legacy/Skull King Tavern.html, section 7). The synthesiser is that
    port, unchanged. Recorded takes are an addition the legacy build does not have.
 
-   Every sound is synthesised with Web Audio: no files to load, nothing blocked by the page sandbox.
+   Web Audio mixes synthesised recipes with recorded samples.
    A sound that was given recorded takes (Sound.samples) plays one of those instead, and keeps its
-   recipe for as long as it has none. The menu music (Sound.tunes, Sound.music) is recorded too:
-   the one sound that has no recipe, so without its files the menu is quiet.
+   recipe for as long as it has none. The menu music and dealer cues are recorded only
+   and stay quiet without their files.
    Graph: voices -> master gain -> soft limiter -> speakers, with a small send to a room reverb.
    Sounds are named recipes; call Sound.play(name, arg). */
 
@@ -756,7 +756,42 @@ function syncMusic(): void {
   startMusic(r);
 }
 
+type DealerCue = 'shuffle' | 'reveal';
+const dealerClips: Partial<Record<DealerCue, Promise<AudioBuffer | null>>> = {};
 export const Sound = {
+  prepareDealer(cue: DealerCue, file: ArrayBuffer): void {
+    const ctx = decoder();
+    if (ctx) dealerClips[cue] = ctx.decodeAudioData(file).catch(() => null);
+  },
+  /** One cancellable cue on the effects bus. Never start a delayed cue after a skip or navigation. */
+  dealer(cue: DealerCue, signal: AbortSignal): void {
+    const clip = dealerClips[cue];
+    if (!clip || prefs.muted || signal.aborted) return;
+    const r = boot();
+    if (!r) return;
+    const requested = performance.now();
+    void clip
+      .then((buffer) => {
+        if (
+          !buffer ||
+          prefs.muted ||
+          signal.aborted ||
+          r.ctx.state !== 'running' ||
+          performance.now() - requested > 180
+        )
+          return;
+        const source = r.ctx.createBufferSource(),
+          gain = r.ctx.createGain();
+        source.buffer = buffer;
+        gain.gain.value = cue === 'shuffle' ? 0.33 : 0.95;
+        source.connect(gain).connect(r.master);
+        source.start();
+        signal.addEventListener('abort', () => source.stop(), { once: true });
+      })
+      .catch(() => {
+        /* Sound is optional on devices that block playback. */
+      });
+  },
   /** Point the mixer at the settings to read. They are read on every call, so later changes apply at once. */
   use(settings: SoundPrefs): void {
     prefs = settings;

@@ -1,3 +1,4 @@
+import { stopDealerDraw } from './dealer';
 /* Render: turns the state into the page. One call rebuilds #app from strings, then replays the
    motion that connects the old picture to the new one.
    Ported from the legacy build (legacy/Skull King Tavern.html, section 13) without changing behavior. */
@@ -244,6 +245,7 @@ export function follow(move: () => void): void {
 }
 
 export function go(screen: Screen): void {
+  stopDealerDraw();
   if (screen !== 'home') {
     ui.swipeOpen = null;
     ui.undo = null;

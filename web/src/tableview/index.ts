@@ -1,3 +1,4 @@
+import { stopDealerDraw } from './dealer';
 /* The table renderer: the legacy single-file UI, lifted into modules and mounted as one unit.
    It owns the element it is given and rebuilds it from HTML strings; React never renders inside it.
 
@@ -109,6 +110,7 @@ export function mountTavern(app: HTMLElement, fx: HTMLCanvasElement, hooks: Tave
       delete prefs.swipeHinted;
       savePrefs();
     }
+    stopDealerDraw();
     unlisten();
     if (session.table) session.table.stop();
     finale.token++;
