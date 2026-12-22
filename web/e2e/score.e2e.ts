@@ -318,3 +318,90 @@ it('accepts a deliberate zero and a touch drag but ignores a vertical scroll', a
     await page.close();
   }
 }, 45000);
+
+it.each([390, 1366])(
+  'tracks fractions continuously and settles on whole bids at %i px',
+  async (width) => {
+    const page = await stage.browser.newPage({
+      viewport: { width, height: 844 },
+      hasTouch: width === 390,
+      reducedMotion: 'reduce',
+    });
+    try {
+      await page.goto(new URL('/skull-king/score', stage.url).href);
+      const button = (name: string) => page.getByRole('button', { name, exact: true });
+      if (await button('Come in').isVisible()) await button('Come in').click();
+      await button('Start scoring').click();
+      await page.locator('.bid-toggle').first().click();
+      const rail = page.locator('.bid-rail').first(),
+        value = page.locator('.bid-value').first();
+      const state = () =>
+        rail.evaluate((el) => {
+          const thumb = getComputedStyle(el, '::after'),
+            fill = getComputedStyle(el, '::before'),
+            w = el.getBoundingClientRect().width;
+          return {
+            thumb: parseFloat(thumb.left) / w,
+            fill: parseFloat(fill.width) / w,
+            size: parseFloat(thumb.width),
+            height: el.parentElement?.clientHeight,
+            duration: thumb.transitionDuration,
+          };
+        });
+      const saved = () =>
+        page.evaluate(
+          () => JSON.parse(localStorage.getItem('skullking-tavern.tracker.v1') ?? '{}').log[0].bids[0] as number | null,
+        );
+      const box = await rail.boundingBox();
+      if (!box) throw new Error('Missing rail');
+      const x = (f: number) => box.x + box.width * f,
+        y = box.y + 4;
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', f: number) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x: x(f), y }],
+        });
+      expect((await state()).size).toBe(19);
+      expect((await state()).height).toBeGreaterThanOrEqual(44);
+      if (width === 390) {
+        await touch('touchStart', 0);
+        await touch('touchMove', 0.2);
+        await touch('touchMove', 0.75);
+        await expect.poll(() => value.innerText()).toBe('1');
+        await touch('touchCancel', 0);
+        await expect.poll(() => value.innerText()).toBe('–');
+        expect(await saved()).toBeNull();
+      }
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      if (width === 390) await touch('touchStart', 0);
+      else {
+        await page.mouse.move(x(0), y);
+        await page.mouse.down();
+      }
+      for (const f of [0.12, 0.24, 0.33, 0.41, 0.53, 0.68, 0.77]) {
+        if (width === 390) await touch('touchMove', f);
+        else await page.mouse.move(x(f), y);
+        await expect.poll(async () => Math.abs((await state()).thumb - f)).toBeLessThan(0.01);
+        const at = await state();
+        expect(Math.abs(at.fill - f)).toBeLessThan(0.01);
+        expect(at.duration).toBe('0s');
+        expect(await value.innerText()).toBe(String(Math.round(f)));
+        expect(await saved()).toBeNull();
+      }
+      if (width === 390) await touch('touchEnd', 0);
+      else await page.mouse.up();
+      expect((await state()).duration).toBe('0.16s');
+      await expect.poll(async () => (await state()).thumb).toBeCloseTo(1, 3);
+      expect(await saved()).toBe(1);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await rail.locator('span').first().click();
+      expect((await state()).duration).toBe('0s');
+      expect((await state()).thumb).toBe(0);
+      expect(await saved()).toBe(0);
+    } finally {
+      await page.close();
+    }
+  },
+  45000,
+);

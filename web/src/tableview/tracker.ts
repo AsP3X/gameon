@@ -251,12 +251,12 @@ function trkBidView(t: TrackerState): string {
   <div class="footbar bid-footer"><div>${bidFooter(t)}</div></div>`;
 }
 
-export function bidFooter(t: TrackerState): string {
+export function bidFooter(t: TrackerState, bids = trkRound(t).bids): string {
   const R = trkRound(t);
-  const entered = R.bids.filter((b) => b != null).length,
+  const entered = bids.filter((b) => b != null).length,
     all = entered === t.seats.length,
-    sum = R.bids.reduce<number>((a, b) => a + (b || 0), 0);
-  const next = t.seats[R.bids.findIndex((b) => b == null)];
+    sum = bids.reduce<number>((a, b) => a + (b || 0), 0);
+  const next = t.seats[bids.findIndex((b) => b == null)];
   const difference = sum - R.cards;
   return `
     <div class="bid-progress" id="bid-progress" role="status" aria-atomic="true">

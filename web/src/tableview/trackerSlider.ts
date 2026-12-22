@@ -46,23 +46,32 @@ export function toggleBid(button: HTMLElement, seat: number): void {
       if (e.propertyName === 'grid-template-rows') reveal();
     };
 
-  const setBid = (n: number): void => {
-    if (panel?.inert || !slider?.isConnected || round.bids[seat] === n) return;
+  // The thumb tracks a continuous position. Only the preview and saved bid are integers.
+  let displayed = round.bids[seat];
+  const paint = (n: number | null, position = n ?? 0) => {
+    slider.style.setProperty('--progress', `${(100 * position) / max}%`);
+    if (displayed === n) return;
+    displayed = n;
+    input.value = String(n ?? 0);
+    input.setAttribute('aria-valuetext', String(n ?? 'Not entered'));
+    button.setAttribute('aria-label', `Bid for ${t.seats[seat].name}, ${n ?? 'not entered'}`);
+    value.textContent = String(n ?? '–');
+    slider.dataset.empty = String(n == null);
+    Array.from(rail.children).forEach((mark, i) => mark.classList.toggle('selected', n === i));
+    footer.innerHTML = bidFooter(t, round.bids.with(seat, n));
+    if (n != null) Sound.play('bidTick', n);
+  };
+  const setBid = (n: number) => {
+    if (panel.inert || !slider.isConnected || !Number.isInteger(n) || n < 0 || n > max) return;
+    paint(n);
+    if (round.bids[seat] === n) return;
     round.bids[seat] = n;
     Tracker.save();
-    Sound.play('bidTick', n);
-    input.value = String(n);
-    input.setAttribute('aria-valuetext', String(n));
-    button.setAttribute('aria-label', `Bid for ${t.seats[seat].name}, ${n}`);
-    value.textContent = String(n);
-    slider.dataset.empty = 'false';
-    slider.style.setProperty('--progress', `${(100 * n) / max}%`);
-    Array.from(rail.children).forEach((mark, i) => mark.classList.toggle('selected', n === i));
-    footer.innerHTML = bidFooter(t);
   };
   input.oninput = () => setBid(input.valueAsNumber);
   input.onkeydown = (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (drag) cancel();
     const current = round.bids[seat] ?? 0;
     if (e.key === 'Escape') {
       close(button);
@@ -80,35 +89,46 @@ export function toggleBid(button: HTMLElement, seat: number): void {
   // A tap commits on release. Wait for horizontal intent before updating a drag
   // so the browser can take a vertical swipe without entering an accidental zero.
   let drag: { id: number; x: number; y: number; active: boolean } | undefined;
-  const pick = (x: number) => {
+  const position = (x: number) => {
     const box = rail.getBoundingClientRect();
-    if (box.width > 0) setBid(clamp(Math.round(((x - box.left) * max) / box.width), 0, max));
+    return clamp(((x - box.left) * max) / Math.max(1, box.width), 0, max);
   };
+  const cancel = () => {
+    if (!drag) return;
+    drag = undefined;
+    slider.classList.remove('dragging');
+    paint(round.bids[seat]);
+  };
+  input.onblur = cancel;
   slider.onpointerdown = (e) => {
-    if (e.button !== 0 || !e.isPrimary) return;
+    if (e.button !== 0 || !e.isPrimary || drag) return;
+    e.preventDefault();
+    input.focus({ preventScroll: true });
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, active: false };
     slider.setPointerCapture(e.pointerId);
   };
   slider.onpointermove = (e) => {
     if (drag?.id !== e.pointerId) return;
-    const dx = Math.abs(e.clientX - drag.x),
-      dy = Math.abs(e.clientY - drag.y);
     if (!drag.active) {
-      if (Math.max(dx, dy) < 7) return;
+      const dx = Math.abs(e.clientX - drag.x),
+        dy = Math.abs(e.clientY - drag.y);
+      if (Math.max(dx, dy) < 5) return;
       if (dy >= dx) {
-        drag = undefined;
+        cancel();
         return;
       }
       drag.active = true;
+      slider.classList.add('dragging');
     }
-    pick(e.clientX);
+    const at = position(e.clientX);
+    paint(Math.round(at), at);
   };
   slider.onpointerup = (e) => {
     if (drag?.id !== e.pointerId) return;
-    if (drag.active || Math.abs(e.clientY - drag.y) < 8) pick(e.clientX);
+    const select = drag.active || Math.abs(e.clientY - drag.y) < 8;
     drag = undefined;
+    slider.classList.remove('dragging');
+    if (select) setBid(Math.round(position(e.clientX)));
   };
-  slider.onlostpointercapture = slider.onpointercancel = () => {
-    drag = undefined;
-  };
+  slider.onlostpointercapture = slider.onpointercancel = cancel;
 }

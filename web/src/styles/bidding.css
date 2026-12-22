@@ -232,7 +232,23 @@
   position: relative;
   height: 10px;
   border-radius: 10px;
-  background: linear-gradient(to right, var(--seat) var(--progress), var(--ledger-edge) var(--progress));
+  background: var(--ledger-edge);
+}
+.bid-rail::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--progress);
+  border-radius: inherit;
+  background: var(--seat);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bid-slider:not(.dragging) .bid-rail::before {
+    transition: width 160ms var(--ease-out);
+  }
+  .bid-slider:not(.dragging) .bid-rail::after {
+    transition: left 160ms var(--ease-out);
+  }
 }
 .bid-rail span {
   position: absolute;
@@ -263,10 +279,11 @@
   left: var(--progress);
   top: 50%;
   transform: translate(-50%, -50%);
-  height: 29px;
-  width: 29px;
+  box-sizing: border-box;
+  height: 19px;
+  width: 19px;
   border-radius: 50%;
-  border: 5px solid var(--number);
+  border: 3px solid var(--number);
   background: var(--ledger-card);
   box-shadow: 0 2px 4px color-mix(in srgb, var(--night) 18%, transparent);
 }
