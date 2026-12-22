@@ -38,6 +38,7 @@ Nothing in this folder, unless the owner names that file in the current request.
 | `211` | Closed as a prompt. Claude CLI exited 1 with “Fable 5.1 requires usage credits.” Codex implemented the physical dealer draw and ElevenLabs cues under the credits exception. Verified Quill, desktop and mobile draws, audio timing, rotation, corrections, legacy resume and rematch. Web check, 868 tests, build and eight browser checks on mock services passed. |
 | `212` | Closed as a prompt. Claude CLI exited 1 with “Fable 5.1 requires usage credits.” Codex implemented the three-second reveal and gold dealer token under the credits exception. Verified Quill, both browser layouts, audio timing, web check, 868 tests, build and eight browser checks on mock services. |
 | `213` | Closed as a prompt. Claude CLI exited 1 with “Fable 5.1 requires usage credits.” Codex implemented the dealer handoff under the credits exception. Verified Quill, desktop and mobile endpoints, eight-player scroll and resize, skip, motion changes and missing targets. Web check, 868 tests, build and eight browser checks on mock services passed. |
+| `214` | Closed as a prompt. Claude CLI exited 1 with “Fable 5.1 requires usage credits.” Codex implemented square dealer cards under the credits exception. Verified Quill and square dimensions, centering and overflow in 11 viewport sizes. Web check, 868 tests, build and eight browser checks on mock services passed. |
 
 `171` was never written. Leave that gap.
 

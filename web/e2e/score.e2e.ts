@@ -73,7 +73,24 @@ it('keeps the drawn dealer through reload, rotation and round corrections', asyn
     await page.goto(new URL('/skull-king/score', stage.url).href);
     if (await button('Come in').isVisible()) await button('Come in').click();
     await button('Start scoring').click();
+    const squares = () =>
+      page.locator('.draw-card').evaluateAll(
+        (cards) =>
+          cards.length > 0 &&
+          cards.every((card) => {
+            const box = card.getBoundingClientRect();
+            return box.width > 0 && Math.abs(box.width - box.height) < 0.1 && card.scrollHeight <= card.clientHeight;
+          }),
+      );
+    await button('Skip shuffle').waitFor();
+    expect(await squares()).toBe(true);
     await button('Skip shuffle').press('Enter');
+    expect(await squares()).toBe(true);
+    const centerError = await page.locator('.draw-winner .draw-card').evaluate((card) => {
+      const box = card.getBoundingClientRect();
+      return Math.abs(box.x + box.width / 2 - innerWidth / 2);
+    });
+    expect(centerError).toBeLessThan(1);
     const seat = await page.evaluate(
       () => JSON.parse(localStorage.getItem('skullking-tavern.tracker.v1') ?? '{}').firstDealer as number,
     );
