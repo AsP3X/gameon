@@ -234,7 +234,7 @@ The rules exist twice: in TypeScript (`web/src/game/`, the reference, used offli
 ├── fixtures/
 │   ├── engine/              Recorded games both engines must replay exactly
 │   └── protocol/            One JSON sample of every message
-├── design/                  Pencil design files, brand marks, card art
+├── design/                  Quill designs, archived drawings, brand marks, card art
 ├── deploy/                  nginx templates and the web image
 ├── docs/                    Plan, protocol, conformance, agent rules, handovers
 ├── legacy/                  The original single-file build, kept as the reference
@@ -254,7 +254,7 @@ The rules exist twice: in TypeScript (`web/src/game/`, the reference, used offli
 | Node.js | 22.18+, 24.11+ or 26+ (CI uses 24) | `web/` |
 | Rust | Current stable with `rustfmt` and `clippy` (edition 2024). `server/rust-toolchain.toml` selects it. | `server/` |
 | Chrome or Edge | Any recent | `npm run e2e` only. CI installs Playwright's Chromium instead. |
-| Pen (pen.dev) | Any recent | Editing `design/*.pen` only |
+| Quill | With Quill MCP for agents | UI design and synchronization |
 
 `deploy.sh` runs on bash 3.2, the stock shell on macOS. There is no Makefile.
 
@@ -516,16 +516,13 @@ flowchart LR
 
 | File | Holds |
 | ---- | ----- |
-| `design/web.pen` | Tokens, components and the screens of the table renderer. |
-| `design/gameon.pen` | The GameOn frame: landing, Games, sign-up, profile, ladder, the footer's pages. |
-| `design/skt.pen` | Skull King's home, the solo setup and the online tables. |
+| `design/web.quill` | Shared components, GameOn, Skull King and Ocho. See first-use steps below if absent. |
+| `design/*.pen` | Historical snapshots. Keep unchanged. |
 | `design/brand/gameon/` | The GameOn mark, wordmark and logo as SVG. |
 | `design/card-art/` | Illustrated card fronts, suits and the scripts that compose them. |
 
-`.pen` files are edited only in [Pen](https://pen.dev), through the Pencil MCP tools when an agent
-does it, and never read or written as text. Every visible change in `web/` lands in the design in
-the same piece of work, using the tokens of `web/src/styles/tokens.css`
-([design sync](docs/agent-rules/design-sync.md)).
+Use Quill exclusively. Follow [design sync](docs/agent-rules/design-sync.md) to initialize the
+source if absent, match `web/src/styles/tokens.css`, and verify saved changes alongside the UI.
 
 <p align="center">
   <img src="docs/readme/card-art.png" alt="Illustrated card fronts: Skull King, Pirate, Mermaid, Tigress, Kraken, White Whale, Loot and Escape" width="100%">
@@ -542,7 +539,7 @@ The owner does not paste the prompt.
 | Agent | Owns | Never edits |
 | ----- | ---- | ----------- |
 | **Claude** | `web/`, `design/`, `fixtures/engine/` and its generator | `server/`, Compose and deploy files, CI, generated protocol files |
-| **Grok** | `server/`, `docker-compose*.yml`, `deploy.sh`, `deploy/`, `.github/`, `web/src/protocol/generated/`, `fixtures/protocol/` | `web/`, `design/*.pen`, `fixtures/engine/` |
+| **Grok** | `server/`, `docker-compose*.yml`, `deploy.sh`, `deploy/`, `.github/`, `web/src/protocol/generated/`, `fixtures/protocol/` | `web/`, `design/*.quill`, `fixtures/engine/` |
 | **Owner** | `AGENTS.md`, `docs/agent-rules/`, every push and every merge to `master` | |
 
 `docs/` is shared. `docs/protocol.md` and `docs/engine-conformance.md` change only as the
@@ -592,7 +589,7 @@ Every rule is one file in [`docs/agent-rules/`](docs/agent-rules/), indexed in
 | [Ownership and handover](docs/agent-rules/ownership-and-handover.md) | Stay in your own paths. A handover is the CLI prompt, and only when the other agent has a task. Close it in the log when it is done. |
 | [Agent routing](docs/agent-rules/agent-routing.md) | UI goes to Claude through the local CLI. Non-UI code goes to Grok the same way. |
 | [Protocol contract](docs/agent-rules/protocol-contract.md) | The doc, the Rust types, the generated TypeScript and the samples change together. |
-| [Design sync](docs/agent-rules/design-sync.md) | Every visible change also lands in the `.pen` design. |
+| [Design sync](docs/agent-rules/design-sync.md) | Keep visible web changes in sync with the editable Quill design. |
 | [No deprecated APIs](docs/agent-rules/no-deprecated-apis.md) | Replace them. Never suppress the warning. |
 | [No AI attribution](docs/agent-rules/no-ai-attribution.md) | No `Co-Authored-By` trailer and no "Generated with" footer. |
 | [Git](docs/agent-rules/git.md) | Work on `dev`. No new branch, worktree or push unless the owner asks. Prefixed commit messages. |
@@ -607,8 +604,8 @@ Commit messages begin with exactly one of `ADD:`, `TASK:`, `FIX:`, `BUGFIX:`, `D
 ### Things only the owner can do
 
 - **Push and merge.** Agents commit on `dev` and stop there.
-- **Save the design.** Pencil edits live in the running Pen app until you press ⌘S. The agent will
-  ask for it.
+- **Review design saves.** Agents save through Quill. If unrelated unsaved work shares the
+  document, resolve it before a combined save.
 - **Allow anything destructive**, by naming it: `./deploy.sh --reset`, dropping a table, a force-push.
 - **Change a rule.** An agent proposes it in a handover. To add one: a file in `docs/agent-rules/`,
   a row in `AGENTS.md` and an `@docs/agent-rules/<file>.md` line in `CLAUDE.md`.
@@ -631,7 +628,7 @@ Commit messages begin with exactly one of `ADD:`, `TASK:`, `FIX:`, `BUGFIX:`, `D
     ]
   }
   ```
-- **Design work** needs Pen running with the file open and the Pencil MCP server connected.
+- **Design work** uses the Quill app and its MCP server. See [design sync](docs/agent-rules/design-sync.md).
 - **The mock server** (`?mock`) lets the web agent build and test an online screen before the
   server has the endpoint. The handover then tells the server agent exactly what to build.
 - **Two agents, one checkout.** Uncommitted files in the other agent's paths are its work in

@@ -58,7 +58,7 @@ Two agents work in this repo, often at the same time, and now in the same checko
 - Never commit secrets (`.env`, tokens, keys) or generated artifacts (`target/`, `node_modules/`,
   `dist/`). The exceptions are the generated contract files that are meant to be committed:
   `web/src/protocol/generated/` and `fixtures/`.
-- When committing a `.pen` file, check its diff holds only your change ([design sync](design-sync.md)).
+- Before staging a binary `.quill` file, verify the saved design in Quill and check for unrelated edits ([design sync](design-sync.md)).
 
 ## Commit messages
 

@@ -20,7 +20,7 @@ having failed.
 - `DROP DATABASE`, `TRUNCATE`, a bulk `DELETE` without a scoped `WHERE`.
 - Editing an applied SQL migration or rewriting migration history ([rule](api-and-migrations.md)).
 - `rm -rf` on project trees or anything outside a clearly disposable temp or cache directory;
-  deleting files the owner did not name; deleting or overwriting a `.pen` file.
+  deleting files the owner did not name; deleting or overwriting a Quill design or archived `.pen` file.
 - `git reset --hard`, `git clean -fdx`, force-push, history rewrite ([git rule](git.md)).
 - Anything destructive against a production or shared database. Player accounts, ratings and game
   records are not disposable, and neither is a local dev volume the owner may be testing with.

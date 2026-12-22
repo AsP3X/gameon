@@ -1,7 +1,10 @@
 # Skull King Tavern — web client
 
 Vite+ (`vp`), React 19, strict TypeScript. The rules for this folder are in
-`docs/agent-rules/web-quality.md`.
+[web quality](../docs/agent-rules/web-quality.md).
+
+Use Quill exclusively for [design sync](../docs/agent-rules/design-sync.md). Drawing references
+below and in source comments identify historical snapshots. Keep those files unchanged.
 
 ```bash
 npm ci

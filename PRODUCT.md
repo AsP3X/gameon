@@ -20,13 +20,13 @@ Card and board games in the browser, on one table that works alone, on one share
 
 ## Operating Context
 
-The client is a React app, installable, used on a phone and on a wide desktop, in light and in dark. The live site is the deployed `dev` build. Design drawings live in `design/gameon.pen`, `design/ocho.pen`, `design/skt.pen` and `design/web.pen`. Marks live in `design/brand/gameon/`.
+The client is a React app, installable, used on a phone and on a wide desktop, in light and in dark. The live site is the deployed `dev` build. Use Quill for the editable web design. See [design sync](docs/agent-rules/design-sync.md) for the source and first-use steps. Marks live in `design/brand/gameon/`.
 
 ## Capabilities and Constraints
 
 Skull King is a bid-and-trick game. Ocho is match-a-colour-or-a-number. Hearts, Chess, Ludo, Four in a Row and Five Dice are announced and not playable. Ranked play needs an account, uses a seasonal ladder, and never starts with a bot. Solo against bots can resume on any device when the server is reachable. One screen needs no server. A private table is joined with a six-character code.
 
-This design pass draws in the `.pen` files only. It does not change the rules or the words already on the screens. The client stays the renderer. The server stays the authority.
+This design pass uses Quill only. It does not change the rules or the words already on the screens. The client stays the renderer. The server stays the authority.
 
 ## Brand Commitments
 

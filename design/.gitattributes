@@ -1,3 +1,4 @@
-# The design file is not text. Git must never write conflict markers into it: a conflict is
-# carried across in Pen, frame by frame (docs/agent-rules/design-sync.md).
+# Binary designs must never receive Git conflict markers. Preserve both versions and
+# reconcile current design changes in Quill (docs/agent-rules/design-sync.md).
+*.quill binary
 *.pen binary

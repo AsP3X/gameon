@@ -48,7 +48,7 @@ settings), wrapped in try/catch. Anything that must survive or be shared lives o
   wide with no horizontal scroll.
 - Interactive targets are at least 44 px, focus is visible, text contrast is at least 4.5:1, and
   motion respects `prefers-reduced-motion`.
-- Every visible change is mirrored in `design/web.pen` ([design sync](design-sync.md)).
+- Sync visible changes in Quill, including first-use setup if needed ([design sync](design-sync.md)).
 
 ## Tests
 

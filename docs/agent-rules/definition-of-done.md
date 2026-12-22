@@ -21,7 +21,7 @@ exact command or decision that unblocks it.
 7. **Protocol** — a contract change updated the doc, the Rust types, the generated TypeScript and
    `fixtures/protocol/` together ([protocol](protocol-contract.md)).
 8. **Migrations** — schema changes are new forward files only ([API rule](api-and-migrations.md)).
-9. **Design** — visible UI changes are in `design/web.pen`, or the summary says why not
+9. **Design** — verify visible UI changes in the saved Quill source (`design/web.quill`) or report the exact gap
    ([design sync](design-sync.md)).
 10. **No deprecated APIs, no data loss** — ([deprecated](no-deprecated-apis.md),
     [data safety](data-safety.md)).

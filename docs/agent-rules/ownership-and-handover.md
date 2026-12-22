@@ -13,7 +13,7 @@ The file is the record of a task that was run.
 | Path | Owner | The other agent |
 | ---- | ----- | --------------- |
 | `web/` (except `web/src/protocol/generated/`) | Claude | reads, never edits |
-| `design/*.pen` | Claude | never touches (Pencil only) |
+| `design/*.quill` | Claude | never edits (Quill only) |
 | `fixtures/engine/` and its generator | Claude | reads; reports a wrong fixture instead of editing it |
 | `server/`, `docker-compose*.yml`, deploy scripts, `.github/` | Grok | reads, never edits |
 | `web/src/protocol/generated/`, `fixtures/protocol/` | Grok (generated from `skt-protocol`) | reads, never hand-edits |
@@ -90,5 +90,5 @@ is work to do unless the owner names that file.
 
 ## Reporting UI the other agent cannot draw
 
-Grok never edits `.pen` files. A visible change is UI, so it goes to Claude through
+Grok never edits Quill designs. A visible change is UI, so it goes to Claude through
 [agent routing](agent-routing.md). Describe the screen, the state and the copy in that handover.

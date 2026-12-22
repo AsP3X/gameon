@@ -200,7 +200,7 @@ pass together. A handover is written only when the other agent has a task
 | 1 | **C0** Repo: `git init`, `master` and `dev`, `.gitignore`; move the HTML to `legacy/` unchanged. | **G0** Scaffold `server/` (three crates, lints, toolchain), CI, Compose with Postgres. |
 | 2 | **C1** Fixture generator: runs the legacy engine in Node and writes `fixtures/engine/*.json`, at least 40 games covering every player count, format, expansion, ability and scoring mode, plus rejected actions. | **G1** Port rules, reducer, view and bots to `skt-engine`; conformance harness over `fixtures/engine/`; leak property tests. |
 | 3 | **C2** Scaffold `web/` with Vite+; lift the monolith into typed modules with no behavior change; bundle the fonts; `tokens.css`; engine unit tests; the JS engine replays its own fixtures. | **G2** `skt-protocol` from `docs/protocol.md`; generate TypeScript and `fixtures/protocol/`. |
-| 4 | **C3** `design/web.pen`: tokens, components and the existing screens. | |
+| 4 | **C3** Quill tokens, components and existing screens. Follow [design sync](agent-rules/design-sync.md). | |
 
 **Gate 0:** the lifted web app plays solo, pass-and-play and the scorekeeper exactly as the legacy
 file does; `vp check`, `vp test`, `vp build` pass; the Rust engine replays every fixture; the leak
@@ -271,7 +271,7 @@ SkullKingTavern/
     migrations/postgres/
   fixtures/engine/                  golden games (from the reference engine)
   fixtures/protocol/                one sample per message (from skt-protocol)
-  design/web.pen                    Claude — Pencil only
+  design/web.quill                  Claude — Quill only (see docs/agent-rules/design-sync.md for first use)
   docs/  multiplayer-plan.md  protocol.md  engine-conformance.md  agent-rules/  handover/
   docker-compose.yml                Grok
 ```

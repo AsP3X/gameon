@@ -157,9 +157,9 @@ in this order.
 The reply names the exception before any edit to the other agent's paths, with the command,
 the exit code, and the error lines. For "not available" and "out of tokens", quote the CLI.
 
-On a fallback, read and follow every rule for the paths you then touch. Do not hand-write a
-`.pen` file. When you cannot edit it through the Pencil tools, say so and leave the design for
-Claude.
+On a fallback, follow every rule for the paths you touch. Use only Quill for design work.
+Follow [design sync](design-sync.md) if Quill is unavailable. Report unsynced screens and
+leave that design work for Claude.
 
 When the callee has already edited its paths and then fails under 2 or 3, keep those edits and
 finish only the remainder under that exception.
