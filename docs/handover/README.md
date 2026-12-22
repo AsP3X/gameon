@@ -41,6 +41,7 @@ Nothing in this folder, unless the owner names that file in the current request.
 | `214` | Closed as a prompt. Claude CLI exited 1 with “Fable 5.1 requires usage credits.” Codex implemented square dealer cards under the credits exception. Verified Quill and square dimensions, centering and overflow in 11 viewport sizes. Web check, 868 tests, build and eight browser checks on mock services passed. |
 | `215` | Superseded locally by 216. The owner chose player cards instead of the earlier bid rows. |
 | `216` | Closed. Claude CLI returned “Fable 5.1 requires usage credits.” Codex implemented the approved physical bid cards and direct picker under the credits exception. Verified Quill desktop, mobile and picker, web gates and browser checks across rounds 1–10 and two to eight players. |
+| `217` | Closed. Claude CLI returned “Fable 5.1 requires usage credits.” Codex implemented the expandable physical bid slider under the credits exception. Verified Quill, web gates, taps, drags, vertical scrolling, keyboard, switching, corrections and resume. |
 
 `171` was never written. Leave that gap.
 

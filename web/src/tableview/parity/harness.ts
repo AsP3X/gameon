@@ -290,18 +290,22 @@ function withoutBotMemory(key: string, value: string): string {
 function withoutKeyboardMarks(app: HTMLElement): HTMLElement {
   const copy = app.cloneNode(true) as HTMLElement;
   // Compare the same bids, points, players, loads and lock state across the
-  // original rows and the new cards with a modal number picker.
-  if (copy.querySelector('[data-act="trkBid"]')) {
+  // original rows and the new cards with an inline slider.
+  if (copy.querySelector('[data-act="trkLock"]')) {
     const summary = Array.from(copy.querySelectorAll('.pcard'), (card) => ({
       name: card.querySelector('.pname')?.textContent,
       points: card.querySelector('.bid-score,.muted.num')?.textContent,
       leader: card.querySelector('.bid-facts,.row .grow .row')?.textContent?.includes('Leader') ?? false,
       streak: card.querySelector('.flame,.bid-facts span:last-child')?.textContent?.match(/\d+/)?.[0],
-      options: Array.from(card.querySelectorAll('[data-act="trkBid"],[data-act="trkCannon"]'), (b) => [
-        b.getAttribute('data-i'),
-        b.getAttribute('data-v'),
-        b.getAttribute('aria-pressed'),
-      ]),
+      options: Array.from(card.querySelectorAll('[data-act="trkBid"],.bid-rail span,[data-act="trkCannon"]'), (b, n) =>
+        b.matches('.bid-rail span')
+          ? [
+              card.querySelector('.bid-toggle')?.getAttribute('data-i'),
+              String(n),
+              String(b.classList.contains('selected')),
+            ]
+          : [b.getAttribute('data-i'), b.getAttribute('data-v'), b.getAttribute('aria-pressed')],
+      ),
     }));
     const lock = copy.querySelector<HTMLButtonElement>('[data-act="trkLock"]');
     const wrap = copy.querySelector('.wrap');
@@ -419,6 +423,15 @@ export class Run {
   click(selector: string, what = `click ${selector}`): void {
     this.find(selector).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     this.note(what);
+  }
+  physicalBid(i: number, v: number): void {
+    const selector = `[data-act="trkBid"][data-i="${i}"][data-v="${v}"]`;
+    if (!this.has('.bid-toggle')) return this.click(selector);
+    const button = this.find(`.bid-toggle[data-i="${i}"]`);
+    if (button.getAttribute('aria-expanded') !== 'true') button.click();
+    const input = this.find(`#bid-panel-${i} input`);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: v === 10 ? 'End' : String(v), bubbles: true }));
+    this.note(`click ${selector}`);
   }
   /**
    * Bid the way the build on stage asks for it: a chip on the legacy page, the slider in the port

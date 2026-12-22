@@ -19,7 +19,7 @@ const scoresheet: Scenario = async (run) => {
   run.click('[data-act="trkFormat"][data-v="swift"]');
   run.click('[data-act="trkStart"]');
 
-  const bid = (i: number, v: number): void => run.click(`[data-act="trkBid"][data-i="${i}"][data-v="${v}"]`);
+  const bid = (i: number, v: number): void => run.physicalBid(i, v);
   const won = (i: number, v: number): void => run.click(`[data-act="trkTrick"][data-i="${i}"][data-v="${v}"]`);
   const step = (k: string, i: number, d: number): void =>
     run.click(`[data-act="trkStep"][data-k="${k}"][data-i="${i}"][data-d="${d}"]`);

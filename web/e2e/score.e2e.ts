@@ -23,7 +23,8 @@ it.each([390, 1440])(
       await button('Start scoring').click();
       expect(await page.locator('.dealer-draw').count()).toBe(0);
       const bid = page.locator('.bid-value').first();
-      await button('Increase bid for Pirate 1').click();
+      await page.locator('.bid-toggle').first().click();
+      await page.keyboard.press('End');
 
       const cancel = button('Cancel game');
       expect(await cancel.count()).toBe(0);
@@ -114,7 +115,11 @@ it('keeps the drawn dealer through reload, rotation and round corrections', asyn
     expect(await page.locator('.dealer-draw').count()).toBe(0);
     for (const phase of ['trkBid', 'trkTrick']) {
       for (let i = 0; i < 4; i++) {
-        if (phase === 'trkBid') await page.locator('.bid-value').nth(i).click();
+        if (phase === 'trkBid') {
+          await page.locator('.bid-toggle').nth(i).click();
+          await page.keyboard.press(i === 0 ? 'End' : 'Home');
+          continue;
+        }
         await page
           .locator('[data-act="' + phase + '"][data-i="' + i + '"][data-v="' + (i === 0 ? 1 : 0) + '"]')
           .click();
@@ -161,35 +166,28 @@ it.each([320, 390, 1440])(
       expect(await lock.isDisabled()).toBe(true);
       const values = page.locator('.bid-value');
       expect(await values.allInnerTexts()).toEqual(['–', '–', '–', '–']);
-      const first = values.first();
-      await first.press('Enter');
-      const choices = page.locator('dialog[open] [data-act="trkBid"]');
-      expect(await choices.count()).toBe(11);
-      expect(
-        await choices.evaluateAll((nodes) =>
-          nodes.every((n) => {
-            const r = n.getBoundingClientRect();
-            return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth;
-          }),
-        ),
-      ).toBe(true);
-      await button('Alexandria Jones bids 0').press('Enter');
+      const first = values.first(),
+        toggles = page.locator('.bid-toggle');
+      await toggles.first().press('Enter');
+      const slider = page.getByRole('slider');
+      expect(await slider.count()).toBe(1);
+      expect(await slider.getAttribute('aria-valuetext')).toBe('Not entered');
+      expect(await first.innerText()).toBe('–');
+      await page.keyboard.press('Home');
       expect(await first.innerText()).toBe('0');
-      expect(await first.evaluate((el) => el === document.activeElement)).toBe(true);
-      expect(await button('Decrease bid for Alexandria Jones').isDisabled()).toBe(true);
       expect(await page.locator('.bid-progress').innerText()).toContain('1 of 4 entered');
-      await first.click();
       await page.keyboard.press('Escape');
-      expect(await first.innerText()).toBe('0');
-      await first.click();
-      await button('Alexandria Jones bids 10').click();
-      expect(await button('Increase bid for Alexandria Jones').isDisabled()).toBe(true);
-      await button('Decrease bid for Alexandria Jones').click();
+      expect(await toggles.first().evaluate((el) => el === document.activeElement)).toBe(true);
+      await toggles.first().press('Enter');
+      await page.keyboard.press('End');
+      await page.keyboard.press('ArrowLeft');
       expect(await first.innerText()).toBe('9');
-      await button('Increase bid for Alexandria Jones').click();
-      for (const n of [2, 3, 4]) {
-        await values.nth(n - 1).click();
-        await button('Pirate ' + n + ' bids 0').click();
+      await page.keyboard.press('ArrowRight');
+      expect(await first.innerText()).toBe('10');
+      for (const i of [1, 2, 3]) {
+        await toggles.nth(i).click();
+        expect(await slider.count()).toBe(1);
+        await page.keyboard.press('0');
       }
       expect(await lock.isEnabled()).toBe(true);
       expect(await page.locator('.bid-progress').innerText()).toContain('10 bids for 10 tricks');
@@ -203,7 +201,7 @@ it.each([320, 390, 1440])(
   },
   45000,
 );
-it('keeps the player cards and picker in reach from two to eight seats', async () => {
+it('keeps the player cards and slider in reach from two to eight seats', async () => {
   const page = await stage.browser.newPage({ viewport: { width: 360, height: 675 }, reducedMotion: 'reduce' });
   try {
     await page.goto(new URL('/skull-king/score', stage.url).href);
@@ -248,7 +246,7 @@ it('keeps the player cards and picker in reach from two to eight seats', async (
           String(width) + 'px at ' + count,
         ).toBe(true);
         expect(
-          await page.locator('.bid-controls button').evaluateAll((nodes) =>
+          await page.locator('.bid-toggle').evaluateAll((nodes) =>
             nodes.every((node) => {
               const r = node.getBoundingClientRect(),
                 card = node.closest('.bid-card')?.getBoundingClientRect();
@@ -259,9 +257,9 @@ it('keeps the player cards and picker in reach from two to eight seats', async (
         ).toBe(true);
       }
       await page.setViewportSize({ width: 360, height: 675 });
-      await page.locator('.bid-value').last().click();
-      expect(await page.locator('dialog[open] .chip').count()).toBe(cards + 1);
-      await page.locator('dialog[open] .chip').last().click();
+      await page.locator('.bid-toggle').last().click();
+      expect(await page.locator('.bid-panel:not([inert]) .bid-rail span').count()).toBe(cards + 1);
+      await page.locator('.bid-panel:not([inert]) .bid-rail span').last().click();
       expect(await page.locator('.bid-value').last().innerText()).toBe(String(cards));
       expect(await btn('Lock in bids').isDisabled()).toBe(true);
     }
@@ -269,3 +267,54 @@ it('keeps the player cards and picker in reach from two to eight seats', async (
     await page.close();
   }
 }, 60000);
+
+it('accepts a deliberate zero and a touch drag but ignores a vertical scroll', async () => {
+  const page = await stage.browser.newPage({
+    hasTouch: true,
+    viewport: { width: 390, height: 700 },
+    reducedMotion: 'reduce',
+  });
+  try {
+    await page.goto(new URL('/skull-king/score', stage.url).href);
+    const btn = (name: string) => page.getByRole('button', { name, exact: true });
+    if (await btn('Come in').isVisible()) await btn('Come in').click();
+    await btn('Start scoring').click();
+    const cdp = await page.context().newCDPSession(page);
+    const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const toggle = page.locator('.bid-toggle'),
+      value = page.locator('.bid-value').first();
+    await toggle.first().tap();
+    const rail = page.locator('.bid-rail').first();
+    const box = await rail.boundingBox();
+    if (!box) throw new Error('Missing rail');
+    const x = box.x + 3,
+      y = box.y + 5;
+    await touch('touchStart', x, y);
+    await touch('touchMove', x + 2, y - 60);
+    await touch('touchEnd', x, y - 60);
+    expect(await value.innerText()).toBe('–');
+    await rail.locator('span').first().tap();
+    expect(await value.innerText()).toBe('0');
+    const r = await rail.boundingBox();
+    if (!r) throw new Error('Missing rail');
+    await touch('touchStart', r.x, r.y + 4);
+    for (let step = 1; step <= 8; step++) await touch('touchMove', r.x + (r.width * step) / 8, r.y + 4);
+    await expect.poll(() => value.innerText()).toBe('1');
+    await touch('touchEnd', 0, 0);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await toggle.nth(1).tap();
+    expect(
+      await page
+        .locator('.bid-panel')
+        .first()
+        .evaluate((el) => getComputedStyle(el).transitionDuration),
+    ).toContain('0.24s');
+    await expect.poll(() => rail.evaluate((el) => el.closest('.bid-panel')?.getBoundingClientRect().height)).toBe(0);
+    expect(await page.getByRole('slider').count()).toBe(1);
+    await page.reload();
+    expect(await value.innerText()).toBe('1');
+  } finally {
+    await page.close();
+  }
+}, 45000);

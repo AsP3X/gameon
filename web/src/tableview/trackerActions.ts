@@ -1,5 +1,6 @@
 /* Score tracker: what its buttons do. The state and the screens are in tracker.ts.
    Ported from the legacy build (legacy/Skull King Tavern.html, "tracker actions") without changing behavior. */
+import { toggleBid } from './trackerSlider';
 import { showDealerDraw } from './dealer';
 import { clamp } from '../game/util';
 import { Sound } from '../sound/sound';
@@ -95,45 +96,8 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
     go('track');
     showDealerDraw(session.trk);
   },
-  trkPick(_, el) {
-    const picker = el.closest('.bid-card')?.querySelector('dialog');
-    if (!picker) return;
-    el.focus({ preventScroll: true });
-    picker.showModal();
-    (
-      picker.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ??
-      picker.querySelector<HTMLButtonElement>('.chip')
-    )?.focus();
-  },
-  trkDismiss(_, el) {
-    el.closest('dialog')?.close();
-  },
-  trkAdjust(d, el) {
-    const i = Number(d.i);
-    const round = trkRound();
-    const value = clamp((round.bids[i] ?? 0) + Number(d.d), 0, round.cards);
-    if (value === 0 || value === round.cards)
-      el.closest('.bid-card')?.querySelector<HTMLButtonElement>('.bid-value')?.focus({ preventScroll: true });
-    trkSet(
-      (r) => {
-        r.bids[i] = value;
-      },
-      `tb:${i}:${value}`,
-      'bidTick',
-      value,
-    );
-  },
-  trkBid(d, el) {
-    const picker = el.closest('dialog');
-    if (picker?.open) picker.close();
-    trkSet(
-      (R) => {
-        R.bids[Number(d.i)] = Number(d.v);
-      },
-      `tb:${d.i}:${d.v}`,
-      'bidTick',
-      Number(d.v),
-    );
+  trkPick(d, el) {
+    toggleBid(el, Number(d.i));
   },
   trkCannon(d) {
     trkSet(

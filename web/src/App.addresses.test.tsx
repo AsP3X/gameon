@@ -215,7 +215,8 @@ describe("the browser's Back and Forward move the screen", () => {
     const key = 'skullking-tavern.tracker.v1';
     open('/skull-king/score');
     click('[data-act="trkStart"]');
-    click('[data-act="trkBid"][data-i="0"][data-v="1"]');
+    click('.bid-toggle');
+    $('.bid-slider input')?.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }));
     const saved = localStorage.getItem(key);
     expect(saved).toBeTruthy();
     const others = ['skullking-tavern.game.v2', 'skullking-tavern.stats.v1', 'ocho-test'];
@@ -233,7 +234,7 @@ describe("the browser's Back and Forward move the screen", () => {
     close();
     load();
     click('.sk-real');
-    expect($('[data-act="trkBid"][data-i="0"][aria-pressed="true"]')?.textContent).toBe('1');
+    expect($('.bid-value')?.textContent).toBe('1');
     click('[aria-label="Save and leave"]');
     click(cancel);
     click('[data-act="trkDiscard"]');
@@ -247,7 +248,7 @@ describe("the browser's Back and Forward move the screen", () => {
     expect($(cancel)).toBeNull();
     click('.sk-real');
     click('[data-act="trkStart"]');
-    expect($('[data-act="trkBid"][aria-pressed="true"]')).toBeNull();
+    expect($('.bid-rail .selected')).toBeNull();
   });
 
   it('protects an already finished scoresheet saved by another tab', () => {
