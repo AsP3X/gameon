@@ -19,7 +19,7 @@ const scoresheet: Scenario = async (run) => {
   run.click('[data-act="trkStart"]');
 
   const bid = (i: number, v: number): void => run.physicalBid(i, v);
-  const won = (i: number, v: number): void => run.click(`[data-act="trkTrick"][data-i="${i}"][data-v="${v}"]`);
+  const won = (i: number, v: number): void => run.physicalTricks(i, v);
   const step = (k: string, i: number, d: number): void =>
     run.click(`[data-act="trkStep"][data-k="${k}"][data-i="${i}"][data-d="${d}"]`);
 
@@ -37,10 +37,12 @@ const scoresheet: Scenario = async (run) => {
   won(0, 2);
   won(1, 0);
   won(2, 3); // 5 of 5
+  run.extras(true);
   step('destroyed', -1, 1); // one trick lost to the Kraken: the tricks no longer add up
+  run.extras(false);
   won(2, 2);
-  step('bids', 2, -1);
-  run.click('[data-act="trkOpen"][data-i="0"]');
+  run.bidFix(2, -1);
+  run.bonus(0);
   step('b14', 0, 1);
   step('b14', 0, 1);
   step('b14', 0, -1);
@@ -50,16 +52,18 @@ const scoresheet: Scenario = async (run) => {
   run.click('[data-act="trkRadio"][data-k="sm"][data-i="0"]'); // a Mermaid took the King: now the Pirate bonus cannot be
   step('ps', 0, -1);
   run.click('[data-act="trkWager"][data-i="0"][data-v="20"]');
-  run.click('[data-act="trkOpen"][data-i="1"]');
+  run.bonus(1);
   step('b14', 1, 1); // a bonus for somebody who took no tricks
   step('b14', 1, -1);
-  run.click('[data-act="trkOpen"][data-i="1"]');
+  run.bonus(null);
+  run.extras(true);
   run.click('[data-act="trkLootAdd"]');
   run.choose('#tloot-from-0', '2');
   run.choose('#tloot-to-0', '2'); // an alliance with yourself
   run.choose('#tloot-to-0', '0');
   run.click('[data-act="trkLootAdd"]');
   run.click('[data-act="trkLootRm"][data-k="1"]');
+  run.extras(false);
   run.click('[data-act="trkCheck"]');
   await run.wait(400); // a perfect round: confetti is due
   run.click('.sheet [data-act="closeSheet"]'); // "Fix something"

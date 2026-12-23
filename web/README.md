@@ -426,8 +426,14 @@ together with the pinned hash in the fixture generator.
   `views.ts`, driven in `events.ts`), where the legacy page has a row of chips. It is the first
   screen drawn differently on purpose. The parity harness compares the two bid controls on what
   they offer and what their button says (`pageHtml` in `parity/harness.ts`) and everything around
-  them as markup, as before. The scorekeeper still uses chips: it sets a bid for every player on
-  one screen.
+  them as markup, as before.
+- The scorekeeper has no chips either. A bid is called, and the tricks are counted, with one slider
+  in the card of the pirate that was picked (`trackerSlider.ts`): the same rail, keys and drag for
+  both. The count (`trkTricksView` in `tracker.ts`) shows the round's tricks as a pool of tiles
+  that only reports what is left or too many, a compact card for each pirate, and the shared sheet
+  for a bid, the bonus cards and the round's extras. The harness compares that screen with the
+  legacy one on what it says (`countSummary` in `parity/harness.ts`) and drives each build the way
+  it asks to be driven (`physicalTricks`, `bidFix`, `bonus`, `extras`).
 - The table says which seats are played on this device (`Table.localSeats`). The legacy page took
   every seat without the `bot` flag for one, which is true offline and wrong the moment another
   human plays from somewhere else. `LocalTable` is still handed every human seat, so solo and

@@ -10,7 +10,17 @@ import { animateBar, countUp, flip, snapshot } from './motion';
 import type { Snapshot } from './motion';
 import { clearTimer, patchUi, placeNow, scoreView, stage, tableView, ui } from './state';
 import type { Screen, Sheet } from './state';
-import { trackScreen, trkCancelSheet, trkOptionsSheet, trkResultsSheet, trkSetupView, trkView } from './tracker';
+import {
+  trackScreen,
+  trkCancelSheet,
+  trkExtrasSheet,
+  trkOptionsSheet,
+  trkResultsSheet,
+  trkSeatSheet,
+  trkSetupView,
+  trkView,
+} from './tracker';
+import { mountWon } from './trackerSlider';
 import {
   awardTiles,
   boardSheet,
@@ -28,6 +38,7 @@ import {
   soundSheet,
   welcomeSheet,
 } from './views';
+import { mountVolume } from './volume';
 
 const VIEWS: Record<Screen, () => string> = {
   home: homeView,
@@ -50,6 +61,9 @@ const SHEETS: Record<Sheet, () => string> = {
   trkResults: trkResultsSheet,
   trkBoard: () => boardSheet(trkView(), true),
   trkOptions: trkOptionsSheet,
+  trkBonus: () => trkSeatSheet('bonus'),
+  trkBid: () => trkSeatSheet('bid'),
+  trkExtras: trkExtrasSheet,
   welcome: welcomeSheet,
 };
 
@@ -216,6 +230,8 @@ export function render(): void {
   app.innerHTML = html;
   keepFocus(app, before);
   if (ui.screen === 'end') fitAwards();
+  if (ui.screen === 'track') mountWon();
+  if (ui.sheet === 'sound') mountVolume();
   paintDeal();
   flip(snap);
   animateBar();
@@ -229,7 +245,7 @@ export function render(): void {
       el.textContent = (el.hasAttribute('data-plain') ? String : sgn)(Number(el.dataset.count));
     });
   }
-  patchUi({ enter: false, deal: false, reveal: false, bump: null, justSel: false, just: null });
+  patchUi({ enter: false, deal: false, reveal: false, bump: null, justSel: false, just: null, still: false });
 }
 
 /** Set while the page's address is what moves the renderer: then the page is not told what it already knows. */

@@ -14,6 +14,7 @@ import { dealerAt, trackedName } from './dealer';
 import { esc, initial, sgn, toneOf, whole } from './dom';
 import { hasMouse, layout, tapWord } from './layout';
 import { sheet } from './sheet';
+import { sliderFace, sliderStyle, upTo } from './slider';
 import {
   COLORS,
   handHidden,
@@ -30,6 +31,7 @@ import {
 } from './state';
 import type { ScoreView } from './state';
 import { Store } from './store';
+import { VOLUME_STOPS } from './volume';
 
 /**
  * A seat's score in a round, or null while its bid or its tricks are not in. A finished round and
@@ -403,7 +405,7 @@ export const bidText = (bid: number): string => (bid === 1 ? '1 trick' : `${bid}
 /**
  * The bid, on a sheet that rises from the bottom edge under the hand: a slider from 0 to the cards
  * dealt, then the button that sends it. Nothing is picked until the slider is touched, so a bid of 0
- * is a choice like any other. The slider is drawn here and driven in events.ts. It is not a native
+ * is a choice like any other. The slider is the shared one (slider.ts), driven in events.ts. It is not a native
  * range input: the table is redrawn while a finger is on it (a bot bids), and a native drag would
  * end with its element. A deliberate difference from the legacy page, which had a row of chips.
  */
@@ -412,16 +414,10 @@ export function bidSheet(cards: number): string {
     set = bid != null,
     rise = ui.deal || ui.enter || ui.reveal,
     wake = ui.just != null && ui.just.startsWith('pick');
-  const stops = Array.from(
-    { length: cards + 1 },
-    (_, k) => `<span class="${k === bid ? 'on' : ''}" style="--i:${k}">${k}</span>`,
-  ).join('');
   return `<div class="bidsheet${rise ? ' rise' : ''}" role="group" aria-labelledby="bid-title">
       <h2 id="bid-title">Your bid</h2>
-      <div class="bidslider${cards <= 5 ? ' compact-bid' : ''}${set ? ' set' : ''}" id="bid" role="slider" tabindex="0" aria-labelledby="bid-title" aria-valuemin="0" aria-valuemax="${cards}" aria-valuenow="${bid ?? 0}" aria-valuetext="${set ? bidText(bid) : 'No bid yet'}" style="--v:${bid ?? 0};--max:${cards}">
-        <span class="bid-out num" aria-hidden="true">${set ? bid : 'Slide to set your bid'}</span>
-        <span class="bid-track"><i class="bid-fill"></i><i class="bid-thumb"></i></span>
-        <span class="bid-stops" aria-hidden="true">${stops}</span>
+      <div class="bidslider${cards <= 5 ? ' compact-bid' : ''}${set ? ' set' : ''}" id="bid" role="slider" tabindex="0" aria-labelledby="bid-title" aria-valuemin="0" aria-valuemax="${cards}" aria-valuenow="${bid ?? 0}" aria-valuetext="${set ? bidText(bid) : 'No bid yet'}" style="${sliderStyle(bid ?? 0, cards)}">
+        ${sliderFace(bid, upTo(cards), 'Slide to set your bid')}
       </div>
       <button class="btn${wake ? ' wake' : ''}" data-act="bid"${set ? '' : ' disabled'}>${set ? 'Bid ' + bid : 'Choose your bid'}</button>
     </div>`;
@@ -787,8 +783,11 @@ export function soundSheet(): string {
     name: 'Sound settings',
     body: `<div class="row"><h2 class="grow">Sound</h2><button class="icon-btn" data-act="closeSheet" aria-label="Close">${ICON.x}</button></div>
     ${tg('sfx', !prefs.muted, 'Sound effects', 'Cards, captures, the finale and button taps.')}
-    <label class="vol ${prefs.muted ? 'off' : ''}" for="vol"><span class="row"><span class="label grow">Volume</span><b id="vol-out" class="num">${vol}%</b></span>
-      <input type="range" id="vol" min="0" max="100" step="5" value="${vol}" ${prefs.muted ? 'disabled' : ''}></label>
+    <div class="vol ${prefs.muted ? 'off' : ''}"><div class="row"><label class="label grow" for="vol">Volume</label><b id="vol-out" class="num">${vol}%</b></div>
+      <div class="bidslider set" style="${sliderStyle(vol, 100)}">
+        <input type="range" id="vol" min="0" max="100" step="5" value="${vol}" aria-valuetext="${vol}%" ${prefs.muted ? 'disabled' : ''}>
+        ${sliderFace(vol, VOLUME_STOPS)}
+      </div></div>
     ${tg('ambience', !!prefs.ambience, 'Sea ambience', 'Gentle waves in the background.')}
     ${canBuzz ? tg('haptics', prefs.haptics !== false, 'Vibration', 'A short buzz when you play a card or win a trick.') : ''}`,
   });

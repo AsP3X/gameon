@@ -541,10 +541,6 @@ body .curtain {
   background: var(--night);
   color: var(--white);
 }
-body .game .bid-thumb,
-body .game .bid-fill {
-  background: var(--lime);
-}
 body .game .bid-out {
   color: var(--lime);
 }

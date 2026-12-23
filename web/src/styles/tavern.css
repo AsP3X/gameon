@@ -1119,7 +1119,6 @@ input.name:focus {
   padding-top: 0;
 }
 .bidsheet {
-  --thumb: 36px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1180,7 +1179,10 @@ input.name:focus {
     display: none;
   }
 }
+/* The slider of every screen: this bid, the scoresheet's bids and tricks, the volume and the players
+   of an Ocho table (slider.ts has its markup). A screen may colour the rail with --groove. */
 .bidslider {
+  --thumb: 36px;
   /* where the middle of the thumb is: --v of --max, set by the view and by the drag */
   --x: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--v) / var(--max));
   position: relative;
@@ -1192,7 +1194,24 @@ input.name:focus {
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-.bidslider:focus-visible {
+/* A native range is the control of every slider but the bid on the table: unseen, over the whole of it. */
+.bidslider:has(> input) {
+  touch-action: pan-y pinch-zoom;
+}
+.bidslider > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.bidslider:has(> input:disabled) {
+  cursor: default;
+}
+.bidslider:focus-visible,
+.bidslider:has(> input:focus-visible) {
   outline: 3px solid var(--blue);
   outline-offset: 2px;
 }
@@ -1245,14 +1264,14 @@ input.name:focus {
   top: 54px;
   height: 16px;
   border-radius: 99px;
-  background: var(--line);
+  background: var(--groove, var(--line));
 }
 .bid-fill {
   position: absolute;
   inset: 0 auto 0 0;
   width: 0;
   border-radius: 99px;
-  background: var(--blue);
+  background: var(--lime);
 }
 .bidslider.set .bid-fill {
   width: var(--x);
@@ -1275,9 +1294,9 @@ input.name:focus {
   height: var(--thumb);
   margin: calc(var(--thumb) / -2) 0 0 calc(var(--thumb) / -2);
   border-radius: 50%;
-  border: 2px solid var(--line);
-  background: var(--white);
-  box-shadow: 0 3px 0 var(--line);
+  border: 2px solid var(--groove, var(--line));
+  background: var(--lime);
+  box-shadow: 0 3px 0 var(--groove, var(--line));
 }
 .bidslider.set .bid-thumb {
   border: 3px solid var(--blue);
@@ -1294,7 +1313,7 @@ input.name:focus {
     left 0.28s var(--spring),
     width 0.28s var(--spring);
 }
-.bid-stops span {
+.bid-stops > * {
   position: absolute;
   top: 86px;
   left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--i) / var(--max));
@@ -1307,7 +1326,7 @@ input.name:focus {
   color: var(--muted);
   pointer-events: none;
 }
-.bid-stops span.on {
+.bid-stops > .on {
   color: var(--fg);
 }
 /* the lifted card on your turn wears a "Tap to play" tag; the second tap plays it */
@@ -1556,11 +1575,6 @@ input.name:focus {
 }
 .vol.off {
   opacity: 0.45;
-}
-.vol input {
-  width: 100%;
-  accent-color: var(--green);
-  height: 28px;
 }
 .vol b {
   font-size: 15px;

@@ -7,9 +7,11 @@ import { ACTIONS, CLOSING, GAME_INPUT, UI_SOUNDS } from './actions';
 import { $, $$, initial, reduced } from './dom';
 import type { ActionData } from './dom';
 import { armMenuMusic, render, tuneMenu } from './render';
+import { paintSlider, placeThumb, thumbAt } from './slider';
 import { clearTimer, prefs, savePrefs, session, timers, ui } from './state';
 import { Tracker, trkRound } from './tracker';
 import { bidText } from './views';
+import { showVolume } from './volume';
 
 /** A sheet is sliding away: clicks wait until its action has run. */
 let busy = false;
@@ -106,7 +108,12 @@ function onLootChange(e: Event): void {
   const f = t.dataset.f;
   if (f === 'from' || f === 'to') trkRound().loot[+k][f] = +t.value;
   Tracker.save();
+  // The alliances are on a sheet: it is drawn again where it is, scrolled to where it was.
+  const scrolled = $('.sheet')?.scrollTop;
+  ui.still = ui.sheet != null;
   render();
+  const drawn = scrolled ? $('.sheet') : null;
+  if (drawn && scrolled) drawn.scrollTop = scrolled;
 }
 
 function onSwipeKey(e: KeyboardEvent): void {
@@ -230,14 +237,11 @@ function pickBid(bid: number, redraw: boolean): void {
   const s = bidSlider();
   if (!s) return;
   const sheet = s.root.closest('.bidsheet'),
-    out = $('.bid-out', s.root),
     send = sheet && $<HTMLButtonElement>('[data-act="bid"]', sheet);
   sheet?.classList.remove('rise');
-  s.root.classList.add('set');
+  paintSlider(s.root, bid);
   s.root.setAttribute('aria-valuenow', String(bid));
   s.root.setAttribute('aria-valuetext', bidText(bid));
-  if (out) out.textContent = String(bid);
-  $$('.bid-stops span', s.root).forEach((stop, k) => stop.classList.toggle('on', k === bid));
   if (send) {
     send.disabled = false;
     send.textContent = 'Bid ' + bid;
@@ -245,15 +249,9 @@ function pickBid(bid: number, redraw: boolean): void {
   }
 }
 
-/** Put the thumb at `at`, which is between two bids while it is dragged. */
-function placeThumb(root: HTMLElement, at: number, max: number): void {
-  root.setAttribute('style', `--v:${at};--max:${max}`);
-}
-
 function dragBid(x: number): void {
-  const s = bidSlider(),
-    track = s && $('.bid-track', s.root);
-  if (!s || !track) return;
+  const s = bidSlider();
+  if (!s) return;
   if (s.root.classList.contains('compact-bid')) {
     const bounds = s.root.getBoundingClientRect();
     const index = Math.min(
@@ -263,16 +261,14 @@ function dragBid(x: number): void {
     if (index !== ui.bidPick) pickBid(index, false);
     return;
   }
-  const thumb = $('.bid-thumb', track)?.offsetWidth ?? 0,
-    box = track.getBoundingClientRect();
-  const at = Math.min(s.max, Math.max(0, ((x - box.left - thumb / 2) / Math.max(1, box.width - thumb)) * s.max));
+  const at = thumbAt(s.root, x, s.max);
   if (Math.round(at) !== ui.bidPick) pickBid(Math.round(at), false);
   s.root.classList.add('dragging');
-  placeThumb(s.root, Math.round(at * 100) / 100, s.max);
+  placeThumb(s.root, at, s.max);
 }
 
 function onBidStart(e: PointerEvent): void {
-  if (!(e.target instanceof Element) || !e.target.closest('.bidslider') || e.button > 0 || !bidSlider()) return;
+  if (!(e.target instanceof Element) || !e.target.closest('#bid') || e.button > 0 || !bidSlider()) return;
   bidDrag = e.pointerId;
   dragBid(e.clientX);
 }
@@ -318,6 +314,7 @@ function onVolumeInput(e: Event): void {
   Sound.setLevel();
   const out = $('#vol-out');
   if (out) out.textContent = t.value + '%';
+  showVolume(t);
 }
 
 function onVolumeChange(e: Event): void {

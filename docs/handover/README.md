@@ -45,6 +45,9 @@ Nothing in this folder, unless the owner names that file in the current request.
 | `218` | Closed. Claude CLI returned “Fable 5.1 requires usage credits.” Codex refined the slider under the credits exception. Verified 19px knobs in Quill, continuous touch and mouse positions, release, cancellation, reduced motion, web gates and tracker browser tests. |
 | `219` | Closed. Claude CLI returned “Fable 5.1 requires usage credits.” Codex implemented Quick setup under the credits exception. Four Quill frames, web gates and 23 browser tests verified. |
 | `220` | Closed. Shared table sheet, editable Table options frames and Windows browser test support. |
+| `221` | Closed. Trick pool, player sliders and scoring sheets. |
+| `222` | Closed. Fixed-size bonus controls and scorecard layout checks. |
+| `223` | Closed. Shared Solo slider styling, touch switching and editable Quill frames. |
 
 `171` was never written. Leave that gap.
 

@@ -29,14 +29,20 @@ export interface SheetParts {
    * otherwise; `null` for a sheet that only its own button closes.
    */
   dismiss?: string | null;
+  /**
+   * The sheet was already open and is drawn again because something on it changed: it is simply
+   * there, and does not rise a second time.
+   */
+  settled?: boolean;
 }
 
-export function sheet({ name, body, tone, inner, modal, dismiss = 'closeSheet' }: SheetParts): string {
+export function sheet({ name, body, tone, inner, modal, dismiss = 'closeSheet', settled }: SheetParts): string {
   const named =
     typeof name === 'string'
       ? ` aria-label="${name}"`
       : ` aria-labelledby="${name.title}"${name.info ? ` aria-describedby="${name.info}"` : ''}`;
-  return `<div class="sheet-scrim"${dismiss == null ? '' : ` data-act="${dismiss}"`}></div><div class="sheet${tone ? ' ' + tone : ''}" role="dialog"${modal ? ' aria-modal="true"' : ''}${named}><div class="in${inner ? ' ' + inner : ''}">
+  const still = settled ? ' settled' : '';
+  return `<div class="sheet-scrim${still}"${dismiss == null ? '' : ` data-act="${dismiss}"`}></div><div class="sheet${tone ? ' ' + tone : ''}${still}" role="dialog"${modal ? ' aria-modal="true"' : ''}${named}><div class="in${inner ? ' ' + inner : ''}">
     ${body}
   </div></div>`;
 }

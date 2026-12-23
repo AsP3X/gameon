@@ -1,0 +1,530 @@
+/* Physical scoresheet, counting the tricks: the pool of the round's tricks, a compact card for each
+   pirate in seating order, and in the card that was picked the slider the bids are called with
+   (bidding.css). The cards, the slider and the foot are the bidding screen's, made smaller here.
+   Nothing here is sized by a number that can change: the bid, the bonus cards, the score and the
+   count each have a slot with room for the longest one, so a card never moves when one is entered. */
+#app:has(.counting),
+.counting .tk-top,
+.footbar.won-footer {
+  background: var(--ledger);
+  color: var(--fg);
+}
+#app > .wrap.counting {
+  max-width: 660px;
+  padding: 0 max(12px, 4vw, env(safe-area-inset-right)) 20px max(12px, 4vw, env(safe-area-inset-left));
+}
+.counting button:focus-visible,
+.won-footer button:focus-visible {
+  outline: 3px solid var(--fg);
+  outline-offset: 2px;
+}
+.counting .g-info {
+  min-width: 0;
+}
+.tk-back {
+  margin: -9px -6px -9px auto;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ledger-accent);
+  font-weight: 900;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.won-intro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 12px;
+}
+.won-intro h1 {
+  font: bold clamp(24px, 6.6vw, 34px) / 1.15 var(--ledger-serif);
+}
+.won-intro p {
+  font-weight: 700;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.won-intro .mascot {
+  width: 52px;
+  height: 52px;
+  flex: none;
+}
+
+/* ---------- the pool ---------- */
+.pool {
+  position: relative;
+  margin-bottom: 12px;
+  padding: 11px 14px 13px;
+  background: var(--ledger-card);
+  border: 1px solid var(--ledger-edge);
+  box-shadow: 0 4px var(--ledger-edge);
+  border-radius: 20px;
+}
+.pool-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+.pool-head h2 {
+  font-size: 15px;
+}
+.pool-count {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pool-count.done {
+  color: var(--ledger-accent);
+}
+.pool-count.over {
+  color: var(--red-ink);
+}
+.pool-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pool-tile {
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  border: 2px solid var(--seat);
+  background: color-mix(in srgb, var(--seat) 20%, var(--ledger-card));
+  color: color-mix(in srgb, var(--seat) 27%, var(--fg));
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+}
+.pool-tile.free {
+  border: 2px dashed color-mix(in srgb, var(--muted) 55%, transparent);
+  background: none;
+}
+.pool-tile.lost {
+  border-color: var(--ledger-edge);
+  background: var(--ledger-button);
+  color: var(--muted);
+}
+/* Too many: small tiles between the heading and the count, over the line they are on. */
+.pool-over {
+  position: absolute;
+  top: 10px;
+  right: 82px;
+  left: 102px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 3px;
+}
+.pool-over .pool-tile {
+  flex: 0 1 20px;
+  min-width: 0;
+  height: 22px;
+  border-width: 1px;
+  border-color: var(--red-ink);
+  border-radius: 6px;
+  font-size: 11px;
+}
+.pool-over .pool-tile.more {
+  flex: none;
+  padding: 0 3px;
+  background: var(--ledger-card);
+  color: var(--red-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pool-tile {
+    animation: fade 0.16s;
+  }
+}
+
+/* ---------- a pirate's card ---------- */
+.won-card .bid-slider {
+  margin-bottom: 4px;
+}
+.bid-list.won-list {
+  gap: 10px;
+}
+.pcard.won-card {
+  container-type: inline-size;
+  border-radius: 20px;
+}
+.won-card.bid-card:before {
+  inset-block: 11px;
+}
+.won-summary {
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  gap: 7px;
+  min-height: 66px;
+  padding: 10px 11px 10px 24px;
+}
+.won-card .bid-face {
+  grid-row: auto;
+}
+.won-who {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 1px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.won-who .pname {
+  font-size: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.won-preview {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+/* The verdict and the points on a line each, and room for both before there are any. */
+.won-who .won-preview {
+  min-height: 2.4em;
+  animation: none;
+}
+.won-preview .won-label {
+  display: block;
+}
+.won-preview .num {
+  font-weight: 900;
+}
+.won-preview.hit {
+  color: var(--green-ink);
+}
+.won-preview.glance {
+  color: light-dark(var(--gold-ink), var(--gold));
+}
+.won-preview.miss {
+  color: var(--red-ink);
+}
+.won-load {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--red-ink);
+}
+/* The card's own button comes first for the keyboard and takes the tap anywhere on the card,
+   except on the two buttons that lie over it. */
+.won-toggle {
+  z-index: 1;
+}
+.won-bid,
+.won-bonus {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--ledger-button);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.won-bid svg,
+.won-bonus svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+}
+.won-bid {
+  width: 72px;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+.won-bid span {
+  flex: 1;
+  text-align: left;
+}
+/* The icon stays where it is, and the points are under it: +310 is the most a round can bring. */
+.won-bonus {
+  flex-direction: column;
+  gap: 2px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.won-bonus span {
+  color: var(--muted);
+}
+.won-bonus.on,
+.won-bonus.on svg {
+  color: light-dark(var(--gold-ink), var(--gold));
+}
+.won-bonus.on {
+  background: var(--gold-bg);
+}
+.won-card .bid-value {
+  min-width: 44px;
+  width: 44px;
+  border-radius: 13px;
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.won-extras {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 12px;
+  padding: 0 12px 0 14px;
+  text-align: left;
+  background: var(--ledger-card);
+  border: 1px solid var(--ledger-edge);
+  border-radius: 16px;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 900;
+}
+.won-extras svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  color: var(--ledger-accent);
+}
+.won-extras svg:last-child {
+  color: var(--muted);
+  transform: rotate(-90deg);
+}
+.won-extras span:not(.grow) {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.won-extras b {
+  color: var(--fg);
+}
+
+/* ---------- the foot ---------- */
+#app:has(.counting) > .won-footer > div {
+  max-width: 620px;
+  display: grid;
+  gap: 10px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--ledger-edge);
+}
+/* Two lines of a note have their room, and a third grows upwards: the button stays. */
+.won-footer .tk-msg {
+  min-height: 34px;
+  line-height: 1.3;
+  align-items: flex-end;
+}
+.won-footer .tk-msg > :first-child {
+  flex: none;
+  white-space: nowrap;
+}
+.won-footer .tk-msg b {
+  color: var(--fg);
+}
+.won-footer .tk-msg b.okc {
+  color: var(--green-ink);
+}
+.won-note {
+  min-width: 0;
+  text-align: right;
+  font-size: 13px;
+}
+#app .won-footer .btn.blue:not(:disabled) {
+  box-shadow: 0 4px 0 var(--blue-d);
+}
+
+/* ---------- the sheets over the count ---------- */
+/* Drawn again because something on it changed: it is where it was. */
+#app .sheet.settled,
+#app .sheet-scrim.settled {
+  animation: none;
+}
+.trk-detail .trk-who h2 {
+  font-size: 20px;
+}
+.trk-detail .trk-who p {
+  font-weight: 800;
+  font-size: 14px;
+}
+.trk-detail .won-preview {
+  flex: none;
+  min-width: 90px;
+  min-height: 2.4em;
+  text-align: right;
+}
+.trk-detail .sbtn,
+.trk-detail .radio {
+  width: 44px;
+  height: 44px;
+}
+.trk-detail .seg button {
+  min-height: 44px;
+}
+.trk-detail .bonus {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* A phone 350 to 379 wide keeps a card on one row, made tighter, so that three pirates, the open
+   slider and the round's extras fit without a page scroll. */
+@media (min-width: 350px) and (max-width: 379px) {
+  #app > .wrap.counting {
+    padding-bottom: 9px;
+  }
+  .won-intro {
+    margin-bottom: 6px;
+  }
+  .pool {
+    margin-bottom: 8px;
+    padding-block: 7px;
+  }
+  .pool-head {
+    margin-bottom: 6px;
+  }
+  .pool-tile {
+    height: 30px;
+  }
+  .pool-over {
+    top: 8px;
+  }
+  .bid-list.won-list {
+    gap: 6px;
+  }
+  .won-extras {
+    min-height: 46px;
+    margin-top: 8px;
+  }
+  #app:has(.counting) > .won-footer > div {
+    padding-top: 8px;
+  }
+}
+/* A narrow card, on such a phone or in a column of a desk: the name keeps the room for its points. */
+@container (max-width: 352px) {
+  .won-summary {
+    gap: 5px;
+    min-height: 58px;
+    padding: 6px 8px 6px 19px;
+  }
+  .won-card .bid-face .avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+  }
+  .won-who .pname {
+    font-size: 15px;
+  }
+  .won-who .won-preview {
+    font-size: 12px;
+  }
+  .won-bid {
+    width: 68px;
+    padding-inline: 6px;
+  }
+  .won-bid svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+@media (max-width: 349px) {
+  .won-summary {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'face who who value'
+      'face bid bonus value';
+    padding-inline: 21px 9px;
+  }
+  .won-card .bid-face {
+    grid-area: face;
+  }
+  .won-who {
+    grid-area: who;
+  }
+  .won-who .won-preview {
+    min-height: 1.2em;
+  }
+  .won-who .won-label {
+    display: inline;
+  }
+  .won-bid {
+    grid-area: bid;
+    justify-self: start;
+  }
+  .won-bonus {
+    grid-area: bonus;
+  }
+  .won-card .bid-value {
+    grid-area: value;
+  }
+  .pool-tile {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+  }
+}
+@media (min-width: 760px) {
+  #app > .wrap.counting,
+  #app:has(.counting) > .won-footer > div {
+    max-width: 1110px;
+    width: 92%;
+    padding-inline: 0;
+  }
+  .bid-list.won-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(322px, 100%), 1fr));
+    gap: 14px 22px;
+  }
+  .bid-list.won-list:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .won-summary {
+    min-height: 76px;
+  }
+  .pool-tiles {
+    gap: 10px;
+  }
+  #app:has(.counting) > .won-footer > div {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: center;
+    gap: 8px 24px;
+    padding-top: 18px;
+  }
+  .won-footer .tk-msg {
+    justify-content: flex-start;
+    gap: 16px;
+  }
+  .won-note {
+    text-align: left;
+  }
+}
+@media (max-height: 560px) {
+  .counting .tk-top {
+    position: static;
+  }
+  .won-intro {
+    margin-bottom: 8px;
+  }
+  .won-intro p,
+  .won-intro .mascot {
+    display: none;
+  }
+  #app:has(.counting) > .won-footer > div {
+    padding-top: 6px;
+    gap: 6px;
+  }
+}

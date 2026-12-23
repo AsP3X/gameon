@@ -23,6 +23,7 @@ import { initialOf } from '../online/parts';
 import { describeRow } from '../online/settings';
 import { AT } from '../router/addresses';
 import { cssColor, whole } from '../tableview/dom';
+import { driveSlider } from '../tableview/slider';
 import { CardFan, OchoFan } from './art';
 import { showsOcho, showsSkullKing, soonOn } from './catalog';
 import type { Shelf } from './catalog';
@@ -281,12 +282,45 @@ const MOST = 8;
 const STOPS = Array.from({ length: MOST - FEWEST + 1 }, (_, i) => FEWEST + i);
 
 /**
- * How many sit at a new Ocho table: a range from two to eight, the number it is set to beside its
- * heading, and a button for every stop under the track. Teams holds it at four.
+ * How many sit at a new Ocho table: the shared slider (tableview/slider.ts) from two to eight, the
+ * number it is set to beside its heading, and a button for every stop under the rail. The thumb
+ * follows a drag between two stops and the number is the nearest one. Teams holds it at four.
  */
 function PlayerSlider({ value, locked, onChange }: { value: number; locked: boolean; onChange: (n: number) => void }) {
   const ids = useId();
-  const share = (value - FEWEST) / (MOST - FEWEST);
+  const root = useRef<HTMLDivElement>(null),
+    range = useRef<HTMLInputElement>(null);
+  /** Where the thumb is while it is dragged. */
+  const [held, setHeld] = useState<number | null>(null);
+  const now = useRef({ value, locked, onChange });
+  useEffect(() => {
+    now.current = { value, locked, onChange };
+  });
+  useEffect(() => {
+    if (!root.current || !range.current) return;
+    /** The number before the drag. */
+    let from: number | null = null;
+    return driveSlider(root.current, range.current, {
+      max: MOST - FEWEST,
+      step: 1,
+      usable: () => !now.current.locked,
+      move: (n, at) => {
+        from ??= now.current.value;
+        setHeld(at);
+        now.current.onChange(FEWEST + n);
+      },
+      drop: (n) => {
+        from = null;
+        setHeld(null);
+        now.current.onChange(FEWEST + n);
+      },
+      undo: () => {
+        setHeld(null);
+        if (from != null) now.current.onChange(from);
+        from = null;
+      },
+    });
+  }, []);
   return (
     <div className="go-finder-field go-players">
       <div className="go-players-head">
@@ -295,9 +329,13 @@ function PlayerSlider({ value, locked, onChange }: { value: number; locked: bool
           {value}
         </output>
       </div>
-      <div className="go-players-track" style={{ '--go-share': share } as Vars}>
-        <span className="go-players-fill" aria-hidden="true" />
+      <div
+        ref={root}
+        className="bidslider set"
+        style={{ '--v': held ?? value - FEWEST, '--max': MOST - FEWEST } as Vars}
+      >
         <input
+          ref={range}
           id={`${ids}-range`}
           type="range"
           min={FEWEST}
@@ -308,21 +346,29 @@ function PlayerSlider({ value, locked, onChange }: { value: number; locked: bool
           aria-labelledby={`${ids}-head`}
           onChange={(e) => onChange(Number(e.currentTarget.value))}
         />
-      </div>
-      <div className="go-players-stops">
-        {STOPS.map((n) => (
-          <button
-            key={n}
-            type="button"
-            aria-label={`${n} players`}
-            aria-pressed={n === value}
-            disabled={locked}
-            style={{ '--go-at': (n - FEWEST) / (MOST - FEWEST) } as Vars}
-            onClick={() => onChange(n)}
-          >
-            {n}
-          </button>
-        ))}
+        <span className="bid-out num" aria-hidden="true">
+          {value}
+        </span>
+        <span className="bid-track">
+          <i className="bid-fill" />
+          <i className="bid-thumb" />
+        </span>
+        <div className="bid-stops go-players-stops">
+          {STOPS.map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={n === value ? 'on' : undefined}
+              aria-label={`${n} players`}
+              aria-pressed={n === value}
+              disabled={locked}
+              style={{ '--i': n - FEWEST } as Vars}
+              onClick={() => onChange(n)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
       </div>
       <span className="go-players-caption">
         {locked && <Icon name="lock" />}

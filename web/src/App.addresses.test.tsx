@@ -248,7 +248,7 @@ describe("the browser's Back and Forward move the screen", () => {
     expect($(cancel)).toBeNull();
     click('.sk-real');
     click('[data-act="trkStart"]');
-    expect($('.bid-rail .selected')).toBeNull();
+    expect($('.bid-slider .on')).toBeNull();
   });
 
   it('protects an already finished scoresheet saved by another tab', () => {

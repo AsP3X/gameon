@@ -482,7 +482,7 @@ export function showPlace(place: Place): boolean {
     // The scoresheet: the one that is running, or the setup of a new one.
     if (session.trk && !session.trk.finished) {
       ui.lastPct = null;
-      ui.open = {};
+      ui.pick = null;
       return go('track');
     }
     go('trackSetup');
@@ -669,7 +669,7 @@ export const ACTIONS: Record<string, ActionFn | undefined> = {
         trk.cfg,
       );
       Tracker.save();
-      patchUi({ lastPct: 0, open: {} });
+      patchUi({ lastPct: 0, pick: null });
       go('track');
       return showDealerDraw(session.trk);
     }

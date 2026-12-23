@@ -11,6 +11,7 @@ import { avatar, cardHTML, ICON, mascot } from './art';
 import type { FaceCard } from './art';
 import { cssColor, esc, initial, sgn, toneOf } from './dom';
 import { sheet, sheetFoot } from './sheet';
+import { sliderFace, sliderStyle, upTo } from './slider';
 import { COLORS, prefs, session, ui } from './state';
 import type { ScoreView, TrackerConfig, TrackerRecord, TrackerState, TrackPrefs } from './state';
 import { Store } from './store';
@@ -226,7 +227,7 @@ function trkHeader(t: TrackerState, bidding = false): string {
       <div class="bar grow" role="progressbar" aria-valuemin="0" aria-valuemax="${t.schedule.length}" aria-valuenow="${done}"><i style="width:${from}%" data-to="${pct}"></i></div>
       <button class="icon-btn" data-act="trkBoard" aria-label="Scoreboard">${ICON.table}</button></div>
     <div class="g-info"><span class="pill blue">Round ${idx + 1} of ${t.schedule.length}</span><span class="pill soft">${R.cards} ${R.cards === 1 ? 'card' : 'cards'} dealt</span>
-      ${t.cfg.scoring === 'rascal' ? `<span class="pill gold">${10 * R.cards} pts at stake</span>` : ''}${t.edit != null ? '<span class="pill red">Editing</span>' : ''}</div></div>`;
+      ${t.cfg.scoring === 'rascal' ? `<span class="pill gold">${10 * R.cards} pts at stake</span>` : ''}${t.edit != null ? '<span class="pill red">Editing</span>' : '<button class="tk-back" data-act="trkBackBids">Back to bids</button>'}</div></div>`;
 }
 function trkStepper(k: string, i: number, v: number | null, min: number, max: number): string {
   const just = ui.just,
@@ -240,6 +241,10 @@ function trkStepper(k: string, i: number, v: number | null, min: number, max: nu
 }
 const trkRadio = (k: string, i: number, on: boolean): string =>
   `<button class="radio ${ui.just === `tr:${k}:${i}` ? 'pop' : ''}" data-act="trkRadio" data-k="${k}" data-i="${i}" aria-pressed="${on}" aria-label="Toggle">${on ? ICON.check : ''}</button>`;
+
+/** What a slider of the scoresheet says over its rail until a number is entered. */
+const BID_HINT = 'Slide to set the bid',
+  WON_HINT = 'Slide to set the tricks';
 
 function trkBidView(t: TrackerState): string {
   const R = trkRound(t),
@@ -258,10 +263,6 @@ function trkBidView(t: TrackerState): string {
         token = dealerToken(t, i),
         leader = anyDone && tot[i] === lead,
         streak = trkStreak(t, i);
-      const marks = Array.from(
-        { length: R.cards + 1 },
-        (_, n) => `<span style="left:${(100 * n) / R.cards}%" class="${bid === n ? 'selected' : ''}">${n}</span>`,
-      ).join('');
       return `<div class="pcard bid-card" style="--seat:${cssColor(p.color)}">
       <div class="bid-summary"><div class="bid-person">
         <div class="bid-face"><span class="avatar" aria-hidden="true">${initial(p.name)}</span>${token}</div>
@@ -272,9 +273,9 @@ function trkBidView(t: TrackerState): string {
       <span class="bid-value" id="bid-value-${i}">${bid ?? '–'}</span>
       <button class="bid-toggle" data-act="trkPick" data-i="${i}" aria-expanded="false" aria-controls="bid-panel-${i}" aria-label="Bid for ${name}, ${bid ?? 'not entered'}"></button></div>
       <div class="bid-panel" id="bid-panel-${i}" inert aria-hidden="true"><div>
-      <div class="bid-slider" style="--progress:${(100 * (bid ?? 0)) / R.cards}%" data-empty="${bid == null}">
+      <div class="bidslider bid-slider${bid == null ? '' : ' set'}" style="${sliderStyle(bid ?? 0, R.cards)}" data-empty="${bid == null}" data-hint="${BID_HINT}">
         <input type="range" min="0" max="${R.cards}" step="1" value="${bid ?? 0}" aria-label="Bid for ${name}" aria-valuetext="${bid ?? 'Not entered'}">
-        <div class="bid-rail" aria-hidden="true">${marks}</div>
+        ${sliderFace(bid, upTo(R.cards), BID_HINT)}
       </div></div></div>${load}</div>`;
     })
     .join('');
@@ -299,11 +300,175 @@ export function bidFooter(t: TrackerState, bids = trkRound(t).bids): string {
     <small>${next ? `Waiting for ${esc(next.name)}` : difference ? `${difference > 0 ? 'Overbid' : 'Underbid'} by ${Math.abs(difference)}` : 'You can still change any bid.'}</small>
   `;
 }
+/* --- counting the tricks --- */
+/** The round on screen, with the tricks a slider shows while it is dragged instead of the saved ones. */
+const withTricks = (R: TrackerRecord, tricks: (number | null)[]): TrackerRecord =>
+  tricks === R.tricks ? R : { ...R, tricks };
+/** The most tiles the pool draws: two rows of a ten-card round. What is over that is a number. */
+const POOL_TILES = 20;
+const LOCK =
+  '<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>';
+
+/**
+ * The tricks of the round as tiles: one for each trick a pirate has been given, in the pirate's
+ * colour, then the ones nobody has yet, then the ones a beast destroyed. Tricks given out beyond
+ * what the round holds are drawn too, marked as too many, in the line of the heading: the row of
+ * the round's own tricks is as long as before, so nothing under the pool moves. It only reports:
+ * any count can be set.
+ */
+export function wonPool(t: TrackerState, tricks = trkRound(t).tricks): string {
+  const R = trkRound(t),
+    lost = Math.min(R.destroyed || 0, R.cards),
+    target = R.cards - lost;
+  const owners = tricks.flatMap((n, i) => Array.from({ length: n ?? 0 }, () => i));
+  const left = target - owners.length;
+  const shown = owners.length > POOL_TILES ? owners.slice(0, POOL_TILES - 1) : owners;
+  const drawn = shown.map(
+    (i, k) =>
+      `<span class="pool-tile${k >= target ? ' over' : ''}" style="--seat:${cssColor(t.seats[i].color)}">${initial(t.seats[i].name)}</span>`,
+  );
+  const more =
+    shown.length < owners.length ? `<span class="pool-tile more over">+${owners.length - shown.length}</span>` : '';
+  const tiles =
+    drawn.slice(0, target).join('') +
+    '<span class="pool-tile free"></span>'.repeat(Math.max(0, left)) +
+    '<span class="pool-tile lost">×</span>'.repeat(lost) +
+    (left < 0 ? `<span class="pool-over">${drawn.slice(target).join('')}${more}</span>` : '');
+  const count = left > 0 ? `${left} left` : left === 0 ? 'All assigned' : `${-left} over`;
+  return `<div class="pool-head"><h2 id="pool-title">Trick pool</h2><span class="pool-count${left < 0 ? ' over' : left === 0 ? ' done' : ''}">${count}</span></div>
+    <div class="pool-tiles" aria-hidden="true">${tiles}</div>`;
+}
+
+/** What a pirate's count comes to against their bid, and the points it is worth. */
+export function wonPreview(t: TrackerState, i: Seat, tricks = trkRound(t).tricks, pop = false): string {
+  const sc = Rules.scoreSeat(t.cfg, withTricks(trkRound(t), tricks), i);
+  if (!sc) return '<span class="won-preview">Not entered</span>';
+  const lab = sc.kind === 'hit' ? 'Made it' : sc.kind === 'glance' ? 'Glancing blow' : `Off by ${sc.diff}`;
+  return `<span class="won-preview ${sc.kind}${pop ? ' pop' : ''}"><span class="won-label">${lab}</span> <b class="num">${sgn(sc.total)}</b></span>`;
+}
+
+/** The foot of the count: how many tricks are given out, what is still wrong, and the way on. */
+export function wonFooter(t: TrackerState, tricks = trkRound(t).tricks): string {
+  const R = withTricks(trkRound(t), tricks),
+    editing = t.edit != null;
+  const errs = trkValidate(R, t),
+    sum = tricks.reduce<number>((a, b) => a + (b || 0), 0),
+    target = R.cards - (R.destroyed || 0);
+  const next = t.seats[tricks.findIndex((x) => x == null)];
+  const note = next
+    ? `<span class="muted">Waiting for ${esc(next.name)}</span>`
+    : errs.length
+      ? `<span class="err">${esc(errs[0])}</span>`
+      : `<span class="okc">All ${t.seats.length} entered</span>`;
+  return `<div class="tk-msg"><span class="muted">Tricks <b class="num ${sum === target ? 'okc' : ''}">${sum} / ${target}</b></span><span class="won-note" id="won-note" role="status">${note}</span></div>
+    <button class="btn ${editing ? 'blue' : ''}" data-act="${editing ? 'trkSave' : 'trkCheck'}" aria-describedby="won-note" ${errs.length ? 'disabled' : ''}>${errs.length ? LOCK : ICON.check} ${editing ? 'Save changes' : 'Check'}</button>`;
+}
+
+/** What a pirate's captured cards are worth before the bid decides whether they count. */
+const rawBonus = (R: TrackerRecord, i: Seat): number =>
+  10 * R.b14[i] + (R.black14 === i ? 20 : 0) + 20 * R.mp[i] + 30 * R.ps[i] + (R.sm === i ? 40 : 0);
+
 function trkTricksView(t: TrackerState): string {
   const R = trkRound(t),
     o = t.cfg,
     edit = t.edit,
     editing = edit != null;
+  const beasts = (o.kraken ? 1 : 0) + (o.whale ? 1 : 0);
+  const cards = t.seats
+    .map((p, i) => {
+      const raw = rawBonus(R, i),
+        name = esc(p.name),
+        won = R.tricks[i],
+        open = ui.pick === i;
+      const touched =
+        ui.just != null &&
+        (ui.just.startsWith(`ts:bids:${i}:`) ||
+          ui.just.startsWith(`ts:b14:${i}:`) ||
+          ui.just.startsWith(`ts:mp:${i}:`) ||
+          ui.just.startsWith(`ts:ps:${i}:`) ||
+          ui.just === `tr:black14:${i}` ||
+          ui.just === `tr:sm:${i}` ||
+          ui.just.startsWith(`tw:${i}:`));
+      return `<div class="pcard bid-card won-card" style="--seat:${cssColor(p.color)}">
+      <div class="bid-summary won-summary">
+        <button class="bid-toggle won-toggle" data-act="trkWon" data-i="${i}" aria-expanded="${open}" aria-controls="won-panel-${i}" aria-label="Tricks won by ${name}, ${won ?? 'not entered'}"></button>
+        <div class="bid-face"><span class="avatar" aria-hidden="true">${initial(p.name)}</span>${dealerToken(t, i)}</div>
+        <div class="won-who"><strong class="pname">${name}</strong>${wonPreview(t, i, R.tricks, touched)}${o.cannonball && R.cannon[i] ? '<span class="won-load">Cannonball</span>' : ''}</div>
+        <button class="won-bid" data-act="trkBidFix" data-i="${i}" aria-haspopup="dialog" aria-label="Change bid for ${name}, ${R.bids[i] ?? 'not entered'}"><span>Bid <b>${R.bids[i] ?? '–'}</b></span>${ICON.pencil}</button>
+        <button class="won-bonus${raw || R.wager[i] ? ' on' : ''}" data-act="trkOpen" data-i="${i}" aria-haspopup="dialog" aria-label="Bonus cards for ${name}${raw ? `, +${raw}` : ''}">${ICON.stack}${raw ? `<b>+${raw}</b>` : '<span>+0</span>'}</button>
+        <span class="bid-value" id="won-value-${i}">${won ?? '–'}</span>
+      </div>
+      <div class="bid-panel" id="won-panel-${i}"${open ? '' : ' inert aria-hidden="true"'}><div>
+      <div class="bidslider bid-slider${won == null ? '' : ' set'}" style="${sliderStyle(won ?? 0, R.cards)}" data-empty="${won == null}" data-hint="${WON_HINT}">
+        <input type="range" id="won-input-${i}" min="0" max="${R.cards}" step="1" value="${won ?? 0}" aria-label="Tricks won by ${name}" aria-valuetext="${won ?? 'Not entered'}">
+        ${sliderFace(won, upTo(R.cards), WON_HINT)}
+      </div></div></div></div>`;
+    })
+    .join('');
+  const extras =
+    beasts || o.loot
+      ? `<button class="won-extras" data-act="trkExtras" aria-haspopup="dialog">${ICON.chest}<span class="grow">Round extras</span>
+        ${beasts ? `<span class="x-lost">Lost tricks <b>${R.destroyed || 0}</b></span>` : ''}${o.loot ? `<span class="x-loot">Loot <b>${R.loot.length}</b></span>` : ''}${ICON.chev}</button>`
+      : '';
+  return `<div class="wrap counting">${trkHeader(t)}
+    <div class="won-intro"><div class="grow"><h1>${editing ? `Fix round ${edit + 1}` : 'Count the tricks'}</h1><p class="muted">${editing ? 'Totals update everywhere when you save.' : 'Tap a pirate, then slide to count.'}</p></div>${mascot('wink', 'sm')}</div>
+    <section class="pool" id="won-pool" aria-labelledby="pool-title">${wonPool(t)}</section>
+    <div class="bid-list won-list">${cards}</div>
+    ${extras}</div>
+  <div class="footbar bid-footer won-footer"><div>${wonFooter(t)}</div></div>`;
+}
+
+/** The steppers and switches of one pirate's captured cards, as the round's record has them. */
+function bonusRows(t: TrackerState, i: Seat): string {
+  const R = trkRound(t),
+    o = t.cfg;
+  return `<div class="bonus ${ui.just === `to:${i}` ? 'opening' : ''}">
+      <p class="muted" style="font-size:13px">${o.scoring === 'rascal' ? 'Full on a direct hit, half on a glancing blow' : 'Bonuses only count if the bid is made'}</p>
+      <div class="brow">${mini({ kind: 'num', suit: 'yellow', rank: 14 })}<div class="grow">Standard 14s<small>Yellow, purple, green · +10 each</small></div>${trkStepper('b14', i, R.b14[i], 0, 3)}</div>
+      <div class="brow">${mini({ kind: 'num', suit: 'black', rank: 14 })}<div class="grow">Jolly Roger 14<small>Black trump 14 · +20</small></div>${trkRadio('black14', i, R.black14 === i)}</div>
+      <div class="brow">${mini({ kind: 'mermaid' })}<div class="grow">Mermaids taken by a Pirate<small>+20 each</small></div>${trkStepper('mp', i, R.mp[i], 0, 2)}</div>
+      <div class="brow">${mini({ kind: 'sk' })}<div class="grow">Pirates taken by Skull King<small>Tigress as Pirate counts · +30 each</small></div>${trkStepper('ps', i, R.ps[i], 0, 6)}</div>
+      <div class="brow">${mini({ kind: 'mermaid' })}<div class="grow">Skull King taken by a Mermaid<small>+40</small></div>${trkRadio('sm', i, R.sm === i)}</div>
+      ${
+        o.abilities
+          ? `<div class="brow">${mini({ kind: 'pirate', ability: 'gambler' })}<div class="grow">Gambler's bet<small>Won if the bid is made, lost if not</small></div></div>
+        <div class="seg">${[0, 10, 20].map((w) => `<button class="${ui.just === `tw:${i}:${w}` ? 'just' : ''}" data-act="trkWager" data-i="${i}" data-v="${w}" aria-pressed="${(R.wager[i] || 0) === w}">${w ? 'Bet ' + w : 'No bet'}</button>`).join('')}</div>`
+          : ''
+      }
+    </div>`;
+}
+/** The head of a sheet about one pirate: who it is, and what their round comes to right now. */
+const seatHead = (t: TrackerState, i: Seat, title: string): string =>
+  `<div class="row trk-who">${avatar(t.seats[i])}<div class="grow"><h2 id="tkd-title">${title}</h2><p id="tkd-info" class="muted">${esc(t.seats[i].name)}</p></div>${wonPreview(t, i)}</div>`;
+const DONE = sheetFoot('<button class="btn quick-done" data-act="closeSheet">Done</button>');
+
+/**
+ * One pirate's bonus cards, or their bid, over the count: the same sheet a round's results come on.
+ * Every press saves, so closing the sheet, however it is closed, keeps what was entered.
+ */
+export function trkSeatSheet(part: 'bonus' | 'bid'): string {
+  const t = trkNow(),
+    R = trkRound(t),
+    i = ui.detail;
+  if (!t.seats[i]) return '';
+  return sheet({
+    name: { title: 'tkd-title', info: 'tkd-info' },
+    modal: true,
+    inner: 'trk-detail',
+    settled: ui.still,
+    body:
+      part === 'bonus'
+        ? `${seatHead(t, i, 'Bonus cards')}${bonusRows(t, i)}${DONE}`
+        : `${seatHead(t, i, 'Change bid')}
+      <div class="brow trk-bid"><div class="grow">Bid<small>Tricks called in this round of ${R.cards}</small></div>${trkStepper('bids', i, R.bids[i], 0, R.cards)}</div>${DONE}`,
+  });
+}
+
+/** What happened to the round as a whole: tricks a beast destroyed, and the Loot alliances. */
+export function trkExtrasSheet(): string {
+  const t = trkNow(),
+    R = trkRound(t),
+    o = t.cfg;
   const beasts = (o.kraken ? 1 : 0) + (o.whale ? 1 : 0);
   const beastCard = beasts
     ? `<div class="card-box brow">${mini({ kind: o.kraken ? 'kraken' : 'whale' })}<div class="grow">Tricks destroyed<small>${[o.kraken && 'Kraken', o.whale && 'White Whale with only specials'].filter(Boolean).join(' or ')}</small></div>${trkStepper('destroyed', -1, R.destroyed || 0, 0, Math.min(beasts, R.cards))}</div>`
@@ -319,74 +484,20 @@ function trkTricksView(t: TrackerState): string {
         (
           a,
           k,
-        ) => `<div class="row pop" style="gap:8px;flex-wrap:wrap"><div class="grow stack" style="gap:4px;min-width:120px"><span class="label">Played by</span><select id="tloot-from-${k}" data-tloot="${k}" data-f="from">${opts(a.from)}</select></div>
-      <div class="grow stack" style="gap:4px;min-width:120px"><span class="label">Taken by</span><select id="tloot-to-${k}" data-tloot="${k}" data-f="to">${opts(a.to)}</select></div>
+        ) => `<div class="row${ui.still ? '' : ' pop'}" style="gap:8px;flex-wrap:wrap"><div class="grow stack" style="gap:4px;min-width:120px"><label class="label" for="tloot-from-${k}">Played by</label><select id="tloot-from-${k}" data-tloot="${k}" data-f="from">${opts(a.from)}</select></div>
+      <div class="grow stack" style="gap:4px;min-width:120px"><label class="label" for="tloot-to-${k}">Taken by</label><select id="tloot-to-${k}" data-tloot="${k}" data-f="to">${opts(a.to)}</select></div>
       <button class="icon-btn" data-act="trkLootRm" data-k="${k}" aria-label="Remove loot alliance" style="align-self:flex-end">${ICON.x}</button></div>`,
       )
       .join('')}</div>`
     : '';
-  const cards = t.seats
-    .map((p, i) => {
-      const sc = Rules.scoreSeat(o, R, i),
-        raw = 10 * R.b14[i] + (R.black14 === i ? 20 : 0) + 20 * R.mp[i] + 30 * R.ps[i] + (R.sm === i ? 40 : 0),
-        open = !!(ui.open && ui.open[i]);
-      const touched =
-        ui.just &&
-        (ui.just.startsWith(`tt:${i}:`) ||
-          ui.just.startsWith(`ts:bids:${i}:`) ||
-          ui.just.startsWith(`ts:b14:${i}:`) ||
-          ui.just.startsWith(`ts:mp:${i}:`) ||
-          ui.just.startsWith(`ts:ps:${i}:`) ||
-          ui.just === `tr:black14:${i}` ||
-          ui.just === `tr:sm:${i}` ||
-          ui.just.startsWith(`tw:${i}:`));
-      const chips = Array.from(
-        { length: R.cards + 1 },
-        (_, b) =>
-          `<button class="chip ${ui.just === `tt:${i}:${b}` ? 'just' : ''}" data-act="trkTrick" data-i="${i}" data-v="${b}" aria-pressed="${R.tricks[i] === b}" aria-label="${esc(p.name)} won ${b}">${b}</button>`,
-      ).join('');
-      let preview = '<span class="muted" style="font-size:14px">How many tricks?</span>';
-      if (sc) {
-        const lab = sc.kind === 'hit' ? 'Made it' : sc.kind === 'glance' ? 'Glancing blow' : `Off by ${sc.diff}`;
-        preview = `<span class="pill ${sc.kind === 'hit' ? 'green' : sc.kind === 'glance' ? 'gold' : 'red'} ${touched ? 'pop' : ''}">${lab} · <span class="num">${sgn(sc.total)}</span></span>`;
-      }
-      const bonus = open
-        ? `<div class="bonus ${ui.just === `to:${i}` ? 'opening' : ''}">
-      <p class="muted" style="font-size:13px">${o.scoring === 'rascal' ? 'Full on a direct hit, half on a glancing blow' : 'Bonuses only count if the bid is made'}</p>
-      <div class="brow">${mini({ kind: 'num', suit: 'yellow', rank: 14 })}<div class="grow">Standard 14s<small>Yellow, purple, green · +10 each</small></div>${trkStepper('b14', i, R.b14[i], 0, 3)}</div>
-      <div class="brow">${mini({ kind: 'num', suit: 'black', rank: 14 })}<div class="grow">Jolly Roger 14<small>Black trump 14 · +20</small></div>${trkRadio('black14', i, R.black14 === i)}</div>
-      <div class="brow">${mini({ kind: 'mermaid' })}<div class="grow">Mermaids taken by a Pirate<small>+20 each</small></div>${trkStepper('mp', i, R.mp[i], 0, 2)}</div>
-      <div class="brow">${mini({ kind: 'sk' })}<div class="grow">Pirates taken by Skull King<small>Tigress as Pirate counts · +30 each</small></div>${trkStepper('ps', i, R.ps[i], 0, 6)}</div>
-      <div class="brow">${mini({ kind: 'mermaid' })}<div class="grow">Skull King taken by a Mermaid<small>+40</small></div>${trkRadio('sm', i, R.sm === i)}</div>
-      ${
-        o.abilities
-          ? `<div class="brow">${mini({ kind: 'pirate', ability: 'gambler' })}<div class="grow">Gambler's bet<small>Won if the bid is made, lost if not</small></div></div>
-        <div class="seg">${[0, 10, 20].map((w) => `<button class="${ui.just === `tw:${i}:${w}` ? 'just' : ''}" data-act="trkWager" data-i="${i}" data-v="${w}" aria-pressed="${(R.wager[i] || 0) === w}">${w ? 'Bet ' + w : 'No bet'}</button>`).join('')}</div>`
-          : ''
-      }
-    </div>`
-        : '';
-      return `<div class="pcard ${sc ? sc.kind : ''}">
-      <div class="row">${avatar(p)}<div class="grow"><div class="pname">${trackedName(t, i)}</div>${preview}</div>${o.cannonball && R.cannon[i] ? '<span class="pill red">Cannonball</span>' : ''}</div>
-      <div class="row" style="gap:6px"><span class="label">Bid</span><span class="grow"></span>${trkStepper('bids', i, R.bids[i], 0, R.cards)}</div>
-      <div class="chips" role="group" aria-label="Tricks won by ${esc(p.name)}">${chips}</div>
-      <button class="disclose ${ui.just === `to:${i}` ? 'just' : ''}" data-act="trkOpen" data-i="${i}" aria-expanded="${open}"><span>Bonus cards ${raw ? `<b>+${raw}</b>` : ''}</span>${ICON.chev}</button>
-      ${bonus}</div>`;
-    })
-    .join('');
-  const errs = trkValidate(R, t),
-    sum = R.tricks.reduce<number>((a, b) => a + (b || 0), 0),
-    target = R.cards - (R.destroyed || 0);
-  const em = !R.tricks.some((x) => x == null) && errs.length ? errs[0] : '';
-  return `<div class="wrap">${trkHeader(t)}
-    <div class="stack stagger" style="margin-top:6px">
-      <div class="row" style="align-items:flex-end"><div class="grow"><h1>${editing ? `Fix round ${edit + 1}` : 'Count the tricks'}</h1><p class="muted">${editing ? 'Totals update everywhere when you save.' : 'Tap how many each pirate won.'}</p></div>${mascot('wink', 'sm')}</div>
-      ${beastCard}${lootCard}${cards}
-      ${editing ? '' : '<button class="btn ghost" data-act="trkBackBids">Back to bids</button>'}
-    </div></div>
-  <div class="footbar"><div class="stack" style="gap:10px">
-    <div class="tk-msg"><span class="muted">Tricks <b class="num ${sum === target ? 'okc' : ''}" style="${sum === target ? '' : 'color:var(--fg)'}">${sum} / ${target}</b></span>${em ? `<span class="err" role="status" style="text-align:right;font-size:13px">${esc(em)}</span>` : ''}</div>
-    <button class="btn ${editing ? 'blue' : ''} ${!errs.length && ui.just && ui.just.startsWith('tt:') ? 'wake' : ''}" data-act="${editing ? 'trkSave' : 'trkCheck'}" ${errs.length ? 'disabled' : ''}>${editing ? 'Save changes' : 'Check'}</button></div></div>`;
+  return sheet({
+    name: { title: 'tkd-title', info: 'tkd-info' },
+    modal: true,
+    inner: 'trk-detail',
+    settled: ui.still,
+    body: `<div><h2 id="tkd-title">Round extras</h2><p id="tkd-info" class="muted">Tricks nobody won, and Loot alliances.</p></div>
+    <div class="extras stack">${beastCard}${lootCard}</div>${DONE}`,
+  });
 }
 export function trackScreen(): string {
   const t = trkNow();

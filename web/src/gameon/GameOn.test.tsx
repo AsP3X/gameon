@@ -974,6 +974,50 @@ describe('Games', () => {
     expect(places.entries()).toEqual({ paths: ['/games', '/games/ocho'], at: 1 });
   });
 
+  it('drags the players of an Ocho table on the shared slider, between two stops and back', async () => {
+    await listing([]);
+    const dialog = await openGames([]);
+    const root = dialog.querySelector<HTMLElement>('.go-finder-ocho .bidslider');
+    if (!root) throw new Error('No slider');
+    // jsdom has no layout and no pointer capture: the rail is 60 px for each player more.
+    root.setPointerCapture = () => {};
+    const box = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 360, 16));
+    const pointer = (type: string, x: number): Promise<void> =>
+      act(async () => {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: 5 });
+        root.dispatchEvent(Object.assign(event, { pointerId: 1, isPrimary: true }));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    const state = (): unknown[] => [
+      root.style.getPropertyValue('--v'),
+      dialog.querySelector('.go-finder-ocho output')?.textContent,
+      root.querySelector('.bid-out')?.textContent,
+      Array.from(root.querySelectorAll('.bid-stops .on'), (el) => el.textContent),
+      root.classList.contains('dragging'),
+    ];
+    try {
+      expect(state()).toEqual(['2', '4', '4', ['4'], false]);
+      await pointer('pointerdown', 120);
+      await pointer('pointermove', 264); // 4.4 stops from two
+      expect(state()).toEqual(['4.4', '6', '6', ['6'], true]);
+      await pointer('pointerup', 264);
+      expect(state()).toEqual(['4', '6', '6', ['6'], false]);
+      // A drag the browser takes away: six players again.
+      await pointer('pointerdown', 240);
+      await pointer('pointermove', 0);
+      expect(state()).toEqual(['0', '2', '2', ['2'], true]);
+      await pointer('pointercancel', 0);
+      expect(state()).toEqual(['4', '6', '6', ['6'], false]);
+      // Teams holds it at four, whatever the pointer does.
+      await press('Teams2v2 only');
+      await pointer('pointerdown', 0);
+      await pointer('pointerup', 0);
+      expect(state()).toEqual(['2', '4', '4', ['4'], false]);
+    } finally {
+      box.mockRestore();
+    }
+  });
+
   it('says why an Ocho table could not be opened, stays, and locks Teams at four', async () => {
     await listing([]);
     const dialog = await openGames([]);

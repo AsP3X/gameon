@@ -154,6 +154,9 @@ export type Sheet =
   | 'trkDiscardFailed'
   | 'trkBoard'
   | 'trkOptions'
+  | 'trkBonus'
+  | 'trkBid'
+  | 'trkExtras'
   | 'welcome';
 
 /** What a swipe row deleted, kept for five seconds so it can be undone. */
@@ -189,8 +192,12 @@ export interface Ui {
   finaleDone: boolean;
   /** where the end screen came from, so "Play again" starts the same kind of game */
   endFrom: 'game' | 'track' | null;
-  /** scorekeeper: which pirates have their bonus cards open, by seat */
-  open: Record<string, boolean>;
+  /** one-render flag: the sheet on screen is drawn again where it is, without rising */
+  still: boolean;
+  /** scorekeeper: the pirate whose tricks slider is open while the tricks are counted, by seat */
+  pick: Seat | null;
+  /** scorekeeper: the pirate whose bonus cards or bid a sheet shows, by seat */
+  detail: Seat;
   /** desk layout: whether the rail with the scoreboard and the last trick is open */
   rail: boolean;
 }
@@ -218,7 +225,9 @@ const initialUi = (): Ui => ({
   undo: null,
   finaleDone: false,
   endFrom: null,
-  open: {},
+  still: false,
+  pick: null,
+  detail: 0,
   rail: true,
 });
 

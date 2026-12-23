@@ -284,10 +284,125 @@ function withoutBotMemory(key: string, value: string): string {
 
 /* ---------- the places the port is drawn differently on purpose ---------- */
 
+/**
+ * What the scenario has open while the tricks are counted: one pirate's bonus cards (by seat), or
+ * the round's extras (tricks a beast destroyed, Loot alliances). The legacy page shows all of them
+ * in the page at once; the port shows one at a time, on a sheet. The one the scenario is looking at
+ * is compared control by control, on both pages.
+ */
+type Looking = { bonus: number } | 'extras' | null;
+
+const said = (el: Element | null | undefined): string | null => el?.textContent?.replace(/\s+/gu, ' ').trim() ?? null;
+
+/** Every control under the roots, with what it does, what it shows and whether it can be pressed. */
+function controlsOf(roots: (Element | null)[]): unknown {
+  const all = roots.filter((root) => root != null);
+  return {
+    said: all.flatMap((root) => Array.from(root.querySelectorAll('.grow, p, .label'), said)),
+    controls: all.flatMap((root) =>
+      Array.from(
+        root.querySelectorAll<HTMLElement>('[data-act]:not([data-act="closeSheet"]), select, output'),
+        (el): unknown => {
+          if (el instanceof HTMLSelectElement)
+            return [
+              el.id,
+              el.dataset,
+              Array.from(el.options, (o) => [o.value, o.innerHTML, o.hasAttribute('selected')]),
+            ];
+          if (el.tagName === 'OUTPUT') return said(el);
+          return [el.dataset, el.getAttribute('aria-pressed'), el.hasAttribute('disabled'), said(el)];
+        },
+      ),
+    ),
+  };
+}
+
+/* The legacy page counts the tricks with a row of chips in every pirate's card, a stepper for the
+   bid, the bonus cards folded into the card, and the round's extras as cards of their own above.
+   The port has a pool of the round's tricks, a compact card for each pirate with the slider the
+   bids are called with, and sheets for a bid, the bonus cards and the extras (tracker.ts,
+   trkTricksView). The two are compared on what the screen says, not on how it is drawn: the
+   round and its progress, each pirate's name, bid, tricks, verdict, points and bonus, the load,
+   how many tricks the slider or the chips offer, the extras, the count at the foot, the mistake it
+   names, and what the button reads and whether it can be pressed. What the scenario has open is
+   compared control by control. Sheets both pages draw (the results, the scoreboard) stay markup. */
+function countSummary(copy: HTMLElement, looking: Looking): void {
+  const wrap = copy.querySelector('.wrap'),
+    footer = copy.querySelector('.footbar'),
+    send = footer?.querySelector<HTMLButtonElement>('[data-act="trkCheck"], [data-act="trkSave"]');
+  if (!wrap || !footer || !send) return;
+  const port = wrap.classList.contains('counting');
+  const cards = Array.from(wrap.querySelectorAll('.pcard'));
+  const seats = cards.map((card) => {
+    const preview = card.querySelector(port ? '.won-preview' : '.row .grow > .pill');
+    return {
+      name: card.querySelector('.pname')?.innerHTML,
+      verdict: port ? said(preview?.querySelector('.won-label')) : (said(preview)?.split(' · ')[0] ?? null),
+      points: said(preview?.querySelector('.num')),
+      kind: ['hit', 'glance', 'miss'].find((k) => (port ? preview : card)?.classList.contains(k)) ?? null,
+      load: said(card.querySelector(port ? '.won-load' : '.row > .pill.red')),
+      bid: said(card.querySelector(port ? '.won-bid b' : '.stepper output')),
+      won: port
+        ? said(card.querySelector('.bid-value'))
+        : (card.querySelector('.chip[aria-pressed="true"]')?.getAttribute('data-v') ?? '–'),
+      offered: card.querySelectorAll(port ? '.bid-stops span' : '.chip').length,
+      bonus: said(card.querySelector(port ? '.won-bonus b' : '.disclose b')),
+    };
+  });
+  const destroyed = port
+    ? said(wrap.querySelector('.x-lost b'))
+    : said(wrap.querySelector('[data-k="destroyed"]')?.closest('.stepper')?.querySelector('output'));
+  const lootOn = wrap.querySelector(port ? '.x-loot' : '[data-act="trkLootAdd"], [data-tloot]') != null;
+  const loot = !lootOn
+    ? null
+    : port
+      ? Number(said(wrap.querySelector('.x-loot b')))
+      : wrap.querySelectorAll('[data-tloot][data-f="from"]').length;
+  const sheet = copy.querySelector('.trk-detail')?.closest('.sheet');
+  const open =
+    looking == null
+      ? null
+      : looking === 'extras'
+        ? controlsOf(Array.from((port ? sheet : wrap)?.querySelectorAll('.card-box') ?? []))
+        : controlsOf([(port ? sheet : cards[looking.bonus])?.querySelector('.bonus') ?? null]);
+  const bar = wrap.querySelector('.bar'),
+    sum = footer.querySelector('.tk-msg b');
+  const summary = {
+    pills: Array.from(wrap.querySelectorAll('.g-info .pill'), said),
+    // Where the bar is going. Where it is on the way depends on how often the screen was drawn:
+    // the legacy page draws it again for every chip, the port moves its slider without a redraw.
+    bar: [
+      bar?.getAttribute('aria-valuenow'),
+      bar?.getAttribute('aria-valuemax'),
+      bar?.firstElementChild?.getAttribute('data-to'),
+    ],
+    title: said(wrap.querySelector('h1')),
+    back: wrap.querySelector('[data-act="trkBackBids"]') != null,
+    seats,
+    destroyed,
+    loot,
+    looking,
+    open,
+  };
+  const foot = {
+    tricks: said(sum),
+    adds: sum?.classList.contains('okc') ?? false,
+    mistake: said(footer.querySelector('.err')),
+    button: [said(send), send.dataset.act, send.disabled, send.classList.contains('blue')],
+  };
+  // The port's sheet for a bid, the bonus cards or the extras: what it holds is in the summary.
+  sheet?.previousElementSibling?.remove();
+  sheet?.remove();
+  wrap.className = 'wrap';
+  wrap.textContent = JSON.stringify(summary);
+  footer.className = 'footbar';
+  footer.textContent = JSON.stringify(foot);
+}
+
 /* The port looks after the keyboard where the legacy page does not (render.ts, keepFocus): what
    is behind an open sheet or the curtain is `inert`, and the dialog itself can take the focus.
    Neither changes what is shown, so both attributes are taken off before the two are compared. */
-function withoutKeyboardMarks(app: HTMLElement): HTMLElement {
+function withoutKeyboardMarks(app: HTMLElement, looking: Looking): HTMLElement {
   const copy = app.cloneNode(true) as HTMLElement;
   // Compare the same bids, points, players, loads and lock state across the
   // original rows and the new cards with an inline slider.
@@ -316,14 +431,12 @@ function withoutKeyboardMarks(app: HTMLElement): HTMLElement {
       points: card.querySelector('.bid-score,.muted.num')?.textContent,
       leader: card.querySelector('.bid-facts,.row .grow .row')?.textContent?.includes('Leader') ?? false,
       streak: card.querySelector('.flame,.bid-facts span:last-child')?.textContent?.match(/\d+/)?.[0],
-      options: Array.from(card.querySelectorAll('[data-act="trkBid"],.bid-rail span,[data-act="trkCannon"]'), (b, n) =>
-        b.matches('.bid-rail span')
-          ? [
-              card.querySelector('.bid-toggle')?.getAttribute('data-i'),
-              String(n),
-              String(b.classList.contains('selected')),
-            ]
-          : [b.getAttribute('data-i'), b.getAttribute('data-v'), b.getAttribute('aria-pressed')],
+      options: Array.from(
+        card.querySelectorAll('[data-act="trkBid"],.bid-stops span,[data-act="trkCannon"]'),
+        (b, n) =>
+          b.matches('.bid-stops span')
+            ? [card.querySelector('.bid-toggle')?.getAttribute('data-i'), String(n), String(b.classList.contains('on'))]
+            : [b.getAttribute('data-i'), b.getAttribute('data-v'), b.getAttribute('aria-pressed')],
       ),
     }));
     const lock = copy.querySelector<HTMLButtonElement>('[data-act="trkLock"]');
@@ -341,6 +454,7 @@ function withoutKeyboardMarks(app: HTMLElement): HTMLElement {
   }
   for (const name of copy.querySelectorAll('.tk-name')) name.replaceWith(name.textContent ?? '');
   for (const badge of copy.querySelectorAll('.tk-dealer, .tk-dealer-mark')) badge.remove();
+  countSummary(copy, looking);
   for (const child of Array.from(copy.children)) child.removeAttribute('inert');
   for (const dialog of Array.from(copy.querySelectorAll('.sheet, .curtain'))) dialog.removeAttribute('tabindex');
   return copy;
@@ -369,12 +483,31 @@ function withoutDeal(app: HTMLElement): HTMLElement {
   return app;
 }
 
+/* The volume is a bare range on the legacy page and the shared slider in the port (slider.ts), with
+   the same native range in it. The two are compared on what the control is and says: its name, the
+   volume beside it, the range and its value, and whether it is shut. */
+function withoutVolume(app: HTMLElement): HTMLElement {
+  const vol = app.querySelector('.vol'),
+    input = vol?.querySelector('input');
+  if (!vol || !input) return app;
+  const line = app.ownerDocument.createElement('div');
+  line.textContent = JSON.stringify([
+    vol.classList.contains('off'),
+    said(vol.querySelector('.label')),
+    said(vol.querySelector('#vol-out')),
+    ['type', 'id', 'min', 'max', 'step', 'value'].map((name) => input.getAttribute(name)),
+    input.hasAttribute('disabled'),
+  ]);
+  vol.replaceWith(line);
+  return app;
+}
+
 /* The legacy page asks for a bid with a row of chips; the port asks with a slider on a sheet
    (views.ts, bidSheet). Both end in the same button. So the two are compared on what a bid control
    says, not on how it is drawn: how many bids it offers, and what its button reads and whether it
    can be pressed. Everything around it is still compared as markup. */
-function pageHtml(page: HTMLElement): string {
-  const app = withoutCounts(withoutDeal(withoutKeyboardMarks(page)));
+function pageHtml(page: HTMLElement, looking: Looking): string {
+  const app = withoutVolume(withoutCounts(withoutDeal(withoutKeyboardMarks(page, looking))));
   // The port's home screen offers "Play online" next to "Play", in a row the legacy page does not
   // have. What is compared is the button both builds share.
   const row = app.querySelector('.play-row'),
@@ -408,6 +541,8 @@ export class Run {
   private last = '';
   /** The page changed since playToEnd() last decided what to do. */
   private fresh = true;
+  /** What the scenario has open while the tricks are counted. */
+  private looking: Looking = null;
   constructor(readonly stage: Stage) {
     this.note('boot', stage.doc.body.firstElementChild?.outerHTML);
   }
@@ -416,7 +551,7 @@ export class Run {
   note(what: string, extra?: string): void {
     const s = this.stage;
     const shot = JSON.stringify({
-      html: pageHtml(s.app),
+      html: pageHtml(s.app, this.looking),
       enter: s.app.hasAttribute('data-enter'),
       cls: s.app.className,
       banners: Array.from(s.doc.querySelectorAll('.banner'), (b) => b.outerHTML),
@@ -463,6 +598,71 @@ export class Run {
     const input = this.find(`#bid-panel-${i} input`);
     input.dispatchEvent(new KeyboardEvent('keydown', { key: v === 10 ? 'End' : String(v), bubbles: true }));
     this.note(`click ${selector}`);
+  }
+  /** The port's count of the tricks is on stage, not the legacy page's. */
+  private get counting(): boolean {
+    return this.has('.wrap.counting');
+  }
+  /** Close the port's sheet over the count, the way a player does without a sound: with Escape. */
+  private closeDetail(): void {
+    if (this.has('.sheet .trk-detail'))
+      this.find('.sheet').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  }
+  /**
+   * Enter the tricks a pirate won: a chip on the legacy page; in the port the pirate's card is
+   * picked, which opens its slider, and a digit key sets it in one step, as one tap on a chip did.
+   */
+  physicalTricks(i: number, v: number): void {
+    const selector = `[data-act="trkTrick"][data-i="${i}"][data-v="${v}"]`;
+    if (!this.counting) return this.click(selector);
+    const button = this.find(`.won-toggle[data-i="${i}"]`);
+    if (button.getAttribute('aria-expanded') !== 'true') button.click();
+    const input = this.find(`#won-panel-${i} input`);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: v === 10 ? 'End' : String(v), bubbles: true }));
+    this.note(`click ${selector}`);
+  }
+  /**
+   * Correct a pirate's bid by one while the tricks are counted: the stepper in the legacy card; in
+   * the port the card's bid button opens a sheet with that stepper, which is closed again.
+   */
+  bidFix(i: number, d: number): void {
+    const selector = `[data-act="trkStep"][data-k="bids"][data-i="${i}"][data-d="${d}"]`;
+    if (!this.counting) return this.click(selector);
+    this.find(`[data-act="trkBidFix"][data-i="${i}"]`).click();
+    this.find(`.sheet ${selector}`).click();
+    this.closeDetail();
+    this.note(`click ${selector}`);
+  }
+  /**
+   * Look at a pirate's bonus cards, or put them away with null. The legacy page unfolds them in
+   * the card and leaves them there; the port shows one pirate's at a time on a sheet, so the one
+   * that was open is closed first.
+   */
+  bonus(i: number | null): void {
+    if (i == null) {
+      if (this.counting) this.closeDetail();
+      this.looking = null;
+      return this.note('put the bonus cards away');
+    }
+    const selector = `[data-act="trkOpen"][data-i="${i}"]`;
+    if (this.counting) {
+      this.closeDetail();
+      this.find(selector).click();
+    } else if (this.find(selector).getAttribute('aria-expanded') !== 'true') this.find(selector).click();
+    this.looking = { bonus: i };
+    this.note(`click ${selector}`);
+  }
+  /**
+   * Look at what happened to the round as a whole, or put it away: always in the page on the
+   * legacy build, on a sheet in the port.
+   */
+  extras(open: boolean): void {
+    if (this.counting) {
+      this.closeDetail();
+      if (open) this.find('[data-act="trkExtras"]').click();
+    }
+    this.looking = open ? 'extras' : null;
+    this.note(open ? 'look at the round extras' : 'put the round extras away');
   }
   /**
    * Bid the way the build on stage asks for it: a chip on the legacy page, the slider in the port

@@ -1,10 +1,11 @@
 /* Score tracker: what its buttons do. The state and the screens are in tracker.ts.
    Ported from the legacy build (legacy/Skull King Tavern.html, "tracker actions") without changing behavior. */
-import { toggleBid } from './trackerSlider';
+import { toggleBid, toggleWon } from './trackerSlider';
 import { showDealerDraw } from './dealer';
 import { clamp } from '../game/util';
 import { Sound } from '../sound/sound';
 import type { SoundName } from '../sound/sound';
+import { $ } from './dom';
 import type { ActionFn } from './dom';
 import { confetti, playFinale } from './motion';
 import { go, render } from './render';
@@ -26,7 +27,12 @@ function trkSet(fn: (R: TrackerRecord) => void, just: string | null, sound?: Sou
   if (just) ui.just = just;
   Tracker.save();
   if (sound) Sound.play(sound, arg);
+  // A change made on a sheet draws the sheet again where it is: it does not rise or scroll back.
+  const scrolled = ui.sheet ? $('.sheet')?.scrollTop : undefined;
+  ui.still = ui.sheet != null;
   render();
+  const drawn = scrolled ? $('.sheet') : null;
+  if (drawn && scrolled) drawn.scrollTop = scrolled;
 }
 function trkFinish(): void {
   trkNow().finished = true;
@@ -42,7 +48,7 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
   track() {
     if (session.trk && !session.trk.finished) {
       ui.lastPct = null;
-      ui.open = {};
+      ui.pick = null;
       go('track');
     } else go('trackSetup');
   },
@@ -103,7 +109,7 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
     );
     Tracker.save();
     Sound.play('start');
-    patchUi({ lastPct: 0, open: {} });
+    patchUi({ lastPct: 0, pick: null });
     go('track');
     showDealerDraw(session.trk);
   },
@@ -122,6 +128,7 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
   trkLock() {
     if (!trkRound().bids.every((b) => b != null)) return;
     trkNow().phase = 'tricks';
+    ui.pick = null;
     Tracker.save();
     Sound.play('yoho');
     ui.enter = true;
@@ -130,20 +137,26 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
   },
   trkBackBids() {
     trkNow().phase = 'bid';
+    ui.pick = null;
     Tracker.save();
     ui.enter = true;
     window.scrollTo(0, 0);
     render();
   },
-  trkTrick(d) {
-    trkSet(
-      (R) => {
-        R.tricks[Number(d.i)] = Number(d.v);
-      },
-      `tt:${d.i}:${d.v}`,
-      'bidTick',
-      Number(d.v),
-    );
+  trkWon(d, el) {
+    toggleWon(el, Number(d.i));
+  },
+  trkBidFix(d, opener) {
+    if (!trkNow().seats[Number(d.i)]) return;
+    // The sheet hands the keyboard back to what had it when it opened: the button takes it first.
+    opener.focus({ preventScroll: true });
+    patchUi({ detail: Number(d.i), sheet: 'trkBid' });
+    render();
+  },
+  trkExtras(_, opener) {
+    opener.focus({ preventScroll: true });
+    ui.sheet = 'trkExtras';
+    render();
   },
   trkStep(d) {
     trkSet(
@@ -186,10 +199,10 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
       Number(d.v) ? 'coins' : 'select',
     );
   },
-  trkOpen(d) {
-    const i = d.i ?? '';
-    ui.open[i] = !ui.open[i];
-    ui.just = `to:${d.i}`;
+  trkOpen(d, opener) {
+    if (!trkNow().seats[Number(d.i)]) return;
+    opener.focus({ preventScroll: true });
+    patchUi({ detail: Number(d.i), sheet: 'trkBonus', just: `to:${d.i}` });
     render();
   },
   trkLootAdd() {
@@ -228,7 +241,7 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
     const t = trkNow();
     trkRound(t).done = true;
     ui.sheet = null;
-    ui.open = {};
+    ui.pick = null;
     if (t.cur < t.schedule.length - 1) {
       t.cur++;
       t.log.push(trkNewRecord(t.seats.length, t.schedule[t.cur]));
@@ -254,7 +267,7 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
       return render();
     }
     session.trk = null;
-    patchUi({ lastPct: null, open: {} });
+    patchUi({ lastPct: null, pick: null });
     ui.sheet = null;
     render();
   },
@@ -265,13 +278,14 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
   trkEdit(d) {
     trkNow().edit = Number(d.r);
     Tracker.save();
-    patchUi({ sheet: null, open: {}, enter: true });
+    patchUi({ sheet: null, pick: null, enter: true });
     window.scrollTo(0, 0);
     render();
   },
   trkSave() {
     if (trkValidate(trkRound()).length) return;
     trkNow().edit = null;
+    ui.pick = null;
     Tracker.save();
     Sound.play('confirm');
     ui.sheet = 'trkBoard';

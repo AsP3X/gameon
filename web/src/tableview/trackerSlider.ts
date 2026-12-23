@@ -1,7 +1,32 @@
-import { clamp } from '../game/util';
+/* The slider of the physical scoresheet: one in the card of the pirate that was picked, for the bid
+   while the bids are called and for the tricks won while they are counted. The same rail, the same
+   keys and the same drag in both. It is the shared slider (slider.ts), driven on the elements as
+   they are, without a redraw, so the range and the pointer capture stay mounted while a value
+   changes. */
 import { Sound } from '../sound/sound';
 import { reduced } from './dom';
-import { Tracker, bidFooter, trkNow, trkRound } from './tracker';
+import { driveSlider, paintSlider, placeThumb } from './slider';
+import { ui } from './state';
+import { Tracker, bidFooter, trkNow, trkRound, wonFooter, wonPool, wonPreview } from './tracker';
+
+/** The elements of one pirate's card that the slider reads and writes. */
+interface Parts {
+  button: HTMLElement;
+  card: HTMLElement;
+  panel: HTMLElement;
+  slider: HTMLElement;
+  input: HTMLInputElement;
+  value: HTMLElement;
+}
+
+function partsOf(button: HTMLElement): Parts | null {
+  const card = button.closest<HTMLElement>('.bid-card');
+  const panel = card?.querySelector<HTMLElement>('.bid-panel');
+  const slider = panel?.querySelector<HTMLElement>('.bid-slider');
+  const input = slider?.querySelector('input');
+  const value = card?.querySelector<HTMLElement>('.bid-value');
+  return card && panel && slider && input && value ? { button, card, panel, slider, input, value } : null;
+}
 
 function close(button: HTMLElement): void {
   button.setAttribute('aria-expanded', 'false');
@@ -12,25 +37,18 @@ function close(button: HTMLElement): void {
   }
 }
 
-/** Keep the range and pointer capture mounted as the scorekeeper changes a bid. */
-export function toggleBid(button: HTMLElement, seat: number): void {
-  const card = button.closest<HTMLElement>('.bid-card');
-  const panel = card?.querySelector<HTMLElement>('.bid-panel');
-  const slider = panel?.querySelector<HTMLElement>('.bid-slider');
-  const input = slider?.querySelector('input');
-  const rail = slider?.querySelector<HTMLElement>('.bid-rail');
-  const value = card?.querySelector<HTMLElement>('.bid-value');
-  const footer = document.querySelector<HTMLElement>('.bid-footer > div');
-  if (!card || !panel || !slider || !input || !rail || !value || !footer) return;
+/**
+ * Open the slider of the card the button is on and close the one that was open: the panels slide,
+ * one shut and one open. A press on the open card's own button only closes it. Returns whether
+ * the card is open now.
+ */
+function toggle({ button, card, panel, input }: Parts): boolean {
   const previous = document.querySelector<HTMLElement>('.bid-toggle[aria-expanded="true"]');
   if (previous) close(previous);
   if (previous === button) {
     button.focus({ preventScroll: true });
-    return;
+    return false;
   }
-  const t = trkNow(),
-    round = trkRound(t),
-    max = round.cards;
   card.closest('#app')?.removeAttribute('data-enter');
   panel.removeAttribute('aria-hidden');
   panel.inert = false;
@@ -45,90 +63,144 @@ export function toggleBid(button: HTMLElement, seat: number): void {
     panel.ontransitionend = (e) => {
       if (e.propertyName === 'grid-template-rows') reveal();
     };
+  return true;
+}
 
-  // The thumb tracks a continuous position. Only the preview and saved bid are integers.
-  let displayed = round.bids[seat];
-  const paint = (n: number | null, position = n ?? 0) => {
-    slider.style.setProperty('--progress', `${(100 * position) / max}%`);
+/** What a slider is for: the number it holds, and what else on the page says that number. */
+interface Value {
+  max: number;
+  /** The number that is saved, or null while none has been entered. */
+  saved: () => number | null;
+  /** Save a number that was chosen. */
+  commit: (n: number) => void;
+  /** Say `n` wherever the page says this number, saved or not: the slider is being moved. */
+  show: (n: number | null) => void;
+  /** Escape was pressed: the card was closed, and the keyboard is back on its button. */
+  closed?: () => void;
+}
+
+/** Wire the keys, the taps and the drag of an open slider to what it is for. */
+function drive({ button, panel, slider, input }: Parts, { max, saved, commit, show, closed }: Value): void {
+  // The thumb tracks a continuous position. Only the preview and the saved number are integers.
+  let displayed = saved();
+  const paint = (n: number | null, at = n ?? 0) => {
+    placeThumb(slider, at, max);
     if (displayed === n) return;
     displayed = n;
     input.value = String(n ?? 0);
     input.setAttribute('aria-valuetext', String(n ?? 'Not entered'));
-    button.setAttribute('aria-label', `Bid for ${t.seats[seat].name}, ${n ?? 'not entered'}`);
-    value.textContent = String(n ?? '–');
     slider.dataset.empty = String(n == null);
-    Array.from(rail.children).forEach((mark, i) => mark.classList.toggle('selected', n === i));
-    footer.innerHTML = bidFooter(t, round.bids.with(seat, n));
+    paintSlider(slider, n, slider.dataset.hint);
+    show(n);
     if (n != null) Sound.play('bidTick', n);
   };
-  const setBid = (n: number) => {
+  const set = (n: number) => {
     if (panel.inert || !slider.isConnected || !Number.isInteger(n) || n < 0 || n > max) return;
     paint(n);
-    if (round.bids[seat] === n) return;
-    round.bids[seat] = n;
+    if (saved() === n) return;
+    commit(n);
     Tracker.save();
   };
-  input.oninput = () => setBid(input.valueAsNumber);
+  input.oninput = () => set(input.valueAsNumber);
   input.onkeydown = (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    if (drag) cancel();
-    const current = round.bids[seat] ?? 0;
+    cancel();
+    const current = saved() ?? 0;
     if (e.key === 'Escape') {
       close(button);
       button.focus({ preventScroll: true });
-    } else if (e.key === 'Home' || e.key === '0') setBid(0);
-    else if (e.key === 'End') setBid(max);
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') setBid(Math.max(current - 1, 0));
-    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') setBid(Math.min(current + 1, max));
-    else if (e.key === 'Enter' || e.key === ' ') setBid(current);
-    else if (/^[1-9]$/.test(e.key) && Number(e.key) <= max) setBid(Number(e.key));
+      closed?.();
+    } else if (e.key === 'Home' || e.key === '0') set(0);
+    else if (e.key === 'End') set(max);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') set(Math.max(current - 1, 0));
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') set(Math.min(current + 1, max));
+    else if (e.key === 'Enter' || e.key === ' ') set(current);
+    else if (/^[1-9]$/.test(e.key) && Number(e.key) <= max) set(Number(e.key));
     else return;
     e.preventDefault();
   };
 
-  // A tap commits on release. Wait for horizontal intent before updating a drag
-  // so the browser can take a vertical swipe without entering an accidental zero.
-  let drag: { id: number; x: number; y: number; active: boolean } | undefined;
-  const position = (x: number) => {
-    const box = rail.getBoundingClientRect();
-    return clamp(((x - box.left) * max) / Math.max(1, box.width), 0, max);
-  };
-  const cancel = () => {
-    if (!drag) return;
-    drag = undefined;
-    slider.classList.remove('dragging');
-    paint(round.bids[seat]);
-  };
-  input.onblur = cancel;
-  slider.onpointerdown = (e) => {
-    if (e.button !== 0 || !e.isPrimary || drag) return;
-    e.preventDefault();
-    input.focus({ preventScroll: true });
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, active: false };
-    slider.setPointerCapture(e.pointerId);
-  };
-  slider.onpointermove = (e) => {
-    if (drag?.id !== e.pointerId) return;
-    if (!drag.active) {
-      const dx = Math.abs(e.clientX - drag.x),
-        dy = Math.abs(e.clientY - drag.y);
-      if (Math.max(dx, dy) < 5) return;
-      if (dy >= dx) {
-        cancel();
-        return;
-      }
-      drag.active = true;
-      slider.classList.add('dragging');
-    }
-    const at = position(e.clientX);
-    paint(Math.round(at), at);
-  };
-  slider.onpointerup = (e) => {
-    if (drag?.id !== e.pointerId) return;
-    const select = drag.active || Math.abs(e.clientY - drag.y) < 8;
-    drag = undefined;
-    slider.classList.remove('dragging');
-    if (select) setBid(Math.round(position(e.clientX)));
-  };
-  slider.onlostpointercapture = slider.onpointercancel = cancel;
+  const cancel = driveSlider(slider, input, {
+    max,
+    step: 1,
+    usable: () => !panel.inert,
+    move: paint,
+    drop: set,
+    undo: () => paint(saved()),
+  });
+}
+
+/** Keep the range and pointer capture mounted as the scorekeeper changes a bid. */
+export function toggleBid(button: HTMLElement, seat: number): void {
+  const parts = partsOf(button);
+  const footer = document.querySelector<HTMLElement>('.bid-footer > div');
+  if (!parts || !footer || !toggle(parts)) return;
+  const t = trkNow(),
+    round = trkRound(t);
+  drive(parts, {
+    max: round.cards,
+    saved: () => round.bids[seat],
+    commit: (n) => {
+      round.bids[seat] = n;
+    },
+    show: (n) => {
+      button.setAttribute('aria-label', `Bid for ${t.seats[seat].name}, ${n ?? 'not entered'}`);
+      parts.value.textContent = String(n ?? '–');
+      footer.innerHTML = bidFooter(t, round.bids.with(seat, n));
+    },
+  });
+}
+
+/**
+ * The tricks one pirate won. While the slider moves, the card's verdict, the pool and the foot of
+ * the screen say what the round would come to with that number; nothing is saved until it is let
+ * go. Only this pirate's count changes: the pool reports what is left or too many, it sets nothing.
+ */
+function driveWon(parts: Parts, seat: number): void {
+  const t = trkNow(),
+    round = trkRound(t);
+  const { button, card, value } = parts;
+  drive(parts, {
+    max: round.cards,
+    saved: () => round.tricks[seat],
+    commit: (n) => {
+      round.tricks[seat] = n;
+    },
+    show: (n) => {
+      const tricks = round.tricks.with(seat, n);
+      button.setAttribute('aria-label', `Tricks won by ${t.seats[seat].name}, ${n ?? 'not entered'}`);
+      value.textContent = String(n ?? '–');
+      const pool = document.getElementById('won-pool'),
+        footer = document.querySelector<HTMLElement>('.won-footer > div');
+      // Every pirate's verdict, not this one's alone: a Loot alliance pays both only if both made it.
+      card.parentElement?.querySelectorAll('.won-card .won-preview').forEach((preview, i) => {
+        preview.outerHTML = wonPreview(t, i, tricks);
+      });
+      if (pool) pool.innerHTML = wonPool(t, tricks);
+      if (footer) footer.innerHTML = wonFooter(t, tricks);
+    },
+    closed: () => {
+      ui.pick = null;
+    },
+  });
+}
+
+/** Pick the pirate whose tricks are counted, or put the open slider away. */
+export function toggleWon(button: HTMLElement, seat: number): void {
+  const parts = partsOf(button);
+  if (!parts) return;
+  const open = toggle(parts);
+  ui.pick = open ? seat : null;
+  if (open) driveWon(parts, seat);
+}
+
+/**
+ * After a redraw of the count (a sheet opened or closed, a bid was corrected): the slider that was
+ * open is drawn open, and is wired again. Nothing moves and the keyboard stays where it is.
+ */
+export function mountWon(): void {
+  if (ui.pick == null) return;
+  const button = document.querySelector<HTMLElement>('.won-toggle[aria-expanded="true"]');
+  const parts = button && partsOf(button);
+  if (parts) driveWon(parts, ui.pick);
 }
