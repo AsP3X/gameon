@@ -2,16 +2,13 @@
    answers for the server, and with the server gone the page still opens and the offline modes play.
 
    This one does not run against `vp dev`: a service worker exists only in a build. It builds the
-   page, serves it with `vp preview` in front of the mock host, and then takes both away. */
+   page, serves it with the preview server in front of the mock host, and then takes both away. */
 import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { startMockHost } from './mockHost';
-import { freePort, launch } from './stage';
-
-const WEB = fileURLToPath(new URL('..', import.meta.url));
+import { freePort, launch, stopChild, viteCommand, WEB } from './stage';
 
 let url: string;
 let browser: Browser;
@@ -23,26 +20,24 @@ let host: Awaited<ReturnType<typeof startMockHost>>;
 const api: { path: string; worker: boolean }[] = [];
 
 let serving = false;
-const stopPreview = (): void => {
-  if (!serving || preview.pid == null) return;
+const stopPreview = async (): Promise<void> => {
+  if (!serving) return;
   serving = false;
-  // Its own process group, so the server it started goes with it.
-  process.kill(-preview.pid, 'SIGTERM');
+  await stopChild(preview);
 };
 
 beforeAll(async () => {
   host = await startMockHost({});
   // The test runner's own NODE_ENV would make this a development build, which has no worker.
   const env = { ...process.env, NODE_ENV: 'production', SKT_API_TARGET: host.url, SKT_E2E: '' };
-  const built = spawnSync('npx', ['vp', 'build'], { cwd: WEB, env, encoding: 'utf8' });
-  if (built.status !== 0) throw new Error(`vp build failed:\n${built.stdout}\n${built.stderr}`);
+  const built = spawnSync(...viteCommand(['build']), { cwd: WEB, env, encoding: 'utf8' });
+  if (built.status !== 0) throw new Error(`The build failed:\n${built.stdout}\n${built.stderr}`);
   const port = await freePort();
   url = `http://localhost:${port}`;
-  preview = spawn('npx', ['vp', 'preview', '--port', String(port), '--strictPort'], {
+  preview = spawn(...viteCommand(['preview', '--port', String(port), '--strictPort']), {
     cwd: WEB,
     env,
     stdio: 'ignore',
-    detached: true,
   });
   for (let i = 0; ; i++) {
     try {
@@ -50,7 +45,10 @@ beforeAll(async () => {
     } catch {
       // Not up yet.
     }
-    if (i > 100 || preview.exitCode != null) throw new Error(`vp preview did not serve ${url}`);
+    if (i > 100 || preview.exitCode != null) {
+      await stopChild(preview);
+      throw new Error(`The preview server did not serve ${url}`);
+    }
     await new Promise((r) => setTimeout(r, 200));
   }
   serving = true;
@@ -65,7 +63,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await context?.close().catch(() => {});
   await browser?.close().catch(() => {});
-  stopPreview();
+  await stopPreview();
   await host?.close();
 });
 
@@ -130,7 +128,7 @@ describe('the built page as an app', () => {
   });
 
   it('opens with the server gone, says so online, and still deals a game against bots', async () => {
-    stopPreview();
+    await stopPreview();
     await host.close();
     await page.reload();
     await page.locator('.sk-home .logo').waitFor();

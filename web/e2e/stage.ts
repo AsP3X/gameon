@@ -1,7 +1,7 @@
 /* The stage of the end-to-end script: which server the page talks to, the dev server in front of
    it, and a browser.
 
-   The page is always the real one, served by `vp dev`, speaking through the dev proxy: it asks
+   The page is always the real one, served by the dev server (what `vp dev` runs), speaking through the dev proxy: it asks
    `POST /api/v1/auth/guest` for a session and opens `/api/v1/ws` on its own origin. What changes is
    only where the proxy sends `/api`:
 
@@ -12,14 +12,39 @@
    which target it used. */
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import type { Browser } from 'playwright-core';
 import { startMockHost } from './mockHost';
 
-const WEB = fileURLToPath(new URL('..', import.meta.url));
+export const WEB = fileURLToPath(new URL('..', import.meta.url));
+/**
+ * The installed Vite command, as a file for this Node to run. `npx vp` is a shell script on Windows,
+ * which `spawn` cannot start, and anywhere it puts a launcher between this script and the server.
+ * Run directly, the server is the child itself: stopping the child stops it, and nothing else.
+ */
+const VITE_CLI = join(
+  dirname(createRequire(import.meta.url).resolve('vite/package.json')),
+  'dist',
+  'vite',
+  'node',
+  'cli.js',
+);
+/** What to hand `spawn` or `spawnSync` to run a Vite command (`dev`, `build`, `preview`) in web/. */
+export const viteCommand = (args: string[]): [string, string[]] => [process.execPath, [VITE_CLI, ...args]];
+
+/** Stop a child this script started, and wait until it is gone: only then is its port free again. */
+export async function stopChild(child: ChildProcess): Promise<void> {
+  if (child.pid == null || child.exitCode != null || child.signalCode != null) return;
+  const gone = once(child, 'exit');
+  child.kill();
+  await gone;
+}
 /** Where the Rust server listens in development: the default target of the dev proxy (vite.config.ts). */
 export const RUST_SERVER = 'http://127.0.0.1:8080';
 
@@ -52,26 +77,22 @@ export function freePort(): Promise<number> {
   });
 }
 
-/** `vp dev` on a port of its own, with `/api` sent to `api`. Resolves when it serves the page. */
-async function startDevServer(api: string, target: Stage['target']): Promise<{ url: string; stop(): void }> {
+/** The dev server on a port of its own, with `/api` sent to `api`. Resolves when it serves the page. */
+async function startDevServer(api: string, target: Stage['target']): Promise<{ url: string; stop(): Promise<void> }> {
   // A free port, unless one is asked for: a server that checks `Origin` may know only the usual one.
   const port = Number(process.env.SKT_E2E_PORT) || (await freePort()),
     url = `http://localhost:${port}`;
-  const child: ChildProcess = spawn('npx', ['vp', 'dev', '--port', String(port), '--strictPort'], {
+  const child: ChildProcess = spawn(...viteCommand(['dev', '--port', String(port), '--strictPort']), {
     cwd: WEB,
     env: { ...process.env, SKT_API_TARGET: api, ...(target === 'mock' ? { SKT_GAME_TARGET: api } : {}), SKT_E2E: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
-    // Its own process group, so stopping it takes the tools it started along.
-    detached: true,
   });
   let output = '';
   child.stdout?.on('data', (chunk: Buffer) => (output += chunk.toString()));
   child.stderr?.on('data', (chunk: Buffer) => (output += chunk.toString()));
-  const stop = (): void => {
-    if (child.pid != null && child.exitCode == null) process.kill(-child.pid, 'SIGTERM');
-  };
+  const stop = (): Promise<void> => stopChild(child);
   for (let i = 0; i < 150; i++) {
-    if (child.exitCode != null) throw new Error(`vp dev stopped before it served the page:\n${output}`);
+    if (child.exitCode != null) throw new Error(`The dev server stopped before it served the page:\n${output}`);
     try {
       if ((await fetch(url, { signal: AbortSignal.timeout(1000) })).ok) return { url, stop };
     } catch {
@@ -79,8 +100,8 @@ async function startDevServer(api: string, target: Stage['target']): Promise<{ u
     }
     await new Promise((r) => setTimeout(r, 200));
   }
-  stop();
-  throw new Error(`vp dev did not serve ${url} in time:\n${output}`);
+  await stop();
+  throw new Error(`The dev server did not serve ${url} in time:\n${output}`);
 }
 
 /** A Chromium to drive: the Chrome or Edge on this machine, or the one Playwright installed. */
