@@ -71,25 +71,20 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
     render();
   },
   trkOptions(_, opener) {
-    const dialog = document.querySelector<HTMLDialogElement>('#quick-dialog');
-    if (!dialog) return;
-    dialog.addEventListener(
-      'close',
-      () => {
-        if (!dialog.isConnected) return;
-        opener.focus({ preventScroll: true });
-        render();
-      },
-      { once: true },
-    );
-    dialog.showModal();
+    if (ui.screen !== 'trackSetup') return;
+    // Not every browser gives a button the keyboard when it is tapped. The sheet hands the keyboard
+    // back to whatever had it when it opened, so the button takes it first.
+    opener.focus({ preventScroll: true });
+    ui.sheet = 'trkOptions';
+    render();
   },
   trkTog(d, el) {
     if (!isToggle(d.k)) return;
     prefs.track[d.k] = !prefs.track[d.k];
     Sound.play(prefs.track[d.k] ? 'toggleOn' : 'toggleOff');
     savePrefs();
-    // Keep the native modal mounted so focus and scroll survive each change.
+    // The sheet is not drawn again: it would rise a second time, and lose where it was scrolled to.
+    // The setup screen behind it says how many are on when the sheet closes, which draws it.
     el.setAttribute('aria-pressed', String(prefs.track[d.k]));
   },
   trkStart() {

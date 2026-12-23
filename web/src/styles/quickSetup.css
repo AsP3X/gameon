@@ -26,8 +26,7 @@
   justify-content: flex-start;
   min-height: clamp(44px, 8dvh, 84px);
 }
-.quick-setup header h2,
-#quick-dialog h2 {
+.quick-setup header h2 {
   font: bold clamp(24px, 6.8vw, 32px)/1.15 var(--ledger-serif);
 }
 .quick-setup h3 {
@@ -44,8 +43,7 @@
 .quick-grid,
 .quick-crew,
 .quick-rules,
-.quick-list,
-.quick-switches {
+.quick-list {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
@@ -186,43 +184,21 @@
   outline: 3px solid var(--blue-ink);
   outline-offset: -3px;
 }
-#quick-dialog {
-  background: var(--card);
-  color: var(--fg);
-  border: 0;
-  border-radius: 24px;
-  width: min(520px, 100%);
-  max-width: 100%;
-  max-height: 90dvh;
-  margin: auto;
-  padding: 20px;
+/* Table options. The sheet itself is the shared one (tavern.css, "sheets"): only what it holds is here. */
+.quick-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
-#quick-dialog::backdrop {
-  background: color-mix(in srgb, var(--night) 60%, transparent);
-}
-#quick-dialog p {
-  margin: 6px 0 16px;
-}
-#quick-dialog form {
-  position: sticky;
-  bottom: 0;
-  padding: 14px 0 5px;
-  background: var(--card);
-}
-#quick-dialog .toggle {
-  width: 100%;
+.quick-switches .toggle {
   padding: 12px;
   line-height: 1.25;
 }
-#quick-dialog .toggle small {
-  display: block;
-}
-@media (max-width: 600px) {
-  #quick-dialog {
-    margin: auto auto 0;
-    border-radius: 24px 24px 0 0;
-    padding-bottom: calc(16px + env(safe-area-inset-bottom));
-  }
+#app .sheet .quick-done {
+  background: var(--green);
+  color: var(--ink);
+  box-shadow: 0 4px var(--green-d);
 }
 @media (max-height: 740px) and (max-width: 859px) {
   .quick-setup {

@@ -153,6 +153,7 @@ export type Sheet =
   | 'trkCancel'
   | 'trkDiscardFailed'
   | 'trkBoard'
+  | 'trkOptions'
   | 'welcome';
 
 /** What a swipe row deleted, kept for five seconds so it can be undone. */

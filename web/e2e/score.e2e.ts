@@ -563,7 +563,7 @@ it.each([
       expect(await page.getByRole('dialog').isVisible()).toBe(true);
       expect(await act('trkTog').count()).toBe(4);
       await page.keyboard.press('Escape');
-      await page.locator('dialog').waitFor({ state: 'hidden' });
+      await page.locator('.sheet').waitFor({ state: 'detached' });
       await page.waitForSelector('.quick-options:focus');
       await act('trkScoring').last().click();
       await act('trkOptions').click();
@@ -574,7 +574,7 @@ it.each([
       await page.reload();
       if (await enter.isVisible()) await enter.click();
       await act('trkOptions').click();
-      expect(await page.locator('dialog [aria-pressed="true"]').count()).toBe(5);
+      expect(await page.locator('.sheet [aria-pressed="true"]').count()).toBe(5);
       await page.keyboard.press('Escape');
       await page.waitForSelector('.quick-options:focus');
       await act('trkStart').click();
@@ -594,6 +594,184 @@ it.each([
       expect(saved.seats).toHaveLength(8);
       expect(saved.seats[0].name).toBe('Sroyona');
       expect(saved.seats[7].name).toBe('Alexandria Jones');
+    } finally {
+      await page.close();
+    }
+  },
+  60000,
+);
+
+it.each([
+  [390, 844],
+  [1366, 900],
+])(
+  'draws the table options on the sheet the round results come on at %i × %i',
+  async (width, height) => {
+    const page = await stage.browser.newPage({ viewport: { width, height }, reducedMotion: 'no-preference' });
+    const act = (action: string) => page.locator('[data-act="' + action + '"]');
+    /** What makes a sheet the sheet: where it is, how big, its edges, how it arrives, what is behind it. */
+    const look = () =>
+      page.evaluate(async () => {
+        const sheet = document.querySelector('.sheet'),
+          scrim = document.querySelector('.sheet-scrim'),
+          inner = document.querySelector('.sheet > .in');
+        if (!sheet || !scrim || !inner) throw new Error('No sheet');
+        // Where it comes to rest: it is measured once it has arrived.
+        await Promise.all(sheet.getAnimations().map((a) => a.finished));
+        const s = getComputedStyle(sheet),
+          b = getComputedStyle(scrim),
+          i = getComputedStyle(inner),
+          box = sheet.getBoundingClientRect();
+        return {
+          tag: sheet.tagName + ' ' + sheet.getAttribute('role') + ' in ' + sheet.parentElement?.id,
+          position: s.position,
+          left: Math.round(box.left),
+          right: Math.round(innerWidth - box.right),
+          width: Math.round(box.width),
+          // A phone's sheet stands on the bottom edge; a wider window's is in the middle.
+          anchor: Math.abs(
+            Math.round(innerWidth < 700 ? innerHeight - box.bottom : box.top + box.height / 2 - innerHeight / 2),
+          ),
+          radius: s.borderRadius,
+          border: s.border,
+          shadow: s.boxShadow,
+          // The room around what it holds. Under the last button it is the same, whoever it belongs to.
+          padding: [s.paddingTop, s.paddingRight, s.paddingLeft].join(' '),
+          under: Math.round(
+            box.bottom -
+              Math.max(...Array.from(sheet.querySelectorAll('.btn'), (b) => b.getBoundingClientRect().bottom)),
+          ),
+          maxHeight: s.maxHeight,
+          overflow: s.overflowY + ' ' + s.overscrollBehaviorY,
+          layer: s.zIndex,
+          motion: [s.animationName, s.animationDuration, s.animationTimingFunction].join(' '),
+          column: [i.display, i.flexDirection, i.gap, i.maxWidth].join(' '),
+          scrim: [b.position, b.inset, b.zIndex, b.backgroundColor, b.animationName, b.animationDuration].join(' '),
+          scrimCloses: scrim.getAttribute('data-act'),
+        };
+      });
+    const still = () =>
+      page.evaluate(
+        () =>
+          document.documentElement.scrollHeight <= innerHeight &&
+          document.documentElement.scrollWidth <= innerWidth &&
+          scrollY === 0,
+      );
+    try {
+      page.setDefaultTimeout(6000);
+      await page.goto(new URL('/skull-king/score', stage.url).href);
+      const enter = page.getByRole('button', { name: 'Come in', exact: true });
+      if (await enter.isVisible()) await enter.click();
+      await act('trkScoring').last().click();
+      expect(await page.locator('dialog, .sheet, [data-act="trkTog"]').count()).toBe(0);
+      expect(await still()).toBe(true);
+
+      await act('trkOptions').click();
+      const options = await look();
+      expect(await still()).toBe(true);
+      expect(
+        await page.evaluate(() => document.activeElement?.matches('.sheet[role="dialog"][aria-modal="true"]')),
+      ).toBe(true);
+      expect(await page.getByRole('dialog', { name: 'Table options' }).isVisible()).toBe(true);
+      // The keyboard stays on the sheet: nothing of the setup screen behind it can be reached.
+      for (let i = 0; i < 9; i++) {
+        await page.keyboard.press('Tab');
+        expect(await page.evaluate(() => document.activeElement?.closest('.quick-setup') == null)).toBe(true);
+      }
+      const done = page.getByRole('button', { name: 'Done', exact: true });
+      expect(await done.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color])).toEqual([
+        'rgb(88, 204, 2)',
+        'rgb(19, 43, 51)',
+      ]);
+      expect((await done.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      // With room for every switch nothing scrolls, and Done is below the last one, not over it.
+      expect(
+        await page.evaluate(() => {
+          const last = Array.from(document.querySelectorAll('.sheet .toggle')).at(-1),
+            done = document.querySelector('.sheet .sheet-foot .btn'),
+            sheet = document.querySelector('.sheet');
+          if (!last || !done || !sheet) throw new Error('No sheet');
+          return [
+            sheet.scrollHeight <= sheet.clientHeight,
+            done.getBoundingClientRect().top - last.getBoundingClientRect().bottom >= 8,
+          ];
+        }),
+      ).toEqual([true, true]);
+      // A switch does not draw the sheet again: it would rise a second time.
+      await page.locator('.sheet').evaluate((el) => el.setAttribute('data-same', '1'));
+      const loot = page.locator('[data-act="trkTog"][data-k="loot"]');
+      const was = await loot.getAttribute('aria-pressed');
+      await loot.click();
+      expect(await loot.getAttribute('aria-pressed')).not.toBe(was);
+      expect(await page.locator('.sheet[data-same]').count()).toBe(1);
+      // It slides away like any sheet, and the keyboard is back where it was.
+      await done.click();
+      await page.locator('.sheet.leaving').waitFor();
+      await page.locator('.sheet').waitFor({ state: 'detached' });
+      await page.waitForSelector('.quick-options:focus');
+      expect(await still()).toBe(true);
+      // A tap beside it closes it too, as it does every sheet.
+      await act('trkOptions').click();
+      expect(await loot.getAttribute('aria-pressed')).not.toBe(was);
+      await page.locator('.sheet-scrim').click({ position: { x: 8, y: 8 } });
+      await page.locator('.sheet').waitFor({ state: 'detached' });
+      await page.waitForSelector('.quick-options:focus');
+
+      // A window too short for five switches: they scroll inside the sheet, under a Done that stays.
+      await page.setViewportSize({ width, height: 420 });
+      await act('trkOptions').click();
+      const sheet = page.locator('.sheet');
+      const reach = () =>
+        page.evaluate(() => {
+          const sheet = document.querySelector('.sheet'),
+            done = document.querySelector('.sheet .sheet-foot .btn');
+          if (!sheet || !done) throw new Error('No sheet');
+          const d = done.getBoundingClientRect(),
+            s = sheet.getBoundingClientRect();
+          return {
+            scrolls: sheet.scrollHeight > sheet.clientHeight,
+            at: sheet.scrollTop,
+            inSheet: d.top >= s.top && d.bottom <= s.bottom && d.bottom <= innerHeight,
+            onTop: document.elementFromPoint(d.left + d.width / 2, d.top + d.height / 2) === done,
+            fits: s.top >= 0 && s.bottom <= innerHeight,
+            page: scrollY,
+          };
+        });
+      // The sheet has arrived. A window this short may have scrolled the setup screen to reach the button.
+      await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      const page0 = await page.evaluate(() => scrollY);
+      expect(await reach()).toEqual({ scrolls: true, at: 0, inSheet: true, onTop: true, fits: true, page: page0 });
+      await sheet.hover();
+      await page.mouse.wheel(0, 2000);
+      await expect.poll(async () => (await reach()).at).toBeGreaterThan(0);
+      await page.mouse.wheel(0, 2000);
+      // The sheet keeps the scroll to itself: at its end the screen behind it has not moved.
+      expect(await reach()).toMatchObject({ inSheet: true, onTop: true, fits: true, page: page0 });
+      await page.keyboard.press('Escape');
+      await sheet.waitFor({ state: 'detached' });
+      await page.waitForSelector('.quick-options:focus');
+      await page.setViewportSize({ width, height });
+
+      // The round results: the same element, with a verdict's colour and its own body.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await act('trkStart').click();
+      for (let i = 0; i < 4; i++) {
+        await page.locator('.bid-toggle').nth(i).click();
+        await page.keyboard.press(i === 0 ? 'End' : 'Home');
+      }
+      await act('trkLock').click();
+      for (let i = 0; i < 4; i++)
+        await page.locator('[data-act="trkTrick"][data-i="' + i + '"][data-v="' + (i === 0 ? 1 : 0) + '"]').click();
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await act('trkCheck').click();
+      await page.locator('.sheet.good').waitFor();
+      // Whole pixels: the two sheets are not the same height, and a sheet stands on a fraction of one.
+      const { under, ...shape } = await look();
+      expect(shape).toEqual({ ...options, under: undefined });
+      expect(Math.abs(under - options.under)).toBeLessThanOrEqual(1);
+      expect(await page.getByRole('dialog', { name: 'Round results' }).isVisible()).toBe(true);
+      expect(await page.locator('.sheet .res').count()).toBe(4);
+      expect(await act('trkNext').isVisible()).toBe(true);
     } finally {
       await page.close();
     }

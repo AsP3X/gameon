@@ -10,7 +10,7 @@ import { animateBar, countUp, flip, snapshot } from './motion';
 import type { Snapshot } from './motion';
 import { clearTimer, patchUi, placeNow, scoreView, stage, tableView, ui } from './state';
 import type { Screen, Sheet } from './state';
-import { trackScreen, trkCancelSheet, trkResultsSheet, trkSetupView, trkView } from './tracker';
+import { trackScreen, trkCancelSheet, trkOptionsSheet, trkResultsSheet, trkSetupView, trkView } from './tracker';
 import {
   awardTiles,
   boardSheet,
@@ -49,6 +49,7 @@ const SHEETS: Record<Sheet, () => string> = {
   trkDiscardFailed: () => trkCancelSheet(true),
   trkResults: trkResultsSheet,
   trkBoard: () => boardSheet(trkView(), true),
+  trkOptions: trkOptionsSheet,
   welcome: welcomeSheet,
 };
 

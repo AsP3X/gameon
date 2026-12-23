@@ -14,8 +14,7 @@ const scoresheet: Scenario = async (run) => {
   run.type('#tcrew-0', 'Anne <b>');
   run.type('#tcrew-2', 'Bonny & Read');
   run.click('[data-act="trkScoring"][data-v="rascal"]');
-  for (const k of ['cannonball', 'loot', 'kraken', 'whale', 'abilities'])
-    run.click(`[data-act="trkTog"][data-k="${k}"]`);
+  for (const k of ['cannonball', 'loot', 'kraken', 'whale', 'abilities']) run.tableOption(k);
   run.click('[data-act="trkFormat"][data-v="swift"]');
   run.click('[data-act="trkStart"]');
 

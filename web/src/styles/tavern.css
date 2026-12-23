@@ -2023,9 +2023,13 @@ tr.editable:hover td:first-child {
   z-index: 41;
   max-height: 88vh;
   overflow: auto;
+  /* A sheet that scrolls keeps the scroll: the page behind it does not move when it reaches an end. */
+  overscroll-behavior: contain;
   border-radius: 22px 22px 0 0;
-  background: var(--card);
-  padding: 20px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  --sheet-bg: var(--card);
+  --sheet-pad: calc(18px + env(safe-area-inset-bottom, 0px));
+  background: var(--sheet-bg);
+  padding: 20px 16px var(--sheet-pad);
   animation: up 0.35s cubic-bezier(0.2, 1.2, 0.4, 1);
 }
 .sheet .in {
@@ -2035,14 +2039,32 @@ tr.editable:hover td:first-child {
   flex-direction: column;
   gap: 14px;
 }
+/* The actions of a sheet whose body may be taller than the window (sheet.ts, sheetFoot): the body
+   scrolls under them. The space under the buttons is the foot's own and not the sheet's, so the
+   foot is held at the very edge and nothing shows below it. It is a little wider than the column,
+   for the focus ring of what scrolls under it. */
+.sheet:has(.sheet-foot) {
+  padding-bottom: 0;
+}
+.sheet .sheet-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: -14px -6px 0;
+  padding: 14px 6px var(--sheet-pad);
+  background: var(--sheet-bg);
+}
 .sheet.good {
-  background: var(--green-bg);
+  --sheet-bg: var(--green-bg);
 }
 .sheet.bad {
-  background: var(--red-bg);
+  --sheet-bg: var(--red-bg);
 }
 .sheet.mid {
-  background: var(--gold-bg);
+  --sheet-bg: var(--gold-bg);
 }
 .sheet.good .title {
   color: var(--green-ink);

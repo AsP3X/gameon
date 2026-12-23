@@ -13,6 +13,7 @@ import { pileSize } from './deal';
 import { dealerAt, trackedName } from './dealer';
 import { esc, initial, sgn, toneOf, whole } from './dom';
 import { hasMouse, layout, tapWord } from './layout';
+import { sheet } from './sheet';
 import {
   COLORS,
   handHidden,
@@ -621,11 +622,13 @@ export function resultsSheet(): string {
   const note = v.online
     ? `<p class="muted sheet-note">${last ? 'The final scores come' : 'The next round starts'} when everyone is ready, or on ${last ? 'their' : 'its'} own.</p>`
     : '';
-  return `<div class="sheet-scrim" data-act="closeSheet"></div><div class="sheet ${tone}" role="dialog" aria-label="Round results"><div class="in">
-    <div class="row">${mascot(tone === 'bad' ? 'sad' : 'happy', 'sm ' + (tone === 'bad' ? 'droop' : 'jump'))}<div class="grow"><h2 class="title">${title}</h2><p>Round ${v.round + 1} of ${v.rounds}</p></div></div>
+  return sheet({
+    name: 'Round results',
+    tone,
+    body: `<div class="row">${mascot(tone === 'bad' ? 'sad' : 'happy', 'sm ' + (tone === 'bad' ? 'droop' : 'jump'))}<div class="grow"><h2 class="title">${title}</h2><p>Round ${v.round + 1} of ${v.rounds}</p></div></div>
     <div class="stack" style="gap:8px">${rows}</div>
-    <button class="btn ${tone === 'bad' ? 'red' : tone === 'mid' ? 'gold' : ''} wake late" data-act="next">${last ? 'See final scores' : 'Next round'}</button>${note}
-  </div></div>`;
+    <button class="btn ${tone === 'bad' ? 'red' : tone === 'mid' ? 'gold' : ''} wake late" data-act="next">${last ? 'See final scores' : 'Next round'}</button>${note}`,
+  });
 }
 /** The standings and the table of rounds: the body of the scoreboard sheet, and of the rail at a desk. */
 function boardBody(v: ScoreView, editable: boolean, live?: TableView): string {
@@ -656,10 +659,11 @@ function boardBody(v: ScoreView, editable: boolean, live?: TableView): string {
     }`;
 }
 export function boardSheet(v: ScoreView = scoreView(), editable = false): string {
-  return `<div class="sheet-scrim" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-label="Scoreboard"><div class="in">
-    <div class="row"><h2 class="grow">Scoreboard</h2><button class="icon-btn" data-act="closeSheet" aria-label="Close">${ICON.x}</button></div>
-    ${boardBody(v, editable)}
-  </div></div>`;
+  return sheet({
+    name: 'Scoreboard',
+    body: `<div class="row"><h2 class="grow">Scoreboard</h2><button class="icon-btn" data-act="closeSheet" aria-label="Close">${ICON.x}</button></div>
+    ${boardBody(v, editable)}`,
+  });
 }
 /** The cards of the last trick with who played each, and who took it: the body of the sheet and of the rail. */
 function lastBody(v: TableView): string {
@@ -673,10 +677,11 @@ function lastBody(v: TableView): string {
 export function lastSheet(): string {
   const v = tableView();
   if (!v.lastTrick) return '';
-  return `<div class="sheet-scrim" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-label="Last trick"><div class="in">
-    <div class="row"><h2 class="grow">Last trick</h2><button class="icon-btn" data-act="closeSheet" aria-label="Close">${ICON.x}</button></div>
-    ${lastBody(v)}
-  </div></div>`;
+  return sheet({
+    name: 'Last trick',
+    body: `<div class="row"><h2 class="grow">Last trick</h2><button class="icon-btn" data-act="closeSheet" aria-label="Close">${ICON.x}</button></div>
+    ${lastBody(v)}`,
+  });
 }
 /** The statuses of a person who is still in the game. A bot seat and a seat that is out are not one. */
 const STILL_IN = new Set(['online', 'offline', 'away']);
@@ -700,21 +705,23 @@ function leaveText(ranked: boolean, alone: boolean): string {
 export function leaveSheet(): string {
   // A solo game is nobody else's table: leaving it ends it, and the sheet says what that means.
   if (session.online?.solo)
-    return `<div class="sheet-scrim" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-label="Leave this game"><div class="in">
-    <h2>Leave this game?</h2>
+    return sheet({
+      name: 'Leave this game',
+      body: `<h2>Leave this game?</h2>
     <p>It will not be saved to your stats.</p>
     <button class="btn red" data-act="leaveTable">Leave</button>
-    <button class="btn ghost" data-act="closeSheet">Keep playing</button>
-  </div></div>`;
+    <button class="btn ghost" data-act="closeSheet">Keep playing</button>`,
+    });
   const ranked = session.online?.ranked === true,
     v = tableView(),
     alone = v.online != null && !v.online.status.some((status, seat) => seat !== v.me && STILL_IN.has(status));
-  return `<div class="sheet-scrim" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-label="${ranked ? 'Leave the ranked game' : 'Leave the table'}"><div class="in">
-    <h2>${ranked ? 'Leave this ranked game?' : 'Leave the table?'}</h2>
+  return sheet({
+    name: ranked ? 'Leave the ranked game' : 'Leave the table',
+    body: `<h2>${ranked ? 'Leave this ranked game?' : 'Leave the table?'}</h2>
     <p>${leaveText(ranked, alone)}</p>
     <button class="btn red" data-act="leaveTable">${ranked ? 'Leave and forfeit' : 'Leave table'}</button>
-    <button class="btn ghost" data-act="closeSheet">Keep playing</button>
-  </div></div>`;
+    <button class="btn ghost" data-act="closeSheet">Keep playing</button>`,
+  });
 }
 /**
  * What a ranked game did to this seat's rating, as one line: before, after and the change. Every
@@ -727,17 +734,21 @@ export function ratingLine(change: RatingChange): string {
 export function peekSheet(): string {
   const v = tableView(),
     cards = sortHand((v.pending && v.pending.peek) || [], v.deck);
-  return `<div class="sheet-scrim" data-act="seerDone"></div><div class="sheet" role="dialog" aria-label="Undealt cards"><div class="in">
-    <div class="row"><h2 class="grow">Not in play this round</h2></div>
+  return sheet({
+    name: 'Undealt cards',
+    dismiss: 'seerDone',
+    body: `<div class="row"><h2 class="grow">Not in play this round</h2></div>
     <p class="muted">Nobody holds these ${cards.length} cards. Only you can see this.</p>
     <div class="cardrow">${cards.map((id) => cardHTML(v.deck[id], { abilities: v.cfg.abilities })).join('')}</div>
-    <button class="btn" data-act="seerDone">Done</button>
-  </div></div>`;
+    <button class="btn" data-act="seerDone">Done</button>`,
+  });
 }
 export function rulesSheet(): string {
   const c = (card: FaceCard): string => cardHTML(card);
-  return `<div class="sheet-scrim" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-label="How to play"><div class="in rules">
-    <div class="row"><h2 class="grow">How to play</h2><button class="icon-btn" data-act="closeSheet" aria-label="Close">${ICON.x}</button></div>
+  return sheet({
+    name: 'How to play',
+    inner: 'rules',
+    body: `<div class="row"><h2 class="grow">How to play</h2><button class="icon-btn" data-act="closeSheet" aria-label="Close">${ICON.x}</button></div>
     <p>Each round you get one more card. Look at your hand and bid exactly how many tricks you'll win. Hitting your bid is everything.</p>
     <h3>Who wins a trick</h3>
     <div class="ladder">${c({ kind: 'escape' })}<b>&lt;</b>${c({ kind: 'num', suit: 'green', rank: 9 })}<b>&lt;</b>${c({ kind: 'num', suit: 'black', rank: 2 })}<b>&lt;</b>${c({ kind: 'mermaid' })}<b>&lt;</b>${c({ kind: 'pirate' })}<b>&lt;</b>${c({ kind: 'sk' })}<b>&lt;</b>${c({ kind: 'mermaid' })}</div>
@@ -753,16 +764,18 @@ export function rulesSheet(): string {
       .map((a) => `<li><b>${a.name}</b>: ${a.desc}</li>`)
       .join('')}<li>A power only works when that Pirate wins the trick. The Tigress has no power.</li></ul>
     <h3>Advanced cards</h3>
-    <ul><li>Kraken: nobody wins the trick. White Whale: specials stop counting, highest number wins.</li><li>Loot: acts as an Escape. Whoever takes it allies with its owner; +20 each if both hit their bids.</li></ul>
-  </div></div>`;
+    <ul><li>Kraken: nobody wins the trick. White Whale: specials stop counting, highest number wins.</li><li>Loot: acts as an Escape. Whoever takes it allies with its owner; +20 each if both hit their bids.</li></ul>`,
+  });
 }
 /** The greeting on the home screen. Closing it is the tap that starts the theme. */
 export function welcomeSheet(): string {
-  return `<div class="sheet-scrim"></div><div class="sheet" role="dialog" aria-label="Welcome back"><div class="in">
-    <h2>Welcome back</h2>
+  return sheet({
+    name: 'Welcome back',
+    dismiss: null,
+    body: `<h2>Welcome back</h2>
     <p class="muted">The lamps are lit. Pull up a chair.</p>
-    <button class="btn" data-act="welcomeIn">Come in</button>
-  </div></div>`;
+    <button class="btn" data-act="welcomeIn">Come in</button>`,
+  });
 }
 export function soundSheet(): string {
   const vol = Math.round((prefs.volume == null ? 0.8 : prefs.volume) * 100),
@@ -770,14 +783,15 @@ export function soundSheet(): string {
     canBuzz = typeof navigator.vibrate === 'function' && !hasMouse();
   const tg = (k: string, on: boolean, t: string, d: string): string =>
     `<button class="toggle" data-act="sndToggle" data-k="${k}" aria-pressed="${on}"><span class="grow">${t}<small>${d}</small></span><span class="switch"></span></button>`;
-  return `<div class="sheet-scrim" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-label="Sound settings"><div class="in">
-    <div class="row"><h2 class="grow">Sound</h2><button class="icon-btn" data-act="closeSheet" aria-label="Close">${ICON.x}</button></div>
+  return sheet({
+    name: 'Sound settings',
+    body: `<div class="row"><h2 class="grow">Sound</h2><button class="icon-btn" data-act="closeSheet" aria-label="Close">${ICON.x}</button></div>
     ${tg('sfx', !prefs.muted, 'Sound effects', 'Cards, captures, the finale and button taps.')}
     <label class="vol ${prefs.muted ? 'off' : ''}" for="vol"><span class="row"><span class="label grow">Volume</span><b id="vol-out" class="num">${vol}%</b></span>
       <input type="range" id="vol" min="0" max="100" step="5" value="${vol}" ${prefs.muted ? 'disabled' : ''}></label>
     ${tg('ambience', !!prefs.ambience, 'Sea ambience', 'Gentle waves in the background.')}
-    ${canBuzz ? tg('haptics', prefs.haptics !== false, 'Vibration', 'A short buzz when you play a card or win a trick.') : ''}
-  </div></div>`;
+    ${canBuzz ? tg('haptics', prefs.haptics !== false, 'Vibration', 'A short buzz when you play a card or win a trick.') : ''}`,
+  });
 }
 /* --- end of game --- */
 /** One seat on the end screen: its points, where it finished, and whether it gave the game up. */

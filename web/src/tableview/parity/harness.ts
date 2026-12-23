@@ -291,11 +291,13 @@ function withoutKeyboardMarks(app: HTMLElement): HTMLElement {
   const copy = app.cloneNode(true) as HTMLElement;
   // Compare the same bids, points, players, loads and lock state across the
   // original rows and the new cards with an inline slider.
-  // Quick setup moves the optional rules into a dialog. Compare the complete
-  // set of seats, actions and selections independently of their grouping.
+  // Quick setup moves the optional rules onto a sheet that is only drawn while it is open
+  // (tableOption opens it). Compare the complete set of seats, actions and selections
+  // independently of their grouping. The switches are compared by what they saved: the
+  // preferences in localStorage are part of every record.
   if (copy.querySelector('[data-act="trkStart"]')) {
     const controls = Array.from(
-      copy.querySelectorAll<HTMLElement>('input,[data-act]:not([data-act="trkOptions"])'),
+      copy.querySelectorAll<HTMLElement>('input,[data-act]:not([data-act="trkOptions"]):not([data-act="trkTog"])'),
       (el) =>
         JSON.stringify([
           el.dataset,
@@ -440,6 +442,18 @@ export class Run {
   click(selector: string, what = `click ${selector}`): void {
     this.find(selector).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     this.note(what);
+  }
+  /**
+   * Switch an optional rule of the scoresheet: a switch on the legacy setup screen, and one on the
+   * port's options sheet, which is opened for it and closed again. One step on either page.
+   */
+  tableOption(k: string): void {
+    const selector = `[data-act="trkTog"][data-k="${k}"]`;
+    if (!this.has('[data-act="trkOptions"]')) return this.click(selector);
+    this.find('[data-act="trkOptions"]').click();
+    this.find(`.sheet ${selector}`).click();
+    this.find('.sheet').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    this.note(`click ${selector}`);
   }
   physicalBid(i: number, v: number): void {
     const selector = `[data-act="trkBid"][data-i="${i}"][data-v="${v}"]`;

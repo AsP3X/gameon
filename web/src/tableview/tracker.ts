@@ -10,6 +10,7 @@ import type { RoundRecord, Seat } from '../protocol/generated';
 import { avatar, cardHTML, ICON, mascot } from './art';
 import type { FaceCard } from './art';
 import { cssColor, esc, initial, sgn, toneOf } from './dom';
+import { sheet, sheetFoot } from './sheet';
 import { COLORS, prefs, session, ui } from './state';
 import type { ScoreView, TrackerConfig, TrackerRecord, TrackerState, TrackPrefs } from './state';
 import { Store } from './store';
@@ -137,8 +138,6 @@ export function trkSetupView(): string {
     n = s.players.length;
   const max = Math.floor(Rules.buildDeck(s).length / n),
     capped = Rules.FORMATS[s.format].seq.some((c) => c > max);
-  const tg = (k: TrackToggle, t: string, d: string): string =>
-    `<button class="toggle" data-act="trkTog" data-k="${k}" aria-pressed="${!!s[k]}"><span class="grow">${t}<small>${d}</small></span><span class="switch"></span></button>`;
   const rows = s.players
     .map(
       (p, i) => `<div class="crew-row ${ui.just === 'tadd' && i === n - 1 ? 'pop' : ''}">
@@ -186,19 +185,29 @@ export function trkSetupView(): string {
       </section>
     </div>
     <footer><span>${n} players · ${s.scoring === 'classic' ? "Skull King's" : "Rascal's"} · ${Rules.FORMATS[s.format].seq.length} rounds</span><button class="btn" data-act="trkStart">Start scoring</button></footer>
-    <dialog id="quick-dialog" aria-labelledby="quick-title">
-      <h2 id="quick-title">Table options</h2>
-      <p>Changes save automatically.</p>
-      <div class="quick-switches">
+  </div>`;
+}
+/**
+ * The optional rules of a scoresheet, over its setup screen: the same sheet a round's results come
+ * on. A switch saves as it is pressed, so closing the sheet, however it is closed, keeps them all.
+ */
+export function trkOptionsSheet(): string {
+  const s = prefs.track;
+  const tg = (k: TrackToggle, t: string, d: string): string =>
+    `<button class="toggle" data-act="trkTog" data-k="${k}" aria-pressed="${!!s[k]}"><span class="grow">${t}<small>${d}</small></span><span class="switch"></span></button>`;
+  return sheet({
+    name: { title: 'quick-title', info: 'quick-info' },
+    modal: true,
+    body: `<div><h2 id="quick-title">Table options</h2><p id="quick-info" class="muted">Changes save automatically.</p></div>
+    <div class="quick-switches">
       ${s.scoring === 'rascal' ? tg('cannonball', 'Cannonball or Grapeshot', 'Each pirate picks a load after bidding. Cannonball pays 15 per card, all or nothing.') : ''}
       ${tg('loot', 'Loot cards', 'Alliance bonus of +20 each when both pirates make their bids.')}
       ${tg('kraken', 'Kraken', 'Destroys a trick. Nobody wins it.')}
       ${tg('whale', 'White Whale', 'Can destroy a trick if only special cards were played.')}
       ${tg('abilities', 'Pirate abilities', "Track the Gambler's bets and let the Giant change a bid by 1.")}
-      </div>
-      <form method="dialog"><button class="btn">Done</button></form>
-    </dialog>
-  </div>`;
+    </div>
+    ${sheetFoot('<button class="btn quick-done" data-act="closeSheet">Done</button>')}`,
+  });
 }
 function trkHeader(t: TrackerState, bidding = false): string {
   const R = trkRound(t),
@@ -385,12 +394,14 @@ export function trackScreen(): string {
 }
 
 export function trkCancelSheet(failed = false): string {
-  return `<div class="sheet-scrim" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tk-title" aria-describedby="tk-info"><div class="in">
-    <h2 id="tk-title">${failed ? 'Could not discard game' : 'Cancel this game?'}</h2>
+  return sheet({
+    name: { title: 'tk-title', info: 'tk-info' },
+    modal: true,
+    body: `<h2 id="tk-title">${failed ? 'Could not discard game' : 'Cancel this game?'}</h2>
     <p id="tk-info">${failed ? 'The saved game changed or storage is unavailable. Reload before editing to avoid overwriting another scoresheet.' : 'Only the scores and progress in this unfinished game will be lost. Your other games and records will stay saved.'}</p>
     <button class="btn ghost" data-act="closeSheet">${failed ? 'Close' : 'Keep scoring'}</button>
-    ${failed ? '' : '<button class="btn red" data-act="trkDiscard">Discard game</button>'}
-  </div></div>`;
+    ${failed ? '' : '<button class="btn red" data-act="trkDiscard">Discard game</button>'}`,
+  });
 }
 
 export function trkResultsSheet(): string {
@@ -434,10 +445,12 @@ export function trkResultsSheet(): string {
     })
     .join('');
   const last = t.cur === t.schedule.length - 1;
-  return `<div class="sheet-scrim" data-act="closeSheet"></div><div class="sheet ${tone}" role="dialog" aria-label="Round results"><div class="in">
-    <div class="row">${mascot(tone === 'bad' ? 'sad' : 'happy', 'sm ' + (tone === 'bad' ? 'droop' : 'jump'))}<div class="grow"><h2 class="title">${title}</h2><p style="font-size:15px">${hits} of ${n} made their bid · ${leadMsg}</p></div></div>
+  return sheet({
+    name: 'Round results',
+    tone,
+    body: `<div class="row">${mascot(tone === 'bad' ? 'sad' : 'happy', 'sm ' + (tone === 'bad' ? 'droop' : 'jump'))}<div class="grow"><h2 class="title">${title}</h2><p style="font-size:15px">${hits} of ${n} made their bid · ${leadMsg}</p></div></div>
     <div class="stack" style="gap:8px">${rows}</div>
     <button class="btn ${tone === 'bad' ? 'red' : tone === 'mid' ? 'gold' : ''} wake late" data-act="trkNext">${last ? 'See final scores' : 'Next round'}</button>
-    <button class="btn ghost" data-act="closeSheet">Fix something</button>
-  </div></div>`;
+    <button class="btn ghost" data-act="closeSheet">Fix something</button>`,
+  });
 }
