@@ -52,6 +52,7 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
       ui.just = 'tadd';
       savePrefs();
       render();
+      document.getElementById('tcrew-' + (prefs.track.players.length - 1))?.focus();
     }
   },
   trkCrewRm(d) {
@@ -69,12 +70,27 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
     savePrefs();
     render();
   },
-  trkTog(d) {
+  trkOptions(_, opener) {
+    const dialog = document.querySelector<HTMLDialogElement>('#quick-dialog');
+    if (!dialog) return;
+    dialog.addEventListener(
+      'close',
+      () => {
+        if (!dialog.isConnected) return;
+        opener.focus({ preventScroll: true });
+        render();
+      },
+      { once: true },
+    );
+    dialog.showModal();
+  },
+  trkTog(d, el) {
     if (!isToggle(d.k)) return;
     prefs.track[d.k] = !prefs.track[d.k];
     Sound.play(prefs.track[d.k] ? 'toggleOn' : 'toggleOff');
     savePrefs();
-    render();
+    // Keep the native modal mounted so focus and scroll survive each change.
+    el.setAttribute('aria-pressed', String(prefs.track[d.k]));
   },
   trkStart() {
     const s = prefs.track;

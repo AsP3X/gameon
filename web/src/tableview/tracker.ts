@@ -147,34 +147,58 @@ export function trkSetupView(): string {
     ${n > 2 ? `<button class="icon-btn" data-act="trkCrewRm" data-i="${i}" aria-label="Remove pirate ${i + 1}">${ICON.x}</button>` : ''}</div>`,
     )
     .join('');
-  return `<div class="wrap">
-    <div class="row" style="padding-block:10px"><button class="icon-btn" data-act="home" aria-label="Back">${ICON.back}</button><div class="grow"><h2>Score a real game</h2><p class="muted" style="font-size:14px">Deal real cards. Enter bids and tricks here.</p></div></div>
-    <div class="stack stagger" style="gap:22px">
-      <section class="stack"><span class="label">Players · ${n} · in seating order</span>${rows}
-        ${n < 8 ? `<button class="btn ghost" data-act="trkCrewAdd">Add player</button>` : ''}</section>
-      <section class="stack"><span class="label">Scoring</span>
-        <div class="seg">
-          <button data-act="trkScoring" data-v="classic" aria-pressed="${s.scoring === 'classic'}">Skull King's<small>Classic, high risk</small></button>
-          <button data-act="trkScoring" data-v="rascal" aria-pressed="${s.scoring === 'rascal'}">Rascal's<small>10 per card dealt</small></button></div>
-        ${s.scoring === 'rascal' ? tg('cannonball', 'Cannonball or Grapeshot', 'Each pirate picks a load after bidding. Cannonball pays 15 per card, all or nothing.') : ''}
+  const enabled = [s.loot, s.kraken, s.whale, s.abilities, s.scoring === 'rascal' && s.cannonball].filter(
+    Boolean,
+  ).length;
+  const hands = {
+    classic: '1 → 10',
+    brawl: '6 → 10',
+    swift: '5 × 5',
+    even: '2, 4, 6, 8, 10 × 2',
+    whirl: '9, 7, 5, 3, 1 × 2',
+  };
+  return `<div class="quick-setup">
+    <header><button class="icon-btn" data-act="home" aria-label="Back">${ICON.back}</button><h2>Score a real game</h2></header>
+    <div class="quick-grid">
+      <section class="quick-crew">
+        <h3>Players in seating order<small>${n} of 8</small></h3>
+        <div class="quick-list">${rows}</div>
+        ${n < 8 ? '<button class="quick-add" data-act="trkCrewAdd"><span aria-hidden="true">＋</span> Add player</button>' : ''}
+        <p>Blank names use Pirate 1, Pirate 2, and so on.</p>
       </section>
-      <section class="stack"><span class="label">Rounds</span>
+      <section class="quick-rules">
+        <h3>Scoring</h3>
+        <div class="quick-modes">
+          <button data-act="trkScoring" data-v="classic" aria-pressed="${s.scoring === 'classic'}">Skull King's<small>Classic, high risk</small></button>
+          <button data-act="trkScoring" data-v="rascal" aria-pressed="${s.scoring === 'rascal'}">Rascal's<small>10 per card dealt</small></button>
+        </div>
+        <h3>Rounds<small>Cards per round</small></h3>
+        <div class="quick-rounds">
         ${Object.entries(Rules.FORMATS)
           .map(
             ([k, f]) =>
-              `<div class="seg"><button data-act="trkFormat" data-v="${k}" aria-pressed="${s.format === k}" style="text-align:left;padding:10px 12px">${f.name}<small>${f.desc}</small><span class="fmt">${f.seq.map((c) => `<i>${c}</i>`).join('')}</span></button></div>`,
+              `<button data-act="trkFormat" data-v="${k}" aria-pressed="${s.format === k}" aria-label="${f.name}, ${f.desc}">${f.name}<small>${hands[k as keyof typeof hands]}</small></button>`,
           )
           .join('')}
-        ${capped ? `<p class="muted" style="font-size:14px">With ${n} players the deck holds ${max} cards each, so later rounds repeat that hand size.</p>` : ''}
+        </div>
+        ${capped ? `<small>Up to ${max} cards each. Larger hands repeat ${max}.</small>` : ''}
+        <button class="quick-options" data-act="trkOptions" aria-haspopup="dialog">Table options<small>${enabled ? enabled + ' on' : 'All off'} &nbsp; ›</small></button>
       </section>
-      <section class="stack"><span class="label">Cards in your deck</span>
-        ${tg('loot', 'Loot cards', 'Alliance bonus of +20 each when both pirates make their bids.')}
-        ${tg('kraken', 'Kraken', 'Destroys a trick. Nobody wins it.')}
-        ${tg('whale', 'White Whale', 'Can destroy a trick if only special cards were played.')}
-        ${tg('abilities', 'Pirate abilities', "Track the Gambler's bets and let the Giant change a bid by 1.")}
-      </section>
-    </div></div>
-  <div class="footbar"><div><button class="btn" data-act="trkStart">Start scoring</button></div></div>`;
+    </div>
+    <footer><span>${n} players · ${s.scoring === 'classic' ? "Skull King's" : "Rascal's"} · ${Rules.FORMATS[s.format].seq.length} rounds</span><button class="btn" data-act="trkStart">Start scoring</button></footer>
+    <dialog id="quick-dialog" aria-labelledby="quick-title">
+      <h2 id="quick-title">Table options</h2>
+      <p>Changes save automatically.</p>
+      <div class="quick-switches">
+      ${s.scoring === 'rascal' ? tg('cannonball', 'Cannonball or Grapeshot', 'Each pirate picks a load after bidding. Cannonball pays 15 per card, all or nothing.') : ''}
+      ${tg('loot', 'Loot cards', 'Alliance bonus of +20 each when both pirates make their bids.')}
+      ${tg('kraken', 'Kraken', 'Destroys a trick. Nobody wins it.')}
+      ${tg('whale', 'White Whale', 'Can destroy a trick if only special cards were played.')}
+      ${tg('abilities', 'Pirate abilities', "Track the Gambler's bets and let the Giant change a bid by 1.")}
+      </div>
+      <form method="dialog"><button class="btn">Done</button></form>
+    </dialog>
+  </div>`;
 }
 function trkHeader(t: TrackerState, bidding = false): string {
   const R = trkRound(t),

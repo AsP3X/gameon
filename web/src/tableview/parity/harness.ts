@@ -291,6 +291,23 @@ function withoutKeyboardMarks(app: HTMLElement): HTMLElement {
   const copy = app.cloneNode(true) as HTMLElement;
   // Compare the same bids, points, players, loads and lock state across the
   // original rows and the new cards with an inline slider.
+  // Quick setup moves the optional rules into a dialog. Compare the complete
+  // set of seats, actions and selections independently of their grouping.
+  if (copy.querySelector('[data-act="trkStart"]')) {
+    const controls = Array.from(
+      copy.querySelectorAll<HTMLElement>('input,[data-act]:not([data-act="trkOptions"])'),
+      (el) =>
+        JSON.stringify([
+          el.dataset,
+          el.getAttribute('aria-pressed'),
+          el.getAttribute('maxlength'),
+          el.getAttribute('value'),
+          el.getAttribute('placeholder'),
+          el.hasAttribute('disabled'),
+        ]),
+    );
+    copy.textContent = JSON.stringify(controls.sort());
+  }
   if (copy.querySelector('[data-act="trkLock"]')) {
     const summary = Array.from(copy.querySelectorAll('.pcard'), (card) => ({
       name: card.querySelector('.pname')?.textContent,

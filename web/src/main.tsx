@@ -17,6 +17,7 @@ import './styles/flows.css';
 import './styles/desktop.css';
 import './styles/dealer.css';
 import './styles/bidding.css';
+import './styles/quickSetup.css';
 import { App } from './App';
 import { registerWorker } from './pwa';
 import { loadMusic } from './sound/music';

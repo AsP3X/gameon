@@ -462,3 +462,97 @@ it.each(['light', 'dark'] as const)(
   },
   45000,
 );
+
+it.each([
+  [390, 664],
+  [390, 844],
+  [360, 740],
+  [1366, 900],
+])(
+  'keeps physical setup controls in view at %i × %i',
+  async (width, height) => {
+    const page = await stage.browser.newPage({
+      viewport: { width, height },
+      reducedMotion: 'reduce',
+      colorScheme: height === 740 ? 'dark' : 'light',
+    });
+    const act = (action: string) => page.locator('[data-act="' + action + '"]');
+    try {
+      page.setDefaultTimeout(5000);
+      await page.goto(new URL('/skull-king/score', stage.url).href);
+      const enter = page.getByRole('button', { name: 'Come in', exact: true });
+      if (await enter.isVisible()) await enter.click();
+      await act('trkCrewRm').last().click();
+      await act('trkCrewRm').last().click();
+      expect(await act('trkCrewRm').count()).toBe(0);
+      for (let seats = 2; seats <= 8; seats++) {
+        if (seats > 2) await act('trkCrewAdd').click();
+        expect(await page.locator('[data-tcrew]').count()).toBe(seats);
+        if (seats === 3) {
+          for (const [i, name] of ['Sroyona', 'Niklas', 'Oliver'].entries())
+            await page.locator('#tcrew-' + i).fill(name);
+          expect(await page.locator('.quick-list').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+        }
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollHeight <= innerHeight &&
+              document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        expect(
+          await act('trkOptions').evaluate(
+            (el) =>
+              el.getBoundingClientRect().bottom <=
+              (document.querySelector('.quick-setup footer')?.getBoundingClientRect().top ?? 0),
+          ),
+        ).toBe(true);
+      }
+      expect(await act('trkCrewAdd').count()).toBe(0);
+      await page.locator('#tcrew-7').fill('Alexandria Jones');
+      expect(await act('trkFormat').count()).toBe(5);
+      for (const preset of await act('trkFormat').all()) {
+        await preset.click();
+        expect(await preset.getAttribute('aria-pressed')).toBe('true');
+      }
+      await act('trkOptions').press('Enter');
+      expect(await page.getByRole('dialog').isVisible()).toBe(true);
+      expect(await act('trkTog').count()).toBe(4);
+      await page.keyboard.press('Escape');
+      await page.locator('dialog').waitFor({ state: 'hidden' });
+      await page.waitForSelector('.quick-options:focus');
+      await act('trkScoring').last().click();
+      await act('trkOptions').click();
+      expect(await act('trkTog').count()).toBe(5);
+      for (const option of await act('trkTog').all()) await option.click();
+      await page.getByRole('button', { name: 'Done' }).click();
+      await page.getByText('5 on', { exact: false }).first().waitFor();
+      await page.reload();
+      if (await enter.isVisible()) await enter.click();
+      await act('trkOptions').click();
+      expect(await page.locator('dialog [aria-pressed="true"]').count()).toBe(5);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.quick-options:focus');
+      await act('trkStart').click();
+      await page.locator('.bid-toggle').first().waitFor();
+      const saved = await page.evaluate(() =>
+        JSON.parse(localStorage.getItem('skullking-tavern.tracker.v1') ?? 'null'),
+      );
+      expect(saved.cfg).toMatchObject({
+        format: 'whirl',
+        scoring: 'rascal',
+        loot: true,
+        whale: true,
+        abilities: true,
+        cannonball: true,
+        kraken: true,
+      });
+      expect(saved.seats).toHaveLength(8);
+      expect(saved.seats[0].name).toBe('Sroyona');
+      expect(saved.seats[7].name).toBe('Alexandria Jones');
+    } finally {
+      await page.close();
+    }
+  },
+  60000,
+);
