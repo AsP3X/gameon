@@ -531,109 +531,162 @@
   }
 }
 
-/* Same standings and round grid as the tracker sheet. Keep the header and first column
-   in view while reading longer histories on a narrow screen. */
-.watch-scoreboard {
-  display: grid;
-  grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
-  align-items: start;
-  gap: 1em;
+/* Full-width tracker sheet. Budget space per round and per seat independently. */
+.watch:has(.watch-scoreboard) {
+  width: 96%;
   min-height: 0;
-  grid-template-rows: minmax(0, 1fr);
-  flex: 0 1 auto;
+  gap: 1.2dvh;
+  padding: 1.6dvh 0;
 }
-.watch-scoreboard .lb,
+.watch header h1 {
+  margin-left: auto;
+  font-size: 1.65em;
+}
+.watch-scoreboard {
+  --column: calc(88vw / var(--players));
+  --unit: min(4.2dvh, calc(30dvh / max(5, var(--rounds))), calc(var(--column) / 5));
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+  max-height: calc(18dvh + var(--rounds) * 15dvh);
+}
 .watch-scoreboard .tablewrap {
-  min-width: 0;
+  min-height: 0;
   max-height: 100%;
+  flex: auto;
   overflow: auto;
   overscroll-behavior: contain;
 }
-.watch-scoreboard .li {
-  padding: 0.42em 0.55em;
-  gap: 0.5em;
-}
-.watch-scoreboard .rank {
-  font-size: 0.72em;
-  width: 1.7em;
-  height: 1.7em;
-}
-.watch-scoreboard .watch-face {
-  font-size: 0.82em;
-}
-.watch-scoreboard .pname {
-  font-size: 0.9em;
-  min-width: 0;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.watch-scoreboard .total {
-  font-size: 1em;
+.watch-scoreboard:has(p) .tablewrap {
+  flex: none;
 }
 .watch-scoreboard table {
-  font-size: clamp(14px, 1.28vw, 34px);
+  width: 100%;
+  height: 100%;
+  line-height: 1.05;
+  font-size: clamp(17px, var(--unit), 72px);
+}
+.watch-scoreboard :is(th, td) {
+  text-align: center;
+  padding: 1px 0.24em;
+  border-bottom-width: 1px;
+}
+.watch-scoreboard :is(th, td) + :is(th, td) {
+  border-left: 1px solid var(--line);
+}
+.watch-scoreboard :is(th, td):first-child {
+  width: 6%;
+  min-width: 2.2em;
+  border-right: none;
 }
 .watch-scoreboard th {
   position: sticky;
   top: 0;
   z-index: 2;
-  font-size: 0.88em;
-  max-width: 11em;
-  text-overflow: ellipsis;
-  overflow: hidden;
+  height: 1%;
+  font-size: clamp(15px, min(3.25dvh, calc(var(--column) / 7)), 54px);
+  text-transform: none;
+  letter-spacing: normal;
+  padding-block: 0.32em;
+  color: var(--fg);
 }
 .watch-scoreboard th:first-child {
   z-index: 3;
+  color: var(--muted);
 }
-.watch-scoreboard td,
-.watch-scoreboard th {
-  padding: 0.42em 0.55em;
+.watch-scoreboard th:not(:first-child) {
+  width: calc(94% / var(--players));
+}
+.score-player {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+}
+.score-player .rank,
+.score-dealer {
+  font-size: 0.74em;
+  width: 1.45em;
+  height: 1.45em;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+}
+.score-name {
+  max-width: max(4em, calc(var(--column) - 3.4em));
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.watch-scoreboard .total {
+  display: block;
+  margin-top: 0.06em;
+  font-size: 1.6em;
 }
 .watch-scoreboard .cell b {
-  font-size: 1.1em;
+  font-size: 1.13em;
 }
 .watch-scoreboard td small {
-  font-size: 0.86em;
   display: block;
+  font-size: max(13px, 0.69em);
+}
+.score-dealer {
+  background: var(--gold);
+  color: #463300;
+}
+/* Reserve equal space around the score, letting the dealer mark take its own track. */
+@media (min-width: 900px) {
+  .watch-scoreboard:not(:has(th:nth-child(7))) .score-player:has(.score-dealer) {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .watch-scoreboard .total {
+    grid-column: 2;
+  }
+  .watch-scoreboard td .score-dealer {
+    justify-self: end;
+  }
+  .watch-scoreboard th .score-dealer {
+    justify-self: start;
+  }
+}
+.watch-scoreboard .cell .score-dealer {
+  font-size: 0.6em;
 }
 .watch-scoreboard p,
 .watch-legend {
-  font-size: 0.78em;
+  font-size: clamp(13px, 2.2dvh, 38px);
+  text-align: center;
 }
-@media (max-width: 899px), (max-aspect-ratio: 6/5) {
-  .watch-scoreboard {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, auto) minmax(0, 1fr);
-    gap: 0.8em;
+@media (max-width: 899px) {
+  .watch-scoreboard th {
+    font-size: clamp(13px, 2.6vw, 20px);
   }
-  .watch-scoreboard th,
-  .watch-scoreboard td {
-    padding-inline: 0.27em;
-    letter-spacing: 0;
+  .watch-scoreboard .score-player {
+    gap: 0.16em;
   }
-  .watch-scoreboard .lb {
-    max-height: 40dvh;
+  .watch-scoreboard .rank,
+  .score-dealer {
+    font-size: 10px;
   }
-  .watch-scoreboard .li {
-    padding: 0.3em 0.6em;
-  }
-  .watch-scoreboard .watch-face {
-    font-size: 0.7em;
-  }
-}
-
-@media (min-width: 900px) and (min-aspect-ratio: 6/5) {
-  .watch-scoreboard:has(tr:nth-child(7), th:nth-child(8)) table {
-    font-size: clamp(12px, min(1.05vw, 1.9dvh), 28px);
-  }
-  .watch-scoreboard:has(tr:nth-child(7), th:nth-child(8)) :is(th, td) {
-    padding: 0.12em 0.22em;
-  }
-  .watch-scoreboard:has(tr:nth-child(10)) table {
-    line-height: 1.08;
-  }
-  .watch-scoreboard:has(th:nth-child(8)) th {
+  .watch-scoreboard .score-name {
     max-width: 7em;
+  }
+  .watch-scoreboard:has(th:nth-child(5)) .score-name {
+    font-size: clamp(12px, 2.5vw, 18px);
+  }
+  .watch-scoreboard .total {
+    font-size: 1.65em;
+  }
+  .watch-scoreboard :is(th, td) {
+    padding-inline: 2px;
+  }
+  .watch-scoreboard td small {
+    font-size: clamp(12px, 2.75vw, 17px);
+  }
+  .watch-scoreboard :is(th, td):first-child {
+    min-width: 1.65em;
   }
 }

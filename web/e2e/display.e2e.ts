@@ -72,7 +72,7 @@ it.skipIf(!process.env.SKT_DISPLAY_TEST)(
       const sheet = viewer.locator('.watch-scoreboard');
       await act('trkBoard');
       await viewer.getByText('Scores appear after the first round.').waitFor();
-      expect(await sheet.locator('table,button').count()).toBe(0);
+      expect(await sheet.locator('tbody tr,button').count()).toBe(0);
       await host.keyboard.press('Escape');
       await viewer.getByText('Waiting for bids').waitFor();
       for (const type of ['bid', 'won']) {
@@ -95,7 +95,14 @@ it.skipIf(!process.env.SKT_DISPLAY_TEST)(
       await viewer.getByText(/Player 2 of 4/).waitFor();
       await act('trkBoard');
       await sheet.waitFor();
-      const cells = await host.locator('.sheet td.cell').allTextContents();
+      const cells = (await host.locator('.sheet td.cell').allTextContents()).map((text) =>
+        text.endsWith('Dealer') ? 'D' + text.slice(0, -6) : text,
+      );
+      expect(await sheet.locator('.score-name').allTextContents()).toEqual(
+        await host.locator('.sheet th:not(:first-child)').allTextContents(),
+      );
+      expect(await sheet.locator('td .score-dealer').count()).toBe(1);
+      expect(await sheet.locator('th .score-dealer').count()).toBe(1);
       expect(cells).toHaveLength(4);
       expect(await sheet.locator('td.cell').allTextContents()).toEqual(cells);
       expect(await sheet.locator('button,[data-act],input').count()).toBe(0);
@@ -142,4 +149,93 @@ it.skipIf(!process.env.SKT_DISPLAY_TEST)(
     }
   },
   60000,
+);
+
+it.skipIf(!process.env.SKT_DISPLAY_TEST)(
+  'fits seven and ten completed rounds across landscape tablets and TVs',
+  async () => {
+    const stage = await openStage();
+    try {
+      const tv = await stage.browser.newPage({ viewport: { width: 1180, height: 740 }, colorScheme: 'dark' });
+      tv.setDefaultTimeout(5000);
+      const send = async (data: unknown) =>
+        tv.request.post(stage.url + '/api/v1/lobbies/display', { headers: { Origin: stage.url }, data });
+      for (const [players, rounds] of [
+        [3, 7],
+        [8, 10],
+      ]) {
+        const seats = ['Niklas', 'Oliver', 'Sroyona', 'Grace', 'Luca', 'Mira', 'Alex', 'Leonie']
+          .slice(0, players)
+          .map((name) => ({
+            name,
+            color: '#1cb0f6',
+            bid: rounds === 10 ? 0 : null,
+            won: rounds === 10 ? 0 : null,
+            total: 200,
+            delta: 0,
+            bonus: 0,
+            streak: 0,
+          }));
+        const scoreboard = Array.from({ length: rounds }, (_, r) => ({
+          cards: r + 1,
+          dealer: r % players,
+          cells: seats.map(() => ({ bid: 0, won: 0, points: 10 * (r + 1), bonus: 0, wager: 0 })),
+        }));
+        const response = await send({
+          op: 'local',
+          board: {
+            seats,
+            scoreboard,
+            round: Math.min(9, rounds),
+            rounds: 10,
+            cards: Math.min(10, rounds + 1),
+            dealer: 1,
+            destroyed: 0,
+            phase: rounds === 10 ? 'final' : 'bidding',
+          },
+        });
+        expect(response.ok()).toBe(true);
+        const { viewer, writer } = (await response.json()) as { viewer: string; writer: string };
+        try {
+          await tv.goto('about:blank');
+          await tv.goto(stage.url + '/#display/' + viewer);
+          await tv.locator('.watch-scoreboard').waitFor();
+          await tv.evaluate(() => document.fonts.ready.then(() => true));
+          for (const [width, height] of [
+            [1180, 740],
+            [1024, 650],
+            [1920, 1080],
+          ]) {
+            await tv.setViewportSize({ width, height });
+            const metrics = await tv.locator('.watch-scoreboard .tablewrap').evaluate((el) => {
+              const size = (query: string) => parseFloat(getComputedStyle(el.querySelector(query)!).fontSize);
+              return {
+                fits:
+                  el.scrollHeight <= el.clientHeight &&
+                  el.scrollWidth <= el.clientWidth &&
+                  document.documentElement.scrollHeight <= innerHeight,
+                height: el.clientHeight / innerHeight,
+                score: size('.cell b'),
+                details: size('.cell small'),
+                total: size('.total'),
+                clear: Array.from(el.querySelectorAll('td .score-dealer')).every(
+                  (d) => d.getBoundingClientRect().right <= d.nextElementSibling!.getBoundingClientRect().left,
+                ),
+              };
+            });
+            expect(metrics.fits && metrics.clear).toBe(true);
+            expect(metrics.height).toBeGreaterThan(0.8);
+            expect(metrics.score).toBeGreaterThan(rounds === 7 ? 30 : 21);
+            expect(metrics.details).toBeGreaterThan(rounds === 7 ? 18 : 13);
+            expect(metrics.total).toBeGreaterThan(24);
+          }
+        } finally {
+          await send({ op: 'revoke', writer });
+        }
+      }
+    } finally {
+      await stage.close();
+    }
+  },
+  30000,
 );

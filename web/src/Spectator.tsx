@@ -254,56 +254,77 @@ function Standings({ board, elapsed, still }: { board: DisplayBoard; elapsed: nu
 function Scoreboard({ board }: { board: DisplayBoard }) {
   const { seats, scoreboard = [] } = board;
   const running = seats.map(() => 0);
+  const order = ranks(seats);
   return (
     <>
-      <h1>Scoreboard</h1>
-      <section className="watch-scoreboard">
-        <div className="lb">
-          {ranks(seats).map((i, k) => (
-            <div className="li" key={i}>
-              <span className={'rank r' + (k + 1)}>{k + 1}</span>
-              <Avatar player={seats[i]} dealer={i === board.dealer && board.phase !== 'final'} />
-              <span className="grow pname">{seats[i].name}</span>
-              <span className="total">{seats[i].total}</span>
-            </div>
-          ))}
-        </div>
-        {scoreboard.length ? (
-          <div className="tablewrap">
-            <table aria-label="Completed rounds">
-              <thead>
-                <tr>
-                  <th>Rd</th>
-                  {seats.map((p, i) => (
-                    <th key={i}>{p.name}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {scoreboard.map((row, r) => (
-                  <tr key={r}>
-                    <td>
-                      {r + 1}
-                      <small className="muted">{row.cards}c</small>
-                    </td>
-                    {row.cells.map((c, i) => {
-                      running[i] += c.points;
-                      return (
-                        <td key={i} className="cell">
+      <section
+        className="watch-scoreboard"
+        style={{ '--players': seats.length, '--rounds': scoreboard.length } as React.CSSProperties}
+      >
+        <div className="tablewrap">
+          <table aria-label="Completed rounds">
+            <thead>
+              <tr>
+                <th scope="col">Rd</th>
+                {seats.map((p, i) => {
+                  const rank = order.indexOf(i) + 1;
+                  return (
+                    <th key={i} scope="col">
+                      <div className="score-player">
+                        <span className={'rank r' + rank} aria-label={'Rank ' + rank}>
+                          {rank}
+                        </span>
+                        <span className="score-name" title={p.name}>
+                          {p.name}
+                        </span>
+                      </div>
+                      <div className="score-player">
+                        <span
+                          className="total"
+                          style={{ color: `light-dark(color-mix(in srgb, ${p.color} 58%, black), ${p.color})` }}
+                        >
+                          {p.total}
+                        </span>
+                        {i === board.dealer && board.phase !== 'final' && (
+                          <span className="score-dealer" aria-label="Current dealer">
+                            D
+                          </span>
+                        )}
+                      </div>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {scoreboard.map((row, r) => (
+                <tr key={r}>
+                  <td>
+                    {r + 1}
+                    <small className="muted">{row.cards}c</small>
+                  </td>
+                  {row.cells.map((c, i) => {
+                    running[i] += c.points;
+                    return (
+                      <td key={i} className="cell">
+                        <div className="score-player">
+                          {row.dealer === i && (
+                            <span className="score-dealer" aria-label="Dealer">
+                              D
+                            </span>
+                          )}
                           <b className={toneOf(c.points)}>{signed(c.points)}</b>
-                          <small>{scoreLine(c.bid, c.won, c.bonus, c.wager, running[i])}</small>
-                          {row.dealer === i && <small className="tk-dealer-mark">Dealer</small>}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="muted">Scores appear after the first round.</p>
-        )}
+                        </div>
+                        <small>{scoreLine(c.bid, c.won, c.bonus, c.wager, running[i])}</small>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!scoreboard.length && <p className="muted">Scores appear after the first round.</p>}
       </section>
       {!!scoreboard.length && <small className="muted watch-legend">{scoreLegend}</small>}
     </>
@@ -375,6 +396,7 @@ export function Spectator({ viewer }: { viewer: string }) {
       <header>
         <Mascot />
         SKULL KING
+        {details && <h1>Scoreboard</h1>}
       </header>
       {notice && <p role="status">{notice}</p>}
       {board &&
