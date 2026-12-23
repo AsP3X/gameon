@@ -210,6 +210,7 @@ export function trkOptionsSheet(): string {
     ${sheetFoot('<button class="btn quick-done" data-act="closeSheet">Done</button>')}`,
   });
 }
+import { shareButton } from './display';
 function trkHeader(t: TrackerState, bidding = false): string {
   const R = trkRound(t),
     idx = t.edit != null ? t.edit : t.cur,
@@ -221,11 +222,11 @@ function trkHeader(t: TrackerState, bidding = false): string {
     return `<div class="tk-top bid-head">
   <button class="icon-btn" data-act="home" aria-label="Save and leave">${ICON.x}</button>
   <div><strong>${ICON.skull} Skull King</strong>Round ${idx + 1} of ${t.schedule.length} &nbsp; · &nbsp; ${R.cards} ${R.cards === 1 ? 'card' : 'cards'}${t.cfg.scoring === 'rascal' ? ` · ${10 * R.cards} pts at stake` : ''}</div>
-  <button class="icon-btn" data-act="trkBoard" aria-label="Scoreboard">${ICON.table}</button></div>`;
+  ${t.edit == null ? shareButton : ''}<button class="icon-btn" data-act="trkBoard" aria-label="Scoreboard">${ICON.table}</button></div>`;
   return `<div class="tk-top">
     <div class="g-top"><button class="icon-btn" data-act="home" aria-label="Save and leave">${ICON.x}</button>
       <div class="bar grow" role="progressbar" aria-valuemin="0" aria-valuemax="${t.schedule.length}" aria-valuenow="${done}"><i style="width:${from}%" data-to="${pct}"></i></div>
-      <button class="icon-btn" data-act="trkBoard" aria-label="Scoreboard">${ICON.table}</button></div>
+      ${t.edit == null ? shareButton : ''}<button class="icon-btn" data-act="trkBoard" aria-label="Scoreboard">${ICON.table}</button></div>
     <div class="g-info"><span class="pill blue">Round ${idx + 1} of ${t.schedule.length}</span><span class="pill soft">${R.cards} ${R.cards === 1 ? 'card' : 'cards'} dealt</span>
       ${t.cfg.scoring === 'rascal' ? `<span class="pill gold">${10 * R.cards} pts at stake</span>` : ''}${t.edit != null ? '<span class="pill red">Editing</span>' : '<button class="tk-back" data-act="trkBackBids">Back to bids</button>'}</div></div>`;
 }

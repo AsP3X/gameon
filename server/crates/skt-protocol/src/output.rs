@@ -178,6 +178,8 @@ fn export_rest(cfg: &ts_rs::Config) -> Result<(), ExportError> {
     ErrorBody::export_all(cfg)?;
     ErrorObject::export_all(cfg)?;
     Health::export_all(cfg)?;
+    crate::display::DisplayRequest::export_all(cfg)?;
+    crate::display::DisplayReply::export_all(cfg)?;
     Metrics::export_all(cfg)?;
     ActionLogEntry::export_all(cfg)?;
     ActionLog::export_all(cfg)?;

@@ -171,7 +171,11 @@ async fn assert_action_log(pool: &sqlx::PgPool) {
     .fetch_all(pool)
     .await
     .expect("action log");
-    assert!(!rows.is_empty());
+    assert_eq!(
+        rows.first().map(|row| row.1),
+        Some(0),
+        "first logged action"
+    );
     let mut game = String::new();
     let mut next_seq = 0_i32;
     let mut saw_deal = false;

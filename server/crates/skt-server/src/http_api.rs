@@ -31,6 +31,37 @@ pub struct AppState {
     silence: std::time::Duration,
 }
 
+// Human: Keep secrets out of paths, request logs and caches. Viewers never need a session.
+// Agent: HTTP POST only, checks origin and rate before database work. Only Open reads cookies.
+pub async fn display(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    JsonBody(req): JsonBody<skt_protocol::display::DisplayRequest>,
+) -> Result<Response, AppError> {
+    use skt_protocol::display::DisplayRequest as Req;
+    origin::check_origin(header_str(&headers, header::ORIGIN))?;
+    let key = caller(&headers, peer, &state.trusted);
+    state
+        .world
+        .lock()
+        .await
+        .display_limit(key, matches!(req, Req::Local { .. } | Req::Open { .. }))?;
+    let token = if matches!(req, Req::Open { .. }) {
+        let session = session_cookie(&headers).ok_or(AppError::new(ErrorCode::Unauthenticated))?;
+        remember(&state, &session).await?;
+        Some(session)
+    } else {
+        None
+    };
+    let result = state.world.lock().await.display_request(
+        req,
+        token.as_deref(),
+        std::time::Instant::now(),
+    )?;
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(result)).into_response())
+}
+
 impl Default for AppState {
     fn default() -> Self {
         Self::new()
@@ -748,7 +779,7 @@ async fn close_socket(socket: &mut WebSocket, code: u16) -> bool {
         .is_ok()
 }
 
-struct JsonBody<T>(T);
+pub(crate) struct JsonBody<T>(T);
 
 impl<T> FromRequest<AppState> for JsonBody<T>
 where

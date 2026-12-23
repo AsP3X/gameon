@@ -202,6 +202,7 @@ function carriedFlight(fresh: Snapshot | null): Snapshot | null {
   return { keys, anchors: fresh.anchors };
 }
 
+import { syncDisplay } from './DisplayDialog';
 export function render(): void {
   const app = stage.app;
   if (!app) return; // unmounted: a late timer or a finished animation has nothing to draw on
@@ -228,6 +229,7 @@ export function render(): void {
   // the player is still stepping through theirs, or is on a card.
   const before = focused(app);
   app.innerHTML = html;
+  syncDisplay();
   keepFocus(app, before);
   if (ui.screen === 'end') fitAwards();
   if (ui.screen === 'track') mountWon();

@@ -76,6 +76,7 @@ let mounted: (() => void) | null = null;
  * and takes the sprite and the screen off the page. Safe to call twice, and safe under React
  * StrictMode (mount, cleanup, mount). `hooks` is what the renderer asks the page around it to do.
  */
+import { releaseDisplay } from './DisplayDialog';
 export function mountTavern(app: HTMLElement, fx: HTMLCanvasElement, hooks: TavernHooks = {}): () => void {
   mounted?.();
   loadState();
@@ -125,6 +126,7 @@ export function mountTavern(app: HTMLElement, fx: HTMLCanvasElement, hooks: Tave
     app.classList.remove('full');
     app.innerHTML = '';
     fx.hidden = true;
+    releaseDisplay();
     stage.app = null;
     stage.fx = null;
     stage.online = null;

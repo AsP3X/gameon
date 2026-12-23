@@ -103,6 +103,10 @@ fn account_routes(router: Router<AppState>) -> Router<AppState> {
 
 fn game_routes(router: Router<AppState>) -> Router<AppState> {
     router
+        .route(
+            "/api/v1/lobbies/display",
+            post(http_api::display).fallback(method_not_allowed),
+        )
         .route("/api/v1/metrics", get(metrics).fallback(method_not_allowed))
         .route("/api/v1/lobbies", get(lobbies).fallback(method_not_allowed))
         .route("/api/v1/ws", get(socket).fallback(method_not_allowed))

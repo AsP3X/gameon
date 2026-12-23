@@ -246,6 +246,69 @@ pub struct Tables {
 }
 
 impl Tables {
+    pub(super) fn display_rev(&self, id: &GameId) -> Option<u32> {
+        self.games.get(id).map(|r| r.rev)
+    }
+    // Human: Use public round records. Even the observing seat's bid stays hidden until lock.
+    // Agent: READS log.bids, won, scores and roster. Never serializes view.bids, hand, events or ids.
+    pub(super) fn display(&self, id: &GameId) -> Option<skt_protocol::display::DisplayBoard> {
+        use skt_protocol::display::{DisplayBoard, DisplayPhase, DisplaySeat};
+        let game = self.games.get(id)?;
+        let v = game.state.view(Seat::from_index(0)).ok()?;
+        let record = v.log.get(usize::from(v.round))?;
+        let scores = game.state.scores().ok()?;
+        let phase = if game.over || v.phase == Phase::GameOver {
+            DisplayPhase::Final
+        } else if record.done {
+            DisplayPhase::Result
+        } else if v.phase == Phase::Bidding || record.bids.iter().any(Option::is_none) {
+            DisplayPhase::Bidding
+        } else {
+            DisplayPhase::Playing
+        };
+        let seats = game
+            .seats
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let score = scores.get(usize::from(v.round)).and_then(|row| row.get(i));
+                let streak = scores
+                    .iter()
+                    .rev()
+                    .take_while(|row| row.get(i).is_some_and(|s| s.hit))
+                    .count();
+                Some(DisplaySeat {
+                    name: p.name.clone(),
+                    color: p.color,
+                    bid: if phase == DisplayPhase::Bidding {
+                        None
+                    } else {
+                        *record.bids.get(i)?
+                    },
+                    won: v.won.get(i).copied(),
+                    total: scores
+                        .iter()
+                        .filter_map(|row| row.get(i))
+                        .map(|s| s.total)
+                        .sum(),
+                    delta: score.map_or(0, |s| s.total),
+                    bonus: score.map_or(0, |s| s.bonus),
+                    streak: u8::try_from(streak).ok()?,
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some(DisplayBoard {
+            phase,
+            seats,
+            round: v.round,
+            rounds: v.rounds,
+            cards: v.cards,
+            dealer: u8::try_from(v.dealer.index()).ok()?,
+            destroyed: record.destroyed,
+        })
+    }
+}
+impl Tables {
     pub fn len(&self) -> usize {
         self.games.len()
     }
@@ -1318,8 +1381,7 @@ impl Running {
         let seats = self
             .shown
             .as_ref()
-            .map(|deadline| deadline.seats.clone())
-            .unwrap_or_default();
+            .map_or_else(Vec::new, |deadline| deadline.seats.clone());
         let mut mark_away = Vec::new();
         for seat in seats {
             if self.over
@@ -1794,14 +1856,14 @@ impl Running {
         }
         let mut skills = Vec::new();
         let mut used = Vec::new();
-        for index in 0..self.players() {
-            let Some(player) = self.seats[index].user.clone() else {
+        for (index, seat) in self.seats.iter().enumerate() {
+            let Some(player) = seat.user.clone() else {
                 continue;
             };
             skills.push(PlayerSkill {
-                mu: self.seats[index].prior_mu,
-                sigma: self.seats[index].prior_sigma,
-                games: self.seats[index].prior_games,
+                mu: seat.prior_mu,
+                sigma: seat.prior_sigma,
+                games: seat.prior_games,
             });
             used.push((index, player));
         }

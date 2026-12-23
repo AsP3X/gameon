@@ -508,6 +508,8 @@ function withoutVolume(app: HTMLElement): HTMLElement {
    can be pressed. Everything around it is still compared as markup. */
 function pageHtml(page: HTMLElement, looking: Looking): string {
   const app = withoutVolume(withoutCounts(withoutDeal(withoutKeyboardMarks(page, looking))));
+  // Only the new spectator action has no legacy equivalent. Its behavior is covered in display.e2e.ts.
+  app.querySelector('button.share-display[data-act=shareDisplay]')?.remove();
   // The port's home screen offers "Play online" next to "Play", in a row the legacy page does not
   // have. What is compared is the button both builds share.
   const row = app.querySelector('.play-row'),

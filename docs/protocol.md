@@ -1,5 +1,26 @@
 # Skull King Tavern — wire protocol v1 (draft)
 
+## Read-only live display (additive v1)
+
+POST /api/v1/lobbies/display on the game origin only, JSON DisplayRequest to DisplayReply.
+open {game} requires the current seated user's session and live socket. local {board} opens
+an isolated temporary relay. Both return opened {viewer,writer}, independent random 256-bit
+capabilities. Keep writer in host memory only. Put viewer only in a link fragment, never a query.
+update {writer,sequence,board} replaces local state only with increasing sequence. revoke {writer}
+invalidates either mode. Both acknowledge ok. read {viewer} returns snapshot {snapshot} for
+polling at 1s with backoff. Never cache or log bodies. Invalid capabilities return NOT_FOUND.
+
+Board has zero-based round and dealer, rounds, cards, destroyed, phase (bidding, playing,
+provisional, result or final), seats in seating order with public name/color, bid and won
+(null when unknown), total, delta, bonus and exact-hit streak. Bidding hides all bids.
+Only confirmed result/final include score changes. Provisional excludes drag previews.
+Revision increases per change. A frozen reveal contains its board and ageMs from first confirmation.
+Key by viewer generation and round. Next preserves it, corrections never restart it.
+Stale means host updates stopped. Local hosts heartbeat every 5s. Links expire on server
+restart, cancellation, 15 minutes of inactivity, after 30 minutes of final scores or after 12 hours.
+
+## Overview
+
 The contract between `web/` and `server/`. Changing it follows
 `docs/agent-rules/protocol-contract.md`. Status: **draft until Gate 0**; Grok may propose
 corrections while building `skt-protocol`, through a handover.

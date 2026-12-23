@@ -14,6 +14,58 @@ use crate::rate::Budgets;
 
 type Socket = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<TcpStream>>;
 
+#[tokio::test]
+async fn display_requires_a_seat_and_never_returns_a_private_view() {
+    let state = AppState::new();
+    let port = serve(state).await;
+    let (cookie, _) = guest(port).await;
+    let mut socket = open_socket(port, &cookie).await;
+    let _ = hello(&mut socket).await;
+    send(&mut socket, &start_message(2, 2, "classic", "standard")).await;
+    let _ = read_text(&mut socket).await;
+    let start = parse(&read_text(&mut socket).await);
+    let _ = read_text(&mut socket).await;
+    let path = "/api/v1/lobbies/display";
+    let open = serde_json::json!({"op":"open","game":start["gameId"]}).to_string();
+    let (other, _) = guest(port).await;
+    assert_ne!(http(port, "POST", path, &other, &open).await.0, 200);
+    let (status, body) = http(port, "POST", path, &cookie, &open).await;
+    assert_eq!(status, 200);
+    let credentials = parse(&body);
+    let read = serde_json::json!({"op":"read","viewer":credentials["viewer"]}).to_string();
+    let (status, body) = http(port, "POST", path, "", &read).await;
+    assert_eq!(status, 200);
+    for key in [
+        "hand", "userId", "gameId", "writer", "viewer", "pending", "legal", "played",
+    ] {
+        assert!(!body.contains(key));
+    }
+    let board = &parse(&body)["snapshot"]["board"];
+    assert_eq!(board["phase"], "bidding");
+    assert!(
+        board["seats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s["bid"].is_null())
+    );
+    let fake=serde_json::json!({"op":"update","writer":credentials["writer"],"sequence":1,"board":board}).to_string();
+    assert_ne!(http(port, "POST", path, "", &fake).await.0, 200);
+}
+
+// A short-lived loopback server with synthetic guests for browser tests. No database or real accounts.
+#[tokio::test]
+#[ignore = "manual browser smoke test"]
+async fn spectator_smoke_server() {
+    let state = AppState::new();
+    let port = serve(state.clone()).await;
+    println!("DEMO_PORT={port}");
+    for _ in 0..900 {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        state.tick().await;
+    }
+}
+
 fn budgets() -> Budgets {
     Budgets {
         register: 100,
@@ -208,10 +260,9 @@ fn needs_bid(view: &Value) -> bool {
 }
 
 fn legal_cards(view: &Value) -> Vec<u64> {
-    view["legal"]
-        .as_array()
-        .map(|cards| cards.iter().filter_map(Value::as_u64).collect())
-        .unwrap_or_default()
+    view["legal"].as_array().map_or_else(Vec::new, |cards| {
+        cards.iter().filter_map(Value::as_u64).collect()
+    })
 }
 
 fn play_message(id: u32, round: u64, trick: u64, card: u64, tigress: bool) -> String {

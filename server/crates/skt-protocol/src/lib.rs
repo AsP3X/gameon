@@ -4,6 +4,7 @@
 //! [`export`] writes the TypeScript and `fixtures/protocol/`.
 
 mod client;
+pub mod display;
 mod error_code;
 mod ids;
 mod lobby;

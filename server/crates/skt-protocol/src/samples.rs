@@ -40,6 +40,15 @@ const GAME: &str = "018f6b4a-6a2e-7c3a-8b1d-9e0f1a2b3c4f";
 const WHEN: i64 = 1_700_000_000_000;
 
 pub(crate) fn apply(dir: &Path, write: bool) -> Result<(), ExportError> {
+    put(
+        dir,
+        write,
+        "display-read",
+        &crate::display::DisplayRequest::Read {
+            viewer: "demo".into(),
+        },
+    )?;
+    put(dir, write, "display-ok", &crate::display::DisplayReply::Ok)?;
     rest(dir, write)?;
     people(dir, write)?;
     lobbies(dir, write)?;

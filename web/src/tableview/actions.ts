@@ -490,7 +490,11 @@ export function showPlace(place: Place): boolean {
   return shown;
 }
 
+import { shareDisplay } from './DisplayDialog';
 export const ACTIONS: Record<string, ActionFn | undefined> = {
+  shareDisplay() {
+    void shareDisplay();
+  },
   home() {
     // Online, the table is a seat on a server: walking away from a running game has to be said out loud.
     if (session.online && ui.screen === 'game') {

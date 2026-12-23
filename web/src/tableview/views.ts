@@ -461,6 +461,7 @@ function actionsView(v: TableView): string {
   if (v.phase === 'ability' && v.pending) return hint(`${esc(v.seats[v.pending.seat].name)} is deciding…`);
   return '';
 }
+import { shareButton } from './display';
 export function gameView(): string {
   const v = tableView(),
     n = v.seats.length,
@@ -530,7 +531,7 @@ export function gameView(): string {
   return `<div class="game${railed ? ' railed' : ''}">
     <div class="g-top"><button class="icon-btn" data-act="home" aria-label="${session.online ? 'Leave table' : 'Leave table (game is saved)'}">${ICON.x}</button>${wide ? info : ''}
       <div class="bar grow" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${from}%" data-to="${pct}"></i></div>
-      <button class="icon-btn" data-act="board" aria-label="Scoreboard"${lay === 'desk' ? ` aria-pressed="${ui.rail}"` : ''}>${ICON.table}</button></div>
+      ${shareButton}<button class="icon-btn" data-act="board" aria-label="Scoreboard"${lay === 'desk' ? ` aria-pressed="${ui.rail}"` : ''}>${ICON.table}</button></div>
     ${wide ? '' : info}${soloOnDevice(v) ? '<p class="g-note">Offline game · not counted in your stats</p>' : ''}
     <div class="seats">${seats}</div>
     <div class="felt">
@@ -863,7 +864,7 @@ export function endView(): string {
     .join('');
   const aw = awardTiles(v);
   return `<div class="end ${done ? 'done' : ''}" data-act="skipFinale">
-    <div class="end-top"><button class="icon-btn" data-act="home" aria-label="Home">${ICON.x}</button><span class="label">Final scores</span><button class="icon-btn" data-act="board" aria-label="Scoreboard">${ICON.table}</button></div>
+    <div class="end-top"><button class="icon-btn" data-act="home" aria-label="Home">${ICON.x}</button><span class="label">Final scores</span>${shareButton}<button class="icon-btn" data-act="board" aria-label="Scoreboard">${ICON.table}</button></div>
     <div class="end-mid">
     <section class="hero-win" aria-live="polite">
       <div class="mystery" aria-hidden="${done}"><span class="avatar lg q">?</span><p class="tease">Who rules the seas?</p><p class="tease2">And the Captain of the Seven Seas is…</p></div>

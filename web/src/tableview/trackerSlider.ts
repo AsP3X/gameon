@@ -100,6 +100,7 @@ function drive({ button, panel, slider, input }: Parts, { max, saved, commit, sh
     if (saved() === n) return;
     commit(n);
     Tracker.save();
+    syncDisplay();
   };
   input.oninput = () => set(input.valueAsNumber);
   input.onkeydown = (e) => {
@@ -198,6 +199,7 @@ export function toggleWon(button: HTMLElement, seat: number): void {
  * After a redraw of the count (a sheet opened or closed, a bid was corrected): the slider that was
  * open is drawn open, and is wired again. Nothing moves and the keyboard stays where it is.
  */
+import { syncDisplay } from './DisplayDialog';
 export function mountWon(): void {
   if (ui.pick == null) return;
   const button = document.querySelector<HTMLElement>('.won-toggle[aria-expanded="true"]');

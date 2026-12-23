@@ -4,6 +4,7 @@
 //! afterwards, so the lock is never held across an `.await`. Each accepted game step queues `ok`
 //! and then that step's `game.update` before anything else can write.
 
+mod display;
 pub(crate) mod identity;
 mod replay;
 mod table;
@@ -52,6 +53,7 @@ pub type Outbox = UnboundedSender<Wire>;
 /// The process-wide room.
 pub struct World {
     identity: Identity,
+    displays: display::Displays,
     tables: Tables,
     lobbies: HashMap<LobbyId, Lobby>,
     codes: HashMap<String, LobbyId>,
@@ -210,6 +212,7 @@ impl World {
     pub fn with_fill(fill: Duration) -> Self {
         Self {
             identity: Identity::new(),
+            displays: display::Displays::default(),
             tables: Tables::new(),
             lobbies: HashMap::new(),
             codes: HashMap::new(),
@@ -424,6 +427,7 @@ impl World {
         self.fill_queue();
         self.form_ranked();
         let (finished, reports, kicked, finished_lobbies) = self.tables.tick(self.now, &self.live);
+        self.displays.tick(&self.tables, self.now);
         for lobby_id in finished_lobbies {
             if self.house_started.remove(&lobby_id) {
                 self.dissolve_house(&lobby_id);

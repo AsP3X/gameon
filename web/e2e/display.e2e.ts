@@ -1,0 +1,112 @@
+import { expect, it } from 'vite-plus/test';
+import { openStage } from './stage';
+import { Player } from './player';
+it.skipIf(!process.env.SKT_DISPLAY_TEST)(
+  'uses the authoritative Solo board for multiple read-only viewers',
+  async () => {
+    const stage = await openStage();
+    try {
+      const player = await Player.join(stage.browser, 'Host', stage.url);
+      const home = player.page;
+      home.setDefaultTimeout(7500);
+      await player.way('Solo', '/skull-king/solo');
+      await home.getByRole('button', { name: '2 bots' }).click();
+      await home.getByRole('button', { name: 'Start' }).click();
+      await home.locator('#app .game').waitFor();
+      expect(player.start.table).toBe('solo');
+      await home.getByRole('button', { name: 'Share display' }).click();
+      const url = await home.getByLabel('Display link').inputValue();
+      await home.keyboard.press('Escape');
+      const tv = await stage.browser.newPage({ viewport: { width: 1280, height: 720 }, colorScheme: 'light' });
+      tv.setDefaultTimeout(6000);
+      await tv.goto(url);
+      await tv.getByText('Waiting for bids').waitFor();
+      expect(await tv.locator('.watch-row').count()).toBe(3);
+      const second = await stage.browser.newPage({ viewport: { width: 390, height: 844 } });
+      second.setDefaultTimeout(6000);
+      await second.goto(stage.url + '/#display/invalid');
+      await second.getByText('This display has ended.').waitFor();
+      await second.goto(url);
+      await second.getByText('Waiting for bids').waitFor();
+      await home.locator('#bid').press('1');
+      await home.locator('.bidsheet [data-act="bid"]').click();
+      await tv.getByText(/of 1 tricks complete/).waitFor({ timeout: 12000 });
+      await second.getByText(/of 1 tricks complete/).waitFor();
+      await home.getByRole('button', { name: 'Share display' }).click();
+      await home.getByRole('button', { name: 'Revoke link' }).click();
+      await tv.getByText('This display has ended.').waitFor();
+      await second.getByText('This display has ended.').waitFor();
+    } finally {
+      await stage.close();
+    }
+  },
+  45000,
+);
+it.skipIf(!process.env.SKT_DISPLAY_TEST)(
+  'shares a physical game across isolated contexts with a single reveal and revocation',
+  async () => {
+    const stage = await openStage();
+    try {
+      const host = await stage.browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+      const viewer = await stage.browser.newPage({ viewport: { width: 1280, height: 720 }, colorScheme: 'dark' });
+      host.setDefaultTimeout(6000);
+      viewer.setDefaultTimeout(7000);
+      const button = (name: string) => host.getByRole('button', { name, exact: true });
+      const act = (id: string) => host.locator('[data-act="' + id + '"]').click();
+      await host.goto(new URL('/skull-king', stage.url).href);
+      if (await button('Come in').isVisible()) await button('Come in').click();
+      await host.locator('a[href="/skull-king/score"]').click();
+      await button('Start scoring').click();
+      await button('Share display').click();
+      const link = await host.getByLabel('Display link').inputValue();
+      expect(await host.locator('dialog svg').count()).toBe(1);
+      await host.keyboard.press('Escape');
+      await viewer.goto(link);
+      await viewer.getByText('Waiting for bids').waitFor();
+      expect(await viewer.locator('button').count()).toBe(0);
+      expect(await viewer.locator('.watch header').innerText()).toBe('SKULL KING');
+      const shot = async (name: string) => {
+        if (process.env.SKT_DISPLAY_SHOTS)
+          await viewer.screenshot({ path: process.env.SKT_DISPLAY_SHOTS + '/' + name + '.png' });
+      };
+      for (const type of ['bid', 'won']) {
+        for (let i = 0; i < 4; i++) {
+          await host
+            .locator('.' + type + '-toggle')
+            .nth(i)
+            .click({ position: { x: 28, y: 22 } });
+          await host.keyboard.press(i === (type === 'bid' ? 0 : 1) ? 'End' : 'Home');
+        }
+        if (type === 'bid') await act('trkLock');
+      }
+      await viewer.getByText('1 of 1 tricks entered').waitFor();
+      await shot('GameOn-Display');
+      await act('trkCheck');
+      await act('trkNext');
+      await viewer.locator('.watch-reveal').waitFor();
+      await viewer.waitForTimeout(1450);
+      await shot('GameOn-Reveal');
+      await viewer.getByText(/Player 2 of 4/).waitFor();
+      await viewer.reload();
+      await viewer.getByText(/Player [234] of 4/).waitFor();
+      await viewer.locator('.watch-slot.focus').first().waitFor({ timeout: 14000 });
+      await viewer.setViewportSize({ width: 360, height: 740 });
+      expect(await viewer.evaluate(() => document.body.scrollWidth)).toBe(360);
+      await viewer.getByText('Round 2 of 10').waitFor({ timeout: 13000 });
+      await shot('GameOn-Phone');
+      expect(
+        await viewer
+          .locator('header svg')
+          .evaluate(
+            (e) => e.getBoundingClientRect().bottom <= (document.querySelector('h1')?.getBoundingClientRect().top ?? 0),
+          ),
+      ).toBe(true);
+      await button('Share display').click();
+      await button('Revoke link').click();
+      await viewer.getByText('This display has ended.').waitFor();
+    } finally {
+      await stage.close();
+    }
+  },
+  60000,
+);
