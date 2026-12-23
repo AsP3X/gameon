@@ -24,6 +24,34 @@ pub struct DisplaySeat {
     /// streak in the public projection.
     pub streak: u8,
 }
+/// One completed public score, without private round state.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "DisplayCell.ts")]
+pub struct DisplayCell {
+    /// Public bid.
+    pub bid: u8,
+    /// Tricks won.
+    pub won: u8,
+    /// Net round points.
+    pub points: i32,
+    /// Earned bonus.
+    pub bonus: i32,
+    /// Settled bet.
+    pub wager: i32,
+}
+/// Completed tracker round in seating order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export_to = "DisplayRound.ts")]
+pub struct DisplayRound {
+    /// Cards dealt per seat.
+    pub cards: u8,
+    /// Dealer seat.
+    pub dealer: u8,
+    /// Public scoring cells.
+    pub cells: Vec<DisplayCell>,
+}
 /// Public display board.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -43,6 +71,10 @@ pub struct DisplayBoard {
     pub phase: DisplayPhase,
     /// seats in the public projection.
     pub seats: Vec<DisplaySeat>,
+    /// Present only while the physical tracker scoreboard is open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub scoreboard: Option<Vec<DisplayRound>>,
 }
 /// Public display reveal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

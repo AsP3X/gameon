@@ -14,6 +14,12 @@ Board has zero-based round and dealer, rounds, cards, destroyed, phase (bidding,
 provisional, result or final), seats in seating order with public name/color, bid and won
 (null when unknown), total, delta, bonus and exact-hit streak. Bidding hides all bids.
 Only confirmed result/final include score changes. Provisional excludes drag previews.
+An optional scoreboard on a local board mirrors the host tracker sheet. Null or absent means closed.
+An open sheet sends one row per completed round (empty before the first result), in order.
+Each row has cards, zero-based dealer and one cell per seat with bid, won, points, bonus and
+wager. Running totals are derived. No in-progress round, draft edits or hidden bids are included.
+The writer controls visibility through the same ordered updates. Opening pauses reveal ageMs
+until closing, including for reconnects. The reveal itself never contains the sheet.
 Revision increases per change. A frozen reveal contains its board and ageMs from first confirmation.
 Key by viewer generation and round. Next preserves it, corrections never restart it.
 Stale means host updates stopped. Local hosts heartbeat every 5s. Links expire on server

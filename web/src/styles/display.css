@@ -530,3 +530,110 @@
     display: none;
   }
 }
+
+/* Same standings and round grid as the tracker sheet. Keep the header and first column
+   in view while reading longer histories on a narrow screen. */
+.watch-scoreboard {
+  display: grid;
+  grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
+  align-items: start;
+  gap: 1em;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 0 1 auto;
+}
+.watch-scoreboard .lb,
+.watch-scoreboard .tablewrap {
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.watch-scoreboard .li {
+  padding: 0.42em 0.55em;
+  gap: 0.5em;
+}
+.watch-scoreboard .rank {
+  font-size: 0.72em;
+  width: 1.7em;
+  height: 1.7em;
+}
+.watch-scoreboard .watch-face {
+  font-size: 0.82em;
+}
+.watch-scoreboard .pname {
+  font-size: 0.9em;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.watch-scoreboard .total {
+  font-size: 1em;
+}
+.watch-scoreboard table {
+  font-size: clamp(14px, 1.28vw, 34px);
+}
+.watch-scoreboard th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font-size: 0.88em;
+  max-width: 11em;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.watch-scoreboard th:first-child {
+  z-index: 3;
+}
+.watch-scoreboard td,
+.watch-scoreboard th {
+  padding: 0.42em 0.55em;
+}
+.watch-scoreboard .cell b {
+  font-size: 1.1em;
+}
+.watch-scoreboard td small {
+  font-size: 0.86em;
+  display: block;
+}
+.watch-scoreboard p,
+.watch-legend {
+  font-size: 0.78em;
+}
+@media (max-width: 899px), (max-aspect-ratio: 6/5) {
+  .watch-scoreboard {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, auto) minmax(0, 1fr);
+    gap: 0.8em;
+  }
+  .watch-scoreboard th,
+  .watch-scoreboard td {
+    padding-inline: 0.27em;
+    letter-spacing: 0;
+  }
+  .watch-scoreboard .lb {
+    max-height: 40dvh;
+  }
+  .watch-scoreboard .li {
+    padding: 0.3em 0.6em;
+  }
+  .watch-scoreboard .watch-face {
+    font-size: 0.7em;
+  }
+}
+
+@media (min-width: 900px) and (min-aspect-ratio: 6/5) {
+  .watch-scoreboard:has(tr:nth-child(7), th:nth-child(8)) table {
+    font-size: clamp(12px, min(1.05vw, 1.9dvh), 28px);
+  }
+  .watch-scoreboard:has(tr:nth-child(7), th:nth-child(8)) :is(th, td) {
+    padding: 0.12em 0.22em;
+  }
+  .watch-scoreboard:has(tr:nth-child(10)) table {
+    line-height: 1.08;
+  }
+  .watch-scoreboard:has(th:nth-child(8)) th {
+    max-width: 7em;
+  }
+}

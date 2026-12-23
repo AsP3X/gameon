@@ -16,7 +16,7 @@ const colors: readonly TableColor[] = [
   '#2b70c9',
   '#ff5fbf',
 ];
-export function publicBoard(source: TrackerState | TableView, checked = false): DisplayBoard {
+export function publicBoard(source: TrackerState | TableView, checked = false, mirror = false): DisplayBoard {
   const tracker = 'cur' in source ? source : null;
   const view = 'round' in source ? source : null;
   const round = tracker?.cur ?? view?.round ?? 0;
@@ -60,7 +60,31 @@ export function publicBoard(source: TrackerState | TableView, checked = false): 
       streak,
     };
   });
+  // The sheet contains only settled rounds. Never serialize a tracker record or an edit in progress.
+  const scoreboard =
+    tracker &&
+    mirror &&
+    tracker.edit === null &&
+    tracker.log.every((row) => !row.done || tracker.seats.every((_, i) => row.bids[i] != null && row.tricks[i] != null))
+      ? tracker.log
+          .filter((r) => r.done)
+          .map((row, r) => ({
+            cards: row.cards,
+            dealer: dealerAt(tracker, r),
+            cells: tracker.seats.map((_, i) => {
+              const score = Rules.scoreSeat(tracker.cfg, row, i);
+              return {
+                bid: row.bids[i]!,
+                won: row.tricks[i]!,
+                points: score!.total,
+                bonus: score!.bonus,
+                wager: score!.wager,
+              };
+            }),
+          }))
+      : undefined;
   return {
+    ...(scoreboard && { scoreboard }),
     round,
     rounds,
     phase,

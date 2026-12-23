@@ -28,3 +28,9 @@ export const initial = (n: string | number): string => esc((String(n).trim()[0] 
 export type ActionData = Readonly<Record<string, string | undefined>>;
 /** What a `data-act` name runs. `el` is the element that carries it. */
 export type ActionFn = (d: ActionData, el: HTMLElement) => void;
+
+/** Shared text for the tracker sheet and its read-only mirror. */
+export const scoreLegend = 'Each cell: round points, bid/won, ★ bonus, $ bet, running total.';
+export function scoreLine(bid: number | null, won: number | null, bonus: number, wager: number, total: number) {
+  return bid + '/' + won + (bonus ? ' ★' + bonus : '') + (wager ? ' $' + wager : '') + ' · ' + total;
+}

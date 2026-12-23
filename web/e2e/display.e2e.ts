@@ -69,6 +69,12 @@ it.skipIf(!process.env.SKT_DISPLAY_TEST)(
         if (process.env.SKT_DISPLAY_SHOTS)
           await viewer.screenshot({ path: process.env.SKT_DISPLAY_SHOTS + '/' + name + '.png' });
       };
+      const sheet = viewer.locator('.watch-scoreboard');
+      await act('trkBoard');
+      await viewer.getByText('Scores appear after the first round.').waitFor();
+      expect(await sheet.locator('table,button').count()).toBe(0);
+      await host.keyboard.press('Escape');
+      await viewer.getByText('Waiting for bids').waitFor();
       for (const type of ['bid', 'won']) {
         for (let i = 0; i < 4; i++) {
           await host
@@ -87,7 +93,22 @@ it.skipIf(!process.env.SKT_DISPLAY_TEST)(
       await viewer.waitForTimeout(1450);
       await shot('GameOn-Reveal');
       await viewer.getByText(/Player 2 of 4/).waitFor();
+      await act('trkBoard');
+      await sheet.waitFor();
+      const cells = await host.locator('.sheet td.cell').allTextContents();
+      expect(cells).toHaveLength(4);
+      expect(await sheet.locator('td.cell').allTextContents()).toEqual(cells);
+      expect(await sheet.locator('button,[data-act],input').count()).toBe(0);
+      await shot('GameOn-Scoreboard-TV');
       await viewer.reload();
+      await sheet.waitFor();
+      expect(await sheet.locator('td.cell').allTextContents()).toEqual(cells);
+      await viewer.setViewportSize({ width: 360, height: 740 });
+      await viewer.waitForTimeout(300);
+      await shot('GameOn-Scoreboard-Phone');
+      expect(await sheet.locator('.tablewrap').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect(await viewer.evaluate(() => document.body.scrollWidth)).toBe(360);
+      await host.keyboard.press('Escape');
       await viewer.getByText(/Player [234] of 4/).waitFor();
       await viewer.locator('.watch-slot.focus').first().waitFor({ timeout: 14000 });
       await viewer.setViewportSize({ width: 360, height: 740 });
@@ -101,6 +122,18 @@ it.skipIf(!process.env.SKT_DISPLAY_TEST)(
             (e) => e.getBoundingClientRect().bottom <= (document.querySelector('h1')?.getBoundingClientRect().top ?? 0),
           ),
       ).toBe(true);
+      await act('trkBoard');
+      await sheet.waitFor();
+      const endpoint = '**/api/v1/lobbies/display';
+      await viewer.route(endpoint, (route) => route.abort('internetdisconnected'));
+      await host.keyboard.press('Escape');
+      await viewer
+        .getByRole('status')
+        .filter({ hasText: /Reconnecting/ })
+        .waitFor();
+      await viewer.unroute(endpoint);
+      await viewer.getByText('Round 2 of 10').waitFor();
+      expect(await sheet.count()).toBe(0);
       await button('Share display').click();
       await button('Revoke link').click();
       await viewer.getByText('This display has ended.').waitFor();

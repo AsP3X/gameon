@@ -1,4 +1,4 @@
-import type { DisplayBoard, DisplaySeat } from './protocol/generated';
+import type { DisplayBoard, DisplaySeat, DisplaySnapshot } from './protocol/generated';
 
 export function ranks(rows: DisplaySeat[], previous = false) {
   const score = (i: number) => rows[i].total - (previous ? rows[i].delta : 0);
@@ -45,4 +45,15 @@ export function timeline(board: DisplayBoard, age: number) {
     eased,
     done: elapsed >= 1100 + moves.length * moveTime + 2300,
   };
+}
+
+export type Frame = { snapshot: DisplaySnapshot; origin: number; received: number };
+/** Respect the server pause for late joins, but never repeat a part already shown
+ * while a host sheet change was in flight. */
+export function acceptFrame(prev: Frame | undefined, snapshot: DisplaySnapshot, received: number): Frame {
+  if (prev && prev.snapshot.revision >= snapshot.revision) return prev;
+  const age = snapshot.reveal?.ageMs ?? 0;
+  const same = prev && snapshot.reveal && prev.snapshot.reveal?.board.round === snapshot.reveal.board.round;
+  const shown = same ? (prev.snapshot.board.scoreboard ? prev.received : received) - prev.origin : 0;
+  return { snapshot, received, origin: received - Math.max(shown, age) };
 }

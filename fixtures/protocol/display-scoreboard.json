@@ -1,0 +1,72 @@
+{
+  "op": "local",
+  "board": {
+    "round": 1,
+    "rounds": 10,
+    "cards": 2,
+    "dealer": 0,
+    "destroyed": 0,
+    "phase": "bidding",
+    "seats": [
+      {
+        "name": "A",
+        "color": "#1cb0f6",
+        "bid": null,
+        "won": null,
+        "total": 20,
+        "delta": 0,
+        "bonus": 0,
+        "streak": 1
+      },
+      {
+        "name": "B",
+        "color": "#ff9600",
+        "bid": null,
+        "won": null,
+        "total": 10,
+        "delta": 0,
+        "bonus": 0,
+        "streak": 1
+      },
+      {
+        "name": "C",
+        "color": "#ce82ff",
+        "bid": null,
+        "won": null,
+        "total": 10,
+        "delta": 0,
+        "bonus": 0,
+        "streak": 1
+      }
+    ],
+    "scoreboard": [
+      {
+        "cards": 1,
+        "dealer": 2,
+        "cells": [
+          {
+            "bid": 1,
+            "won": 1,
+            "points": 20,
+            "bonus": 0,
+            "wager": 0
+          },
+          {
+            "bid": 0,
+            "won": 0,
+            "points": 10,
+            "bonus": 0,
+            "wager": 0
+          },
+          {
+            "bid": 0,
+            "won": 0,
+            "points": 10,
+            "bonus": 0,
+            "wager": 0
+          }
+        ]
+      }
+    ]
+  }
+}

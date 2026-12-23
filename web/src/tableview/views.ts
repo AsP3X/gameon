@@ -11,7 +11,7 @@ import type { FaceCard } from './art';
 import { awards } from './awards';
 import { pileSize } from './deal';
 import { dealerAt, trackedName } from './dealer';
-import { esc, initial, sgn, toneOf, whole } from './dom';
+import { esc, initial, scoreLine, scoreLegend, sgn, toneOf, whole } from './dom';
 import { hasMouse, layout, tapWord } from './layout';
 import { sheet } from './sheet';
 import { sliderFace, sliderStyle, upTo } from './slider';
@@ -642,7 +642,7 @@ function boardBody(v: ScoreView, editable: boolean, live?: TableView): string {
               const s = scored(v.cfg, R, i);
               if (!s) return '<td class="cell"></td>';
               run[i] += s.total;
-              return `<td class="cell"><b class="${toneOf(s.total)}">${sgn(s.total)}</b><small>${R.bids[i]}/${R.tricks[i]}${s.bonus ? ' ★' + s.bonus : ''}${s.wager ? ' $' + s.wager : ''} · ${run[i]}</small>${session.trk && v.log === session.trk.log && dealerAt(session.trk, r) === i ? '<small class="tk-dealer-mark">Dealer</small>' : ''}</td>`;
+              return `<td class="cell"><b class="${toneOf(s.total)}">${sgn(s.total)}</b><small>${scoreLine(R.bids[i], R.tricks[i], s.bonus, s.wager, run[i])}</small>${session.trk && v.log === session.trk.log && dealerAt(session.trk, r) === i ? '<small class="tk-dealer-mark">Dealer</small>' : ''}</td>`;
             })
             .join('')}</tr>`,
     )
@@ -651,7 +651,7 @@ function boardBody(v: ScoreView, editable: boolean, live?: TableView): string {
     ${
       body
         ? `<div class="tablewrap"><table><thead><tr><th>Rd</th>${v.seats.map((p) => `<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>
-      <p class="muted" style="font-size:13px">${editable ? 'Tap a round to fix it. ' : ''}Each cell: round points, bid/won, ★ bonus, $ bet, running total.</p>`
+      <p class="muted" style="font-size:13px">${editable ? 'Tap a round to fix it. ' : ''}${scoreLegend}</p>`
         : '<p class="muted">Scores appear after the first round.</p>'
     }`;
 }

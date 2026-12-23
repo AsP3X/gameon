@@ -28,6 +28,7 @@ struct Room {
     finished: Option<Instant>,
     board: Board,
     reveal: Option<(Instant, Board)>,
+    paused: Option<Instant>,
 }
 
 fn confirmed(b: &Board) -> bool {
@@ -43,6 +44,21 @@ fn valid(b: &Board) -> bool {
         && (1..=10).contains(&b.cards)
         && usize::from(b.dealer) < b.seats.len()
         && b.destroyed <= b.cards
+        && b.scoreboard.as_ref().is_none_or(|rows| {
+            rows.len() == usize::from(b.round) + usize::from(confirmed(b))
+                && rows.iter().all(|r| {
+                    (1..=10).contains(&r.cards)
+                        && usize::from(r.dealer) < b.seats.len()
+                        && r.cells.len() == b.seats.len()
+                        && r.cells.iter().all(|c| {
+                            c.bid <= r.cards
+                                && c.won <= r.cards
+                                && [c.points, c.bonus, c.wager]
+                                    .iter()
+                                    .all(|v| v.unsigned_abs() <= 10000)
+                        })
+                })
+        })
         && b.seats.iter().all(|s| {
             !s.name.trim().is_empty()
                 && s.name.len() <= 128
@@ -72,17 +88,26 @@ impl Room {
         self.sequence = seq;
         if board != self.board || self.revision == 0 {
             self.revision = self.revision.saturating_add(1);
+            // Keep the same clock across heartbeats, late joins and host sheet changes.
+            if let (Some(paused), Some((at, _))) = (self.paused.take(), &mut self.reveal) {
+                *at += now.duration_since(paused);
+            }
+            if board.scoreboard.is_some() {
+                self.paused = Some(now);
+            }
             if confirmed(&board) {
+                let mut result = board.clone();
+                result.scoreboard = None;
                 if let Some((_, old)) = &mut self.reveal
                     && old.round == board.round
                 {
-                    old.clone_from(&board);
+                    *old = result;
                 } else if self
                     .reveal
                     .as_ref()
                     .is_none_or(|(_, old)| old.round < board.round)
                 {
-                    self.reveal = Some((now, board.clone()));
+                    self.reveal = Some((now, result));
                 }
             }
             if board.phase == Phase::Final {
@@ -100,7 +125,8 @@ impl Room {
                 && now.duration_since(self.changed) > Duration::from_secs(16),
             reveal: self.reveal.as_ref().map(|(at, b)| DisplayReveal {
                 board: b.clone(),
-                age_ms: u32::try_from(now.duration_since(*at).as_millis()).unwrap_or(u32::MAX),
+                age_ms: u32::try_from(self.paused.unwrap_or(now).duration_since(*at).as_millis())
+                    .unwrap_or(u32::MAX),
             }),
         }
     }
@@ -158,6 +184,7 @@ impl Displays {
             finished: None,
             board: board.clone(),
             reveal: None,
+            paused: None,
         };
         room.publish(board, seq, now);
         self.rooms.push(room);
@@ -261,6 +288,7 @@ mod tests {
     use skt_protocol::{TableColor, display::DisplaySeat};
     fn board() -> Board {
         Board {
+            scoreboard: None,
             phase: Phase::Bidding,
             round: 0,
             rounds: 10,
@@ -355,6 +383,106 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn display_sheet_pauses_and_resumes_without_new_reveal() {
+        use skt_protocol::display::{DisplayCell, DisplayRound};
+        let mut world = World::new();
+        let t = Instant::now();
+        let mut b = board();
+        b.phase = Phase::Result;
+        for seat in &mut b.seats {
+            seat.bid = Some(0);
+            seat.won = Some(0);
+            seat.total = 10;
+            seat.delta = 10;
+        }
+        let Reply::Opened { viewer, writer } = world
+            .display_request(Request::Local { board: b.clone() }, None, t)
+            .unwrap()
+        else {
+            panic!()
+        };
+        let mut open = b.clone();
+        let cell = DisplayCell {
+            bid: 0,
+            won: 0,
+            points: 10,
+            bonus: 0,
+            wager: 0,
+        };
+        let mut row = DisplayRound {
+            cards: 1,
+            dealer: 0,
+            cells: vec![cell; 3],
+        };
+        open.scoreboard = Some(vec![row.clone()]);
+        let update = |key: &str, sequence, board| Request::Update {
+            writer: key.to_owned(),
+            sequence,
+            board,
+        };
+        assert!(
+            world
+                .display_request(update(&viewer, 1, open.clone()), None, t)
+                .is_err()
+        );
+        world
+            .display_request(
+                update(&writer, 1, open.clone()),
+                None,
+                t + Duration::from_secs(1),
+            )
+            .unwrap();
+        let read = |world: &mut World, secs| {
+            let Reply::Snapshot { snapshot } = world
+                .display_request(
+                    Request::Read {
+                        viewer: viewer.clone(),
+                    },
+                    None,
+                    t + Duration::from_secs(secs),
+                )
+                .unwrap()
+            else {
+                panic!()
+            };
+            snapshot
+        };
+        let paused = read(&mut world, 6);
+        assert_eq!(paused.board, open);
+        let reveal = paused.reveal.unwrap();
+        assert_eq!(reveal.age_ms, 1000);
+        assert!(reveal.board.scoreboard.is_none());
+        world
+            .display_request(
+                update(&writer, 2, b.clone()),
+                None,
+                t + Duration::from_secs(7),
+            )
+            .unwrap();
+        assert!(
+            world
+                .display_request(
+                    update(&writer, 1, open.clone()),
+                    None,
+                    t + Duration::from_secs(8)
+                )
+                .is_err()
+        );
+        let resumed = read(&mut world, 9);
+        assert_eq!(resumed.board, b);
+        assert_eq!(resumed.reveal.unwrap().age_ms, 3000);
+        let mut json = serde_json::to_value(&open).unwrap();
+        json["scoreboard"][0]["cells"][0]["hand"] = serde_json::json!([7]);
+        assert!(serde_json::from_value::<Board>(json).is_err());
+        let mut sealed = board();
+        sealed.scoreboard = Some(vec![row.clone()]);
+        assert!(!valid(&sealed));
+        row.cells.pop();
+        open.scoreboard = Some(vec![row]);
+        assert!(!valid(&open));
     }
 
     #[test]

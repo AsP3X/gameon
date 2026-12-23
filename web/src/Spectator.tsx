@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { DisplayBoard, DisplaySeat, DisplaySnapshot } from './protocol/generated';
+import type { DisplayBoard, DisplaySeat } from './protocol/generated';
+import { scoreLine, scoreLegend, toneOf } from './tableview/dom';
 import { Mascot } from './gameon/art';
 import { displayRequest, DisplayError } from './tableview/display';
-import { place, ranks, ramp, timeline, seatTime } from './displayTimeline';
+import { acceptFrame, type Frame, place, ranks, ramp, timeline, seatTime } from './displayTimeline';
 
 const signed = (value: number) => (value > 0 ? '+' + value : String(value));
 function Meter({ count, total }: { count: number; total: number }) {
@@ -250,7 +251,65 @@ function Standings({ board, elapsed, still }: { board: DisplayBoard; elapsed: nu
   );
 }
 
-type Frame = { snapshot: DisplaySnapshot; origin: number };
+function Scoreboard({ board }: { board: DisplayBoard }) {
+  const { seats, scoreboard = [] } = board;
+  const running = seats.map(() => 0);
+  return (
+    <>
+      <h1>Scoreboard</h1>
+      <section className="watch-scoreboard">
+        <div className="lb">
+          {ranks(seats).map((i, k) => (
+            <div className="li" key={i}>
+              <span className={'rank r' + (k + 1)}>{k + 1}</span>
+              <Avatar player={seats[i]} dealer={i === board.dealer && board.phase !== 'final'} />
+              <span className="grow pname">{seats[i].name}</span>
+              <span className="total">{seats[i].total}</span>
+            </div>
+          ))}
+        </div>
+        {scoreboard.length ? (
+          <div className="tablewrap">
+            <table aria-label="Completed rounds">
+              <thead>
+                <tr>
+                  <th>Rd</th>
+                  {seats.map((p, i) => (
+                    <th key={i}>{p.name}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {scoreboard.map((row, r) => (
+                  <tr key={r}>
+                    <td>
+                      {r + 1}
+                      <small className="muted">{row.cards}c</small>
+                    </td>
+                    {row.cells.map((c, i) => {
+                      running[i] += c.points;
+                      return (
+                        <td key={i} className="cell">
+                          <b className={toneOf(c.points)}>{signed(c.points)}</b>
+                          <small>{scoreLine(c.bid, c.won, c.bonus, c.wager, running[i])}</small>
+                          {row.dealer === i && <small className="tk-dealer-mark">Dealer</small>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="muted">Scores appear after the first round.</p>
+        )}
+      </section>
+      {!!scoreboard.length && <small className="muted watch-legend">{scoreLegend}</small>}
+    </>
+  );
+}
+
 export function Spectator({ viewer }: { viewer: string }) {
   const [frame, setFrame] = useState<Frame>();
   const [notice, setNotice] = useState('Connecting…');
@@ -272,11 +331,7 @@ export function Spectator({ viewer }: { viewer: string }) {
         const snapshot = data.snapshot,
           received = performance.now();
         setNow(received);
-        setFrame((prev) => {
-          if (prev && prev.snapshot.revision >= snapshot.revision) return prev;
-          const same = prev && prev.snapshot.reveal?.board.round === snapshot.reveal?.board.round;
-          return { snapshot, origin: same ? prev.origin : received - (snapshot.reveal?.ageMs ?? 0) };
-        });
+        setFrame((prev) => acceptFrame(prev, snapshot, received));
         setNotice(snapshot.stale ? 'Waiting for the host to reconnect…' : '');
         backoff = 1000;
       } catch (e) {
@@ -301,7 +356,8 @@ export function Spectator({ viewer }: { viewer: string }) {
   const reveal = frame?.snapshot.reveal;
   const age = Math.max(0, now - (frame?.origin ?? 0));
   const sequence = reveal && timeline(reveal.board, age);
-  const playing = !!sequence && !sequence.done;
+  const details = frame?.snapshot.board.scoreboard;
+  const playing = !details && !!sequence && !sequence.done;
   useEffect(() => {
     if (!playing) return;
     let raf = 0;
@@ -322,7 +378,9 @@ export function Spectator({ viewer }: { viewer: string }) {
       </header>
       {notice && <p role="status">{notice}</p>}
       {board &&
-        (!playing && board.phase === 'final' ? (
+        (details ? (
+          <Scoreboard board={board} />
+        ) : !playing && board.phase === 'final' ? (
           <Podium board={board} />
         ) : sequence && sequence.elapsed < 0 ? (
           <Reveal key={sequence.seat} board={board} seat={sequence.seat} ms={sequence.ms} still={still} />

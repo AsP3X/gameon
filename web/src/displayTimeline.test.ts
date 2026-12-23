@@ -1,10 +1,53 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
-import { rankMoves, timeline, place, ranks } from './displayTimeline';
+import { acceptFrame, rankMoves, timeline, place, ranks } from './displayTimeline';
 import { publicBoard } from './tableview/display';
-import { trkCreate } from './tableview/tracker';
+import { trkCreate, trkNewRecord } from './tableview/tracker';
 import { prefs } from './tableview/state';
 import type { DisplaySeat, DisplayBoard } from './protocol/generated';
 describe('Spectator display', () => {
+  it('only exposes settled score cells while the tracker sheet is open', () => {
+    const t = trkCreate(['A', 'B', 'C'], { ...prefs.track, format: 'classic' });
+    const row = t.log[0];
+    row.bids = [1, 0, 0];
+    row.tricks = [1, 0, 0];
+    t.firstDealer = 2;
+    expect(publicBoard(t, false, true).scoreboard).toEqual([]);
+    t.phase = 'tricks';
+    row.done = true;
+    expect(publicBoard(t).scoreboard).toBeUndefined();
+    expect(publicBoard(t, false, true).scoreboard).toEqual([
+      {
+        cards: 1,
+        dealer: 2,
+        cells: [
+          { bid: 1, won: 1, points: 20, bonus: 0, wager: 0 },
+          { bid: 0, won: 0, points: 10, bonus: 0, wager: 0 },
+          { bid: 0, won: 0, points: 10, bonus: 0, wager: 0 },
+        ],
+      },
+    ]);
+    t.cur = 1;
+    t.phase = 'bid';
+    t.log.push(trkNewRecord(3, 2));
+    const expected = JSON.parse(
+      readFileSync(new URL('../../fixtures/protocol/display-scoreboard.json', import.meta.url), 'utf8'),
+    );
+    expect({ op: 'local', board: publicBoard(t, false, true) }).toEqual(expected);
+    t.edit = 0;
+    expect(publicBoard(t, false, true).scoreboard).toBeUndefined();
+  });
+  it('resumes without rewinding to an earlier player or reopening on delayed snapshots', () => {
+    const board = publicBoard(trkCreate(['A', 'B', 'C'], prefs.track));
+    const snapshot = { board, revision: 1, stale: false, reveal: { board, ageMs: 2100 } };
+    const first = acceptFrame(undefined, snapshot, 0);
+    const opened = { ...snapshot, revision: 2, board: { ...board, scoreboard: [] }, reveal: { board, ageMs: 2250 } };
+    const pause = acceptFrame(first, opened, 600);
+    const resume = acceptFrame(pause, { ...snapshot, revision: 3, reveal: { board, ageMs: 2400 } }, 8000);
+    expect(8000 - resume.origin).toBe(2700);
+    expect(acceptFrame(resume, opened, 9000)).toBe(resume);
+    expect(acceptFrame(undefined, opened, 5000).origin).toBe(2750);
+  });
   it('keeps all tracker bids sealed and distinguishes unset and zero when the Kraken destroys the trick', () => {
     const t = trkCreate(['A', 'B', 'C'], { ...prefs.track, format: 'classic', kraken: true });
     const r = t.log[0];

@@ -49,6 +49,7 @@ pub(crate) fn apply(dir: &Path, write: bool) -> Result<(), ExportError> {
         },
     )?;
     put(dir, write, "display-ok", &crate::display::DisplayReply::Ok)?;
+    put(dir, write, "display-scoreboard", &scoreboard())?;
     rest(dir, write)?;
     people(dir, write)?;
     lobbies(dir, write)?;
@@ -963,5 +964,54 @@ fn view() -> EngineView {
         }],
         pending: None,
         legal: vec![],
+    }
+}
+
+fn scoreboard() -> crate::display::DisplayRequest {
+    use crate::display::{
+        DisplayBoard, DisplayCell, DisplayPhase, DisplayRequest, DisplayRound, DisplaySeat,
+    };
+    let seats = [
+        ("A", TableColor::Sky, 20),
+        ("B", TableColor::Orange, 10),
+        ("C", TableColor::Purple, 10),
+    ]
+    .into_iter()
+    .map(|(name, color, total)| DisplaySeat {
+        name: name.into(),
+        color,
+        total,
+        bid: None,
+        won: None,
+        delta: 0,
+        bonus: 0,
+        streak: 1,
+    })
+    .collect();
+    let cells = [1, 0, 0]
+        .into_iter()
+        .map(|bid| DisplayCell {
+            bid,
+            won: bid,
+            points: if bid == 1 { 20 } else { 10 },
+            bonus: 0,
+            wager: 0,
+        })
+        .collect();
+    DisplayRequest::Local {
+        board: DisplayBoard {
+            round: 1,
+            rounds: 10,
+            cards: 2,
+            dealer: 0,
+            destroyed: 0,
+            phase: DisplayPhase::Bidding,
+            seats,
+            scoreboard: Some(vec![DisplayRound {
+                cards: 1,
+                dealer: 2,
+                cells,
+            }]),
+        },
     }
 }

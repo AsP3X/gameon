@@ -11,6 +11,7 @@ type Channel = {
   url: string;
   queue: DisplayBoard[];
   last: string;
+  lastPublic?: DisplayBoard;
   sequence: number;
   sending: boolean;
   final: boolean;
@@ -28,8 +29,12 @@ function owner() {
   return trackerActive() ? session.trk : ui.screen === 'game' || ui.screen === 'end' ? session.table : null;
 }
 function current(): DisplayBoard | undefined {
-  if (trackerActive())
-    return session.trk && session.trk.edit === null ? publicBoard(session.trk, ui.sheet === 'trkResults') : undefined;
+  if (trackerActive()) {
+    if (!session.trk) return undefined;
+    // Close the sheet on edit without publishing the mutable correction draft.
+    if (session.trk.edit !== null) return channel?.lastPublic;
+    return publicBoard(session.trk, ui.sheet === 'trkResults', ui.sheet === 'trkBoard' || ui.sheet === 'board');
+  }
   if (session.view && isTableView(session.view) && !session.online && !session.view.online)
     return publicBoard(session.view);
   return undefined;
@@ -73,6 +78,8 @@ function enqueue(c: Channel, heartbeat = false) {
   const key = JSON.stringify(b);
   if (c.last !== key || (heartbeat && !c.queue.length)) {
     c.last = key;
+    c.lastPublic = { ...b };
+    delete c.lastPublic.scoreboard;
     c.final = b.phase === 'final';
     const prev = c.queue.at(-1);
     if (c.queue.length > 1 && prev && prev.phase !== 'result' && prev.phase !== 'final') c.queue.pop();
@@ -127,6 +134,7 @@ export async function shareDisplay() {
     writer: '',
     url: '',
     last: JSON.stringify(board),
+    lastPublic: board ?? undefined,
     sending: false,
     final: board?.phase === 'final',
     queue: [],

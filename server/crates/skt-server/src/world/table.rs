@@ -298,6 +298,7 @@ impl Tables {
             })
             .collect::<Option<Vec<_>>>()?;
         Some(DisplayBoard {
+            scoreboard: None,
             phase,
             seats,
             round: v.round,
