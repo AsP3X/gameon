@@ -73,7 +73,7 @@ export function showDealerDraw(t: TrackerState): void {
     const color = COLORS[i % COLORS.length];
     return {
       color,
-      html: `<div class="draw-slot${index === target ? ' draw-winner' : ''}" style="--seat:${color};--letter:${color === '#2b70c9' ? 'var(--white)' : 'var(--night)'}"><div class="draw-card"><small>Seat ${i + 1}</small><b>${esc(Array.from(player.name)[0]?.toUpperCase() ?? '?')}</b><strong>${esc(player.name)}</strong></div></div>`,
+      html: `<div class="draw-slot${index === target ? ' draw-winner' : ''}" style="--seat:${color};--letter:${color === '#2b70c9' ? 'var(--white)' : 'var(--night)'}"><div class="draw-card"><b>${esc(Array.from(player.name)[0]?.toUpperCase() ?? '?')}</b><strong${player.name.length > 10 ? ' class="draw-long"' : ''}>${esc(player.name)}</strong><small>Seat ${i + 1}</small></div></div>`,
     };
   });
   dialog.className = 'dealer-draw';

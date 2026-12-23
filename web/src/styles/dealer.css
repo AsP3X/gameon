@@ -37,7 +37,7 @@
   outline-offset: -1px;
 }
 .dealer-draw {
-  --slot: clamp(184px, 23vw, 236px);
+  --slot: clamp(186px, 22vw, 232px);
   position: fixed;
   inset: 0;
   padding: 0;
@@ -47,14 +47,14 @@
   max-height: none;
   width: 100%;
   height: 100%;
-  background: var(--night);
-  color: var(--white);
+  background: var(--ledger);
+  color: var(--fg);
   text-align: center;
   overflow: auto;
   font-family: inherit;
 }
 .dealer-draw::backdrop {
-  background: var(--night);
+  background: var(--ledger);
 }
 .draw-stage {
   display: flex;
@@ -62,53 +62,42 @@
   justify-content: center;
   align-items: center;
   min-height: 100%;
-  padding-block: max(26px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--tint) 52%, var(--night)), transparent 75%);
+  padding-block: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--tint) 5%, var(--ledger));
 }
 .draw-brand {
-  font-size: 15px;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
+  font-size: clamp(15px, 1.4vw, 18px);
   font-weight: 900;
-  color: var(--table-muted);
+  color: var(--ledger-accent);
 }
 .draw-brand span {
-  margin-inline: 8px;
-  color: var(--lime);
+  margin-inline: 6px;
 }
 .dealer-draw h1 {
-  font-weight: 900;
-  font-size: clamp(30px, 5vw, 62px);
-  letter-spacing: -0.04em;
-  line-height: 1.12;
-  margin: 12px 0 0;
-  color: var(--white);
+  font: bold clamp(32px, 9vw, 54px)/1.15 var(--ledger-serif);
+  letter-spacing: -0.025em;
+  margin: 8px 0 0;
 }
 .draw-window {
-  width: min(100%, 1200px);
+  width: min(100%, calc(var(--slot) * 5));
   overflow: hidden;
   position: relative;
-  margin-block: clamp(10px, 3vh, 36px);
-  padding-block: 30px;
-  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+  padding-block: 46px;
+  mask-image: linear-gradient(90deg, transparent, var(--ink) 12%, var(--ink) 88%, transparent);
 }
-.draw-window::before,
-.draw-window::after {
+.draw-window::before {
   content: '';
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  width: 26px;
-  height: 16px;
-  background: var(--gold);
+  top: 24px;
+  width: 22px;
+  height: 13px;
+  background: var(--fg);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
-.draw-window::before {
-  top: 0;
-}
-.draw-window::after {
-  bottom: 0;
-  transform: translateX(-50%) rotate(180deg);
+.landed .draw-window::before {
+  display: none;
 }
 .draw-reel {
   display: flex;
@@ -119,38 +108,69 @@
 .draw-slot {
   flex: 0 0 100%;
   min-width: 0;
-  padding: 6px;
+  padding: 8px;
+  transition: opacity 220ms ease-out;
 }
 .draw-card {
-  position: relative;
-  border: 2px solid color-mix(in srgb, var(--seat) 68%, var(--white));
-  border-radius: 22px;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--seat) 43%, var(--night)), var(--night));
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(9px, calc(var(--slot) * 0.16 - 20px), 18px);
-  padding: 12px 8px;
+  gap: calc(var(--slot)*0.03);
   width: 100%;
   aspect-ratio: 1;
-  min-height: 0;
+  border-radius: 22px;
+  background: var(--ledger-card);
+  box-shadow:
+    inset 0 0 0 2px var(--ledger-edge),
+    0 5px var(--ledger-edge);
+}
+.draw-card b {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--seat);
+  color: var(--letter);
+  border-radius: 50%;
+  width: calc(var(--slot)*0.37);
+  aspect-ratio: 1;
+  font-size: calc(var(--slot)*0.19);
+  line-height: 1;
+  font-weight: 900;
+  box-shadow: inset 0 -4px color-mix(in srgb, var(--ink) 15%, transparent);
+}
+.draw-card strong {
+  width: 90%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-size: calc(var(--slot)*0.11);
+  line-height: 1.1;
+  font-weight: 900;
+  margin-top: 4px;
+}
+.draw-card .draw-long {
+  font-size: calc(var(--slot)*0.085);
 }
 .draw-card small {
-  font-weight: 900;
-  text-transform: uppercase;
-  font-size: 13px;
-  letter-spacing: 0.1em;
-  color: var(--white);
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1.15;
 }
-.draw-winner b {
-  position: relative;
+.landed .draw-slot:not(.draw-winner) {
+  opacity: 0.39;
+}
+.landed .draw-winner .draw-card {
+  box-shadow:
+    inset 0 0 0 3px var(--gold),
+    0 5px var(--gold-d);
 }
 .draw-token {
   position: absolute;
   bottom: 0;
   right: 0;
-  transform: scale(1.6);
+  transform: scale(1.65);
   pointer-events: none;
 }
 body:has(.dealer-draw.transferring) .pcard .tk-dealer {
@@ -161,7 +181,7 @@ body:has(.dealer-draw.transferring) .pcard .tk-dealer {
   background: transparent;
 }
 .transferring .draw-stage {
-  background-color: var(--night);
+  background-color: var(--ledger);
   opacity: 0;
   transition: opacity 200ms ease-out;
   pointer-events: none;
@@ -171,121 +191,68 @@ body:has(.dealer-draw.transferring) .pcard .tk-dealer {
   inset: 0 auto auto 0;
   transform-origin: top left;
 }
-.draw-card b {
-  display: grid;
-  place-items: center;
-  background: var(--seat);
-  color: var(--letter);
-  border-radius: 50%;
-  flex: none;
-  width: calc(var(--slot) * 0.36);
-  aspect-ratio: 1;
-  font-size: calc(var(--slot) * 0.18);
-  font-weight: 900;
-  box-shadow: inset 0 -5px #0002;
-}
-.draw-card strong {
-  font-weight: 900;
-  line-height: 1.15;
-  font-size: calc(var(--slot) * 0.088);
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.landed .draw-slot:not(.draw-winner) {
-  opacity: 0.42;
-}
-.landed .draw-winner .draw-card {
-  outline: 3px solid var(--gold);
-  outline-offset: 3px;
-}
-.dealer-draw p {
-  color: var(--white);
-  font-size: clamp(17px, 2vw, 24px);
-  font-weight: 800;
-  max-width: 94%;
-  overflow-wrap: anywhere;
+.dealer-draw [role='status'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .dealer-draw button {
-  margin-top: 24px;
-  min-height: 48px;
-  padding: 12px 28px;
-  border: 1px solid #ffffff75;
-  border-radius: 40px;
-  background: var(--night);
-  color: var(--white);
+  width: min(240px, 80%);
+  min-height: 50px;
+  border: 2px solid var(--ledger-edge);
+  border-radius: 16px;
+  background: var(--ledger-card);
+  box-shadow: 0 3px var(--ledger-edge);
   font-weight: 900;
-  font-size: 16px;
+  font-size: 17px;
 }
 .dealer-draw.landed button {
-  color: var(--ink);
   background: var(--green);
+  color: var(--ink);
   border-color: transparent;
+  box-shadow: 0 4px var(--green-d);
+}
+.dealer-draw button:active {
+  box-shadow: none;
+  transform: translateY(3px);
 }
 .dealer-draw button:focus-visible {
-  outline: 3px solid var(--white);
+  outline: 3px solid var(--fg);
   outline-offset: 4px;
 }
-@media (min-height: 561px) and (max-height: 640px) {
+@media (max-height: 500px) {
+  .dealer-draw {
+    --slot: 158px;
+  }
   .draw-stage {
-    padding-block: 12px;
-  }
-  .draw-window {
-    margin-block: 8px;
-  }
-  .dealer-draw button {
-    margin-top: 12px;
-  }
-}
-@media (max-height: 560px) {
-  .draw-stage {
-    padding: 12px 0;
+    padding-block: 8px;
   }
   .draw-brand {
     display: none;
   }
   .dealer-draw h1 {
-    font-size: 24px;
+    font-size: 26px;
     margin: 0;
   }
   .draw-window {
-    margin-block: 4px;
-    padding-block: 20px;
+    padding-block: 24px;
   }
-  .dealer-draw {
-    --slot: 160px;
-  }
-  .draw-card {
-    padding-block: 6px;
-    gap: 6px;
-  }
-  .draw-winner .draw-token {
-    right: -4px;
-    bottom: -4px;
-    transform: scale(1.1);
+  .draw-window::before {
+    top: 6px;
   }
   .draw-card b {
-    width: 42px;
-    font-size: 22px;
+    width: 46px;
+    font-size: 24px;
+  }
+  .draw-card small {
+    font-size: 12px;
+  }
+  .draw-token {
+    transform: scale(1.2);
   }
   .dealer-draw button {
-    margin-top: 8px;
-  }
-}
-
-@media (max-height: 360px) {
-  .draw-stage {
-    padding-block: 4px;
-  }
-  .draw-window {
-    padding-block: 16px;
-    margin-block: 0;
-  }
-  .dealer-draw p {
-    font-size: 15px;
-  }
-  .dealer-draw button {
-    margin-top: 4px;
     min-height: 44px;
-    padding-block: 6px;
   }
 }

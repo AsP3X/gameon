@@ -66,6 +66,50 @@ it.each([390, 1440])(
   60_000,
 );
 
+it('centers the dealer with long names on compact screens and transfers the token after a resize', async () => {
+  const page = await stage.browser.newPage({
+    viewport: { width: 320, height: 568 },
+    colorScheme: 'dark',
+    reducedMotion: 'no-preference',
+  });
+  try {
+    page.setDefaultTimeout(6000);
+    await page.goto(new URL('/skull-king/score', stage.url).href);
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    if (await button('Come in').isVisible()) await button('Come in').click();
+    await page.locator('#tcrew-0').fill('WWWWWWWWWWWWWWWW');
+    await button('Start scoring').click();
+    await button('Skip shuffle').click();
+    const winner = page.locator('.draw-winner');
+    const name = await winner.locator('strong').innerText();
+    expect(await page.getByRole('status').filter({ hasText: 'deals first' }).innerText()).toContain(name);
+    for (const [width, height] of [
+      [320, 568],
+      [568, 320],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
+      expect(
+        await page
+          .locator('.draw-card')
+          .evaluateAll((cards) =>
+            cards.every((c) => c.scrollHeight <= c.clientHeight && c.clientHeight === c.clientWidth),
+          ),
+      ).toBe(true);
+      const box = await winner.boundingBox();
+      if (!box) throw new Error('Missing dealer card');
+      expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(1);
+      expect(await page.locator('.dealer-draw').evaluate((el) => el.scrollHeight <= innerHeight)).toBe(true);
+    }
+    await button('Start bidding').click();
+    await page.locator('.transferring > .draw-token').waitFor();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.locator('.dealer-draw').waitFor({ state: 'detached' });
+    expect(await page.locator('.pcard .tk-dealer').getAttribute('aria-label')).toContain('Dealer · ' + name + ' ·');
+  } finally {
+    await page.close();
+  }
+}, 30000);
 it('keeps the drawn dealer through reload, rotation and round corrections', async () => {
   const page = await stage.browser.newPage({ reducedMotion: 'no-preference' });
   const button = (name: string) => page.getByRole('button', { name, exact: true });
