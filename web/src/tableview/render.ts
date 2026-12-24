@@ -8,7 +8,7 @@ import { endDeal, paintDeal, startDeal } from './deal';
 import { $, $$, sgn } from './dom';
 import { animateBar, countUp, flip, snapshot } from './motion';
 import type { Snapshot } from './motion';
-import { clearTimer, patchUi, placeNow, scoreView, stage, tableView, ui } from './state';
+import { clearTimer, patchUi, placeNow, scoreView, session, stage, tableView, ui } from './state';
 import type { Screen, Sheet } from './state';
 import {
   trackScreen,
@@ -59,7 +59,7 @@ const SHEETS: Record<Sheet, () => string> = {
   trkCancel: () => trkCancelSheet(),
   trkDiscardFailed: () => trkCancelSheet(true),
   trkResults: trkResultsSheet,
-  trkBoard: () => boardSheet(trkView(), true),
+  trkBoard: () => boardSheet(trkView(), session.trk?.edit == null),
   trkOptions: trkOptionsSheet,
   trkBonus: () => trkSeatSheet('bonus'),
   trkBid: () => trkSeatSheet('bid'),

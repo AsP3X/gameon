@@ -5,6 +5,7 @@
    pointers. matchMedia answers "reduce motion", so a sheet that closes is gone at once. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { mountTavern } from './index';
+import { publicBoard } from './display';
 import { ui } from './state';
 import type { TrackerConfig, TrackerState } from './state';
 import { Tracker, trkCreate } from './tracker';
@@ -578,6 +579,13 @@ describe('the way on from the count', () => {
     click(toggle(0));
     key(input(0), '3');
     expect(check().disabled).toBe(true);
+    mount();
+    expect(shown()).toEqual(['3', '1', '3']);
+    click('[data-act="trkBoard"]');
+    expect(all('.lb .total').map((el) => el.textContent)).toEqual(['40', '20', '-60']);
+    expect(the('.lb .tk-dealer').getAttribute('aria-label')).toContain('Seat 2');
+    expect(saved().log[0].tricks).toEqual([2, 1, 3]);
+    click('.sheet [data-act="closeSheet"]');
     click(toggle(2));
     key(input(2), '2');
     expect(check().disabled).toBe(false);
@@ -585,5 +593,12 @@ describe('the way on from the count', () => {
     expect(saved().edit).toBeNull();
     expect(saved().log[0].tricks).toEqual([3, 1, 2]);
     expect(ui.sheet).toBe('trkBoard');
+    expect(all('.lb .total').map((el) => el.textContent)).toEqual(['20', '-10', '-60']);
+    expect(the('.lb .li:first-child .tk-dealer').getAttribute('aria-label')).toContain('Seat 2');
+    const board = publicBoard(saved(), false, true);
+    expect(board.dealer).toBe(1);
+    expect(board.scoreboard?.[0].dealer).toBe(0);
+    expect(board.seats.map((s) => s.total)).toEqual([-10, 20, -60]);
+    expect(board.scoreboard?.[0].cells.map((s) => s.points)).toEqual([-10, 20, -60]);
   });
 });

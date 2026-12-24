@@ -72,7 +72,8 @@ export function trkCreate(names: string[], cfg: TrackerConfig): TrackerState {
   };
 }
 /** The round on screen: the one being corrected, else the current one. */
-export const trkRound = (t: TrackerState = trkNow()): TrackerRecord => t.log[t.edit != null ? t.edit : t.cur];
+export const trkRound = (t: TrackerState = trkNow()): TrackerRecord =>
+  t.edit == null ? t.log[t.cur] : (t.draft ?? t.log[t.edit]);
 export const trkView = (t: TrackerState = trkNow()): ScoreView => ({
   seats: t.seats,
   log: t.log,

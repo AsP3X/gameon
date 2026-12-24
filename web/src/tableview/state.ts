@@ -128,6 +128,8 @@ export interface TrackerState {
   phase: 'bid' | 'tricks';
   /** The finished round being corrected, or null. */
   edit: number | null;
+  /** Resumable correction. The log stays confirmed until Save changes. */
+  draft?: TrackerRecord;
   finished: boolean;
 }
 

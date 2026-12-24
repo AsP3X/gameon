@@ -1,6 +1,7 @@
 /* The scorekeeper's model: a new sheet, a new round, and the validation of a round that was typed in. */
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { dealerAt, drawDealer } from './dealer';
+import { Rules } from '../game';
 import type { TrackerConfig, TrackerRecord, TrackerState } from './state';
 import { trkCreate, trkNewRecord, trkRound, trkValidate, trkView } from './tracker';
 
@@ -23,6 +24,35 @@ function sheet(over: Partial<TrackerConfig> = {}): { t: TrackerState; R: Tracker
   R.tricks = [2, 1, 2];
   return { t, R };
 }
+
+describe('published scoring examples', () => {
+  it('scores five cards independently of round number, with a destroyed trick', () => {
+    const { t, R } = sheet();
+    R.bids = [0, 0, 3];
+    R.tricks = [0, 1, 3];
+    R.destroyed = 1;
+    R.done = true;
+    R.black14 = 1;
+    R.b14[2] = 1;
+    R.ps[2] = 1;
+    R.loot = [{ from: 0, to: 2 }];
+    expect(Rules.totals(t.log, t.cfg, 3)).toEqual([70, -50, 120]);
+  });
+  it('halves captures on a glance, but never loot or the wager, even with Cannonball', () => {
+    const { t, R } = sheet({ scoring: 'rascal', abilities: true, cannonball: true });
+    R.tricks = [1, 1, 3];
+    R.b14[0] = 1;
+    R.mp[0] = 1;
+    R.wager[0] = 20;
+    R.loot = [{ from: 1, to: 0 }];
+    R.done = true;
+    expect(Rules.totals(t.log, t.cfg, 3)).toEqual([20, 50, 25]);
+    R.cannon[0] = true;
+    expect(Rules.totals(t.log, t.cfg, 3)).toEqual([-20, 50, 25]);
+    R.tricks = [2, 1, 2];
+    expect(Rules.totals(t.log, t.cfg, 3)).toEqual([145, 70, 50]);
+  });
+});
 
 describe('dealers', () => {
   it('rejects biased tail values before selecting a seat', () => {

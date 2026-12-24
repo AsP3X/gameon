@@ -83,7 +83,7 @@ export function publicBoard(source: TrackerState | TableView, checked = false, m
   const scoreboard =
     tracker &&
     mirror &&
-    tracker.edit === null &&
+    (tracker.edit === null || tracker.draft) &&
     tracker.log.every((row) => !row.done || tracker.seats.every((_, i) => row.bids[i] != null && row.tricks[i] != null))
       ? tracker.log
           .filter((r) => r.done)

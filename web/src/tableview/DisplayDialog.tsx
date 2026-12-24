@@ -32,7 +32,7 @@ function current(): DisplayBoard | undefined {
   if (trackerActive()) {
     if (!session.trk) return undefined;
     // Close the sheet on edit without publishing the mutable correction draft.
-    if (session.trk.edit !== null) return channel?.lastPublic;
+    if (session.trk.edit !== null && !session.trk.draft) return channel?.lastPublic;
     return publicBoard(session.trk, ui.sheet === 'trkResults', ui.sheet === 'trkBoard' || ui.sheet === 'board');
   }
   if (session.view && isTableView(session.view) && !session.online && !session.view.online)

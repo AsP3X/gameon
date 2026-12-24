@@ -23,12 +23,13 @@ export function dealerAt(t: TrackerState, round = t.edit ?? t.cur): number {
 /** Keep the marker beside the name even when the player's name needs truncation. */
 export function trackedName(t: TrackerState, i: number): string {
   const name = esc(t.seats[i].name);
-  const token = dealerToken(t, i);
+  // Standings and results identify the live dealer, even over a historical edit.
+  const token = dealerToken(t, i, t.cur);
   return token ? `<span class="tk-name">${name}</span>${token}` : name;
 }
 
-export function dealerToken(t: TrackerState, i: number): string {
-  if (dealerAt(t) !== i) return '';
+export function dealerToken(t: TrackerState, i: number, round?: number): string {
+  if (dealerAt(t, round) !== i) return '';
   const name = esc(t.seats[i].name);
   return `<span class="tk-dealer" role="img" tabindex="-1" aria-label="Dealer · ${name} · Seat ${i + 1}" title="Dealer">D</span>`;
 }

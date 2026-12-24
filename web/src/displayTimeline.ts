@@ -125,7 +125,18 @@ export function awards(board: DisplayBoard, match = false) {
 export const highlightMs = 2800,
   showdownMs = 7200;
 export function moments(frame: Frame, now: number) {
-  const { board, reveal } = frame.snapshot;
+  const { board, reveal: frozen } = frame.snapshot;
+  // Next keeps the previous reveal alive. A saved correction can invalidate its
+  // standings, and Fix something can withdraw the current result altogether.
+  const withdrawn = board.phase === 'provisional' || board.phase === 'bidding';
+  const reveal =
+    frozen &&
+    (frozen.board.round === board.round
+      ? !withdrawn
+      : frozen.board.round + 1 === board.round &&
+        board.seats.every((s, i) => s.total - s.delta === frozen.board.seats[i]?.total))
+      ? frozen
+      : undefined;
   const age = Math.max(0, now - frame.origin);
   const sequence = reveal && timeline(reveal.board, age);
   const active = board.phase === 'playing' || board.phase === 'provisional';

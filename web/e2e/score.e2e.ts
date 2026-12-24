@@ -192,7 +192,20 @@ it('keeps the drawn dealer through reload, rotation and round corrections', asyn
     expect(await row.locator('.cell').nth(seat).locator('.tk-dealer-mark').innerText()).toBe('Dealer');
     await row.click();
     await expect.poll(dealer).toBe(label(seat));
+    await pick(page, 0);
+    await page.keyboard.press('Home');
+    await page.reload();
+    await expect.poll(dealer).toBe(label(seat));
+    await act('trkBoard');
+    const standings = page.locator('.sheet .lb .total');
+    expect(await standings.allTextContents()).toEqual(['20', '10', '10', '10']);
+    expect(await page.locator('.sheet .tk-dealer').getAttribute('aria-label')).toBe(label((seat + 1) % 4));
+    await page.locator('.sheet button[data-act="closeSheet"]').click();
+    await pick(page, 1);
+    await page.keyboard.press('End');
     await act('trkSave');
+    expect(await standings.allTextContents()).toEqual(['10', '10', '-10', '-10']);
+    expect(await page.locator('.sheet .tk-dealer').getAttribute('aria-label')).toBe(label((seat + 1) % 4));
     await page.locator('.sheet button[data-act="closeSheet"]').click();
     await expect.poll(dealer).toBe(label((seat + 1) % 4));
   } finally {

@@ -6,6 +6,41 @@ import { trkCreate, trkNewRecord } from './tableview/tracker';
 import { prefs } from './tableview/state';
 import type { DisplaySeat, DisplayBoard } from './protocol/generated';
 describe('Spectator display', () => {
+  it('keeps the reveal through Next but drops obsolete points after a correction', () => {
+    const t = trkCreate(['A', 'B', 'C'], { ...prefs.track, scoring: 'classic', format: 'classic' });
+    t.phase = 'tricks';
+    t.firstDealer = 2;
+    const row = t.log[0];
+    row.bids = [1, 0, 0];
+    row.tricks = [1, 0, 0];
+    const reveal = { board: publicBoard(t, true), ageMs: 200 };
+    const scene = () =>
+      moments(
+        acceptFrame(
+          undefined,
+          {
+            revision: 1,
+            stale: false,
+            board: publicBoard(t),
+            reveal,
+          },
+          0,
+        ),
+        0,
+      );
+    expect(scene().sequence).toBeUndefined();
+    row.done = true;
+    t.cur++;
+    t.log.push(trkNewRecord(3, 2));
+    t.phase = 'bid';
+    expect(scene().sequence).toBeDefined();
+    row.tricks = [0, 1, 0];
+    expect(scene().sequence).toBeUndefined();
+    const board = publicBoard(t);
+    expect(ranks(board.seats)).toEqual([2, 0, 1]);
+    expect(board.dealer).toBe(0);
+    expect(board.seats.map((s) => s.total)).toEqual([-10, -10, 10]);
+  });
   it('only exposes settled score cells while the tracker sheet is open', () => {
     const t = trkCreate(['A', 'B', 'C'], { ...prefs.track, format: 'classic' });
     const row = t.log[0];

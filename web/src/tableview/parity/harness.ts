@@ -270,10 +270,16 @@ async function openPort(): Promise<Stage> {
    taken off before the two saves are compared. */
 const GAME_KEY = 'skullking-tavern.game.v2';
 function withoutBotMemory(key: string, value: string): string {
-  // The legacy tracker had no dealer. Compare every other field of the scoresheet.
+  // Legacy edits lived directly in the log. Compare the same in-progress values.
   if (key === 'skullking-tavern.tracker.v1') {
     const sheet = JSON.parse(value) as Record<string, unknown> | null;
-    if (sheet) delete sheet.firstDealer;
+    if (sheet) {
+      delete sheet.firstDealer;
+      if (sheet.draft && Array.isArray(sheet.log) && typeof sheet.edit === 'number') {
+        sheet.log[sheet.edit] = sheet.draft;
+        delete sheet.draft;
+      }
+    }
     return JSON.stringify(sheet);
   }
   const saved = key === GAME_KEY ? (JSON.parse(value) as Record<string, unknown> | null) : null;

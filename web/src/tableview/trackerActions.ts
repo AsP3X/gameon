@@ -239,6 +239,7 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
   },
   trkNext() {
     const t = trkNow();
+    if (ui.sheet !== 'trkResults' || t.edit != null || t.finished || trkRound(t).done) return;
     trkRound(t).done = true;
     ui.sheet = null;
     ui.pick = null;
@@ -276,15 +277,22 @@ export const TRK_ACTIONS: Record<string, ActionFn> = {
     render();
   },
   trkEdit(d) {
-    trkNow().edit = Number(d.r);
+    const t = trkNow();
+    const index = Number(d.r);
+    if (!t.log[index]?.done || t.edit != null) return;
+    t.edit = index;
+    t.draft = structuredClone(t.log[index]);
     Tracker.save();
     patchUi({ sheet: null, pick: null, enter: true });
     window.scrollTo(0, 0);
     render();
   },
   trkSave() {
-    if (trkValidate(trkRound()).length) return;
-    trkNow().edit = null;
+    const t = trkNow();
+    if (t.edit == null || trkValidate(trkRound(t)).length) return;
+    if (t.draft) t.log[t.edit] = t.draft;
+    delete t.draft;
+    t.edit = null;
     ui.pick = null;
     Tracker.save();
     Sound.play('confirm');
