@@ -89,21 +89,46 @@ async fn a_ranked_leave_is_last_and_rated_and_cooled_down(pool: sqlx::PgPool) {
             assert!(ok.contains("\"found\":4"), "{ok}");
         }
     }
+    let mut game_id = serde_json::Value::Null;
     for socket in &mut sockets {
         let start = next_kind(socket, "game.start").await;
+        game_id = serde_json::from_str::<serde_json::Value>(&start).unwrap()["gameId"].clone();
         assert!(start.contains("\"mode\":\"ranked\""), "{start}");
         assert!(start.contains("\"lobbyId\":null"), "{start}");
         assert!(!start.contains("\"bot\":true"), "{start}");
         let opening = read_text(socket).await;
         assert!(opening.contains("\"t\":\"game.update\""), "{opening}");
     }
+    let path = "/api/v1/lobbies/display";
+    let open = serde_json::json!({"op":"open","game":game_id});
+    let (status, _, body) = http(port, "POST", path, &cookies[1], &open.to_string()).await;
+    assert_eq!(status, 200);
+    let opened: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let read = serde_json::json!({"op":"read","viewer":opened["viewer"]}).to_string();
     send(&mut sockets[0], r#"{"t":"game.leave","id":9}"#).await;
     let left = read_text(&mut sockets[0]).await;
     assert!(left.contains("\"t\":\"ok\""), "{left}");
     let _ = read_text(&mut sockets[0]).await;
-    for _ in 0..600 {
+    // Sample before simulated time expires the display. All four seats end up forfeiting.
+    let mut seen_final = false;
+    for step in 0..600 {
         state.advance(Duration::from_secs(45)).await;
+        if step % 10 == 0 && !seen_final {
+            let (code, _, body) = http(port, "POST", path, "", &read).await;
+            assert_eq!(code, 200);
+            let data: serde_json::Value = serde_json::from_str(&body).unwrap();
+            let board = &data["snapshot"]["board"];
+            if board["phase"] == "final" {
+                let seats = board["seats"].as_array().unwrap();
+                assert_eq!(seats.len(), 4);
+                assert!(seats.iter().all(|s| s["finalPlace"] == 4
+                    && s.get("rating").is_none()
+                    && s.get("userId").is_none()));
+                seen_final = true;
+            }
+        }
     }
+    assert!(seen_final);
     let mut overs = Vec::new();
     for socket in &mut sockets {
         overs.push(until_over(socket).await);

@@ -239,3 +239,97 @@ it.skipIf(!process.env.SKT_DISPLAY_TEST)(
   },
   30000,
 );
+
+it.skipIf(!process.env.SKT_DISPLAY_TEST)(
+  'shows only current moments across a quick final deal, a late join and a shared win',
+  async () => {
+    const stage = await openStage();
+    try {
+      const tv = await stage.browser.newPage({
+        viewport: { width: 1180, height: 740 },
+        colorScheme: 'dark',
+        reducedMotion: 'reduce',
+      });
+      const send = async (data: unknown) =>
+        tv.request.post(stage.url + '/api/v1/lobbies/display', { headers: { Origin: stage.url }, data });
+      const seats = ['Niklas', 'Sroyona', 'Oliver', 'Mira', 'Grace', 'Alex', 'Luca', 'Leonie'].map((name, i) => ({
+        name,
+        color: ['#1cb0f6', '#ce82ff', '#ff9600', '#ff4b4b'][i % 4],
+        bid: null,
+        won: null,
+        total: 370 - 20 * i,
+        delta: 0,
+        bonus: 0,
+        streak: 0,
+      }));
+      const board = { seats, round: 5, rounds: 6, cards: 1, dealer: 0, destroyed: 0, phase: 'bidding' };
+      const open = await send({ op: 'local', board });
+      expect(open.ok()).toBe(true);
+      const { viewer, writer } = await open.json();
+      try {
+        tv.setDefaultTimeout(6000);
+        await tv.goto(stage.url + '/#display/' + viewer);
+        await tv.getByText('One round left').waitFor();
+        expect(await tv.locator('.moment-gap').count()).toBe(8);
+        expect(await tv.locator('.moment-gap').last().innerText()).toContain('140 behind');
+        expect(
+          (
+            await send({
+              op: 'update',
+              writer,
+              sequence: 1,
+              board: { ...board, phase: 'provisional', seats: seats.map((s) => ({ ...s, bid: 0 })) },
+            })
+          ).ok(),
+        ).toBe(true);
+        await tv.locator('.moment-duel').waitFor({ state: 'detached' });
+        const final = {
+          ...board,
+          phase: 'final',
+          destroyed: 1,
+          seats: seats.map((s, i) => ({
+            ...s,
+            bid: i === 0 ? 1 : 0,
+            won: 0,
+            total: i === 0 ? 360 : s.total + 10,
+            delta: i === 0 ? -10 : 10,
+            longestStreak: i === 1 ? 4 : 1,
+            worstPlace: i === 1 ? 4 : i + 1,
+          })),
+        };
+        expect((await send({ op: 'update', writer, sequence: 2, board: final })).ok()).toBe(true);
+        await tv.locator('.watch-reveal').waitFor();
+        await tv.reload();
+        await tv.locator('.moment-final').getByText('Shared victory').waitFor({ timeout: 24000 });
+        expect(await tv.locator('.moment-crown').count()).toBe(2);
+        expect(await tv.locator('.moment-awards small').allTextContents()).toEqual([
+          'Longest streak',
+          'Biggest comeback',
+        ]);
+        for (const [width, height] of [
+          [1180, 740],
+          [1920, 1080],
+          [360, 740],
+        ]) {
+          await tv.setViewportSize({ width, height });
+          await tv.waitForTimeout(120);
+          expect(
+            await tv.evaluate(
+              () =>
+                document.documentElement.scrollWidth <= innerWidth &&
+                document.documentElement.scrollHeight <= innerHeight,
+            ),
+          ).toBe(true);
+        }
+        await tv.reload();
+        await tv.locator('.moment-final').waitFor();
+        expect(await tv.locator('.watch-reveal, .moment-duel, .moment-highlight, button').count()).toBe(0);
+      } finally {
+        await send({ op: 'revoke', writer });
+      }
+    } finally {
+      await stage.close();
+    }
+  },
+  45000,
+);

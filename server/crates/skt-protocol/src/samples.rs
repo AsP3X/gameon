@@ -50,6 +50,36 @@ pub(crate) fn apply(dir: &Path, write: bool) -> Result<(), ExportError> {
     )?;
     put(dir, write, "display-ok", &crate::display::DisplayReply::Ok)?;
     put(dir, write, "display-scoreboard", &scoreboard())?;
+    if let crate::display::DisplayRequest::Local { mut board } = scoreboard() {
+        board.scoreboard = None;
+        board.phase = crate::display::DisplayPhase::Final;
+        board.rounds = 2;
+        for s in &mut board.seats {
+            s.final_place = Some(if s.total == 20 { 1 } else { 2 });
+            s.worst_place = Some(if s.total == 20 { 1 } else { 2 });
+            s.bid = Some(0);
+            s.won = Some(0);
+            s.streak = 2;
+            s.longest_streak = Some(2);
+            s.delta = 20;
+            s.total += 20;
+        }
+        board.destroyed = 2;
+        put(
+            dir,
+            write,
+            "display-final",
+            &crate::display::DisplayReply::Snapshot {
+                snapshot: crate::display::DisplaySnapshot {
+                    revision: 3,
+                    board,
+                    stale: false,
+                    reveal: None,
+                    showdown_age_ms: None,
+                },
+            },
+        )?;
+    }
     rest(dir, write)?;
     people(dir, write)?;
     lobbies(dir, write)?;
@@ -986,6 +1016,9 @@ fn scoreboard() -> crate::display::DisplayRequest {
         delta: 0,
         bonus: 0,
         streak: 1,
+        final_place: None,
+        longest_streak: None,
+        worst_place: None,
     })
     .collect();
     let cells = [1, 0, 0]

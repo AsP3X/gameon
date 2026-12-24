@@ -22,4 +22,8 @@ export type DisplaySnapshot = {
    * stale in the public projection.
    */
   stale: boolean;
+  /**
+   * Pausable clock for final bidding only.
+   */
+  showdownAgeMs?: number;
 };

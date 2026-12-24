@@ -1,0 +1,57 @@
+{
+  "op": "snapshot",
+  "snapshot": {
+    "revision": 3,
+    "board": {
+      "round": 1,
+      "rounds": 2,
+      "cards": 2,
+      "dealer": 0,
+      "destroyed": 2,
+      "phase": "final",
+      "seats": [
+        {
+          "name": "A",
+          "color": "#1cb0f6",
+          "bid": 0,
+          "won": 0,
+          "total": 40,
+          "delta": 20,
+          "bonus": 0,
+          "streak": 2,
+          "finalPlace": 1,
+          "longestStreak": 2,
+          "worstPlace": 1
+        },
+        {
+          "name": "B",
+          "color": "#ff9600",
+          "bid": 0,
+          "won": 0,
+          "total": 30,
+          "delta": 20,
+          "bonus": 0,
+          "streak": 2,
+          "finalPlace": 2,
+          "longestStreak": 2,
+          "worstPlace": 2
+        },
+        {
+          "name": "C",
+          "color": "#ce82ff",
+          "bid": 0,
+          "won": 0,
+          "total": 30,
+          "delta": 20,
+          "bonus": 0,
+          "streak": 2,
+          "finalPlace": 2,
+          "longestStreak": 2,
+          "worstPlace": 2
+        }
+      ]
+    },
+    "reveal": null,
+    "stale": false
+  }
+}

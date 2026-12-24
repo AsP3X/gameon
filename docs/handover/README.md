@@ -49,6 +49,7 @@ Nothing in this folder, unless the owner names that file in the current request.
 | `222` | Closed. Fixed-size bonus controls and scorecard layout checks. |
 | `223` | Closed. Shared Solo slider styling, touch switching and editable Quill frames. |
 | `224` | Closed. Read-only Skull King display, sharing and sequential round reveals. |
+| `225` | Closed. Spectator highlights, final-round showdown, victory ceremony and official ranked places. |
 
 `171` was never written. Leave that gap.
 

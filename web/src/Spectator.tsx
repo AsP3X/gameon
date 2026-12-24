@@ -3,7 +3,20 @@ import type { DisplayBoard, DisplaySeat } from './protocol/generated';
 import { scoreLine, scoreLegend, toneOf } from './tableview/dom';
 import { Mascot } from './gameon/art';
 import { displayRequest, DisplayError } from './tableview/display';
-import { acceptFrame, type Frame, place, ranks, ramp, timeline, seatTime } from './displayTimeline';
+import {
+  moments,
+  awards,
+  highlightMs,
+  showdownMs,
+  type Award,
+  acceptFrame,
+  type Frame,
+  place,
+  ranks,
+  ramp,
+  timeline,
+  seatTime,
+} from './displayTimeline';
 
 const signed = (value: number) => (value > 0 ? '+' + value : String(value));
 function Meter({ count, total }: { count: number; total: number }) {
@@ -68,41 +81,187 @@ function Reveal({ board, seat, ms, still }: { board: DisplayBoard; seat: number;
     </>
   );
 }
-function Podium({ board }: { board: DisplayBoard }) {
-  const seats = board.seats;
-  const order = ranks(seats);
-  const winners = order.filter((i) => place(seats, i) === 1);
-  const top = order.slice(0, Math.max(3, winners.length));
-  const rest = order.slice(top.length);
+function appear(ms: number, delay: number, duration = 580) {
+  const x = 1 - (1 - ramp(ms - delay, duration)) ** 3;
+  return { opacity: x, transform: 'translateY(' + (1 - x) * 1.15 + 'em) scale(' + (0.9 + x * 0.1) + ')' };
+}
+function Progress({ value }: { value: number }) {
   return (
-    <section className="watch-final">
-      <h1>{winners.length === 1 ? seats[order[0]].name + ' wins!' : 'Shared victory!'}</h1>
-      <p>{board.rounds} rounds complete</p>
-      <div className={'watch-podium' + (top.length > 3 ? ' shared' : '')}>
-        {top.map((i, k) => {
-          const rank = place(seats, i);
+    <div className="moment-progress">
+      <div style={{ width: ramp(value, 1) * 100 + '%' }} />
+    </div>
+  );
+}
+function Highlight({ board, cards, ms, still }: { board: DisplayBoard; cards: Award[]; ms: number; still: boolean }) {
+  const index = Math.floor(ms / highlightMs),
+    award = cards[index],
+    p = board.seats[award.seat];
+  const t = still ? 1800 : ms % highlightMs;
+  return (
+    <>
+      <section className="moment-highlight" style={{ opacity: ramp(highlightMs - t, 220) }}>
+        <div className="moment-medal" style={appear(t, 0)}>
+          <svg viewBox="0 0 240 272" aria-hidden="true">
+            <path fill="var(--red-d)" d="M63 138 14 255l39-13 25 29 42-124 42 124 25-29 39 13-49-117Z" />
+            <path fill="var(--red)" d="M79 151 39 247l14-5 43-85m65-6 40 96-14-5-43-85" />
+            <circle cx="120" cy="111" r="96" fill="var(--night)" stroke="var(--gold)" strokeWidth="11" />
+            <circle
+              cx="120"
+              cy="111"
+              r="96"
+              fill="none"
+              stroke="var(--gold-bg)"
+              strokeWidth="4"
+              strokeDasharray="3 20"
+            />
+          </svg>
+          <Avatar player={p} />
+          {[0, 1, 2, 3].map((i) => (
+            <i key={i} style={{ ...appear(t, 200 + i * 100), color: i % 2 ? p.color : undefined }}>
+              ✦
+            </i>
+          ))}
+        </div>
+        <div style={appear(t, 170)}>
+          <h1>{award.title}</h1>
+          <h2 style={{ color: p.color }}>{p.name}</h2>
+          <strong>{award.value}</strong>
+          <div className="muted">{award.detail}</div>
+        </div>
+      </section>
+      <footer>
+        Round {board.round + 1} highlights
+        <div className="moment-steps">
+          {cards.map((a, i) => (
+            <Progress key={a.title} value={still ? Number(i <= index) : ms / highlightMs - i} />
+          ))}
+        </div>
+      </footer>
+    </>
+  );
+}
+function Showdown({ board, ms, still }: { board: DisplayBoard; ms: number; still: boolean }) {
+  const rows = board.seats,
+    order = ranks(rows),
+    lead = rows[order[0]].total,
+    gap = lead - rows[order[1]].total;
+  const floor = Math.min(0, rows[order[order.length - 1]].total);
+  const dense = rows.length > 5;
+  return (
+    <section className={'moment-duel' + (dense ? ' dense' : '')}>
+      <div className="watch-head">
+        <h1>One round left</h1>
+        <span className="muted">
+          {board.cards} {board.cards === 1 ? 'card' : 'cards'} each
+        </span>
+      </div>
+      <div className="moment-grid" style={{ gridTemplateRows: 'repeat(' + rows.length + ',1fr)' }}>
+        {order.map((i, k) => {
+          const p = rows[i],
+            diff = lead - p.total,
+            g = still ? 1 : ramp(ms - 300 - (k * 3300) / rows.length, 710);
+          const width = lead === floor ? 1 : (p.total - floor) / (lead - floor);
           return (
-            <div key={i} style={{ order: winners.length === 1 && top.length === 3 ? [1, 0, 2][k] : k }}>
-              <Avatar player={seats[i]} />
-              <strong>{seats[i].name}</strong>
-              <div className={'place-' + rank}>
-                <b>{rank === 1 ? '♛' : '#' + rank}</b> {seats[i].total}
+            <div key={i} className="moment-gap">
+              <Avatar player={p} dealer={board.dealer === i} />
+              <strong>{p.name}</strong>
+              <div className="moment-bar">
+                <div style={{ width: 100 * width * (1 - (1 - g) ** 3) + '%', backgroundColor: p.color }} />
+              </div>
+              <b style={{ opacity: g }}>{p.total}</b>
+              <span style={{ opacity: g }} className={diff ? 'muted' : 'moment-gold'}>
+                {diff ? diff + ' behind' : gap ? 'Leader' : 'Joint lead'}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="moment-gold" style={appear(still ? 6000 : ms, 3900)}>
+        {gap ? gap + (gap === 1 ? ' point separates' : ' points separate') + ' the top two' : 'Tied for the lead'}
+      </div>
+      <Progress value={still ? 1 : ms / showdownMs} />
+    </section>
+  );
+}
+function Crown() {
+  return (
+    <svg className="moment-crown" aria-hidden="true" viewBox="0 0 100 74">
+      <path fill="var(--gold)" d="M5 24 31 38 50 6 69 38 95 24 86 57H14Z" />
+      <path fill="var(--gold-d)" d="M14 61h72v8H14z" />
+      <path fill="var(--gold-ink)" d="m50 31 4 8 7 3-7 3-4 8-4-8-7-3 7-3z" />
+      {[5, 50, 95].map((x) => (
+        <circle key={x} cx={x} cy={x === 50 ? 6 : 24} r="5" fill="var(--gold)" />
+      ))}
+    </svg>
+  );
+}
+function Podium({ board, ms }: { board: DisplayBoard; ms: number }) {
+  const rows = board.seats,
+    order = ranks(rows);
+  const winners = order.filter((i) => place(rows, i) === 1);
+  const top = order.filter((i) => place(rows, i) <= 3),
+    rest = order.slice(top.length);
+  const stage = top.length === 3 && winners.length === 1 ? [top[1], top[0], top[2]] : top;
+  const rising = [...top].sort((a, b) => place(rows, b) - place(rows, a));
+  const badges = winners.length ? awards(board, true) : [];
+  const title =
+    !winners.length || ms < 3400
+      ? 'Final standings'
+      : winners.length === 1
+        ? rows[winners[0]].name + ' wins!'
+        : 'Shared victory';
+  return (
+    <section className={'moment-final' + (top.length > 3 ? ' crowded' : '')}>
+      <h1>{title}</h1>
+      <div className="moment-stage">
+        {stage.map((i) => {
+          const p = rows[i],
+            rank = place(rows, i),
+            start = 490 + (2730 * rising.indexOf(i)) / Math.max(1, top.length - 1);
+          return (
+            <div key={i} style={appear(ms, top.length === 1 ? 800 : start, 820)}>
+              <div className="moment-head">
+                {rank === 1 && (
+                  <div style={appear(ms, 4110 + (390 * winners.indexOf(i)) / Math.max(1, winners.length - 1))}>
+                    <Crown />
+                  </div>
+                )}
+                <Avatar player={p} />
+              </div>
+              <strong>{p.name}</strong>
+              <div className={'moment-plinth podium-' + rank}>
+                <b>{p.total}</b>#{rank}
               </div>
             </div>
           );
         })}
       </div>
-      <div className="watch-rest">
-        {rest.map((i) => (
-          <span key={i}>
-            #{place(seats, i)}　{seats[i].name}　{seats[i].total}
-          </span>
-        ))}
-      </div>
+      {rest.length > 0 && (
+        <div className="moment-rest" style={appear(ms, top.length ? 4950 : 0)}>
+          {rest.map((i) => (
+            <span key={i}>
+              #{place(rows, i)}　{rows[i].name} · {rows[i].total}
+            </span>
+          ))}
+        </div>
+      )}
+      {badges.length > 0 && (
+        <div className="moment-awards">
+          {badges.map((a, j) => (
+            <div key={a.title} style={appear(ms, 6000 + j * 1030)}>
+              <b>✦</b>
+              <div>
+                <small>{a.title}</small>
+                {rows[a.seat].name} · {a.title === 'Longest streak' ? a.value : a.detail}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <Progress value={ms / 10600} />
     </section>
   );
 }
-
 function useMedia(query: string) {
   const [value, set] = useState(() => matchMedia(query).matches);
   useEffect(() => {
@@ -126,12 +285,17 @@ function Standings({ board, elapsed, still }: { board: DisplayBoard; elapsed: nu
     to = move?.to ?? from;
   const tricks = board.destroyed + rows.reduce((sum, s) => sum + (s.won ?? 0), 0);
   const leader = rows[order[0]];
-  const tied = leader.total === rows[order[1]].total;
-  const winner = tied
-    ? 'Shared lead'
-    : leader.name +
-      (board.phase === 'final' ? ' wins!' : before[0] === order[0] ? ' leads' : ' takes the lead') +
-      (board.phase === 'final' ? '' : ' by ' + (leader.total - rows[order[1]].total) + ' points');
+  const tied = place(rows, order[1]) === 1;
+  const winner =
+    place(rows, order[0]) !== 1
+      ? 'Final standings'
+      : tied
+        ? board.phase === 'final'
+          ? 'Shared victory'
+          : 'Shared lead'
+        : leader.name +
+          (board.phase === 'final' ? ' wins!' : before[0] === order[0] ? ' leads' : ' takes the lead') +
+          (board.phase === 'final' ? '' : ' by ' + (leader.total - rows[order[1]].total) + ' points');
   const moving = move && focus !== -1 && !still;
   const caption = moving
     ? rows[focus].name + ' moves up to #' + place(rows, focus)
@@ -198,7 +362,7 @@ function Standings({ board, elapsed, still }: { board: DisplayBoard; elapsed: nu
           const previous = rows.filter((s) => s.total - s.delta > p.total - p.delta).length + 1;
           const arrow = settled && result && rank !== previous ? (rank < previous ? '↑' : '↓') : '';
           const show = settled || !result ? rank : (eased === 1 ? next : old) + 1;
-          const top = result && show === 1 && (settled || (to[0] === i && eased === 1));
+          const top = result && rank === 1 && show === 1 && (settled || (to[0] === i && eased === 1));
           return (
             <div
               key={i}
@@ -254,7 +418,6 @@ function Standings({ board, elapsed, still }: { board: DisplayBoard; elapsed: nu
 function Scoreboard({ board }: { board: DisplayBoard }) {
   const { seats, scoreboard = [] } = board;
   const running = seats.map(() => 0);
-  const order = ranks(seats);
   return (
     <>
       <section
@@ -267,7 +430,7 @@ function Scoreboard({ board }: { board: DisplayBoard }) {
               <tr>
                 <th scope="col">Rd</th>
                 {seats.map((p, i) => {
-                  const rank = order.indexOf(i) + 1;
+                  const rank = place(seats, i);
                   return (
                     <th key={i} scope="col">
                       <div className="score-player">
@@ -375,12 +538,13 @@ export function Spectator({ viewer }: { viewer: string }) {
     };
   }, [viewer]);
   const reveal = frame?.snapshot.reveal;
-  const age = Math.max(0, now - (frame?.origin ?? 0));
-  const sequence = reveal && timeline(reveal.board, age);
+  const scene = frame && moments(frame, now);
+  const sequence = scene?.sequence;
   const details = frame?.snapshot.board.scoreboard;
   const playing = !details && !!sequence && !sequence.done;
+  const ticking = !details && scene?.ticking;
   useEffect(() => {
-    if (!playing) return;
+    if (!ticking) return;
     let raf = 0;
     const advance = (at: number) => {
       setNow(at);
@@ -388,7 +552,7 @@ export function Spectator({ viewer }: { viewer: string }) {
     };
     raf = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(raf);
-  }, [playing]);
+  }, [ticking]);
   const board = playing ? reveal?.board : frame?.snapshot.board;
   const elapsed = playing && !still && sequence ? sequence.elapsed : 1e6;
   return (
@@ -402,8 +566,12 @@ export function Spectator({ viewer }: { viewer: string }) {
       {board &&
         (details ? (
           <Scoreboard board={board} />
-        ) : !playing && board.phase === 'final' ? (
-          <Podium board={board} />
+        ) : scene?.highlight && reveal ? (
+          <Highlight board={reveal.board} cards={scene.cards} ms={scene.after} still={still} />
+        ) : scene?.showdown ? (
+          <Showdown board={board} ms={scene.bidAge} still={still} />
+        ) : scene?.ceremony ? (
+          <Podium board={board} ms={still ? 10600 : scene.after} />
         ) : sequence && sequence.elapsed < 0 ? (
           <Reveal key={sequence.seat} board={board} seat={sequence.seat} ms={sequence.ms} still={still} />
         ) : (

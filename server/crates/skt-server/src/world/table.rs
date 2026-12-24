@@ -199,6 +199,8 @@ struct Running {
     step_at: Option<Instant>,
     shown: Option<Deadline>,
     over: bool,
+    // Frozen from the same result sent to seated players.
+    final_places: Vec<u32>,
     reopened: bool,
     report: Option<GameReport>,
     owed: HashMap<UserId, GameOver>,
@@ -266,6 +268,31 @@ impl Tables {
         } else {
             DisplayPhase::Playing
         };
+        // Human: Count only confirmed public scores, including for viewers joining at game end.
+        // Agent: READS completed score rows only. No per-seat private view leaves the actor.
+        let mut running = vec![0i32; game.seats.len()];
+        let mut worst = vec![0u8; game.seats.len()];
+        let mut hits = vec![0u8; game.seats.len()];
+        let mut best = hits.clone();
+        if phase == DisplayPhase::Final {
+            for (round, row) in scores.iter().enumerate() {
+                for (((total, run), peak), score) in
+                    running.iter_mut().zip(&mut hits).zip(&mut best).zip(row)
+                {
+                    *total += score.total;
+                    *run = if score.hit { run.saturating_add(1) } else { 0 };
+                    *peak = (*peak).max(*run);
+                }
+                if round < usize::from(v.round) {
+                    for (low, points) in worst.iter_mut().zip(&running) {
+                        *low = (*low).max(
+                            u8::try_from(1 + running.iter().filter(|n| *n > points).count())
+                                .ok()?,
+                        );
+                    }
+                }
+            }
+        }
         let seats = game
             .seats
             .iter()
@@ -294,6 +321,9 @@ impl Tables {
                     delta: score.map_or(0, |s| s.total),
                     bonus: score.map_or(0, |s| s.bonus),
                     streak: u8::try_from(streak).ok()?,
+                    final_place: game.final_places.get(i).copied(),
+                    longest_streak: (phase == DisplayPhase::Final).then_some(*best.get(i)?),
+                    worst_place: worst.get(i).copied().filter(|n| *n > 0),
                 })
             })
             .collect::<Option<Vec<_>>>()?;
@@ -393,6 +423,7 @@ impl Tables {
             step_at: None,
             shown: None,
             over: false,
+            final_places: Vec::new(),
             reopened: false,
             report: None,
             owed: HashMap::new(),
@@ -626,6 +657,7 @@ impl Tables {
             step_at: None,
             shown: None,
             over: false,
+            final_places: Vec::new(),
             reopened: false,
             report: None,
             owed: HashMap::new(),
@@ -1686,6 +1718,7 @@ impl Running {
                 })
                 .collect::<Vec<_>>()
         };
+        self.final_places.clone_from(&places);
         let scores = self.state.scores().unwrap_or_default();
         let bids_total = u32::try_from(scores.len()).unwrap_or(0);
         let mut tallies = Vec::new();

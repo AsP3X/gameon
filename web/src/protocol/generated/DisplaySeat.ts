@@ -37,4 +37,16 @@ export type DisplaySeat = {
    * streak in the public projection.
    */
   streak: number;
+  /**
+   * Official server placement, including ranked forfeits.
+   */
+  finalPlace?: number;
+  /**
+   * Longest confirmed exact-bid streak.
+   */
+  longestStreak?: number;
+  /**
+   * Worst prior confirmed standing before the final round.
+   */
+  worstPlace?: number;
 };

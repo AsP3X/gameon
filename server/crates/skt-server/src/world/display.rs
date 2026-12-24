@@ -29,6 +29,7 @@ struct Room {
     board: Board,
     reveal: Option<(Instant, Board)>,
     paused: Option<Instant>,
+    showdown: Option<Instant>,
 }
 
 fn confirmed(b: &Board) -> bool {
@@ -60,7 +61,13 @@ fn valid(b: &Board) -> bool {
                 })
         })
         && b.seats.iter().all(|s| {
-            !s.name.trim().is_empty()
+            s.final_place.is_none()
+                && s.longest_streak
+                    .is_none_or(|n| b.phase == Phase::Final && n <= b.rounds)
+                && s.worst_place.is_none_or(|n| {
+                    b.phase == Phase::Final && n > 0 && usize::from(n) <= b.seats.len()
+                })
+                && !s.name.trim().is_empty()
                 && s.name.len() <= 128
                 && !s.name.contains(char::is_control)
                 && s.bid.is_none() == (b.phase == Phase::Bidding)
@@ -89,11 +96,24 @@ impl Room {
         if board != self.board || self.revision == 0 {
             self.revision = self.revision.saturating_add(1);
             // Keep the same clock across heartbeats, late joins and host sheet changes.
-            if let (Some(paused), Some((at, _))) = (self.paused.take(), &mut self.reveal) {
+            if let (Some(paused), Some((at, _))) = (self.paused, &mut self.reveal) {
                 *at += now.duration_since(paused);
+            }
+            if board.phase == Phase::Bidding && board.round + 1 == board.rounds {
+                if let Some(start) = &mut self.showdown {
+                    if let Some(paused) = self.paused {
+                        *start += now.duration_since(paused);
+                    }
+                } else {
+                    self.showdown = Some(now);
+                }
+            } else {
+                self.showdown = None;
             }
             if board.scoreboard.is_some() {
                 self.paused = Some(now);
+            } else {
+                self.paused = None;
             }
             if confirmed(&board) {
                 let mut result = board.clone();
@@ -119,6 +139,10 @@ impl Room {
     fn snapshot(&self, now: Instant) -> DisplaySnapshot {
         DisplaySnapshot {
             revision: self.revision,
+            showdown_age_ms: self.showdown.map(|at| {
+                u32::try_from(self.paused.unwrap_or(now).duration_since(at).as_millis())
+                    .unwrap_or(u32::MAX)
+            }),
             board: self.board.clone(),
             stale: self.source.is_none()
                 && self.finished.is_none()
@@ -185,6 +209,7 @@ impl Displays {
             board: board.clone(),
             reveal: None,
             paused: None,
+            showdown: None,
         };
         room.publish(board, seq, now);
         self.rooms.push(room);
@@ -304,7 +329,10 @@ mod tests {
                     total: 0,
                     delta: 0,
                     bonus: 0,
-                    streak: 0
+                    streak: 0,
+                    final_place: None,
+                    longest_streak: None,
+                    worst_place: None,
                 };
                 3
             ],
@@ -316,6 +344,9 @@ mod tests {
         let mut value = serde_json::to_value(&b).unwrap();
         value["seats"][0]["hand"] = serde_json::json!([42]);
         assert!(serde_json::from_value::<Board>(value).is_err());
+        b.seats[0].final_place = Some(1);
+        assert!(!valid(&b));
+        b.seats[0].final_place = None;
         b.seats[0].bid = Some(0);
         assert!(!valid(&b));
         b.phase = Phase::Provisional;
@@ -490,6 +521,7 @@ mod tests {
         let mut w = World::new();
         let t = Instant::now();
         let mut b = board();
+        b.rounds = 2;
         b.phase = Phase::Provisional;
         b.destroyed = 1;
         for s in &mut b.seats {
@@ -521,6 +553,7 @@ mod tests {
         assert!(w.display_request(check, None, t).is_err());
         let mut next = board();
         next.round = 1;
+        next.rounds = 2;
         next.cards = 2;
         w.display_request(
             Request::Update {
@@ -540,6 +573,7 @@ mod tests {
                 panic!()
             };
             assert_eq!(snapshot.board.round, 1);
+            assert_eq!(snapshot.showdown_age_ms, Some(2000));
             let reveal = snapshot.reveal.unwrap();
             assert_eq!(reveal.age_ms, 3000);
             assert_eq!(reveal.board.round, 0);

@@ -13,6 +13,11 @@ polling at 1s with backoff. Never cache or log bodies. Invalid capabilities retu
 Board has zero-based round and dealer, rounds, cards, destroyed, phase (bidding, playing,
 provisional, result or final), seats in seating order with public name/color, bid and won
 (null when unknown), total, delta, bonus and exact-hit streak. Bidding hides all bids.
+Final seats can include longestStreak and worstPlace (longest continuous exact bids and
+lowest standing after a completed earlier round). Only server finals can include finalPlace,
+the official one-based result including ties and ranked forfeits. Local writers cannot set it.
+Optional snapshot showdownAgeMs measures time in final bidding, paused with the sheet.
+Clients skip the showdown once bidding ends and never infer elimination from a score gap.
 Only confirmed result/final include score changes. Provisional excludes drag previews.
 An optional scoreboard on a local board mirrors the host tracker sheet. Null or absent means closed.
 An open sheet sends one row per completed round (empty before the first result), in order.

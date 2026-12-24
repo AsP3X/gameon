@@ -241,6 +241,11 @@ pub fn ranked_places(totals: &[i32], forfeited: &[usize]) -> Vec<u32> {
         .collect()
 }
 
+#[test]
+fn spectator_forfeit_regression() {
+    assert_eq!(ranked_places(&[120, -240, -400, -100], &[0]), [4, 2, 3, 1]);
+}
+
 /// Half of the rating window after `waited`.
 #[must_use]
 pub fn half_width(waited: Duration) -> i32 {

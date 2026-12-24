@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
-import { acceptFrame, rankMoves, timeline, place, ranks } from './displayTimeline';
+import { awards, moments, acceptFrame, rankMoves, timeline, place, ranks } from './displayTimeline';
 import { publicBoard } from './tableview/display';
 import { trkCreate, trkNewRecord } from './tableview/tracker';
 import { prefs } from './tableview/state';
@@ -87,5 +87,88 @@ describe('Spectator display', () => {
     expect(place(seats, 0)).toBe(1);
     expect(place(seats, 1)).toBe(1);
     expect(ranks(seats)).toEqual([0, 1, 3, 2]);
+  });
+});
+
+describe('Spectator moments', () => {
+  const seats = [120, -240, -400, -100].map((total, i): DisplaySeat => ({
+    total,
+    name: String(i),
+    color: '#ff9600',
+    bid: 1,
+    won: 1,
+    delta: 20,
+    bonus: 0,
+    streak: 1,
+    finalPlace: [4, 2, 3, 1][i],
+  }));
+  const board: DisplayBoard = { seats, phase: 'final', round: 5, rounds: 6, dealer: 0, cards: 1, destroyed: 0 };
+  it('uses official places even when a forfeiting seat has the most points', () => {
+    expect(ranks(seats)).toEqual([3, 1, 2, 0]);
+    expect(place(seats, 0)).toBe(4);
+    expect(place(seats, 3)).toBe(1);
+    expect(rankMoves(seats).at(-1)?.to).toEqual([3, 1, 2, 0]);
+    expect(awards(board, true)).toEqual([]);
+    const sample = JSON.parse(
+      readFileSync(new URL('../../fixtures/protocol/display-final.json', import.meta.url), 'utf8'),
+    );
+    expect(sample.snapshot.board.seats.map((p: DisplaySeat) => p.finalPlace)).toEqual([1, 2, 2]);
+  });
+  it('leaves first place empty when every seat forfeits, even with a clear score leader', () => {
+    const rows = seats.map((seat) => ({ ...seat, finalPlace: 4 }));
+    const order = ranks(rows);
+    expect(order.map((i) => place(rows, i))).toEqual([4, 4, 4, 4]);
+    expect(order.filter((i) => place(rows, i) === 1)).toEqual([]);
+    expect(order.filter((i) => place(rows, i) <= 3)).toEqual([]);
+  });
+  it('reconstructs longest streak and comeback from checked history and suppresses tied awards', () => {
+    const t = trkCreate(['A', 'B', 'C'], prefs.track);
+    t.schedule = [1, 2, 3];
+    t.cur = 2;
+    t.phase = 'tricks';
+    t.log = [1, 2, 3].map((n) => ({
+      ...trkNewRecord(3, n),
+      done: n !== 3,
+      bids: [n, n !== 2 ? 1 : 0, 0],
+      tricks: n === 1 ? [0, 1, 0] : [n, 0, 0],
+    }));
+    const b = publicBoard(t, true);
+    expect(b.seats[0]).toMatchObject({ worstPlace: 3, longestStreak: 2 });
+    expect(awards(b, true).map((a) => a.title)).toEqual(['Longest streak', 'Biggest comeback']);
+    b.seats[2].longestStreak = 2;
+    expect(awards(b, true).some((a) => a.title === 'Longest streak')).toBe(false);
+  });
+  it('resumes the final bidding clock, skips it in play, and does not replay on a late join', () => {
+    const snap = {
+      revision: 1,
+      board: { ...board, phase: 'bidding' as const },
+      reveal: null,
+      stale: false,
+      showdownAgeMs: 1800,
+    };
+    const at = acceptFrame(undefined, snap, 0);
+    expect(moments(at, 100).showdown).toBe(true);
+    const paused = acceptFrame(
+      at,
+      { ...snap, revision: 2, showdownAgeMs: 2000, board: { ...snap.board, scoreboard: [] } },
+      200,
+    );
+    const resumed = acceptFrame(paused, { ...snap, revision: 3, showdownAgeMs: 2000 }, 18000);
+    expect(moments(resumed, 18050).bidAge).toBe(2050);
+    expect(moments(acceptFrame(undefined, { ...snap, showdownAgeMs: 10000 }, 0), 0).showdown).toBe(false);
+    for (const phase of ['playing', 'provisional'] as const) {
+      const active = acceptFrame(
+        at,
+        {
+          ...snap,
+          revision: 2,
+          board: { ...board, phase },
+          reveal: { board: { ...board, round: 4, phase: 'result' }, ageMs: 0 },
+        },
+        10,
+      );
+      for (let n = 0; n < 45000; n += 500)
+        expect(moments(active, n)).toMatchObject({ showdown: false, highlight: false });
+    }
   });
 });

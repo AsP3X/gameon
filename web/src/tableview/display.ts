@@ -34,16 +34,34 @@ export function publicBoard(source: TrackerState | TableView, checked = false, m
         ? 'provisional'
         : 'playing';
   const scored = source.log.slice(0, round + (result ? 1 : 0));
+  // Compute final awards from the confirmed log, never from how long a TV was connected.
+  const running = source.seats.map(() => 0);
+  const worst = running.slice();
+  if (phase === 'final') {
+    for (const row of scored.slice(0, -1)) {
+      if (!row.done) break;
+      running.forEach((_, i) => {
+        running[i] += Rules.scoreSeat(source.cfg, row, i)?.total ?? 0;
+      });
+      running.forEach((score, i) => {
+        worst[i] = Math.max(worst[i], 1 + running.filter((n) => n > score).length);
+      });
+    }
+  }
+  const complete =
+    phase === 'final' && scored.length === rounds && scored.every((row) => row.done || (row === record && checked));
   const seats = source.seats.map((s, i): DisplaySeat => {
     let total = 0,
       delta = 0,
       bonus = 0,
+      longestStreak = 0,
       streak = 0;
     for (const row of scored) {
       const score = Rules.scoreSeat(source.cfg, row, i);
       if (!score) continue;
       total += score.total;
       streak = score.hit ? streak + 1 : 0;
+      longestStreak = Math.max(longestStreak, streak);
       if (row === record) {
         delta = score.total;
         bonus = score.bonus;
@@ -58,6 +76,7 @@ export function publicBoard(source: TrackerState | TableView, checked = false, m
       delta,
       bonus,
       streak,
+      ...(complete && { longestStreak, ...(worst[i] && { worstPlace: worst[i] }) }),
     };
   });
   // The sheet contains only settled rounds. Never serialize a tracker record or an edit in progress.

@@ -23,6 +23,18 @@ pub struct DisplaySeat {
     pub bonus: i32,
     /// streak in the public projection.
     pub streak: u8,
+    /// Official server placement, including ranked forfeits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub final_place: Option<u32>,
+    /// Longest confirmed exact-bid streak.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub longest_streak: Option<u8>,
+    /// Worst prior confirmed standing before the final round.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub worst_place: Option<u8>,
 }
 /// One completed public score, without private round state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -99,6 +111,10 @@ pub struct DisplaySnapshot {
     pub reveal: Option<DisplayReveal>,
     /// stale in the public projection.
     pub stale: bool,
+    /// Pausable clock for final bidding only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub showdown_age_ms: Option<u32>,
 }
 /// Public display phase.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
