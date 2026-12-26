@@ -239,8 +239,9 @@ Ocho has no clock today.)
 - **Online:** ✕ asks "Keep my seat" or "Give up my seat". Keeping it goes home, the clock runs on,
   and "Jump back in" returns to it. Giving it up puts a Normal bot there to the end, because an empty
   seat would change its neighbours' cards. That player gets no result.
-- **Dropped connection:** the same as keeping the seat. A player who was away for five or more of
-  the nine turns gets no result.
+- **Dropped connection:** the same as keeping the seat. A player gets no result when the server took
+  the card for them in five or more of the nine turns, after a missed deadline or while they were
+  away.
 - **Nobody left:** after ten minutes without a person at the table an online game ends without
   results. A solo game is put away instead and comes back from the record.
 - A player has one Castle Combo seat at a time. Opening or joining another table while seated offers

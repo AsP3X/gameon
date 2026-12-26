@@ -871,6 +871,23 @@ async fn forty_frames_a_second_are_answered_with_rate_limited(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations/postgres")]
+async fn pings_and_pongs_count_like_any_other_frame(pool: PgPool) {
+    let server = Server::new(pool).await;
+    let mut anna = server.arrive("Anna").await;
+    for nth in 0..29 {
+        let bytes = Vec::new().into();
+        let control = if nth % 2 == 0 {
+            Message::Ping(bytes)
+        } else {
+            Message::Pong(bytes)
+        };
+        anna.socket.send(control).await.expect("send");
+    }
+    let refused = anna.refused(|id| ClientFrame::Tables { id }).await;
+    assert_eq!(refused, ErrorCode::RateLimited);
+}
+
+#[sqlx::test(migrations = "../../migrations/postgres")]
 async fn what_is_not_a_frame_is_refused_and_a_long_one_closes_the_connection(pool: PgPool) {
     let server = Server::new(pool).await;
     let cookie = server.cookie("Anna").await;
@@ -953,8 +970,9 @@ async fn a_page_that_says_goodbye_is_answered(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations/postgres")]
 async fn a_dead_connection_is_noticed_and_a_living_one_is_kept(pool: PgPool) {
+    // Answers to pings count as frames, so not more than thirty of them in ten seconds.
     let limits = Limits {
-        ping: Duration::from_millis(50),
+        ping: Duration::from_millis(500),
         silence: Duration::from_secs(3),
         ..Limits::default()
     };

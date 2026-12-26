@@ -20,17 +20,20 @@ pub(crate) fn id(slug: &str) -> CardId {
     found.unwrap_or_else(|| panic!("no card {slug}")).id
 }
 
-/// The first turn of a game in which nobody has anything yet and seat 0 begins. These cards lie in
-/// the rows, and the others are in the decks.
+/// The first turn of a game in which nobody has anything yet and seat 0 begins. The first three of
+/// these cards lie in each row, any more come next from its deck, and then the others.
 pub(crate) fn staged(seats: u8, castle: &str, village: &str, messenger: Deck) -> Game {
-    let row = |open: &str, deck: Deck| {
-        let open: Vec<CardId> = open.split_whitespace().map(id).collect();
+    let row = |named: &str, deck: Deck| {
+        let mut open: Vec<CardId> = named.split_whitespace().map(id).collect();
         let rest = cards().iter().filter(|card| card.deck == deck);
+        let rest: Vec<CardId> = rest
+            .map(|card| card.id)
+            .filter(|id| !open.contains(id))
+            .collect();
+        let mut deck = open.split_off(3);
+        deck.extend(rest);
         Row {
-            deck: rest
-                .map(|card| card.id)
-                .filter(|id| !open.contains(id))
-                .collect(),
+            deck,
             cards: open,
             discard: Vec::new(),
         }

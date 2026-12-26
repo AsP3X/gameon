@@ -85,6 +85,17 @@ async fn waiting(hall: &Arc<Hall>, names: &[&str]) -> Vec<Guest> {
     guests
 }
 
+/// The same, and the bots of this table are hard ones.
+async fn hard_table(hall: &Arc<Hall>, names: &[&str]) -> Vec<Guest> {
+    let mut guests = waiting(hall, names).await;
+    let level = |id| ClientFrame::Bots {
+        id,
+        level: Level::Hard,
+    };
+    guests[0].say(level).await;
+    guests
+}
+
 fn clear(guests: &mut [Guest]) {
     for guest in guests {
         guest.heard();
@@ -117,12 +128,15 @@ fn clock(table: &TableInfo) -> Option<(u64, u32)> {
 
 #[tokio::test(start_paused = true)]
 async fn a_missed_turn_is_played_by_a_normal_bot() {
-    let (hall, _) = quiet_house();
-    let mut guests = playing(&hall, &["Anna", "Ben"]).await;
+    let (hall, _) = house("princess judge professor", TELLING, Deck::Village);
+    let mut guests = hard_table(&hall, &["Anna", "Ben"]).await;
+    start(&mut guests).await;
     let (before, table) = look(&mut guests[0]).await;
     assert_eq!(before.active, 0);
     assert_eq!(clock(&table), Some((60_000, 60_000)));
     let expected = choose(&before, BotLevel::Normal, &mut NoDice).expect("a move");
+    let better = choose(&before, BotLevel::Hard, &mut NoDice).expect("a move");
+    assert_ne!(expected, better, "or this would prove nothing");
 
     sleep(just_before(secs(60))).await;
     assert_eq!(guests[1].heard(), [], "the turn is not over yet");
@@ -130,19 +144,13 @@ async fn a_missed_turn_is_played_by_a_normal_bot() {
     let heard = guests[1].heard();
     let first = views(&heard).first().map(|(view, _)| (*view).clone());
     let first = first.expect("a view");
-    match expected {
-        Intent::Take { card, spot, up } => {
-            assert_eq!(who_took(&first), Some(0));
-            let placed = first.seats[0].castle[0];
-            assert_eq!((placed.row, placed.col), (spot.row, spot.col));
-            assert_eq!(placed.card, up.then_some(card));
-        }
-        Intent::Key { kind } => {
-            let key = Happening::Key { seat: 0, kind };
-            assert_eq!(first.happened.first(), Some(&key));
-        }
-        Intent::Choose { .. } => panic!("nothing to choose at the start"),
-    }
+    let Intent::Take { card, spot, up } = expected else {
+        panic!("a normal bot takes a card here");
+    };
+    assert_eq!(who_took(&first), Some(0));
+    let placed = first.seats[0].castle[0];
+    assert_eq!((placed.row, placed.col), (spot.row, spot.col));
+    assert_eq!(placed.card, up.then_some(card));
     let (after, table) = last_view(&heard);
     assert_eq!((after.turn, after.active, after.phase), (1, 1, Phase::Turn));
     assert_eq!(clock(&table), Some((60_000, 60_000)), "Ben's own minute");
@@ -176,6 +184,13 @@ async fn a_missed_choice_is_decided_after_thirty_seconds() {
     let (theirs, _) = last_view(&guests[1].heard());
     let choice = theirs.choice.expect("Ben sees that Anna is choosing");
     assert_eq!((choice.seat, choice.options), (0, None));
+    // Without a purse the Banker's gold is worth nothing, so a normal bot takes the keys.
+    let normal = choose(&view, BotLevel::Normal, &mut NoDice);
+    assert_eq!(normal, Ok(Intent::Choose { option: 1 }));
+    let options = view.choice.expect("Anna's choice").options;
+    let options = options.expect("she sees the options");
+    assert_eq!([options[0].keys, options[1].keys], [0, 3]);
+    let keys = view.seats[0].keys;
 
     sleep(just_before(secs(30))).await;
     assert_eq!(guests[1].heard(), []);
@@ -183,6 +198,7 @@ async fn a_missed_choice_is_decided_after_thirty_seconds() {
     let (view, _) = last_view(&guests[1].heard());
     assert_eq!((view.phase, view.active, view.turn), (Phase::Turn, 1, 1));
     assert_eq!(view.seats[0].castle.len(), 1);
+    assert_eq!(view.seats[0].keys, keys + 3, "the option of a normal bot");
 }
 
 #[tokio::test(start_paused = true)]
@@ -432,6 +448,119 @@ async fn an_empty_waiting_room_disappears_and_a_guest_who_was_away_is_told() {
     assert_eq!(kinds(&heard), ["ok", "home", "no lobby"]);
 }
 
+/// Who sits in this waiting room, as a frame that has just arrived says.
+fn seated(frames: &[ServerFrame]) -> Vec<(String, bool)> {
+    let members = last_lobby(frames).members;
+    let seated = members.into_iter();
+    seated.map(|member| (member.name, member.ready)).collect()
+}
+
+fn who(name: &str, ready: bool) -> (String, bool) {
+    (name.to_owned(), ready)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_lost_guest_gives_up_the_seat_after_two_minutes_and_the_others_can_start() {
+    let (hall, _) = quiet_house();
+    let mut guests = waiting(&hall, &["Anna", "Ben", "Cleo"]).await;
+    clear(&mut guests);
+    guests[1].drop_line();
+    sleep(just_before(secs(120))).await;
+    assert_eq!(guests[0].heard(), []);
+    sleep(MOMENT * 2).await;
+    for seat in [0, 2] {
+        let heard = guests[seat].heard();
+        assert_eq!(kinds(&heard), ["lobby"]);
+        assert_eq!(seated(&heard), [who("Anna", false), who("Cleo", false)]);
+    }
+
+    // Ben is told when he comes back, and can sit down elsewhere.
+    let (mut ben, heard) = Guest::arrive(&hall, "Ben").await;
+    assert_eq!(kinds(&heard), ["ok", "home", "no lobby"]);
+    let open = |id| ClientFrame::Open {
+        id,
+        seats: 2,
+        open: false,
+    };
+    assert_eq!(kinds(&ben.say(open).await), ["ok", "lobby"]);
+
+    // And the others play with a bot in his place.
+    guests.remove(1);
+    guests[0].say(|id| ClientFrame::AddBot { id }).await;
+    start(&mut guests).await;
+    let (_, table) = look(&mut guests[1]).await;
+    let bots: Vec<bool> = table.players.iter().map(|player| player.bot).collect();
+    assert_eq!(bots, [false, false, true]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_guest_who_is_back_in_time_keeps_the_seat_and_every_loss_has_its_own_two_minutes() {
+    let (hall, _) = quiet_house();
+    let mut guests = waiting(&hall, &["Anna", "Ben"]).await;
+    guests[1]
+        .say(|id| ClientFrame::Ready { id, ready: true })
+        .await;
+    clear(&mut guests);
+    guests[1].drop_line();
+    sleep(secs(119)).await;
+    let (ben, heard) = Guest::arrive(&hall, "Ben").await;
+    assert_eq!(kinds(&heard), ["ok", "home", "lobby"]);
+    let both = [who("Anna", false), who("Ben", true)];
+    assert_eq!(seated(&heard), both);
+    sleep(secs(3600)).await;
+    assert_eq!(guests[0].heard(), []);
+
+    ben.drop_line();
+    sleep(just_before(secs(120))).await;
+    assert_eq!(guests[0].heard(), []);
+    sleep(MOMENT * 2).await;
+    assert_eq!(seated(&guests[0].heard()), [who("Anna", false)]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_host_keeps_the_seat_without_a_connection() {
+    let (hall, _) = quiet_house();
+    let mut guests = waiting(&hall, &["Anna", "Ben"]).await;
+    clear(&mut guests);
+    guests[0].drop_line();
+    sleep(secs(3600)).await;
+    assert_eq!(guests[1].heard(), []);
+    let (_, heard) = Guest::arrive(&hall, "Anna").await;
+    assert_eq!(kinds(&heard), ["ok", "home", "lobby"]);
+    assert_eq!(last_lobby(&heard).host.0, "anna");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_who_leaves_hands_over_to_somebody_who_is_there() {
+    let (hall, _) = quiet_house();
+    let mut guests = waiting(&hall, &["Anna", "Ben", "Cleo"]).await;
+    clear(&mut guests);
+    guests[1].drop_line();
+    guests[0].say(|id| ClientFrame::Leave { id }).await;
+    let heard = guests[2].heard();
+    assert_eq!(seated(&heard), [who("Ben", false), who("Cleo", false)]);
+    // With Ben as the host the room would wait for him without end.
+    assert_eq!(last_lobby(&heard).host.0, "cleo");
+    sleep(secs(120) + MOMENT).await;
+    assert_eq!(seated(&guests[2].heard()), [who("Cleo", false)]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn once_the_game_has_begun_a_lost_guest_keeps_the_seat() {
+    let (hall, _) = quiet_house();
+    let mut guests = waiting(&hall, &["Anna", "Ben"]).await;
+    let ready = |id| ClientFrame::Ready { id, ready: true };
+    guests[1].say(ready).await;
+    guests[1].drop_line();
+    sleep(secs(100)).await;
+    guests[0].say(ready).await;
+    guests[0].say(|id| ClientFrame::Start { id }).await;
+    sleep(secs(50)).await;
+    let (_, heard) = Guest::arrive(&hall, "Ben").await;
+    assert_eq!(kinds(&heard), ["ok", "home", "view"]);
+    assert!(!last_view(&heard).1.players[1].bot);
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_hello_right_behind_a_leave_finds_no_seat() {
     let (hall, _) = quiet_house();
@@ -481,12 +610,7 @@ async fn a_bot_plays_at_the_level_of_the_table_and_a_stand_in_at_normal() {
     }
 
     let (hall, _) = house("princess judge professor", TELLING, Deck::Village);
-    let mut guests = waiting(&hall, &["Anna", "Ben"]).await;
-    let level = |id| ClientFrame::Bots {
-        id,
-        level: Level::Hard,
-    };
-    guests[0].say(level).await;
+    let mut guests = hard_table(&hall, &["Anna", "Ben"]).await;
     start(&mut guests).await;
     guests[1].say(|id| ClientFrame::Leave { id }).await;
     let (view, _) = look(&mut guests[0]).await;
@@ -543,7 +667,7 @@ async fn a_finished_game_has_a_result_and_home_follows_the_last_view() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn five_missed_turns_leave_no_result_and_four_do() {
+async fn five_cards_taken_by_the_server_leave_no_result_and_four_do() {
     for (missed, counts) in [(4, true), (5, false)] {
         let (hall, endings) = quiet_house();
         let mut guests = playing(&hall, &["Anna", "Ben"]).await;
@@ -558,6 +682,102 @@ async fn five_missed_turns_leave_no_result_and_four_do() {
             [Ending::Finished { counted }]
         );
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn cards_taken_after_a_missed_deadline_and_while_away_add_up() {
+    for (while_away, counts) in [(2, true), (3, false)] {
+        let (hall, endings) = quiet_house();
+        let mut guests = playing(&hall, &["Anna", "Ben"]).await;
+        // Two turns after a missed deadline, and then these.
+        anna_goes_away(&mut guests).await;
+        for _ in 0..while_away {
+            while look(&mut guests[1]).await.0.active == 0 {
+                sleep(Duration::from_millis(1500) + MOMENT).await;
+            }
+            let (view, table) = look(&mut guests[1]).await;
+            assert_eq!(away(&table), [true, false]);
+            guests[1].play(view.turn, face_down(&view)).await;
+        }
+        guests[0].say(|id| ClientFrame::Back { id }).await;
+        play_out(&mut guests, |_, _| false).await;
+        let counted = vec![counts, true];
+        assert_eq!(
+            *endings.lock().expect("lock"),
+            [Ending::Finished { counted }]
+        );
+    }
+}
+
+/// Village cards that ask whoever places them for a decision.
+const ASKING: &str = "executioner barbarian bombardier militiaman blacksmith";
+
+/// Places a card of [`ASKING`] face up if there is one, with a key when it lies in the other row.
+/// Otherwise any other card goes face down.
+fn asks_when_it_can(view: &View, wants: bool) -> Intent {
+    let asks = |card| ASKING.split(' ').any(|slug| id(slug) == card);
+    let offer = view.mine.offers.iter().find(|offer| asks(offer.card));
+    if let Some(offer) = offer.filter(|offer| wants && offer.payable) {
+        if !offer.reach && view.key_uses.contains(&KeyUse::Move) {
+            return Intent::Key { kind: KeyUse::Move };
+        }
+        if offer.reach {
+            let spot = &offer.spots[0];
+            let spot = castle_engine::Spot {
+                row: spot.row,
+                col: spot.col,
+            };
+            return Intent::Take {
+                card: offer.card,
+                spot,
+                up: true,
+            };
+        }
+    }
+    let Intent::Take { card, spot, up } = face_down(view) else {
+        panic!("face_down takes a card");
+    };
+    let mut reach = view.mine.offers.iter().filter(|offer| offer.reach);
+    let other = reach.find(|offer| !asks(offer.card));
+    Intent::Take {
+        card: other.map_or(card, |offer| offer.card),
+        spot,
+        up,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn whoever_took_all_nine_cards_keeps_the_result_without_ever_deciding() {
+    let (hall, endings) = house("princess judge professor", ASKING, Deck::Village);
+    let mut guests = playing(&hall, &["Anna", "Ben"]).await;
+    let mut missed = 0;
+    loop {
+        let (view, table) = look(&mut guests[0]).await;
+        assert_eq!(
+            away(&table),
+            [false, false],
+            "her own cards are signs of life"
+        );
+        match (view.phase, view.active) {
+            (Phase::Over, _) => break,
+            (Phase::Choice, 0) => {
+                missed += 1;
+                sleep(secs(30) + MOMENT).await;
+            }
+            (_, seat) => {
+                let guest = &mut guests[usize::from(seat)];
+                let (view, _) = look(guest).await;
+                let intent = asks_when_it_can(&view, seat == 0);
+                assert_eq!(refusals(&guest.play(view.turn, intent).await), []);
+            }
+        }
+    }
+    assert_eq!(missed, 5);
+    let counted = vec![true, true];
+    assert_eq!(
+        *endings.lock().expect("lock"),
+        [Ending::Finished { counted }]
+    );
 }
 
 #[tokio::test(start_paused = true)]

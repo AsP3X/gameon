@@ -141,22 +141,17 @@ impl Play {
         let Some(mover) = self.clock.ring(now) else {
             return false;
         };
-        let turn = self.game.turn();
-        if let Some(sitting) = self.seats.get_mut(usize::from(self.game.active())) {
-            match mover {
-                Mover::Person => {
-                    sitting.attendance.miss(turn);
-                    self.covered = true;
-                }
-                Mover::Away => sitting.attendance.stand_in(turn),
-                Mover::Bot | Mover::Unhurried => {}
+        if mover == Mover::Person {
+            if let Some(sitting) = self.seats.get_mut(usize::from(self.game.active())) {
+                sitting.attendance.miss();
             }
+            self.covered = true;
         }
         true
     }
 
     // Human: A bot decides from the same view a player in that seat gets. Whoever is stood in for, a missed deadline, an away seat or one that was given up, is played by a Normal bot.
-    // Agent: READS game.view(active) only; CALLS choose, apply once; WRITES covered=false when the turn has passed; an error means the engine is broken.
+    // Agent: READS game.view(active) only; CALLS choose, apply once; WRITES attendance for a card, covered=false when the turn has passed; an error means the engine is broken.
     /// The server makes one move for the active seat.
     pub(crate) fn server_moves(&mut self) -> Result<Vec<Happening>, StepError> {
         let (seat, turn) = (self.game.active(), self.game.turn());
@@ -168,6 +163,11 @@ impl Play {
         let view = self.game.view(seat, &[]).ok_or(StepError::Broken)?;
         let intent = choose(&view, level, &mut self.rng)?;
         let happened = self.apply(seat, intent)?;
+        if matches!(intent, Intent::Take { .. })
+            && let Some(sitting) = self.seats.get_mut(usize::from(seat))
+        {
+            sitting.attendance.card_taken();
+        }
         self.covered &= self.game.turn() == turn;
         Ok(happened)
     }
@@ -209,7 +209,7 @@ impl Play {
     }
 
     /// By seat: whether its player gets a result. A bot never does, nor somebody who gave the seat
-    /// up or was away for too many turns.
+    /// up or left too many cards to the server.
     pub(crate) fn counted(&self) -> Vec<bool> {
         let seats = self.seats.iter();
         seats

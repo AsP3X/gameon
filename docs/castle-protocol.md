@@ -13,6 +13,24 @@ messages and fields it doesn't know. The server ignores unknown fields, but answ
 The server holds the only copy of the rules and works out every number a player sees. The page
 draws what it is sent and sends what the player wants to do.
 
+## The connection
+
+| Limit | What happens |
+| --- | --- |
+| `hello` within 5 seconds | The connection is closed |
+| 30 frames in 10 seconds for each account, over all its connections | Any more are answered with `RATE_LIMITED`. WebSocket pings and pongs count too |
+| 4 KB (4096 bytes) a frame | The connection is closed |
+| 50 seconds without a sign of life | The connection is closed. The server pings every 20 seconds, and a browser answers by itself |
+
+| Close code | Meaning |
+| --- | --- |
+| 1000 | No `hello` in time, or silent for too long |
+| 1009 | A frame was too long |
+| 1011 | The table has failed and is gone. The page connects again and is told that it has no seat |
+| 4001 | Another connection of this account took over, right after `castle.superseded` |
+
+A connection that doesn't read what it is sent is dropped without a close code. The seat is kept.
+
 ## Client
 
 Every frame carries `id`, a number. The server's `ok` or `err` names it in `re`. The page's ids start
@@ -395,6 +413,7 @@ The server keeps the time. The page only shows it.
 | An away seat | played after 1.5 s |
 | A bot | moves after 0.8 to 1.5 s |
 | Solo | no clock; `deadline` is `null` |
+| A guest without a connection in a waiting room | loses the seat after 2 minutes ([Leaving](#leaving)) |
 
 A missed deadline plays a Normal bot's move for that turn. Two missed deadlines in a row mark the
 seat away. `castle.back`, or any move, ends that.
@@ -403,7 +422,7 @@ seat away. `castle.back`, or any move, ends that.
 
 After a solo game, `castle.again` starts a new solo game at once, with the same number of bots and
 the same level. After an online game, everyone still there goes back to the waiting room. People
-are not ready; bots are ready.
+are not ready; bots are ready. "Still there" means connected: anyone else loses the seat.
 
 ## Leaving
 
@@ -414,12 +433,19 @@ What `castle.leave` does depends on where you are.
 | Waiting | You give up the seat |
 | Solo game | The game ends without a result |
 | Online game | A Normal bot takes the seat to the end. You get no result |
-| Over | You leave the table |
+| Over | You leave the table. Those who stay see you as `away` |
 
 Going back to the home page keeps the seat and sends nothing, and so does a dropped connection:
-the clock runs on. A player who was away for five or more of the nine turns gets no result. After
-ten minutes without a person at the table, an online game ends without results and a solo game is
-put away; it comes back from the record.
+the clock runs on. A player gets no result when the server took the card for them in five or more of
+the nine turns, after a missed deadline or while they were away. After ten minutes without a person
+at the table, an online game ends without results and a solo game is put away; it comes back from the
+record.
+
+**In a waiting room**, a guest who has been without a connection for 2 minutes loses the seat, as if
+they had sent `castle.leave`, and everybody else gets the new `castle.lobby`. Whoever is back in time
+keeps the seat, and is still ready if they were. The host keeps the seat without a connection. When
+the host leaves, the next person who is connected is the host. A waiting room nobody is connected to
+ends after ten minutes.
 
 ## Card data
 

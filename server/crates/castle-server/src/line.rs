@@ -78,7 +78,7 @@ impl Line {
     }
 
     // Human: Never waits. Whoever lets the queue fill up loses the connection, not the seat: the page connects again and gets the newest view, which is all it needs.
-    // Agent: WRITES queue; on a full one NOTIFIES cut, which ends the socket task (door::drive); a closed queue is a connection that is already gone.
+    // Agent: WRITES queue; on a full one NOTIFIES cut, which ends the socket task (socket::drive); a closed queue is a connection that is already gone.
     fn push(&self, out: Out) {
         if let Err(mpsc::error::TrySendError::Full(_)) = self.queue.try_send(out) {
             tracing::debug!("a connection doesn't read and is dropped");

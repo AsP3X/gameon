@@ -121,6 +121,7 @@ pub(crate) async fn run(hall: Arc<Hall>, room: Room, mut inbox: mpsc::UnboundedR
         room,
         play: None,
         lines: BTreeMap::new(),
+        gone: BTreeMap::new(),
         empty_at: None,
         end: None,
     };
@@ -162,6 +163,8 @@ struct Table {
     play: Option<Play>,
     /// Those of them who are connected.
     lines: BTreeMap<UserId, Line>,
+    /// Those of them who are not, and since when.
+    gone: BTreeMap<UserId, Instant>,
     /// When the table is given up, while nobody is connected.
     empty_at: Option<Instant>,
     end: Option<End>,
@@ -179,9 +182,8 @@ impl Table {
             } => {
                 let answer = self.join(&user, line, id);
                 if answer.is_err() {
-                    self.room.leave(&user.id);
+                    self.give_up_seat(&user.id);
                     self.lines.remove(&user.id);
-                    self.hall.unseat(&user.id, self.room.id());
                 }
                 let _ = reply.send(answer);
             }
@@ -196,6 +198,7 @@ impl Table {
             Message::Detach { user, line } => {
                 if self.lines.get(&user).is_some_and(|held| held.is(&line)) {
                     self.lines.remove(&user);
+                    self.gone.insert(user, Instant::now());
                 }
             }
             Message::Do {
@@ -232,6 +235,7 @@ impl Table {
             return false;
         }
         self.lines.insert(user.clone(), line);
+        self.gone.remove(user);
         self.accept(user, id);
         let running = self.play.as_ref().and_then(|play| play.running(user));
         self.send(user, &home(running));
@@ -239,21 +243,53 @@ impl Table {
         true
     }
 
-    // Human: A seat that is given up during a game is played by a bot to the end, because an empty one would change its neighbours' cards. A solo game, or one that loses its last person, ends here.
-    // Agent: WRITES room, play, lines; CALLS hall.unseat before the reply, so the account can sit down again at once; SENDS ok, castle.lobby null, castle.home, then the new state to the others.
+    /// `castle.leave`. The seat is free before the answer goes out, so the account can sit down
+    /// again at once.
     fn leave(&mut self, user: &UserId, id: MessageId) {
-        self.room.leave(user);
+        self.give_up_seat(user);
+        self.accept(user, id);
+        self.send(user, &ServerFrame::Lobby { lobby: None });
+        self.send(user, &home(None));
+        self.lines.remove(user);
+        self.show(&[]);
+    }
+
+    // Human: A seat that is given up during a game is played by a bot to the end, because an empty one would change its neighbours' cards. A solo game, or one that loses its last person, ends here.
+    // Agent: WRITES room, play, gone; CALLS hall.unseat; SENDS nothing, the caller tells the others.
+    fn give_up_seat(&mut self, user: &UserId) {
+        let lines = &self.lines;
+        self.room.leave(user, |person| lines.contains_key(person));
+        self.gone.remove(user);
         if self.is_playing() && self.room.people().next().is_none() {
             self.end_game(&Ending::NoResult);
         } else if let Some(play) = &mut self.play {
             play.leave(user);
         }
         self.hall.unseat(user, self.room.id());
-        self.accept(user, id);
-        self.send(user, &ServerFrame::Lobby { lobby: None });
-        self.send(user, &home(None));
-        self.lines.remove(user);
-        self.show(&[]);
+    }
+
+    // Human: A waiting room starts only when everybody is ready, so a guest who has lost their connection would hold up all the others. The host is not sent away: they may be sending the code from another app.
+    // Agent: READS gone, play, room.is_host; RETURNS nobody once a game has begun, there the clock of the game takes care of who is away.
+    /// The guests without a connection, and when each of them loses the seat.
+    fn losing(&self) -> impl Iterator<Item = (&UserId, Instant)> {
+        let wait = self.hall.house().waits.guest;
+        let waiting = self.play.is_none();
+        let guests = self.gone.iter();
+        guests
+            .filter(move |(user, _)| waiting && !self.room.is_host(user))
+            .map(move |(user, since)| (user, *since + wait))
+    }
+
+    /// Whoever has been without a connection for too long leaves the waiting room.
+    fn let_go(&mut self, now: Instant) {
+        let lost = self.losing().filter(|(_, at)| *at <= now);
+        let lost: Vec<UserId> = lost.map(|(user, _)| user.clone()).collect();
+        for user in &lost {
+            self.give_up_seat(user);
+        }
+        if !lost.is_empty() {
+            self.show(&[]);
+        }
     }
 
     /// After every message: is anybody still here?
@@ -338,6 +374,7 @@ impl Table {
         self.play = None;
         let lines = &self.lines;
         for gone in self.room.wait_again(|user| lines.contains_key(user)) {
+            self.gone.remove(&gone);
             self.hall.unseat(&gone, self.room.id());
         }
         Ok(())
@@ -351,7 +388,8 @@ impl Table {
 
     fn rings_at(&self) -> Option<Instant> {
         let game = self.play.as_ref().and_then(Play::rings_at);
-        self.empty_at.into_iter().chain(game).min()
+        let guest = self.losing().map(|(_, at)| at).min();
+        [self.empty_at, game, guest].into_iter().flatten().min()
     }
 
     // Human: A missed deadline is played for you at once and to the end of your turn, so that nobody gets a second clock out of it. A bot and somebody who is away make one move at a time, with a pause before each.
@@ -369,6 +407,7 @@ impl Table {
             self.end = Some(End::Deserted);
             return;
         }
+        self.let_go(now);
         if !self.play.as_mut().is_some_and(|play| play.ring(now)) {
             return;
         }

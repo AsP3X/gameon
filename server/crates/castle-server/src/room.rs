@@ -108,10 +108,13 @@ impl Room {
         }
     }
 
-    /// Somebody gives up their seat. The next person is the host if they were it.
-    pub(crate) fn leave(&mut self, user: &UserId) {
+    // Human: Hardly anything happens in a waiting room without its host, and a host without a connection is not sent away. So the next one is somebody who is there, if there is anybody.
+    // Agent: READS `there`, whether a person is connected; WRITES members, and host when it was `user`.
+    /// Somebody gives up their seat. If they were the host, the next person who is there is it.
+    pub(crate) fn leave(&mut self, user: &UserId, there: impl Fn(&UserId) -> bool) {
         self.members.retain(|member| member.user != *user);
-        let next = self.people().next().cloned();
+        let next = self.people().find(|person| there(person));
+        let next = next.or_else(|| self.people().next()).cloned();
         if self.host == *user
             && let Some(next) = next
         {
@@ -128,14 +131,14 @@ impl Room {
     }
 
     pub(crate) fn add_bot(&mut self, by: &UserId) -> Result<(), ErrorCode> {
-        self.is_host(by)?;
+        self.only_host(by)?;
         self.has_room()?;
         self.seat_a_bot();
         Ok(())
     }
 
     pub(crate) fn remove_bot(&mut self, by: &UserId, index: u8) -> Result<(), ErrorCode> {
-        self.is_host(by)?;
+        self.only_host(by)?;
         let index = usize::from(index);
         if !self.members.get(index).is_some_and(|member| member.bot) {
             return Err(ErrorCode::Validation);
@@ -145,14 +148,14 @@ impl Room {
     }
 
     pub(crate) fn set_level(&mut self, by: &UserId, level: Level) -> Result<(), ErrorCode> {
-        self.is_host(by)?;
+        self.only_host(by)?;
         self.level = level;
         Ok(())
     }
 
     /// Whether this player may start now: the host, once every seat is filled and ready.
     pub(crate) fn may_start(&self, by: &UserId) -> Result<(), ErrorCode> {
-        self.is_host(by)?;
+        self.only_host(by)?;
         let ready = self.members.iter().all(|member| member.ready);
         if self.has_room().is_ok() || !ready {
             return Err(ErrorCode::NotReady);
@@ -165,7 +168,7 @@ impl Room {
     pub(crate) fn wait_again(&mut self, there: impl Fn(&UserId) -> bool) -> Vec<UserId> {
         let gone: Vec<UserId> = self.people().filter(|user| !there(user)).cloned().collect();
         for user in &gone {
-            self.leave(user);
+            self.leave(user, &there);
         }
         for member in &mut self.members {
             member.ready = member.bot;
@@ -200,8 +203,12 @@ impl Room {
         })
     }
 
-    fn is_host(&self, user: &UserId) -> Result<(), ErrorCode> {
-        if self.host == *user {
+    pub(crate) fn is_host(&self, user: &UserId) -> bool {
+        self.host == *user
+    }
+
+    fn only_host(&self, user: &UserId) -> Result<(), ErrorCode> {
+        if self.is_host(user) {
             Ok(())
         } else {
             Err(ErrorCode::NotHost)
@@ -319,11 +326,17 @@ mod tests {
         let mut room = room(4, &["Anna"]);
         room.add_bot(&id("Anna")).expect("a free seat");
         room.sit(&user("Ben")).expect("a free seat");
-        room.leave(&id("Anna"));
-        let lobby = room.lobby().expect("a waiting room");
-        assert_eq!(lobby.host, id("Ben"));
+        room.sit(&user("Cleo")).expect("a free seat");
+        room.leave(&id("Anna"), |_| false);
+        assert!(room.is_host(&id("Ben")), "nobody is there");
+        assert_eq!(room.lobby().expect("a waiting room").host, id("Ben"));
         assert_eq!(room.listing().expect("open").host_name, "Ben");
-        room.leave(&id("Ben"));
+        room.sit(&user("Dora")).expect("a free seat");
+        room.leave(&id("Ben"), |person| *person == id("Dora"));
+        assert!(room.is_host(&id("Dora")), "she is there and Cleo is not");
+        room.leave(&id("Cleo"), |_| true);
+        assert!(room.is_host(&id("Dora")));
+        room.leave(&id("Dora"), |_| true);
         assert_eq!(room.people().count(), 0);
         assert_eq!(room.listing(), None);
     }

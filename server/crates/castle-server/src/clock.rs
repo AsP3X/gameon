@@ -19,6 +19,8 @@ pub struct Waits {
     pub away: Duration,
     /// Before a bot moves: at least, and at most.
     pub bot: (Duration, Duration),
+    /// For a guest without a connection to come back to a waiting room, before the seat is free.
+    pub guest: Duration,
     /// For somebody to come back to a table nobody is at.
     pub empty: Duration,
 }
@@ -31,6 +33,7 @@ impl Default for Waits {
             choice: Duration::from_secs(30),
             away: Duration::from_millis(1500),
             bot: (Duration::from_millis(800), Duration::from_millis(1500)),
+            guest: Duration::from_mins(2),
             empty: Duration::from_mins(10),
         }
     }
@@ -47,6 +50,7 @@ impl Waits {
             choice: waits.choice / TIMES,
             away: waits.away / TIMES,
             bot: (waits.bot.0 / TIMES, waits.bot.1 / TIMES),
+            guest: waits.guest / TIMES,
             empty: waits.empty / TIMES,
         }
     }
@@ -148,33 +152,29 @@ impl Clock {
 
 /// Missed deadlines in a row that mark a seat away.
 const AWAY_AFTER: u8 = 2;
-/// Missed turns of the nine that leave a player without a result.
+/// Cards of the nine that leave a player without a result when the server took them.
 const TOO_MANY: u8 = 5;
 
 /// How well somebody keeps to the clock.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Attendance {
-    /// Deadlines missed since the last sign of life.
+    /// Deadlines missed since the last sign of life, for a card or for a decision.
     in_a_row: u8,
-    /// Turns the server played for them, in whole or in part.
-    missed: u8,
-    /// The last of those turns, so that a turn counts once.
-    last: Option<u16>,
+    /// Cards the server took for them, one a turn.
+    taken: u8,
 }
 
 impl Attendance {
-    /// The server moves for them in this turn, after a missed deadline or while they are away.
-    pub(crate) const fn stand_in(&mut self, turn: u16) {
-        if !matches!(self.last, Some(last) if last == turn) {
-            self.last = Some(turn);
-            self.missed = self.missed.saturating_add(1);
-        }
+    /// They let a deadline pass.
+    pub(crate) const fn miss(&mut self) {
+        self.in_a_row = self.in_a_row.saturating_add(1);
     }
 
-    /// They let a deadline pass.
-    pub(crate) const fn miss(&mut self, turn: u16) {
-        self.in_a_row = self.in_a_row.saturating_add(1);
-        self.stand_in(turn);
+    // Human: Only the card counts against a player, not the deadline. Whoever takes their own card has played that turn, also when they let the decision after it run out.
+    // Agent: CALLED once per turn at most, from Play::server_moves after an accepted Intent::Take.
+    /// The server took a card for them, after a missed deadline or while they were away.
+    pub(crate) const fn card_taken(&mut self) {
+        self.taken = self.taken.saturating_add(1);
     }
 
     /// They made a move, or said that they are back.
@@ -188,7 +188,7 @@ impl Attendance {
 
     /// Whether they have played enough of the game themselves for a result.
     pub(crate) const fn counts(self) -> bool {
-        self.missed < TOO_MANY
+        self.taken < TOO_MANY
     }
 }
 
@@ -272,26 +272,30 @@ mod tests {
     #[test]
     fn two_misses_in_a_row_are_away_until_a_sign_of_life() {
         let mut attendance = Attendance::default();
-        attendance.miss(0);
+        attendance.miss();
         assert!(!attendance.away());
         attendance.here();
-        attendance.miss(4);
+        attendance.miss();
         assert!(!attendance.away(), "not in a row");
-        attendance.miss(6);
+        attendance.miss();
         assert!(attendance.away());
         attendance.here();
         assert!(!attendance.away());
     }
 
     #[test]
-    fn five_missed_turns_are_too_many_and_a_turn_counts_once() {
+    fn five_cards_taken_by_the_server_are_too_many_and_missed_deadlines_are_none() {
         let mut attendance = Attendance::default();
-        for turn in [0, 5, 10, 15] {
-            attendance.miss(turn);
-            attendance.stand_in(turn);
+        for _ in 0..9 {
+            attendance.miss();
         }
         assert!(attendance.counts());
-        attendance.stand_in(20);
+        for _ in 0..4 {
+            attendance.card_taken();
+        }
+        assert!(attendance.counts());
+        attendance.here();
+        attendance.card_taken();
         assert!(!attendance.counts());
     }
 
@@ -303,6 +307,7 @@ mod tests {
             choice: millis(1500),
             away: millis(75),
             bot: (millis(40), millis(75)),
+            guest: millis(6000),
             empty: millis(30_000),
         };
         assert_eq!(Waits::fast(), fast);

@@ -10,7 +10,7 @@ use castle_engine::{Intent, Spot};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::oneshot;
-use tokio::time::{Instant, MissedTickBehavior, interval, sleep, timeout, timeout_at};
+use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep, timeout, timeout_at};
 
 use crate::door::{App, Inner};
 use crate::hall::{Hall, User, home};
@@ -155,7 +155,7 @@ async fn write(
     mut outbox: Outbox,
     ping: Duration,
 ) -> bool {
-    let mut pings = interval(ping);
+    let mut pings = interval_at(Instant::now() + ping, ping);
     pings.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
         let message = tokio::select! {
@@ -208,8 +208,17 @@ async fn listen(app: &Inner, visitor: &mut Visitor, stream: &mut SplitStream<Web
             Ok(Message::Text(text)) => text,
             // Not a frame, and answered like any other text that isn't one.
             Ok(Message::Binary(_)) => "".into(),
+            // These count too. A browser sends nothing but the answers to our pings, far too few to
+            // get in the way of a player. There is no frame to answer here, so whoever sends more is
+            // only read more slowly.
+            Ok(Message::Ping(_) | Message::Pong(_)) => {
+                if !app.rate.allows(&visitor.user.id, Instant::now()) {
+                    sleep(COOL_DOWN).await;
+                }
+                continue;
+            }
             // The goodbye is answered when the stream is read once more, and then it ends.
-            Ok(Message::Ping(_) | Message::Pong(_) | Message::Close(_)) => continue,
+            Ok(Message::Close(_)) => continue,
             Err(error) if is_too_long(&error) => break TOO_LONG,
             Err(_) => return,
         };
