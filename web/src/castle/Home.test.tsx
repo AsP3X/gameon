@@ -473,7 +473,7 @@ describe("the castle game's table address", () => {
     await greet(NEW, lobby());
     expect($('.oc-code-value')?.textContent).toBe('QK7M2P');
     await pushed(table('first'));
-    expect($('h1')?.textContent).toBe('The table');
+    expect($('.ct-turn')?.textContent).toBe('Turn 1 of 9');
     await pushed(table('over'));
     expect($('h1')?.textContent).toBe('The finish');
     // Playing again is the waiting room, and a seat that is gone is the home.
@@ -487,7 +487,8 @@ describe("the castle game's table address", () => {
     await openAt(HOME);
     await greet(NEW, table('turn-4'));
     await press('Continue');
-    await press('Leave');
+    await press('Leave the table');
+    await press('Keep my seat');
     expect(places.path()).toBe(HOME);
     expect(sent()).toEqual([]);
     await press('Continue');
@@ -504,7 +505,7 @@ describe("the castle game's table address", () => {
     castle.refuse = false;
     await press('Try again');
     await greet(NEW, table('first'));
-    expect($('h1')?.textContent).toBe('The table');
+    expect($('.ct-turn')?.textContent).toBe('Turn 1 of 9');
   });
 
   it('stays quiet when another tab plays, until it is asked for the seat', async () => {
@@ -518,7 +519,7 @@ describe("the castle game's table address", () => {
     await settle();
     expect(castle.opened).toBe(2);
     await greet(NEW, table('first'));
-    expect($('h1')?.textContent).toBe('The table');
+    expect($('.ct-turn')?.textContent).toBe('Turn 1 of 9');
   });
 
   it('asks an old page to reload', async () => {

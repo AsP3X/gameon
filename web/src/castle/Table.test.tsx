@@ -6,9 +6,11 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { TableInfo, View } from '../protocol/generated/castle';
+import { AT } from '../router/addresses';
 import { prefs } from '../tableview/state';
-import type { CastleClient } from './client';
-import { sample } from './fake';
+import { CastlePage } from './CastlePage';
+import { CastleClient } from './client';
+import { fakeCastle, sample } from './fake';
 import { cardName, GAME, MESSENGER } from './names';
 import { Table } from './Table';
 
@@ -385,5 +387,38 @@ describe('nothing here makes a move', () => {
       for (const b of all('.ct-rows button, .ct-castle button, .ct-rival')) await press(b);
     }
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("the table on the castle game's page", () => {
+  it.each([
+    ['the book on a wide window', DESK, false],
+    ['the menu on a phone', PHONE, true],
+  ])('opens the rules from %s', async (_, size, inMenu) => {
+    const server = fakeCastle(),
+      castle = new CastleClient(server.transport),
+      go = vi.fn<(path: string) => void>(),
+      nothing = (): void => {};
+    show('turn-4', size);
+    castle.open();
+    await act(async () => {
+      root.render(
+        <CastlePage
+          castle={castle}
+          who={{ is: 'visitor' }}
+          page="castleTable"
+          go={go}
+          up={nothing}
+          back={nothing}
+          onAgain={nothing}
+        />,
+      );
+      await Promise.resolve();
+      server.push({ t: 'castle.view', ...sample('turn-4') });
+    });
+    if (inMenu) await press(button('Menu'));
+    await press(button('Rules and all the cards'));
+    expect(go.mock.calls).toEqual([[AT.castleRules]]);
+    castle.close();
   });
 });

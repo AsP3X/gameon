@@ -17,29 +17,10 @@ import type { CastleClient } from './client';
 import { Bar, Home } from './Home';
 import { GAME } from './names';
 import { Rules } from './Rules';
+import { Table } from './Table';
 import { Waiting } from './Waiting';
 
 /* ---------- stand-ins, each replaced by the import of the component of the same name ---------- */
-
-/** The table: `import { Table } from './Table'`. */
-function Table({ view, onLeave }: { view: View; table: TableInfo; send: CastleClient['send']; onLeave: () => void }) {
-  const title = useTitle(`GameOn · ${GAME.name} · The table`);
-  return (
-    <div className="ch-page">
-      <main className="ch-notice">
-        <h1 tabIndex={-1} ref={title}>
-          The table
-        </h1>
-        <p>
-          Turn {view.turn + 1} of {view.turns}
-        </p>
-        <button type="button" className="btn ghost" onClick={onLeave}>
-          Leave
-        </button>
-      </main>
-    </div>
-  );
-}
 
 /** The count and the result: `import { Finish } from './Finish'`. */
 function Finish({ onLeave }: { view: View; table: TableInfo; send: CastleClient['send']; onLeave: () => void }) {
@@ -170,7 +151,7 @@ export function CastlePage({ castle, who, page, go, up, back, invite = '', onAga
         />
       );
     // The seat is kept: the home offers the way back to it.
-    return <Table view={view} table={table} send={castle.send} onLeave={home} />;
+    return <Table view={view} table={table} send={castle.send} onLeave={home} onRules={() => go(AT.castleRules)} />;
   }
   if (lobby) return <Waiting castle={castle} lobby={lobby} meId={meId} link={link} up={up} />;
   if (who.is === 'unknown' || link === 'offline')
