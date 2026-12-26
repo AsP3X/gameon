@@ -44,7 +44,9 @@ function precache(): Plugin {
               .join('/'),
         )
         // Every browser that runs a service worker reads woff2: the older copy of each font is left to the network.
-        .filter((name) => name !== '/sw.js' && !name.endsWith('.woff'))
+        // So are Castle Combo's pictures: 9 MB that nobody should download by opening GameOn, for a game that
+        // needs its server anyway.
+        .filter((name) => name !== '/sw.js' && !name.endsWith('.woff') && !name.startsWith('/cards/castle/'))
         .sort();
       const bad = names.find((name) => /[|'"`\\\s]/.test(name));
       if (bad) throw new Error(`A built file's name cannot be written into the worker: ${bad}`);
