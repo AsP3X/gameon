@@ -238,36 +238,20 @@ describe('the Castle Combo connection', () => {
     expect(castle.getState().link).toBe('unsupported');
   });
 
-  it('drops a table the server no longer seats it at, once a new connection has said all it says', async () => {
+  it('drops a table that ended while the connection was down, once hello says so', async () => {
     const { fake, castle } = await online();
     fake.push(view());
     fake.drop();
     await tick(BACKOFF_BASE_MS);
-    // Its question is answered after everything `hello` brings: no lobby and no view came.
-    expect(fake.sent.slice(1)).toEqual([
-      { t: 'hello', id: 2, protocol: 1 },
-      { t: 'castle.tables', id: 3 },
-    ]);
+    // It only says hello: the server tells where the account sits.
+    expect(fake.sent.slice(1)).toEqual([{ t: 'hello', id: 2, protocol: 1 }]);
     fake.push({ t: 'ok', re: 2 });
     fake.push({ t: 'castle.home', home });
+    // The last picture stays until that is said, so a game that goes on never flickers.
+    expect(castle.getState().link).toBe('online');
     expect(castle.getState().view).not.toBeNull();
-    fake.push({ t: 'castle.tables', tables: [] });
-    fake.ok();
-    await tick();
+    fake.push({ t: 'castle.lobby', lobby: null });
     expect(castle.getState()).toMatchObject({ home, lobby: null, view: null, table: null });
-  });
-
-  it('keeps the seat a new connection says it still has', async () => {
-    const { fake, castle } = await online();
-    fake.push({ t: 'castle.lobby', lobby });
-    fake.drop();
-    await tick(BACKOFF_BASE_MS);
-    fake.push({ t: 'ok', re: 2 });
-    fake.push({ t: 'castle.home', home });
-    fake.push({ t: 'castle.lobby', lobby });
-    fake.ok();
-    await tick();
-    expect(castle.getState().lobby).toEqual(lobby);
   });
 
   it('gives each caller of sample() a copy of its own', () => {

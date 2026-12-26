@@ -47,8 +47,6 @@ export class CastleClient {
   private failures = 0;
   private nextId = 1;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  /** This socket has said where the account sits: a lobby, its end, or a view. */
-  private seatTold = false;
 
   constructor(transport: Transport) {
     this.transport = transport;
@@ -136,7 +134,6 @@ export class CastleClient {
         }
         this.wire = wire;
         this.failures = 0;
-        this.seatTold = false;
         wire.onmessage = (data) => {
           if (attempt === this.attempt) this.receive(data);
         };
@@ -145,23 +142,11 @@ export class CastleClient {
         };
         wire.send(JSON.stringify({ t: 'hello', id: this.nextId++, protocol: PROTOCOL }));
         this.set({ link: 'online' });
-        if (this.state.lobby || this.state.view) this.checkSeat(attempt);
       },
       () => {
         if (attempt === this.attempt) this.lost();
       },
     );
-  }
-
-  /**
-   * A table is still shown from before this socket. `hello` is followed by a lobby or a view only
-   * while the account is seated, and nothing says that it is not. So something harmless is asked:
-   * its answer comes after all that `hello` brings, and with no seat told by then there is none.
-   */
-  private checkSeat(attempt: number): void {
-    void this.send({ t: 'castle.tables' }).then((result) => {
-      if (result.ok && !this.seatTold && attempt === this.attempt) this.forget();
-    });
   }
 
   private lost(): void {
@@ -209,11 +194,10 @@ export class CastleClient {
         this.set({ home: frame.home });
         return;
       case 'castle.lobby':
-        this.seatTold = true;
+        // `null` is also how `hello` says there is no seat: a table kept from before goes then.
         this.set({ lobby: frame.lobby, view: null, table: null });
         return;
       case 'castle.view':
-        this.seatTold = true;
         this.set({ lobby: null, view: frame.view, table: frame.table });
         return;
       case 'castle.tables':
