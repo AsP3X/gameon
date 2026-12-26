@@ -257,7 +257,7 @@ change of points so far: what it would be afterwards minus what it is now.
 | `Mine.points` | Points so far |
 | `Mine.keys` | The part of `points` that your keys give |
 | `Mine.cards` | Each card in your castle and the points it gives now |
-| `Mine.offers` | One entry for each card in the two rows, or none, as said above |
+| `Mine.offers` | One entry for each card in the two rows, the Castle row first, each from left to right; or none, as said above |
 | `Mine.down` | One outcome per open spot for placing a card face down. It is the same for every card |
 | `Offer.card` | The card |
 | `Offer.price` | What you would pay, after your discounts |
@@ -281,7 +281,7 @@ change of points so far: what it would be afterwards minus what it is now.
 | `card` | the card placed face up | what that card would score | `null` |
 | `down` | `null` | what the face-down card itself scores: 0 | `null` |
 | `keys` | `null` | the change in points from keys | `null` |
-| `other` | another card of yours whose points change | the change, negative for a loss | the gold that left your counter and so caused the change, negative when gold came in; `null` when the change has another reason |
+| `other` | another card of yours whose points change | the change, negative for a loss | the gold that left your counter in the end, after what the card gives, and so caused the whole change; negative when gold came in; `null` when all or part of the change has another reason |
 
 Parts of 0 points are left out, except `card` and `down`, which are always there.
 
@@ -347,24 +347,36 @@ interface AwardGiven {
 
 | Field | Meaning |
 | --- | --- |
-| `Count.order` | The seats in the order to count them: last place first |
-| `Count.castles` | One count per seat |
-| `Count.awards` | The awards given, in the order they are shown |
+| `Count.order` | The seats in the order to count them: last place first. Those who share a place come in the order of play |
+| `Count.castles` | One count per seat, by seat number |
+| `Count.awards` | The awards given, in the order they are shown. Nobody gets two: an award is passed over when its winner, or one of its two winners, already has one |
 | `CastleCount.seat` | Whose castle |
 | `CastleCount.moved` | The leftover gold that ran onto purses: the purse's place and the gold to add to it |
 | `CastleCount.cards` | All nine cards in reading order, top row first, left to right. `at` is a place in that seat's castle. A face-down card is listed with 0 points and nothing counted |
 | `cards[].points` | What the card scores |
-| `cards[].counted` | The cards it counted and what each of those gave |
+| `cards[].counted` | The cards it counted, in reading order, and what each of those gave (below) |
 | `CastleCount.keys` | Points from keys |
 | `CastleCount.gold` | Gold left outside purses; it breaks ties |
 | `CastleCount.total` | The castle's points |
-| `CastleCount.place` | 1 for first. A shared place has the same number |
+| `CastleCount.place` | 1 for first. A shared place has the same number, and the next number is left out: 1, 1, 3 |
 | `AwardGiven.award` | Which award: strongest row, best single card, fullest purses, most keys left, cheapest castle (least gold paid), most shields of one kind |
-| `AwardGiven.value` | The number it was won with. No award is given for 0 |
+| `AwardGiven.value` | The number it was won with. For `fullestPurses`, the gold on all purses of the castle together, after the leftover gold has run there. No award is given for 0 |
 | `AwardGiven.winners` | One winner, or two when tied; no award for a tie of more than two |
 | `winners[].seat` | Who won it |
-| `winners[].card` | That winner's card, for `bestCard`; else `null` |
-| `winners[].shield` | That winner's shield, for `mostOfOneShield`; else `null` |
+| `winners[].card` | That winner's card, for `bestCard`, the first in reading order when several are equal; else `null` |
+| `winners[].shield` | That winner's shield, for `mostOfOneShield`, the first in the order of `Shield` when several are equal; else `null` |
+
+**`counted`** depends on how the card scores (`Score.kind`, see [Card data](#card-data)). Unless it
+is empty, its points add up to the card's `points`. A card can count itself and is then in its own
+list. A card that scores 0 has an empty list.
+
+| `Score.kind` | `counted` |
+| --- | --- |
+| `per` | Each card that was counted, with the points it gave. For `types`, the first card that shows a type has the points for it. For `missingTypes`, empty |
+| `set`, `pair`, `three` | The card that completes one has all its points, the others it needs have 0. Cards left over are not listed |
+| `faceDown` | The first face-down card, with all the points |
+| `allPurses` | Each card with gold on its purse, leftover gold included, with a point per gold |
+| `at`, `without`, `keys`, `purse` | Empty, because no card is counted |
 
 In the `over` view, `Seat.gold` and `Placed.purse` are from before the last gold runs onto the
 purses: `CastleCount.moved` is what to add to each purse, and `CastleCount.gold` is what stays
