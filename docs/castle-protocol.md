@@ -6,8 +6,9 @@ process, `castle-server`, at `/castle/v1`. The page proxies that prefix and open
 `sessions` and does not issue cookies.
 
 A frame is one JSON object. `t` is the kind. Field names are camelCase; the Rust types have the
-same names in PascalCase. The page's types are generated from the Rust types. Both sides ignore
-fields and message types they don't know.
+same names in PascalCase. The page's types are generated from the Rust types. The page ignores
+messages and fields it doesn't know. The server ignores unknown fields, but answers a frame whose
+`t` it doesn't know, or with a value out of range, with `VALIDATION`.
 
 The server holds the only copy of the rules and works out every number a player sees. The page
 draws what it is sent and sends what the player wants to do.
@@ -30,7 +31,7 @@ Every frame carries `id`, a number. The server's `ok` or `err` names it in `re`.
 | `castle.addBot` | `id` | the host, while waiting and a seat is open. The bot is ready and plays at `lobby.level` |
 | `castle.removeBot` | `id`, `index` (place in `lobby.members`) | the host, while waiting. That member must be a bot |
 | `castle.bots` | `id`, `level` | the host, while waiting. Every bot takes that level |
-| `castle.again` | `id` | a member, when the game is over. Everyone still there goes back to the waiting room |
+| `castle.again` | `id` | a member, when the game is over. See [Playing again](#playing-again) |
 | `castle.back` | `id` | an away seat: "I'm back" |
 | `castle.key` | `id`, `turn`, `use` | the active seat |
 | `castle.take` | `id`, `turn`, `card`, `row`, `col`, `up` | the active seat |
@@ -77,7 +78,7 @@ After any other accepted frame the server sends `ok`, then the new `castle.lobby
 | `UNAUTHENTICATED` | There is no valid session |
 | `FORBIDDEN` | This connection is not allowed to do that, for example from another origin |
 | `RATE_LIMITED` | Too many frames in a short time |
-| `VALIDATION` | A frame or a field has the wrong shape or is out of range |
+| `VALIDATION` | A frame has an unknown `t`, or a field has the wrong shape or is out of range |
 | `ALREADY_SEATED` | You already have a Castle Combo seat |
 | `NOT_FOUND` | No such table: "That table is gone." A private id given to `castle.joinOpen` too |
 | `LOBBY_FULL` | The table is full or already dealt: "That table is full." |
@@ -242,9 +243,9 @@ change of points so far: what it would be afterwards minus what it is now.
 | `Offer.price` | What you would pay, after your discounts |
 | `Offer.reach` | True when the card is in the Messenger's row |
 | `Offer.payable` | True when you have the gold for `price` |
-| `Offer.now` | What the card's effect would give you if placed face up now; two entries when the card says "or" |
+| `Offer.now` | What the card's effect would give you if placed face up now. Two entries only when the card says "or". A card that asks which purses to fill or which card to discard has one: the best option, the same one the numbers in `spots` use |
 | `Offer.least`, `most` | The lowest and highest points the card itself would score over your open spots |
-| `Offer.loses` | Your cards that would lose points wherever you put this one: the card's place, its points now and after. Only losses that hold at every spot are listed |
+| `Offer.loses` | Your cards that lose points at every open spot: the card's place, its points now (`before`) and `after`. A card that loses at only some spots is not listed. When the amount differs by spot, `after` is the highest of the results, because that much is certain |
 | `Offer.spots` | One outcome per open spot for placing the card face up; empty when the card isn't payable |
 | `Gain.gold`, `keys` | Gold and keys that reach your counters |
 | `Gain.purses` | Gold that goes onto your purses and stays there |
@@ -289,7 +290,10 @@ type Happening =
   | { t: 'closed'; deck: Deck };
 ```
 
-`deck` names a row, and `slot` is a place in that row's `cards`, from 0.
+`deck` names a row, and `slot` is a place in that row's `cards`, from 0. When a card leaves a row,
+the cards to its right move up to close the gap, and new cards come in at the right end. `slot` in
+`take`, `discard` and `fill` is the place in the row at that moment, going through `happened` in
+order.
 
 | `t` | Meaning |
 | --- | --- |
@@ -351,6 +355,12 @@ The server keeps the time. The page only shows it.
 
 A missed deadline plays a Normal bot's move for that turn. Two missed deadlines in a row mark the
 seat away. `castle.back`, or any move, ends that.
+
+## Playing again
+
+After a solo game, `castle.again` starts a new solo game at once, with the same number of bots and
+the same level. After an online game, everyone still there goes back to the waiting room. People
+are not ready; bots are ready.
 
 ## Leaving
 
