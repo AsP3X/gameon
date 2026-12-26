@@ -25,6 +25,7 @@ import type { OpenTable } from '../ocho/wire';
 import type { LobbyId, LobbySummary, Me, Season, ServerConfig } from '../protocol/generated';
 import type { OpenTable as CastleTable } from '../protocol/generated/castle';
 import { initialOf } from '../online/parts';
+import { reloadPage } from '../online/reload';
 import { describeRow } from '../online/settings';
 import { AT } from '../router/addresses';
 import { cssColor, whole } from '../tableview/dom';
@@ -458,6 +459,10 @@ interface FinderProps {
   failed: string | null;
   castleTables: CastleTable[] | null;
   castleLoad: Load;
+  /** Why its list does not come until the player does something about it. */
+  castleHalt: 'superseded' | 'unsupported' | null;
+  /** Its server is there and has said what seat the player has: only then can one be asked for. */
+  castleReady: boolean;
   /** The castle game is asked for a seat. */
   castleBusy: boolean;
   onJoinSk: (id: LobbyId) => void;
@@ -467,6 +472,7 @@ interface FinderProps {
   onAgainOcho: () => void;
   onAgainCastle: () => void;
   onOpenOcho: (players: number, teams: boolean, to500: boolean) => void;
+  onOpenCastle: () => void;
   search: RefObject<HTMLInputElement | null>;
 }
 
@@ -561,7 +567,8 @@ function Finder(props: FinderProps) {
                       type="button"
                       className="btn ghost go-btn small"
                       aria-describedby={`${format} ${title}`}
-                      disabled={(row.game === 'ocho' && props.busy) || (row.game === 'castle' && props.castleBusy)}
+                      disabled={(row.game === 'ocho' && props.busy) || (row.game === 'castle' && !props.castleReady)}
+                      aria-disabled={(row.game === 'castle' && props.castleBusy) || undefined}
                       onClick={row.join}
                     >
                       Join
@@ -587,6 +594,24 @@ function Finder(props: FinderProps) {
               <span></span>
             </div>
           )}
+          {props.castleHalt && (
+            <div className="go-tables-note">
+              <p className="alert" role="alert">
+                {props.castleHalt === 'superseded'
+                  ? `You are playing ${GAME.name} in another tab or on another device. Only one can play at a time.`
+                  : `This page is out of date. Reload it to see ${GAME.name}’s tables.`}
+              </p>
+              {props.castleHalt === 'superseded' ? (
+                <button type="button" className="btn ghost go-btn full" onClick={props.onAgainCastle}>
+                  Play here
+                </button>
+              ) : (
+                <button type="button" className="btn ghost go-btn full" onClick={reloadPage}>
+                  Reload to update
+                </button>
+              )}
+            </div>
+          )}
           {failed.length > 0 ? (
             <div className="go-tables-note">
               <p className="alert" role="alert">
@@ -602,7 +627,7 @@ function Finder(props: FinderProps) {
                 Try again
               </button>
             </div>
-          ) : !loading && rows.length === 0 ? (
+          ) : !loading && !props.castleHalt && rows.length === 0 ? (
             <div className="go-tables-note">
               <p>No open tables right now. Open one and others can sit down.</p>
             </div>
@@ -622,7 +647,7 @@ function Finder(props: FinderProps) {
           Open a Skull King table
         </Link>
         {games.includes('castle') && (
-          <Link to={AT.castle} className="btn ghost go-btn full">
+          <Link to={AT.castle} className="btn ghost go-btn full" onFollow={props.onOpenCastle}>
             Open a {GAME.name} table
           </Link>
         )}
@@ -646,13 +671,15 @@ export interface GamesProps {
   config: ServerConfig | null;
   /** Sit down at one of Skull King's open tables. */
   onJoin: (id: LobbyId) => void;
+  /** Go to the castle game's page, to open a table there. */
+  onOpenCastle: () => void;
 }
 
 /** What the page says when an Ocho table could not be sat down at. */
 const joinRefusal = (code: string, message: string): string =>
   code === 'NOT_FOUND' ? 'That table is gone.' : code === 'LOBBY_FULL' ? 'That table is full.' : message;
 
-export function Games({ online, ocho, castle, who, seated, season, config, onJoin }: GamesProps) {
+export function Games({ online, ocho, castle, who, seated, season, config, onJoin, onOpenCastle }: GamesProps) {
   const title = useTitle('GameOn · Games');
   const wide = useWide();
   const go = useContext(GoContext);
@@ -684,8 +711,8 @@ export function Games({ online, ocho, castle, who, seated, season, config, onJoi
     castleLink = castleState.link,
     // A player's own table is on the server's list too. It is not one to join.
     castleTables = (castleOn && castleState.tables?.filter((table) => table.id !== castleState.lobby?.id)) || null,
-    // A connection that is lost, or that another tab has, is a list that failed.
-    castleLost = castleLink !== 'online' && castleLink !== 'connecting' && castleLink !== 'idle',
+    // Trying again does nothing about these two, or takes the seat from the tab that has it.
+    castleHalt = castleOn && (castleLink === 'superseded' || castleLink === 'unsupported') ? castleLink : null,
     // The You sheet is a phone's: a window that grows wide closes it. The open games stay open.
     youOpen = !wide && you;
 
@@ -894,7 +921,9 @@ export function Games({ online, ocho, castle, who, seated, season, config, onJoi
               refused={refused ?? sitting.refused?.text ?? null}
               failed={failed}
               castleTables={castleTables}
-              castleLoad={castleLost ? 'failed' : castleLoad}
+              castleLoad={castleHalt ? 'ready' : castleLink === 'offline' ? 'failed' : castleLoad}
+              castleHalt={castleHalt}
+              castleReady={castleLink === 'online' && castleState.seated !== null}
               castleBusy={sitting.busy}
               onJoinSk={onJoin}
               onJoinOcho={(id) => void joinOcho(id)}
@@ -906,6 +935,7 @@ export function Games({ online, ocho, castle, who, seated, season, config, onJoi
               onAgainOcho={againOcho}
               onAgainCastle={againCastle}
               onOpenOcho={(players, teams, to500) => void openOcho(players, teams, to500)}
+              onOpenCastle={onOpenCastle}
               search={search}
             />
           </div>

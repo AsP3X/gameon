@@ -37,7 +37,7 @@ export function Shapes({ page }: { page: Page }) {
 }
 
 /** Something the player has to do before the game goes on here, in the page's place. */
-function Notice(props: { title: string; text: string; action: string; onAct: () => void }) {
+export function Notice(props: { title: string; text: string; action: string; onAct: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     button.current?.focus({ preventScroll: true });
@@ -66,13 +66,16 @@ export interface CastlePageProps {
   /** The Back of a page with one parent, and of one that was opened from several (src/router/router.ts). */
   up: (parent: string) => void;
   back: (fallback: string) => void;
-  /** A table's code the player typed on the landing. It is filled in and nobody sits down by it. */
-  invite?: string;
+  /**
+   * A table's code the player typed on the landing. It is filled in and nobody sits down by it.
+   * Empty when they asked for a table of their own to open, and null when they asked for neither.
+   */
+  invite?: string | null;
   /** The account server did not answer: ask it again who this is. */
   onAgain: () => void;
 }
 
-export function CastlePage({ castle, who, page, go, up, back, invite = '', onAgain }: CastlePageProps) {
+export function CastlePage({ castle, who, page, go, up, back, invite = null, onAgain }: CastlePageProps) {
   const state = useSyncExternalStore(castle.subscribe, castle.getState);
   const meId = who.is === 'player' ? who.me.user.id : null;
   const { link, seated, lobby, view, table } = state;

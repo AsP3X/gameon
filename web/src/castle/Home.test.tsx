@@ -49,7 +49,8 @@ function control(label: string, within = '#gameon'): HTMLElement {
 }
 const has = (label: string): boolean =>
   all('#gameon :is(button, a)').some((el) => shown(el) && el.textContent === label);
-const off = (label: string): boolean => (control(label) as HTMLButtonElement).disabled;
+const off = (label: string): boolean =>
+  (control(label) as HTMLButtonElement).disabled || control(label).getAttribute('aria-disabled') === 'true';
 async function clickOn(el: HTMLElement): Promise<void> {
   if (el instanceof HTMLButtonElement && el.disabled) throw new Error(`"${el.textContent}" is disabled`);
   if (el.closest('[inert]')) throw new Error(`"${el.textContent}" is behind something`);
@@ -413,6 +414,108 @@ describe("the castle game's home", () => {
     // Refused because the seat was gone already: that is what was asked for.
     await refuse('castle.leave', 'NOT_SEATED', 'You are not at a table.');
     expect(sent().at(-1)).toEqual({ t: 'castle.join', code: 'ABCDEF' });
+  });
+
+  it('says that the old seat is gone too when the new one is refused', async () => {
+    await openAt(HOME);
+    await greet(NEW, lobby());
+    await way('Online');
+    await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 4 }]);
+    await clickOn(all('.ch-tables a')[0]);
+    await press('Give up my seat', '[role=alertdialog]');
+    await accept('castle.leave');
+    await pushed({ t: 'castle.lobby', lobby: null });
+    await refuse('castle.joinOpen', 'LOBBY_FULL', 'No.');
+    const said = (): string | null | undefined => $('#ch-online [role=alert]')?.textContent;
+    expect(said()).toBe('That table is full. Your old seat is given up as well.');
+    // Without a seat there is nothing more to say.
+    await clickOn(all('.ch-tables a')[0]);
+    await refuse('castle.joinOpen', 'LOBBY_FULL', 'No.');
+    expect(said()).toBe('That table is full.');
+
+    await pushed(soloTable());
+    await press('Open the table');
+    await press('End it', '[role=alertdialog]');
+    await accept('castle.leave');
+    await pushed({ t: 'castle.lobby', lobby: null });
+    await refuse('castle.open', 'INTERNAL', 'Something went wrong.');
+    expect(said()).toBe('Something went wrong. Your old game is ended as well.');
+  });
+
+  it('leads back to the table whose own code is typed, and leaves nothing', async () => {
+    await openAt(HOME);
+    await greet(NEW, lobby({ code: 'QK7M2P' }));
+    await way('Online');
+    await list([]);
+    await type('.ch-code input', 'qk7m2p');
+    await press('Join');
+    expect($('[role=alertdialog]')).toBeNull();
+    expect(sent()).toEqual([{ t: 'castle.tables' }]);
+    expect(places.path()).toBe(TABLE);
+    expect($('.ch-waiting')).not.toBeNull();
+    // The same goes for the code of a game that runs.
+    await act(async () => places.back());
+    await pushed(table('five'));
+    await way('Online');
+    await type('.ch-code input', sample('five').table.code ?? '');
+    await press('Join');
+    expect(places.path()).toBe(TABLE);
+    for (const frame of sent()) expect(frame).toEqual({ t: 'castle.tables' });
+  });
+
+  it('promises no bot for a game that ended while the question was up', async () => {
+    await openAt(HOME);
+    await greet(ONLINE, table('five'));
+    await press('Start');
+    const asks = (): string | null | undefined => $('[role=alertdialog]')?.textContent;
+    expect(asks()).toContain('a bot plays on for you');
+    await pushed(table('over'));
+    expect(asks()).toContain('Your game is over');
+    expect(asks()).not.toContain('bot');
+    await press('Keep my seat', '[role=alertdialog]');
+    // The seat itself can go as well: the host's table was closed.
+    await pushed(lobby());
+    await press('Start');
+    expect(asks()).toContain('one table at a time');
+    await pushed({ t: 'castle.lobby', lobby: null });
+    expect(asks()).toContain('Your seat is gone');
+    expect(asks()).not.toContain('bot');
+    await press('Go on', '[role=alertdialog]');
+    expect(sent()).toEqual([{ t: 'castle.solo', bots: 3, level: 'normal' }]);
+  });
+
+  it('keeps the keyboard on what was pressed while the server is asked, and asks once', async () => {
+    await openAt(HOME);
+    await greet(SOLO, soloTable());
+    control('Start').focus();
+    await press('Start');
+    await press('End it', '[role=alertdialog]');
+    const start = control('Start');
+    expect(document.activeElement).toBe(start);
+    expect(start.getAttribute('aria-disabled')).toBe('true');
+    await press('Start');
+    expect(sent()).toEqual([{ t: 'castle.leave' }]);
+    await refuse('castle.leave', 'INTERNAL', 'Something went wrong.');
+    expect(document.activeElement).toBe(start);
+    expect(start.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('lets nobody follow a table it knows from before it lost its server', async () => {
+    const real = castle.transport;
+    let stuck = false;
+    castle.transport = () => (stuck ? new Promise(() => {}) : real());
+    await openAt(HOME);
+    await greet();
+    await way('Online');
+    await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 2 }]);
+    expect(all('.ch-tables a')).toHaveLength(1);
+    // Another tab took the seat, and this one asks for it back on a line that does not come up.
+    await pushed({ t: 'castle.superseded' });
+    stuck = true;
+    await press('Play here');
+    await way('Online');
+    expect(texts('.ch-tables .sk-way-text b')).toEqual(['Calico’s table']);
+    expect(all('.ch-tables a')).toHaveLength(0);
   });
 
   it('gives up the seat at a finished game without asking', async () => {

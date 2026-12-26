@@ -29,6 +29,9 @@ import type { MemoryPlaces } from '../router/places';
 import { createRouter } from '../router/router';
 import { GameOn } from './GameOn';
 
+const reload = vi.hoisted(() => vi.fn());
+vi.mock('../online/reload', () => ({ reloadPage: reload }));
+
 function seeded(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -1523,7 +1526,8 @@ describe('the switch of the castle game', () => {
     await act(async () => answer());
     await settle();
     expect(places.path()).toBe(at);
-    expect($('.ch-shapes') === null || at.endsWith('/table')).toBe(true);
+    // At the table's address it is still open what is there: the game's own server has not said yet.
+    expect($('.ch-shapes') !== null).toBe(at.endsWith('/table'));
     expect(castleServer.opened).toBe(at.endsWith('/cards') ? 0 : 1);
   });
 
@@ -1541,6 +1545,64 @@ describe('the switch of the castle game', () => {
     down = false;
     await settle(RETRY_MS);
     expect($('.ch-play')).not.toBeNull();
+  });
+
+  /** The account server answers nothing that `paths` names, until `up` is called. */
+  const failing = (...paths: string[]): { up: () => void } => {
+    const real = page.rest;
+    let down = true;
+    page = {
+      ...page,
+      rest: (method, path, body) =>
+        down && paths.some((one) => path.startsWith(one))
+          ? Promise.resolve(refused(503, 'INTERNAL'))
+          : real(method, path, body),
+    };
+    return { up: () => (down = false) };
+  };
+
+  it.each(ADDRESSES)('%s says so when the server does not answer, and names no game', async (at) => {
+    serve({ castle: true });
+    const answers = failing('/');
+    await openAt(at);
+    expect($('.ch-notice h1')?.textContent).toBe('This page can’t be reached right now.');
+    expect($('.ch-shapes')).toBeNull();
+    expect(document.body.textContent).not.toContain(GAME.first);
+    expect(document.activeElement).toBe(button('Try again'));
+    expect(link('Games').getAttribute('href')).toBe('/games');
+    await press('Try again');
+    expect($('.ch-notice')).not.toBeNull();
+    expect(castleServer.opened).toBe(0);
+    answers.up();
+    await press('Try again');
+    await settle();
+    expect(places.path()).toBe(at);
+    expect($('.ch-notice')).toBeNull();
+    expect(document.querySelector('.ch-page, .ch-shapes, .cr-page')).not.toBeNull();
+  });
+
+  it('says so too when only the config does not come, and still asks again by itself', async () => {
+    serve({ castle: true });
+    const answers = failing('/config');
+    await openAt('/games/castle');
+    await settle(RETRY_MS);
+    expect($('.ch-notice')).not.toBeNull();
+    answers.up();
+    await settle(RETRY_MS);
+    expect($('.ch-notice')).toBeNull();
+    expect($('.ch-play')).not.toBeNull();
+  });
+
+  it('leads away from the notice when the answer is that there is no such game', async () => {
+    const answers = failing('/');
+    await openAt('/games/castle');
+    expect($('.ch-notice')).not.toBeNull();
+    answers.up();
+    await press('Try again');
+    await settle();
+    expect(places.path()).toBe('/skull-king');
+    expect($('.sk-home h1')?.textContent).toBe('Skull King');
+    expect(castleServer.opened).toBe(0);
   });
 });
 
@@ -1684,15 +1746,92 @@ describe('three games on the shelf', () => {
       'Keep my seat',
       'Give up my seat',
     ]);
-    // Escape answers the question, and leaves the list open.
+    // Escape answers the question. The dialog around it closes on a key that nobody has answered.
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     await act(async () => {
-      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.activeElement?.dispatchEvent(escape);
     });
     expect(dialog.querySelector('[role=alertdialog]')).toBeNull();
-    expect(dialog.open).toBe(true);
+    expect(escape.defaultPrevented).toBe(true);
+    button('Join').focus();
     await press('Join');
     await press('Give up my seat');
     expect(castleServer.sent.at(-1)).toMatchObject({ t: 'castle.leave' });
+    // The keyboard stays on the table that was asked for, and a second press asks for nothing.
+    expect(document.activeElement).toBe(button('Join'));
+    const sent = castleServer.sent.length;
+    await press('Join');
+    expect(castleServer.sent).toHaveLength(sent);
+  });
+
+  it('opens the ways to open a table when that is what was asked for', async () => {
+    serve({ castle: true });
+    await openAt('/games');
+    await openGames([]);
+    await castleSays(...noSeat);
+    await follow(`Open a ${GAME.name} table`);
+    expect(places.path()).toBe('/games/castle');
+    expect($('#ch-online')?.hidden).toBe(false);
+    expect($('#ch-solo')?.hidden).toBe(true);
+    expect(document.activeElement?.textContent).toBe('Open a table');
+    expect(document.querySelector<HTMLInputElement>('.ch-code input')?.value).toBe('');
+    expect(castleServer.sent.some((frame) => frame.t === 'castle.open')).toBe(false);
+    // It was asked for that one visit.
+    await follow('Games');
+    await follow(`Play ${GAME.name}`);
+    expect($('#ch-solo')?.hidden).toBe(false);
+    expect($('#ch-online')?.hidden).toBe(true);
+  });
+
+  it('offers no old table to join while its server is gone', async () => {
+    serve({ castle: true });
+    await openAt('/games');
+    const dialog = await openGames([]);
+    await castleSays(...noSeat);
+    await castleLists([calico]);
+    expect(button('Join').disabled).toBe(false);
+    await act(async () => {
+      castleServer.drop();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(rowsOf(dialog)).toEqual([CALICO]);
+    expect(button('Join').disabled).toBe(true);
+  });
+
+  it('says that another tab plays, and takes the seat from it only when told to', async () => {
+    serve({ castle: true });
+    await openAt('/games');
+    const dialog = await openGames([anneOcho]);
+    await castleSays(...noSeat, { t: 'castle.superseded' });
+    expect(texts('dialog .go-tables [role="alert"]')).toEqual([
+      `You are playing ${GAME.name} in another tab or on another device. Only one can play at a time.`,
+    ]);
+    expect(texts('dialog .go-tables-note button')).toEqual(['Play here']);
+    expect(rowsOf(dialog)).toEqual([ANNE_OCHO]);
+    await settle(60_000);
+    expect(castleServer.opened).toBe(1);
+    await press('Play here');
+    expect(castleServer.opened).toBe(2);
+    await castleSays(...noSeat);
+    await castleLists([calico]);
+    expect(rowsOf(dialog)).toEqual([ANNE_OCHO, CALICO]);
+    expect(dialog.querySelector('.go-tables [role="alert"]')).toBeNull();
+  });
+
+  it('asks for a reload when the page is too old for its server, and leaves its seat out of it', async () => {
+    serve({ castle: true });
+    await openAt('/games');
+    await openGames([]);
+    const hello = castleServer.sent.find((frame) => frame.t === 'hello');
+    await castleSays({ t: 'err', re: hello?.id, code: 'PROTOCOL_UNSUPPORTED', message: 'No.' });
+    expect(texts('dialog .go-tables [role="alert"]')).toEqual([
+      `This page is out of date. Reload it to see ${GAME.name}’s tables.`,
+    ]);
+    // What is not known is not said to be empty.
+    expect(document.querySelector('dialog')?.textContent).not.toContain('No open tables');
+    expect(reload).not.toHaveBeenCalled();
+    await press('Reload to update');
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it("leaves out the player's own table, which is no table to join", async () => {

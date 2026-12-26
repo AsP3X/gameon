@@ -202,9 +202,12 @@
   font-weight: 900;
   color: var(--fg);
 }
-#gameon .ch-numbers button[aria-pressed='true'] {
-  background: var(--action);
-  color: var(--on-action);
+/* What is picked is green in both themes, here and in the waiting room. */
+#gameon .ch-numbers button[aria-pressed='true'],
+#gameon .ch-part .oc-choice.oc-on,
+#gameon .ch-waiting .oc-choice.oc-on {
+  background: var(--green);
+  color: var(--ink);
 }
 #gameon .ch-solo .ch-numbers button {
   background: var(--white);
@@ -264,9 +267,18 @@
   font-size: 18px;
   color: var(--white);
 }
-#gameon .ch-solo .btn.ch-start:disabled {
+#gameon .ch-solo .btn.ch-start:is(:disabled, [aria-disabled='true']) {
   background: color-mix(in srgb, var(--ink) 55%, var(--green));
   color: var(--white);
+}
+/* The server is being asked: the button keeps the keyboard, and looks as if it had been switched off. */
+#gameon .ch-ways .ch-part .btn[aria-disabled='true'] {
+  background: var(--line);
+  color: var(--muted);
+}
+#gameon .ch-ways .btn[aria-disabled='true'] {
+  filter: none;
+  transform: none;
 }
 #gameon .ch-ways .ch-refused {
   margin: 0;
@@ -354,9 +366,6 @@ div.ch-tables-note {
 }
 #gameon .ch-part .oc-choice {
   background: var(--bg);
-}
-#gameon .ch-part .oc-choice.oc-on {
-  background: var(--action);
 }
 
 /* ---------- when the server is not there ---------- */
@@ -760,7 +769,8 @@ div.ch-tables-note {
     background: light-dark(var(--soft), var(--night));
   }
   #gameon .ch-part :is(.oc-choice.oc-on, .ch-numbers button[aria-pressed='true']) {
-    background: var(--action);
+    background: var(--green);
+    color: var(--ink);
   }
 }
 @media (min-width: 1240px) {

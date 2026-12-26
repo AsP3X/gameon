@@ -62,7 +62,9 @@ export function Bar({ to, label, onBack, me }: { to: string; label: string; onBa
 /** What kind of seat this account has: at a game that runs, at one that is over, at a table that waits, or none. */
 type Seat = 'solo' | 'online' | 'waiting' | 'over' | null;
 
-function seatOf({ home, lobby, view, table }: CastleState): Seat {
+function seatOf({ seated, home, lobby, view, table }: CastleState): Seat {
+  // Newer than the last `castle.home`, which may still speak of a game that ran.
+  if (seated === false) return null;
   if (view && table) return view.phase === 'over' ? 'over' : table.solo ? 'solo' : 'online';
   if (lobby) return 'waiting';
   return home?.running ? (home.running.solo ? 'solo' : 'online') : null;
@@ -155,9 +157,18 @@ export function SeatAsk(props: {
 
 const REFUSED: Record<string, string> = { NOT_FOUND: 'That table is gone.', LOBBY_FULL: 'That table is full.' };
 
+/** Said after a refusal, when the old seat went before it: the player has neither now. */
+const LOST: Record<NonNullable<Seat>, string> = {
+  solo: ' Your old game is ended as well.',
+  online: ' Your old seat is given up as well.',
+  waiting: ' Your old seat is given up as well.',
+  over: '',
+};
+
 export interface Sitting {
   /** Ask for a seat. When there is one already, the player is asked first what becomes of it. */
   take: (intent: Intent) => void;
+  /** The server is being asked. What was pressed keeps the keyboard, so it is `aria-disabled` then. */
   busy: boolean;
   /** Why the last wish was refused. `gone` when its table went or filled up: a list that had it is old. */
   refused: { intent: Intent; text: string; gone: boolean } | null;
@@ -196,25 +207,38 @@ export function useSitting(castle: CastleClient, go: Go): Sitting {
     pressed.current = null;
   }, [asking]);
 
-  const sit = async (intent: Intent, giveUp: boolean): Promise<void> => {
+  /** `giveUp` is the seat that goes first, if there is one. */
+  const sit = async (intent: Intent, giveUp: Seat): Promise<void> => {
     setBusy(true);
     setRefused(null);
-    const left = giveUp ? await castle.send({ t: 'castle.leave' }) : null;
+    const left = giveUp !== null ? await castle.send({ t: 'castle.leave' }) : null;
     // A seat that is gone already is as good as given up.
     const r = left && !left.ok && left.code !== 'NOT_SEATED' ? left : await castle.send(intent);
     // Whoever opens a table or sits down at one is ready to play, as at Ocho.
     if (r.ok && intent.t !== 'castle.solo') void castle.send({ t: 'castle.ready', ready: true });
     setBusy(false);
-    if (!r.ok) setRefused({ intent, text: REFUSED[r.code] ?? r.message, gone: Object.hasOwn(REFUSED, r.code) });
-    else if (here.current) go(AT.castleTable);
+    if (!r.ok) {
+      const why = REFUSED[r.code] ?? r.message;
+      setRefused({
+        intent,
+        text: left?.ok && giveUp !== null ? why + LOST[giveUp] : why,
+        gone: Object.hasOwn(REFUSED, r.code),
+      });
+    } else if (here.current) go(AT.castleTable);
   };
   const take = (intent: Intent): void => {
     // Until the server has said whether there is a seat, nothing can be asked about it.
     if (busy || state.link !== 'online' || state.seated === null) return;
     Sound.play('tap');
+    // The code of the table the player sits at leads back to it. Nothing is left for that.
+    const own = seat === 'waiting' ? state.lobby?.code : seat === 'online' ? state.table?.code : null;
+    if (intent.t === 'castle.join' && intent.code === own) {
+      go(AT.castleTable);
+      return;
+    }
     // A game that is over has nothing left to lose: its seat is given up without a word.
     if (seat === null || seat === 'over') {
-      void sit(intent, seat === 'over');
+      void sit(intent, seat);
       return;
     }
     pressed.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -225,7 +249,7 @@ export function useSitting(castle: CastleClient, go: Go): Sitting {
     onKeep: () => setAsking(null),
     onGive: () => {
       setAsking(null);
-      if (asking) void sit(asking, true);
+      if (asking) void sit(asking, seat);
     },
   };
   const ask = !asking ? null : seat === 'solo' ? (
@@ -234,6 +258,23 @@ export function useSitting(castle: CastleClient, go: Go): Sitting {
       text="It ends without a result."
       keep="Keep it"
       give="End it"
+      {...answer}
+    />
+  ) : seat === null ? (
+    // It went while the question was up: there is nothing left to give for the new one.
+    <SeatAsk
+      title="Your seat is gone"
+      text="You have nothing to give up any more."
+      keep="Cancel"
+      give="Go on"
+      {...answer}
+    />
+  ) : seat === 'over' ? (
+    <SeatAsk
+      title="Your game is over"
+      text="It ended just now. Give up your seat and you leave its result behind."
+      keep="Keep my seat"
+      give="Give up my seat"
       {...answer}
     />
   ) : (
@@ -291,7 +332,8 @@ export interface HomeProps {
   castle: CastleClient;
   who: Who;
   go: Go;
-  invite: string;
+  /** A code to fill in. Empty when the player is here to open a table, and null when neither. */
+  invite: string | null;
   /** The server cannot be reached: try now. */
   onAgain: () => void;
 }
@@ -303,16 +345,17 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
   const wide = useWide();
   const state = useSyncExternalStore(castle.subscribe, castle.getState);
   /** The way that is open. One at a time: opening the other closes this one. */
-  const [open, setOpen] = useState<Way | null>(invite ? 'online' : 'solo');
+  const [open, setOpen] = useState<Way | null>(invite === null ? 'solo' : 'online');
   const [bots, setBots] = useState(3);
   const [level, setLevel] = useState<Level>('normal');
   const [seats, setSeats] = useState(4);
   const [listed, setListed] = useState(true);
-  const [code, setCode] = useState(invite);
+  const [code, setCode] = useState(invite ?? '');
   const { take, busy, refused, forget, ask } = useSitting(castle, go);
   const [load, setLoad] = useState<'loading' | 'failed' | 'ready'>('loading');
   const [round, setRound] = useState(0);
   const codeField = useRef<HTMLInputElement>(null);
+  const opener = useRef<HTMLHeadingElement>(null);
 
   const me = who.is === 'player' ? who.me : null,
     down = who.is === 'unknown' || state.link === 'offline',
@@ -324,6 +367,11 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
 
   useEffect(() => {
     if (invite) codeField.current?.focus();
+    else if (invite === '') {
+      opener.current?.focus({ preventScroll: true });
+      // What opens a table is the last thing on the card: the whole of it has to be in sight.
+      opener.current?.scrollIntoView?.({ block: 'center' });
+    }
   }, [invite]);
 
   // The open tables are asked for when their card is open and there is a connection, and again each
@@ -451,7 +499,8 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
                   <button
                     type="button"
                     className="btn ch-start"
-                    disabled={!ready || busy}
+                    disabled={!ready}
+                    aria-disabled={busy || undefined}
                     onClick={() => take({ t: 'castle.solo', bots, level })}
                   >
                     {wide ? 'Start' : `Start with ${count(bots, 'bot')}`}
@@ -484,7 +533,7 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
                           icon="users"
                           tone="purple"
                           line={`${table.seated} of ${table.seats} seats`}
-                          to={AT.castleTable}
+                          to={ready ? AT.castleTable : undefined}
                           onFollow={() => take({ t: 'castle.joinOpen', table: table.id })}
                           pill={<span className="pill green">Join</span>}
                         />
@@ -520,13 +569,20 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
                       placeholder="CODE"
                       onChange={(e) => setCode(e.target.value)}
                     />
-                    <button type="submit" className="btn ghost" disabled={!ready || busy || !CODE.test(typed)}>
+                    <button
+                      type="submit"
+                      className="btn ghost"
+                      disabled={!ready || !CODE.test(typed)}
+                      aria-disabled={busy || undefined}
+                    >
                       Join
                     </button>
                   </form>
                 </li>
                 <li className="ch-part">
-                  <h3>Open a table</h3>
+                  <h3 tabIndex={-1} ref={opener}>
+                    Open a table
+                  </h3>
                   <Numbers label="Seats" from={SEATS} value={seats} onPick={setSeats} />
                   <div className="oc-choices" role="group" aria-label="Who can join">
                     <ChoiceButton label="Open" sub="Anyone can sit down" on={listed} onPick={() => setListed(true)} />
@@ -535,7 +591,8 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
                   <button
                     type="button"
                     className="btn ch-start"
-                    disabled={!ready || busy}
+                    disabled={!ready}
+                    aria-disabled={busy || undefined}
                     onClick={() => take({ t: 'castle.open', seats, open: listed })}
                   >
                     Open the table

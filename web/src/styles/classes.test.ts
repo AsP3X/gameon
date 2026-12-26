@@ -216,3 +216,17 @@ describe("the class names of the castle game's screens", () => {
     expect(sheet(file).match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/gi)).toBeNull();
   });
 });
+
+describe("the picked half of the castle game's switches", () => {
+  it('is green with a dark label in both themes, on the home and in the waiting room', () => {
+    const css = sheet('castle-home.css');
+    // The rules that say what is picked looks like. On the green Solo card it is dark instead.
+    const picked = [...css.matchAll(/([^{}]*(?:aria-pressed='true'\]|\.oc-on)[^{}]*)\{([^{}]*)\}/g)]
+      .map(([, selector = '', body = '']) => ({ selector: selector.trim(), body }))
+      .filter((rule) => !rule.selector.includes('.ch-solo'));
+    expect(picked.some((rule) => rule.selector.includes('.ch-numbers'))).toBe(true);
+    expect(picked.some((rule) => /\.ch-part\b.*\.oc-on/s.test(rule.selector))).toBe(true);
+    expect(picked.some((rule) => /\.ch-waiting\b.*\.oc-on/s.test(rule.selector))).toBe(true);
+    for (const rule of picked) expect(rule.body).toMatch(/background: var\(--green\);\s*color: var\(--ink\);/);
+  });
+});

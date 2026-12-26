@@ -10,7 +10,7 @@
    a table. Nothing here decides anything about a
    game, a rating or a seat. */
 import { useEffect, useState } from 'react';
-import { CastlePage, Shapes } from '../castle/CastlePage';
+import { CastlePage, Notice, Shapes } from '../castle/CastlePage';
 import { CastleClient } from '../castle/client';
 import { castleTransport } from '../castle/transport';
 import type { Online, OnlineState } from '../net/online';
@@ -66,12 +66,14 @@ export function GameOn({
   castle: givenCastle,
   behind = false,
 }: GameOnProps) {
-  /** A code typed on the landing, for the one visit to its game's page that follows. */
+  /**
+   * What the player asked for on the way to a game's page, for the one visit that follows: a code
+   * typed on the landing, or, without a code, a table of their own to open.
+   */
   const [invite, setInvite] = useState<{ game: 'ocho' | 'castle'; code: string } | null>(null);
   useEffect(() => {
     setInvite((was) => (was?.game === route.page ? was : null));
   }, [route.page]);
-  const inviteTo = (game: 'ocho' | 'castle'): string => (invite?.game === game ? invite.code : '');
   const [own] = useState(() => given ?? new OchoClient(ochoTransport));
   const ocho = given ?? own;
   const [ownCastle] = useState(() => givenCastle ?? new CastleClient(castleTransport));
@@ -97,12 +99,23 @@ export function GameOn({
   useEffect(() => {
     if (atCastle && castleOn === false) go(AT.home, { replace: true });
   }, [atCastle, castleOn, go]);
+  const [configFailed, setConfigFailed] = useState(false);
   // A page that cannot know yet whether it is there asks again by itself.
   useEffect(() => {
     if (!atCastle || castleOn !== null) return;
-    const timer = setInterval(() => void online.identify(false), CONFIG_RETRY_MS);
+    const timer = setInterval(() => {
+      setConfigFailed(true);
+      void online.identify(false);
+    }, CONFIG_RETRY_MS);
     return () => clearInterval(timer);
   }, [online, atCastle, castleOn]);
+  // An outline is for a moment. When the server did not answer, or only this answer is missing by the
+  // time it is asked for again, the page says so, and goes on asking.
+  const missing = atCastle && castleOn === null,
+    unanswered = missing && who.is === 'unknown';
+  useEffect(() => {
+    if (unanswered) setConfigFailed(true);
+  }, [unanswered]);
 
   // Whoever has an account has nothing to sign up for.
   useEffect(() => {
@@ -119,7 +132,7 @@ export function GameOn({
       <div id="gameon" inert={behind}>
         {route.page === 'ocho' || route.page === 'ochoTeams' ? (
           <OchoPage
-            invite={inviteTo('ocho')}
+            invite={invite?.game === 'ocho' ? invite.code : ''}
             key={route.page}
             ocho={ocho}
             who={who}
@@ -137,8 +150,16 @@ export function GameOn({
               go={go}
               up={up}
               back={back}
-              invite={inviteTo('castle')}
+              invite={invite?.game === 'castle' ? invite.code : null}
               onAgain={() => void online.identify(true)}
+            />
+          ) : missing && configFailed ? (
+            // It names no game: there may be none here.
+            <Notice
+              title="This page can’t be reached right now."
+              text="It keeps trying."
+              action="Try again"
+              onAct={() => void online.identify(false)}
             />
           ) : (
             <Shapes page={route.page} />
@@ -153,6 +174,10 @@ export function GameOn({
             season={season}
             config={config}
             onJoin={onJoin}
+            onOpenCastle={() => {
+              setInvite({ game: 'castle', code: '' });
+              go(AT.castle);
+            }}
           />
         ) : route.page === 'signUp' ? (
           <SignUp

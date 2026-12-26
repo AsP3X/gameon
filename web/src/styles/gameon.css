@@ -940,6 +940,13 @@
   gap: 12px;
   padding: 18px 16px;
 }
+/* The game's server is being asked for the seat: the button keeps the keyboard. */
+#gameon .go-tables .btn.ghost[aria-disabled='true'] {
+  filter: none;
+  transform: none;
+  background: var(--line);
+  color: var(--muted);
+}
 #gameon .go-tables-note .alert,
 #gameon .go-tables-refused {
   color: var(--red-ink);
