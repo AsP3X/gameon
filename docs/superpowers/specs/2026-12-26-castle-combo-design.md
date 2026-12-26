@@ -128,8 +128,8 @@ as a win.
 
 "Rules and all the cards" opens one page: the rules in short, as Ocho has them, and below them every
 card front, Castle and Village under two tabs. The same page opens from the table's book icon, on a
-phone from the menu at the top right, which also holds the sound switch. It has no frame yet; one is
-drawn before the page is built.
+phone from the menu at the top right, which also holds the sound switch. It is drawn in
+`Castle-Rules`, and for a phone in `Castle-Phone-Rules` and `Castle-Phone-Rules-Cards`.
 
 ### Table
 
@@ -281,7 +281,8 @@ foot where Skull King has waves, and an ivory ribbon with the name. Purple is Ca
   in a castle, in the count. Gold is always the coin. A purse is one bag with the most it holds written
   on it. A Castle and Village pair is two cards joined by a plus. A shield you don't have is grey with
   a question mark.
-- **In a castle** the wall keeps only the scoring line, and the price gives way to today's points.
+- **In a castle** the wall keeps only the scoring line, and the price gives way to today's points. At
+  37 px wide there is no room for that line either: the card shows its points and its shields only.
 - **Back.** One for both decks: gold castle, crossed keys, midnight blue, with a plain margin so that
   the rounded corners cut nothing off. It is on the draw piles and on every card placed face down. The
   owner can't look at such a card again.
