@@ -36,7 +36,7 @@ const FINISHED = 'professor vicar philosopher queen-mother princess jester monk 
 const STEPS = [
   `Take one of the three cards in the ${MESSENGER}’s row, and pay its price.`,
   'Set it on a spot beside one of your cards. No row or column grows past three.',
-  'The white line happens at once. The green line scores at the end.',
+  'The white line happens at once. The green line scores at the end. A card counts itself too.',
 ];
 
 interface Topic {
@@ -58,7 +58,7 @@ const TOPICS: Topic[] = [
   },
   {
     title: 'Keys',
-    says: `One a turn, before you take a card: move the ${MESSENGER}, or get three new cards.`,
+    says: `Before you take a card you can spend one: move the ${MESSENGER}, or swap the three cards in his row.`,
     picture: () => (
       <span className="cr-round cr-key">
         <KeySign />
@@ -77,7 +77,7 @@ const TOPICS: Topic[] = [
   },
   {
     title: 'The end',
-    says: 'After nine turns your gold fills your purses. Each card scores, and each key is 1\u00a0point.',
+    says: 'After nine turns your gold fills your purses. Each card scores, and each key is 1\u00a0point. A tie goes to the most gold left over.',
     picture: () => (
       <span className="cr-finished">
         {FINISHED.map((slug) => (
@@ -157,7 +157,10 @@ export function Rules({ onBack, me }: RulesProps) {
           <p className="cr-goal">Build a castle of nine cards. The most points win.</p>
           <p className="cr-start">You start with 15 gold and 2 keys.</p>
           <div className="cr-turn">
-            <CardFront card={TURN} width={roomy ? 170 : 117} />
+            {/* An example for the eye: the steps beside it say what to do with any card. */}
+            <div aria-hidden="true">
+              <CardFront card={TURN} width={roomy ? 170 : 117} />
+            </div>
             <ol>
               {STEPS.map((step, i) => (
                 <li key={step}>

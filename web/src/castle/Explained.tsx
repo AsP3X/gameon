@@ -10,7 +10,7 @@ import { Icon } from '../gameon/icons';
 import type { CardInfo } from '../protocol/generated/castle';
 import { CardFront } from './cards';
 import { cardName, MESSENGER } from './names';
-import { DECK_NAME, endSentence, nowSentence, SHIELD_NAME } from './sentences';
+import { DECK_NAME, inFull, SHIELD_NAME } from './sentences';
 import { CoinSign, DeckSign, ShieldSign } from './signs';
 
 function Says({ title, children }: { title: string; children: ReactNode }) {
@@ -46,7 +46,8 @@ export function Explained({ card, onClose, price = card.cost, now, end, night, c
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
   const titleId = useId();
-  const name = cardName(card.id);
+  const name = cardName(card.id),
+    says = inFull(card);
   useEffect(() => {
     // Opened once. React's second mount in development finds it open already.
     if (!dialog.current || dialog.current.open) return;
@@ -81,7 +82,10 @@ export function Explained({ card, onClose, price = card.cost, now, end, night, c
     >
       <div className="cr-panel">
         <div className="cr-top">
-          <CardFront card={card} width={142} price={price} named />
+          {/* Everything on it stands beside and below it in words. */}
+          <div aria-hidden="true">
+            <CardFront card={card} width={142} price={price} named />
+          </div>
           <div className="cr-facts">
             <div className="cr-title">
               <h2 id={titleId} style={{ '--cr-letters': letters(name) } as CSSProperties}>
@@ -111,16 +115,16 @@ export function Explained({ card, onClose, price = card.cost, now, end, night, c
           </div>
         </div>
         <Says title="Now, when you place it">
-          {nowSentence(card)}
+          {says.now}
           {now && ` ${now}`}
         </Says>
         <Says title="At the end">
-          {endSentence(card)}
+          {says.end}
           {end && ` ${end}`}
         </Says>
         {card.messenger && (
           <Says title="Then">
-            {`The ${MESSENGER} walks to the ${DECK_NAME[card.deck === 'castle' ? 'village' : 'castle']} row, and the next player takes a card there.`}
+            {`The ${MESSENGER} walks to the ${DECK_NAME[card.deck === 'castle' ? 'village' : 'castle']} row. The next player starts from there.`}
           </Says>
         )}
         {children}

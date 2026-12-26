@@ -72,6 +72,10 @@
 }
 
 /* ---------- the rules in short ---------- */
+/* No word alone on a last line, here and in the explained card. */
+:is(.cr-turn, .cr-topic, .cr-box) p {
+  text-wrap: pretty;
+}
 .cr-rules {
   width: 100%;
   max-width: 624px;
@@ -699,7 +703,8 @@
   }
   .cr-rules {
     position: sticky;
-    padding: 0 0 32px;
+    /* The rules just fit beside the look-up in a window 900 px high. */
+    padding: 0 0 12px;
   }
   .cr-rarer {
     padding: 0;

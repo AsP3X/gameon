@@ -2,9 +2,9 @@
    is counted and of score, and then all 78 cards. */
 import { describe, expect, it } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
-import type { CardInfo } from '../protocol/generated/castle';
+import type { CardInfo, Tally } from '../protocol/generated/castle';
 import { cardName, MESSENGER } from './names';
-import { endSentence, gainWords, nowSentence, spokenCard, spokenPlaced } from './sentences';
+import { endSentence, gainWords, inFull, nowSentence, spokenCard, spokenPlaced } from './sentences';
 
 const by = (slug: string): CardInfo => {
   const card = CARDS.find((c) => c.slug === slug);
@@ -114,6 +114,122 @@ describe('all 78 cards', () => {
       expect(seen.get(says) ?? does).toBe(does);
       seen.set(says, does);
     }
+  });
+});
+
+/* A card that has just been placed counts itself (Appendix A of the design, turn 4). The rule is
+   written here a second time, as a castle with nothing but the card in it: what counts more than
+   nothing there counts the card. */
+describe('a card that counts itself says so', () => {
+  const it_ = (card: CardInfo): string => {
+    const name = cardName(card.id);
+    return name.startsWith('His ') || name.startsWith('Her ') ? name : `the ${name}`;
+  };
+  /** How many a castle holds that has only this card, or null where the card is not what is counted. */
+  const alone: { [K in Tally['kind']]: (tally: Extract<Tally, { kind: K }>, card: CardInfo) => number | null } = {
+    shields: ({ of }, card) => card.shields.filter((s) => of.includes(s)).length,
+    types: (_, card) => new Set(card.shields).size,
+    missingTypes: () => null,
+    cards: ({ deck }, card) => (card.deck === deck ? 1 : 0),
+    placed: () => 1,
+    empty: () => null,
+    oneShield: (_, card) => (card.shields.length === 1 ? 1 : 0),
+    twoShields: (_, card) => (card.shields.length === 2 ? 1 : 0),
+    cost: ({ is }, card) => (card.cost === is ? 1 : 0),
+    costFrom: ({ least }, card) => (card.cost >= least ? 1 : 0),
+    purseCards: (_, card) => (card.purse === null ? 0 : 1),
+    discountCards: (_, card) => card.effects.filter((e) => e.kind === 'discount').length,
+  };
+  const countsItself = (tally: Tally, card: CardInfo): boolean =>
+    ((alone[tally.kind] as (tally: Tally, card: CardInfo) => number | null)(tally, card) ?? 0) > 0;
+  /** Which of its effects count it, one answer for each. */
+  const now = (card: CardInfo): boolean[] =>
+    card.effects.map((e) =>
+      e.kind === 'purses'
+        ? card.purse !== null
+        : e.kind === 'gain' && e.per !== null && !e.neighbour && countsItself(e.per, card),
+    );
+  const atEnd = (card: CardInfo): boolean => {
+    const { score } = card;
+    if (score.kind === 'per') return countsItself(score.tally, card);
+    if (score.kind === 'set') return score.of.some((s) => card.shields.includes(s));
+    if (score.kind === 'three') return !score.village || card.deck === 'village';
+    if (score.kind === 'allPurses') return card.purse !== null;
+    return score.kind === 'pair';
+  };
+  /** What stands in the sentence for it: the card, or its purse. */
+  const told = (card: CardInfo): RegExp => new RegExp(`, ${it_(card)}(’s)? included(?=[,.])`, 'g');
+
+  it('in both sentences of all 78 cards, where the rule says so and nowhere else', () => {
+    for (const card of CARDS) {
+      const full = inFull(card);
+      expect([card.slug, told(card).test(full.now)]).toEqual([card.slug, now(card).includes(true)]);
+      expect([card.slug, told(card).test(full.end)]).toEqual([card.slug, atEnd(card)]);
+      // Nothing else is said differently.
+      expect(full.now.replace(told(card), '')).toBe(nowSentence(card));
+      expect(full.end.replace(told(card), '')).toBe(endSentence(card));
+    }
+    expect(CARDS.filter((card) => now(card).includes(true)).length).toBeGreaterThan(25);
+    expect(CARDS.filter(atEnd).length).toBeGreaterThan(25);
+  });
+
+  it.each([
+    // What it counts now, and what at the end: both, one, neither.
+    [
+      'monk',
+      '1 key for each Faith shield in your castle, @.',
+      '2 points for each Peasantry shield in its row and its column, @.',
+    ],
+    ['knight', '1 gold for each Castle card in your castle, @.', null],
+    ['executioner', null, null],
+    ['scribe', '1 gold for each Faith shield in your castle, @.', null],
+    // Spots and prices, open spots and missing kinds.
+    ['woodcutter', '1 gold for each filled spot in your castle, @.', null],
+    ['shepherd', null, '3 points for each Peasantry shield in its row, @.'],
+    ['carpenter', null, null],
+    ['his-holiness', null, null],
+    ['patron', null, '5 points for each card with a printed price of 5 or more in your castle, @.'],
+    // A neighbour's castle holds none of your cards, and the words stand with the effect they are about.
+    ['brigand', null, '7 points for every three Village cards, @.'],
+    ['barbarian', null, null],
+    [
+      'witch',
+      '1 gold for each Peasantry shield in your castle, @, and 1 key for each Faith shield of one neighbour.',
+      null,
+    ],
+    [
+      'templar',
+      '1 gold for each Faith shield of one neighbour, and 1 key for each Military shield in your castle, @.',
+      null,
+    ],
+    // Two gains from the same castle say it once.
+    ['baker', '1 gold for each Peasantry shield and 1 key for each Village card in your castle, @.', null],
+    // Sets and pairs.
+    [
+      'doctor',
+      '1 gold for each Scholarship and each Peasantry shield in your castle, @.',
+      '4 points for each set of one Scholarship and one Peasantry shield, @.',
+    ],
+    ['judge', null, '3 points for each pair of one Castle and one Village card, @.'],
+    // A title needs no "the".
+    ['his-majesty', null, '4 points for each Nobility shield in its column, @.'],
+  ])('%s', (slug, sayNow, sayEnd) => {
+    const card = by(slug),
+      say = (words: string): string => words.replace('@', `${it_(card)} included`);
+    expect(inFull(card)).toEqual({
+      now: sayNow === null ? nowSentence(card) : say(sayNow),
+      end: sayEnd === null ? endSentence(card) : say(sayEnd),
+    });
+  });
+
+  it('names its purse where the purse is what is filled', () => {
+    const innkeeper = by('innkeeper'),
+      banker = by('banker');
+    expect(inFull(innkeeper).now).toBe(
+      `2 gold on each of your purses, the ${cardName(innkeeper.id)}’s included, and all other players gain 2 gold.`,
+    );
+    // This one has none of its own.
+    expect(inFull(banker)).toEqual({ now: nowSentence(banker), end: endSentence(banker) });
   });
 });
 

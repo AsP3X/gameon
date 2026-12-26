@@ -100,7 +100,7 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Phone-Count` | 390 × 844 | The result |
 | `Castle-Cards` | 1440 × 1120 | How a card reads, every sign, the rarer ones in a group of their own, every state |
 | `Castle-Deck` | 1440 × 760 | The 27 finished fronts and the back |
-| `Castle-Rules`, `Castle-Phone-Rules` | 1440 × 1116, 390 × 844 | The rules in short, every sign, and all the cards under two tabs, light and dark |
+| `Castle-Rules`, `Castle-Phone-Rules` | 1440 × 1116, 390 × 894 | The rules in short, every sign, and all the cards under two tabs, light and dark |
 | `Castle-Phone-Rules-Cards` | 390 × 1125 | The same page on a phone, further down: every sign, and the cards |
 
 The game's name is set like Skull King's: Pirata One, the second word green (the `logo` class).

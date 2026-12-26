@@ -73,7 +73,7 @@ describe('the rules in short', () => {
     expect($$('ol > li').map((li) => li.querySelector('p')?.textContent)).toEqual([
       `Take one of the three cards in the ${MESSENGER}’s row, and pay its price.`,
       'Set it on a spot beside one of your cards. No row or column grows past three.',
-      'The white line happens at once. The green line scores at the end.',
+      'The white line happens at once. The green line scores at the end. A card counts itself too.',
     ]);
     expect($$('.cr-topic').map((t) => [t.querySelector('h2')?.textContent, t.querySelector('p')?.textContent])).toEqual(
       [
@@ -82,15 +82,28 @@ describe('the rules in short', () => {
           `The ${MESSENGER}`,
           'You take a card from the row he stands at. A card with his hat sends him to the other row.',
         ],
-        ['Keys', `One a turn, before you take a card: move the ${MESSENGER}, or get three new cards.`],
+        [
+          'Keys',
+          `Before you take a card you can spend one: move the ${MESSENGER}, or swap the three cards in his row.`,
+        ],
         [
           'Discounts',
           `With the ${cardName(princess)}, Castle cards cost you 1\u00a0gold less. A small −1 marks the price.`,
         ],
         ['Purses', 'Only gold on a purse scores, 2 points each, and it stays there. Here 5 gold make\u00a010.'],
-        ['The end', 'After nine turns your gold fills your purses. Each card scores, and each key is 1\u00a0point.'],
+        [
+          'The end',
+          'After nine turns your gold fills your purses. Each card scores, and each key is 1\u00a0point. A tie goes to the most gold left over.',
+        ],
       ],
     );
+  });
+
+  it('are read aloud without the example card beside the three steps', () => {
+    draw(<Rules onBack={nothing} />);
+    expect($$('.cr-rules [role="img"]').length).toBeGreaterThan(0);
+    expect($$('.cr-rules [role="img"]').filter((el) => !el.closest('[aria-hidden="true"]'))).toEqual([]);
+    expect($('.cr-turn ol')?.closest('[aria-hidden="true"]')).toBeNull();
   });
 
   it('need no server: the page is all there without a connection', () => {
@@ -191,9 +204,32 @@ describe('the legend', () => {
       'Each different shield',
       'Each shield you don’t have',
       'A card placed face down',
-      'A player beside you',
+      'The neighbour who gives more',
       'You choose one',
       'All other players get it',
+    ]);
+  });
+
+  it('has the twelve rarer signs in a group of their own, each beside its own words', () => {
+    draw(<Legend columns={3} />);
+    expect($('.cr-rarer')?.textContent).toBe('Rarer signs');
+    expect(
+      rows()
+        .slice(27)
+        .map((r) => [r.sign, r.says]),
+    ).toEqual([
+      ['a set', 'Each set of these shields'],
+      ['threeSame', 'Every three shields alike'],
+      ['three village cards', 'Every three Village cards'],
+      ['oneShield', 'Each card with one shield'],
+      ['twoShields', 'Each card with two shields'],
+      ['purseCards', 'Each card with a purse'],
+      ['discountCards', 'Each card with a discount'],
+      ['cost', 'Each card with this printed price'],
+      ['costFrom', 'Each printed price of 5 or more'],
+      ['a discard', 'Discard a card from that row and gain its price'],
+      ['fill', 'Fill two of your purses to the top'],
+      ['all', 'All players get it, you too'],
     ]);
   });
 
@@ -327,6 +363,27 @@ describe('the page at its address', () => {
     expect($('.cr-page')).toBeNull();
     expect([castle.opened, castle.closed]).toEqual([1, 0]);
     expect(castle.sent.map((frame) => frame.t)).not.toContain('castle.leave');
+  });
+
+  it('leads back to the game’s home when it was opened there', async () => {
+    const castle = fakeCastle();
+    vi.stubGlobal('scrollTo', nothing);
+    localStorage.clear();
+    const places = memoryPlaces(HOME);
+    const page = new MockServer({ castle: true }).browser();
+    await page.rest('POST', '/auth/guest');
+    draw(<App backend={page} places={places} castleSocket={castle.transport} />);
+    const link = (): HTMLElement | undefined =>
+      $$('a').find((a) => a.textContent?.includes('Rules and all the cards') === true);
+    await vi.waitFor(() => act(() => expect(link()).toBeDefined()));
+    const home = $('h1')?.textContent;
+    act(() => link()?.click());
+    await vi.waitFor(() => act(() => expect($('h1')?.textContent).toBe('How to play')));
+    expect(places.path()).toBe(RULES);
+    act(() => button('Back').click());
+    expect(places.path()).toBe(HOME);
+    await vi.waitFor(() => act(() => expect($('h1')?.textContent).toBe(home)));
+    expect($('.cr-page')).toBeNull();
   });
 
   it('is there while the game’s server is down, and leads home when it was opened by itself', async () => {

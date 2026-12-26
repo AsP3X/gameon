@@ -9,7 +9,7 @@ import { CARDS } from '../protocol/generated/castle';
 import type { CardInfo } from '../protocol/generated/castle';
 import { Explained } from './Explained';
 import { cardName, MESSENGER } from './names';
-import { endSentence, nowSentence } from './sentences';
+import { inFull } from './sentences';
 
 let host: HTMLDivElement;
 let root: Root;
@@ -68,16 +68,33 @@ describe('a card explained', () => {
     for (const card of CARDS) {
       draw(<Explained key={card.id} card={card} onClose={nothing} />);
       const { 'Now, when you place it': now, 'At the end': end } = boxes();
-      expect(now).toBe(nowSentence(card));
-      expect(end).toBe(endSentence(card));
+      expect(now).toBe(inFull(card).now);
+      expect(end).toBe(inFull(card).end);
     }
+  });
+
+  it('says that the card counts itself, and the numbers of a running game follow', () => {
+    const monk = by('monk'),
+      included = `the ${cardName(monk.id)} included`;
+    draw(<Explained card={monk} onClose={nothing} now="That is 2 keys." />);
+    expect(boxes()['Now, when you place it']).toBe(
+      `1 key for each Faith shield in your castle, ${included}. That is 2 keys.`,
+    );
+    expect(boxes()['At the end']).toBe(`2 points for each Peasantry shield in its row and its column, ${included}.`);
+  });
+
+  it('is read aloud once: the drawn card says nothing beside the words', () => {
+    draw(<Explained card={by('monk')} onClose={nothing} />);
+    expect($$('dialog [role="img"]')).toHaveLength(1);
+    expect($('dialog [role="img"]')?.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect($('dialog h2')?.closest('[aria-hidden="true"]')).toBeNull();
   });
 
   it(`says where the ${MESSENGER} walks, only when the card sends him`, () => {
     draw(<Explained card={by('monk')} onClose={nothing} />);
-    expect(boxes()['Then']).toBe(`The ${MESSENGER} walks to the Castle row, and the next player takes a card there.`);
+    expect(boxes()['Then']).toBe(`The ${MESSENGER} walks to the Castle row. The next player starts from there.`);
     draw(<Explained card={by('jester')} onClose={nothing} />);
-    expect(boxes()['Then']).toBe(`The ${MESSENGER} walks to the Village row, and the next player takes a card there.`);
+    expect(boxes()['Then']).toBe(`The ${MESSENGER} walks to the Village row. The next player starts from there.`);
     draw(<Explained card={by('knight')} onClose={nothing} />);
     expect(Object.keys(boxes())).toEqual(['Now, when you place it', 'At the end']);
   });
@@ -96,8 +113,8 @@ describe('a card explained', () => {
     );
     expect($$('dialog li').at(-1)?.textContent).toBe('2 gold');
     expect($('dialog .ca-price')?.textContent).toBe('2');
-    expect(boxes()['Now, when you place it']).toBe(`${nowSentence(by('jester'))} That is 2 gold.`);
-    expect(boxes()['At the end']).toBe(`${endSentence(by('jester'))} On your open spots: 2 points.`);
+    expect(boxes()['Now, when you place it']).toBe(`${inFull(by('jester')).now} That is 2 gold.`);
+    expect(boxes()['At the end']).toBe(`${inFull(by('jester')).end} On your open spots: 2 points.`);
     expect($$('dialog button').map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual([
       'Close',
       'Choose a spot',

@@ -97,19 +97,25 @@ function effect(e: Effect): string {
   }
 }
 
-/** What happens when the card is placed: "1 key for each Faith shield in your castle." */
-export function nowSentence(card: CardInfo): string {
-  const [first = '', ...more] = card.effects.map(effect);
+/** One sentence from what each effect says. `ends` are the endings two of them share and say once. */
+function together([first = '', ...more]: string[], either: boolean, ends: string[]): string {
   return sentence(
     more.reduce((said, next) => {
-      if (card.either) return `${said}, or ${next}`;
-      // Two gains from the same castle name it once.
-      return said.endsWith(HOME) && next.endsWith(HOME)
-        ? `${said.slice(0, -HOME.length)} and ${next}`
-        : `${said}, and ${next}`;
+      if (either) return `${said}, or ${next}`;
+      const end = ends.find((words) => said.endsWith(words) && next.endsWith(words));
+      return end === undefined ? `${said}, and ${next}` : `${said.slice(0, -end.length)} and ${next}`;
     }, first),
   );
 }
+
+/** What happens when the card is placed: "1 key for each Faith shield in your castle." */
+export const nowSentence = (card: CardInfo): string =>
+  // Two gains from the same castle name it once.
+  together(
+    card.effects.map((e) => effect(e)),
+    card.either,
+    [HOME],
+  );
 
 const PLACE: Record<Place, string> = {
   topRow: 'the top row',
@@ -149,6 +155,72 @@ function score(s: Score, purse: number | null): string {
 
 /** What the card scores when the game is over: "10 points if you have no Military shield." */
 export const endSentence = (card: CardInfo): string => sentence(score(card.score, card.purse));
+
+/** Whether the card itself is among what `tally` counts. It never fills an open spot, or a gap. */
+function isCounted(card: CardInfo, tally: Tally): boolean {
+  switch (tally.kind) {
+    case 'shields':
+      return tally.of.some((s) => card.shields.includes(s));
+    case 'types':
+    case 'placed':
+      return true;
+    case 'missingTypes':
+    case 'empty':
+      return false;
+    case 'cards':
+      return card.deck === tally.deck;
+    case 'oneShield':
+      return card.shields.length === 1;
+    case 'twoShields':
+      return card.shields.length === 2;
+    case 'cost':
+      return card.cost === tally.is;
+    case 'costFrom':
+      return card.cost >= tally.least;
+    case 'purseCards':
+      return card.purse !== null;
+    case 'discountCards':
+      return card.effects.some((e) => e.kind === 'discount');
+  }
+}
+/** The same for its score. A set, a pair or a three is made of cards, and this can be one of them. */
+function scoresItself(card: CardInfo): boolean {
+  const { score: s } = card;
+  switch (s.kind) {
+    case 'per':
+      return isCounted(card, s.tally);
+    case 'set':
+      return isCounted(card, { kind: 'shields', of: s.of });
+    case 'pair':
+      return true;
+    case 'three':
+      return !s.village || card.deck === 'village';
+    default:
+      return false;
+  }
+}
+
+/**
+ * Both sentences for a page that explains the card. A placed card counts itself, and here they say
+ * so where it does: "1 key for each Faith shield in your castle, the Monk included."
+ */
+export function inFull(card: CardInfo): { now: string; end: string } {
+  const name = cardName(card.id),
+    // "His Majesty" is a title already.
+    it = /^(His|Her) /.test(name) ? name : `the ${name}`,
+    included = `, ${it} included`;
+  const effects = card.effects.map((e) => {
+    // Its purse is there when the gold comes, so it gets some too.
+    if (e.kind === 'purses' && card.purse !== null) return `${effect(e)}, ${it}’s included`;
+    // What a neighbour has is counted without it.
+    const itself = e.kind === 'gain' && e.per !== null && !e.neighbour && isCounted(card, e.per);
+    return itself ? effect(e) + included : effect(e);
+  });
+  return {
+    now: together(effects, card.either, [HOME + included, HOME]),
+    end: sentence(score(card.score, card.purse) + (scoresItself(card) ? included : '')),
+  };
+}
 
 /** What an effect brings, option by option: "2 keys", "3 gold or 2 keys", "2 gold on purses". */
 export function gainWords(gains: Gain[]): string {

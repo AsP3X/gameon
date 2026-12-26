@@ -67,7 +67,7 @@ const SIGNS: Entry[] = [
   entry(24, <KindsSign />, 'Each different shield'),
   entry(30, <MissingSign />, 'Each shield you don’t have'),
   entry(27.5, <FaceDownSign />, 'A card placed face down'),
-  entry(26, <NeighbourSign />, 'A player beside you'),
+  entry(26, <NeighbourSign />, 'The neighbour who gives more'),
   entry(17, <b>or</b>, 'You choose one'),
   entry(14, <b>others</b>, 'All other players get it'),
 ];
