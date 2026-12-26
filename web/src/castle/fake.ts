@@ -8,8 +8,11 @@ export interface FakeCastle {
   transport: Transport;
   /** Every frame the page sent, parsed, in order. */
   sent: Record<string, unknown>[];
-  /** Push one frame to the page. */
-  push(frame: unknown): void;
+  /**
+   * Push one frame to the page, on the newest socket. `socket` names an earlier one, counted from 0:
+   * a frame that was still on its way when the page let that socket go.
+   */
+  push(frame: unknown, socket?: number): void;
   /** Answer the last frame the page sent with `ok`, or with `err`. */
   ok(): void;
   err(code: string, message: string): void;
@@ -23,6 +26,8 @@ export interface FakeCastle {
 }
 
 export function fakeCastle(): FakeCastle {
+  /** Every socket that was opened, in order, and the one that is up. */
+  const wires: Wire[] = [];
   let wire: Wire | null = null;
   const fake: FakeCastle = {
     sent: [],
@@ -41,9 +46,10 @@ export function fakeCastle(): FakeCastle {
         onclose: null,
       };
       wire = made;
+      wires.push(made);
       return Promise.resolve(made);
     },
-    push: (frame) => wire?.onmessage?.(JSON.stringify(frame)),
+    push: (frame, socket) => (socket === undefined ? wire : wires[socket])?.onmessage?.(JSON.stringify(frame)),
     ok: () => fake.push({ t: 'ok', re: fake.sent[fake.sent.length - 1]?.id }),
     err: (code, message) => fake.push({ t: 'err', re: fake.sent[fake.sent.length - 1]?.id, code, message }),
     drop: () => {

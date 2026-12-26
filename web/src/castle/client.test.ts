@@ -180,6 +180,41 @@ describe('the Castle Combo connection', () => {
     expect(fake.opened).toBe(2);
   });
 
+  it('ignores what an old socket still says, after retry() and after close() and open()', async () => {
+    const { fake, castle } = await online();
+    fake.push({ t: 'castle.superseded' });
+    castle.retry();
+    // Before the new socket is up, and after.
+    fake.push({ t: 'castle.lobby', lobby }, 0);
+    await tick();
+    fake.push({ t: 'castle.home', home }, 0);
+    fake.push({ t: 'castle.superseded' }, 0);
+    expect(castle.getState()).toMatchObject({ link: 'online', home: null, lobby: null });
+
+    castle.close();
+    fake.push({ t: 'castle.lobby', lobby }, 1);
+    castle.open();
+    await tick();
+    fake.push({ t: 'castle.home', home }, 1);
+    fake.push({ t: 'err', re: 2, code: 'PROTOCOL_UNSUPPORTED', message: 'Reload to update' }, 1);
+    expect(castle.getState()).toMatchObject({ link: 'online', home: null, lobby: null });
+    // The socket that is up is heard.
+    fake.push({ t: 'castle.home', home }, 2);
+    expect(castle.getState().home).toEqual(home);
+    expect(fake.opened).toBe(3);
+  });
+
+  it('makes no other socket when it is closed the moment it says the connection is lost', async () => {
+    const { fake, castle } = await online();
+    castle.subscribe(() => {
+      if (castle.getState().link === 'offline') castle.close();
+    });
+    fake.drop();
+    await tick(BACKOFF_MAX_MS);
+    expect(castle.getState().link).toBe('idle');
+    expect(fake.opened).toBe(1);
+  });
+
   it('stops at close, and a socket that arrives late is shut', async () => {
     const { fake, castle } = await online();
     fake.push(view());

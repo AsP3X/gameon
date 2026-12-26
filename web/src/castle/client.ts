@@ -152,12 +152,13 @@ export class CastleClient {
   private lost(): void {
     this.wire = null;
     this.settleAll();
-    this.set({ link: 'offline' });
     const wait = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** this.failures++);
     this.timer = setTimeout(() => {
       this.timer = null;
       this.connect();
     }, wait);
+    // Said last: whoever hears it may close at once, and that has to end the wait too.
+    this.set({ link: 'offline' });
   }
 
   private settleAll(): void {
