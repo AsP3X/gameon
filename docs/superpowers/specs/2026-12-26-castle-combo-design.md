@@ -2,7 +2,7 @@
 
 2026-12-26. Status: approved by the owner on 2026-12-26. Nothing is built yet.
 
-Screens: the twenty-four `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
+Screens: the twenty-nine `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
 Card pictures: `design/card-art/castle-combo/`.
 "My call" marks a choice the designer made that the owner has not been asked about.
 
@@ -90,7 +90,10 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Phone-Growing` | 390 × 844 | The same with a castle two wide: four columns to choose from, and a card that loses points |
 | `Castle-Phone-Face-down` | 390 × 844 | The same card placed face down |
 | `Castle-Phone-Waiting` | 390 × 844 | Another player's turn, their clock, the last move, the Castle row in reach |
+| `Castle-Away`, `Castle-Phone-Away` | 1440 × 900, 390 × 844 | Five players, two of them away, while another one decides: until then the row has two cards. Its pile is used up |
+| `Castle-Leave`, `Castle-Phone-Leave` | 1440 × 900, 390 × 844 | The question before you leave an online game. A solo game is left without one |
 | `Castle-Small-Your-turn`, `Castle-Small-Place` | 360 × 664 | The same table on a small phone, five players |
+| `Castle-Small-Too-expensive` | 360 × 664 | A card you can't pay in the row out of reach: a red coin in its line |
 | `Castle-Small-Four-rows` | 360 × 664 | A castle two by two with a card picked: four rows and four columns of spots, cards 37 px wide |
 | `Castle-Phone-Card` | 390 × 844 | One card explained in words |
 | `Castle-Phone-Choice` | 390 × 844 | An effect that asks you to choose |
