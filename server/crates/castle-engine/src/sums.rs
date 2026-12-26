@@ -64,7 +64,7 @@ pub struct Offer {
     pub least: i32,
     /// The most points the card itself scores on an open spot.
     pub most: i32,
-    /// Your cards that lose points wherever it goes.
+    /// Your cards that lose points wherever it goes and, when it asks, whatever you decide.
     #[ts(inline)]
     pub loses: Vec<Loss>,
     /// One outcome for each open spot. Empty when you can't pay.
@@ -252,7 +252,9 @@ impl Game {
         let price = price(&now.player, info);
         let payable = price <= now.player.gold;
         let mut gains = Vec::new();
+        // What your cards would score: with the best way at each spot, and with every way there.
         let mut scores = Vec::new();
+        let mut any = Vec::new();
         let mut spots = Vec::new();
         for spot in open {
             let ways = self.try_card(seat, deck, nth, *spot, true)?;
@@ -263,6 +265,7 @@ impl Game {
                 vec![best.gain]
             };
             scores.push(best.then.points.cards.clone());
+            any.extend(ways.iter().map(|way| way.then.points.cards.clone()));
             if payable {
                 spots.push(outcome(*spot, now, &best.then));
             }
@@ -276,7 +279,7 @@ impl Game {
             now: gains,
             least: own().min().ok_or(StepError::Broken)?,
             most: own().max().ok_or(StepError::Broken)?,
-            loses: losses(&now.points.cards, &scores),
+            loses: losses(&now.points.cards, &any),
             spots,
         })
     }
@@ -356,7 +359,8 @@ fn best(ways: &[Tried]) -> Result<&Tried, StepError> {
 }
 
 /// The cards that lose points for certain: `before` has what each gives now, `scores` what each
-/// would give after placing on one spot after the other. The smallest loss is the certain one.
+/// would give after placing on each spot and deciding each way. The smallest loss is the certain
+/// one.
 pub(crate) fn losses(before: &[i32], scores: &[Vec<i32>]) -> Vec<Loss> {
     let cards = (0u8..).zip(before);
     let lost = cards.filter_map(|(at, before)| {

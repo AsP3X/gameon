@@ -297,6 +297,33 @@ fn the_other_row_is_shown_as_if_he_stood_there() {
 
 // ---------------------------------------------------------------- cards that ask
 
+/// The Banker costs 7. With his purses the Vicar keeps 2 gold of the purse, 4 points, and the
+/// Banker 2: 6 in all. With his 3 keys the Vicar has nothing, but the Locksmith, the Templar and
+/// the keys have 3 each: 9 in all, so that is the best option.
+#[test]
+fn a_loss_is_certain_only_when_no_option_avoids_it() {
+    let banker = |gold| {
+        let players = vec![
+            holding("vicar locksmith templar", gold, 0),
+            holding("", 15, 2),
+        ];
+        let game = with_card_in_reach(players, 0, "banker");
+        offer(&view(&game, 0), "banker").clone()
+    };
+    let seven = banker(7);
+    let vicar = Loss {
+        at: 0,
+        before: 10,
+        after: 4,
+    };
+    assert_eq!(seven.loses, [vicar]);
+    // The card's own points are those of the best option.
+    assert_eq!((seven.least, seven.most), (0, 0));
+    // With 11 gold 4 are left. The keys are still best, 17 against 15, and leave the Vicar 8. With
+    // the purses 2 and 3 fill it, so he need not lose anything.
+    assert_eq!(banker(11).loses, []);
+}
+
 #[test]
 fn a_card_that_asks_shows_its_best_option() {
     let mut game = before_turn_four();
@@ -517,10 +544,13 @@ fn check_offers(game: &Game, seat: u8, mine: &Mine) {
         let mut paid = you(&game, seat).clone();
         paid.gold -= offer.price;
         let mut scores = Vec::new();
+        // Every way at every spot, not only the best one.
+        let mut any = Vec::new();
         for (nth, spot) in open.iter().enumerate() {
             let results = taken(&game, seat, offer.card, *spot, true);
             let best = best(&results);
             scores.push(points_so_far(best).cards);
+            any.extend(results.iter().map(|one| points_so_far(one).cards));
             if let Some(outcome) = offer.spots.get(nth) {
                 check_outcome(outcome, *spot, player, best);
             }
@@ -539,7 +569,7 @@ fn check_offers(game: &Game, seat: u8, mine: &Mine) {
             .map(|(at, before)| Loss {
                 at,
                 before: *before,
-                after: scores
+                after: any
                     .iter()
                     .map(|cards| cards[usize::from(at)])
                     .max()
@@ -1277,8 +1307,8 @@ fn you(game: &Game, seat: u8) -> &Player {
     &game.players[usize::from(seat)]
 }
 
-/// The view of every seat after every move of random games, from the first to the count. In every
-/// third game half of the cards go face down, and every fifth runs a deck dry.
+/// The view of every seat after the deal and after every move of random games, up to the count. In
+/// every third game half of the cards go face down, and every fifth runs a deck dry.
 fn for_every_view(games: u64, mut look: impl FnMut(&Game, &[Happening], u8, &View)) {
     for number in 0..games {
         let habits = Habits {
@@ -1289,6 +1319,11 @@ fn for_every_view(games: u64, mut look: impl FnMut(&Game, &[Happening], u8, &Vie
             },
             key: (number % 5 == 0).then_some(KeyUse::Cards),
         };
+        // The same dice deal the same game, so this is the one that is played out.
+        let (dealt, _) = Game::new(seats(number), &mut Dice(10_000 + number)).expect("a game");
+        for seat in everyone(&dealt) {
+            look(&dealt, &[], seat, &view(&dealt, seat));
+        }
         let mut dice = Dice(10_000 + number);
         play_out(seats(number), habits, &mut dice, |_, applied, game| {
             for seat in everyone(game) {
