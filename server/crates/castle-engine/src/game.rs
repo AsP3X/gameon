@@ -30,7 +30,7 @@ const START: Gain = Gain {
     purses: 0,
 };
 /// What a card placed face down brings.
-const FACE_DOWN: Gain = Gain {
+pub(crate) const FACE_DOWN: Gain = Gain {
     gold: 6,
     keys: 2,
     purses: 0,
@@ -804,10 +804,8 @@ impl Game {
         most: u8,
         happened: &mut Vec<Happening>,
     ) -> Result<(), StepError> {
-        let castle = &mut self.player_mut(seat)?.castle.0;
-        let placed = castle.get_mut(at).ok_or(StepError::Broken)?;
-        let gold = placed.room().min(most);
-        placed.purse = placed.purse.saturating_add(gold);
+        let castle = &mut self.player_mut(seat)?.castle;
+        let gold = castle.fill_purse(at, most).ok_or(StepError::Broken)?;
         if gold > 0 {
             happened.push(Happening::Purse {
                 seat: small(seat),

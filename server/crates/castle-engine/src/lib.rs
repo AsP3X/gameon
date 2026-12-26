@@ -9,6 +9,7 @@
 //! stored and never leaves the server. What a player is sent is a [`View`], made for one seat by
 //! [`Game::view`]. Bots get the same.
 
+mod bots;
 mod cards;
 mod castle;
 mod count;
@@ -21,6 +22,7 @@ pub mod stage;
 mod sums;
 mod view;
 
+pub use bots::{BotLevel, choose};
 pub use cards::{
     Area, CardId, CardInfo, Deck, Effect, Place, Score, Shield, Tally, Unit, card, cards,
 };
@@ -34,6 +36,8 @@ pub use scoring::{Points, points_so_far};
 pub use sums::{CardPoints, ChoiceOption, Loss, Mine, Offer, Outcome, Part, PartKind};
 pub use view::{Choice, PlacedView, Row, Rows, Seat, View};
 
+#[cfg(test)]
+mod bot_tests;
 #[cfg(test)]
 mod card_tests;
 #[cfg(test)]

@@ -86,6 +86,17 @@ impl Placed {
         if self.up { card(self.card) } else { None }
     }
 
+    /// A face-down card as the other players see it: where it lies is all they know. No card has
+    /// the number it gets, so it could not count for anything even face up.
+    pub(crate) const fn unseen(spot: Spot) -> Self {
+        Self {
+            spot,
+            card: CardId(u8::MAX),
+            up: false,
+            purse: 0,
+        }
+    }
+
     /// How much more gold its purse takes. 0 without a purse.
     pub(crate) fn room(self) -> u8 {
         self.front()
@@ -148,6 +159,15 @@ impl Castle {
         open.sort_unstable();
         open.dedup();
         open
+    }
+
+    /// Up to `most` gold goes onto the purse of the card at `at`, as much as it has room for.
+    /// Returns how much went there. `None` when there is no such card.
+    pub(crate) fn fill_purse(&mut self, at: usize, most: u8) -> Option<u8> {
+        let placed = self.0.get_mut(at)?;
+        let gold = placed.room().min(most);
+        placed.purse = placed.purse.saturating_add(gold);
+        Some(gold)
     }
 
     /// The face-up cards.
