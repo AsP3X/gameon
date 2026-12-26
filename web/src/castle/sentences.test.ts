@@ -215,7 +215,7 @@ describe('a card that counts itself says so', () => {
     ],
     ['judge', null, '3 points for each pair of one Castle and one Village card, @.'],
     // Its purse is filled only if the player picks it.
-    ['steward', 'Fill two of your purses to the top, the Steward’s may be one.', null],
+    ['steward', `Fill two of your purses to the top, the ${cardName(by('steward').id)}’s may be one.`, null],
     // A title needs no "the".
     ['his-majesty', null, '4 points for each Nobility shield in its column, @.'],
   ])('%s', (slug, sayNow, sayEnd) => {
