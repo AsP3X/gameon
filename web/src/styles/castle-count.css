@@ -1,2 +1,1119 @@
 /* The castle game's finish: the count and the result (src/castle/Count.tsx, Result.tsx). Every selector
-   has a class of its own, `cc-`; colours come from tokens.css only. */
+   has a class of its own, `cc-`; colours come from tokens.css only.
+
+   Drawn as `Castle-Count` and `Castle-Result` at 1440 by 900 and as `Castle-Phone-Count` at 390 by 844.
+   The page is one column on a phone and two from 1024 px. In both, everything has its own height but
+   the castle, which gets what the window leaves: `--nine` is its width, and the cards follow from it. */
+
+/* ---------- the page: always dark, as both tables are ---------- */
+.cc-page {
+  --tall: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  /* All that is not castle, from the top edge to the bottom one. */
+  --rest: 478.6px;
+  --gap: 7px;
+  --down: 6.3px;
+  --nine: clamp(164px, calc((var(--tall) - var(--rest)) / 4.2 * 3 + 2 * var(--gap)), min(100vw - 48px, 344px));
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  min-height: var(--tall);
+  margin: 0 auto;
+  padding: 14px 8px 0;
+  color: var(--white);
+}
+/* The night reaches to the window's edges and lies over the light theme's page. */
+.cc-page::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--night);
+}
+.cc-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.cc-top,
+.cc-side {
+  display: contents;
+}
+.cc-logo,
+.cc-whose {
+  display: none;
+}
+.cc-page button {
+  border: 0;
+  touch-action: manipulation;
+}
+/* The `main` outweighs the general ring (tavern.css and after), which is dark in the light theme. */
+main.cc-page button:focus-visible {
+  outline: 3px solid var(--ice);
+  outline-offset: 3px;
+}
+
+/* ---------- titles ---------- */
+.cc-title {
+  color: var(--white);
+  font: bold 29px / 40px var(--ledger-serif);
+  letter-spacing: 0;
+}
+/* One line. When it is too long the name in it gives way, never the words around it. */
+.cc-line {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  white-space: pre;
+}
+.cc-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-count > .cc-title,
+.cc-head {
+  order: 2;
+  margin: 8px 4px 10px;
+}
+.cc-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.cc-head .cc-title {
+  min-width: 0;
+}
+.cc-head .cc-long {
+  font-size: 20px;
+}
+@media (max-width: 1023px) {
+  .cc-count > .cc-long {
+    font-size: 23px;
+  }
+}
+.cc-won {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  fill: var(--gold);
+}
+
+/* ---------- the castle ---------- */
+.cc-stand {
+  order: 3;
+  align-self: center;
+}
+.cc-nine {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--down) var(--gap);
+  width: var(--nine);
+}
+.cc-cell {
+  --u: calc(var(--w) / 72);
+  --s: calc(var(--u) * 18);
+  --in: calc(var(--u) * 2.6);
+  --rule: calc(var(--u) * 18);
+  position: relative;
+  display: block;
+  line-height: 0;
+}
+.cc-big {
+  --s: calc(var(--u) * 15);
+  --in: calc(var(--u) * 3);
+  --rule: calc(var(--u) * 15);
+}
+/* The night over what this step is not about: more of it over what is still to come. */
+.cc-cell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--w) * 0.06);
+  background: var(--night);
+  opacity: 0;
+  pointer-events: none;
+}
+.cc-behind::after {
+  opacity: 0.4;
+}
+.cc-ahead::after {
+  opacity: 0.55;
+}
+/* Shields that are counted stand further apart than on the card, each in its ring. */
+.cc-shields {
+  position: absolute;
+  top: var(--in);
+  right: var(--in);
+  display: grid;
+  gap: calc(var(--u) * 6);
+  font-size: var(--s);
+}
+.cc-shield {
+  position: relative;
+  display: block;
+}
+.cc-ringed::before,
+.cc-purse,
+.cc-whole {
+  border: max(2px, calc(var(--s) * 0.13)) solid var(--lime);
+  border-radius: calc(var(--s) * 0.34);
+}
+.cc-ringed::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--s) * -0.16);
+}
+.cc-whole,
+.cc-purse {
+  position: absolute;
+  font-size: var(--s);
+}
+.cc-whole {
+  inset: calc(var(--u) * 1.6);
+}
+.cc-purse {
+  inset: auto calc(var(--u) * 2.4) calc(var(--u) * 2.4);
+  height: calc(var(--rule) + var(--u) * 5.2);
+}
+/* What a ringed thing gave: the green tag of the points, or gold with its coin. */
+.cc-share {
+  position: absolute;
+  top: 0.167em;
+  right: calc(100% + 0.04em);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12em;
+  min-width: 2.02em;
+  height: 1.3em;
+  padding: 0.1em 0.36em 0;
+  border-radius: 0.65em;
+  background: var(--lime);
+  box-shadow: inset 0 0 0 max(1px, 0.073em) var(--ink);
+  color: var(--ink);
+  font-size: calc(var(--s) * 0.62);
+  font-weight: 900;
+  line-height: 1;
+}
+/* On a small card it has to fit between the shield and the points. */
+.cc-cell:not(.cc-big) .cc-shield .cc-share {
+  min-width: 1.8em;
+  padding-inline: 0.15em;
+  font-size: calc(var(--s) * 0.56);
+}
+.cc-of-gold {
+  background: var(--c-paper);
+}
+.cc-whole .cc-share,
+.cc-purse .cc-share {
+  right: auto;
+  left: 50%;
+  translate: -50% 0;
+}
+.cc-whole .cc-share {
+  top: auto;
+  bottom: calc(var(--rule) + var(--u) * 13);
+  font-size: calc(var(--s) * 0.8);
+}
+.cc-purse .cc-share {
+  top: auto;
+  bottom: calc(100% - 0.35em);
+  font-size: calc(var(--s) * 0.74);
+}
+
+/* ---------- the players ---------- */
+.cc-players {
+  order: 1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cc-player {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 84px;
+  padding: 8px 4px 0;
+  border-radius: 14px;
+  background: var(--night-panel);
+  color: var(--white);
+  text-align: center;
+}
+.cc-player.cc-on {
+  background: var(--table-felt);
+  box-shadow: inset 0 0 0 2px var(--lime);
+}
+.cc-who {
+  max-width: 100%;
+  margin-top: 3px;
+  overflow: hidden;
+  color: var(--table-muted);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cc-on .cc-who {
+  color: var(--white);
+}
+.cc-score {
+  font-size: 18px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
+.cc-on .cc-score {
+  color: var(--lime);
+}
+.cc-face {
+  position: relative;
+  display: block;
+  line-height: 0;
+}
+.cc-crown {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  fill: var(--gold);
+  stroke: var(--night-panel);
+  stroke-width: 2;
+  paint-order: stroke;
+  translate: -50% 0;
+}
+.cc-on .cc-crown {
+  stroke: var(--table-felt);
+}
+.cc-bar,
+.cc-place,
+.cc-player .go-icon {
+  display: none;
+}
+.cc-end {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 5px;
+}
+.cc-gold {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--table-muted);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* ---------- the running total and the reason for it ---------- */
+.cc-panel {
+  order: 4;
+  display: grid;
+  gap: 8px;
+  margin: 12px 4px 0;
+}
+.cc-now,
+.cc-reason,
+.cc-made {
+  border-radius: 14px;
+  background: var(--night-panel);
+}
+.cc-now {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 50px;
+  padding: 0 16px;
+}
+.cc-total {
+  min-width: 1.75em;
+  color: var(--lime);
+  font-size: 26px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+.cc-says {
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.cc-reason {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 96px;
+  padding: 12px 16px;
+}
+.cc-why {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.cc-far {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cc-dashes {
+  display: flex;
+  gap: 5px;
+}
+.cc-dash {
+  width: 15px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--night-chip);
+}
+.cc-dash.cc-on {
+  background: var(--green);
+}
+.cc-of {
+  color: var(--table-muted);
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.cc-count .cc-next {
+  display: none;
+}
+
+/* ---------- the result: the sum and the awards ---------- */
+.cc-made {
+  order: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 50px;
+  margin: 12px 4px 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+.cc-key {
+  line-height: 0;
+  font-size: 18px;
+}
+.cc-soft {
+  color: var(--table-muted);
+}
+.cc-sum {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cc-sum b {
+  color: var(--lime);
+  font-size: 26px;
+  font-weight: 900;
+}
+.cc-result .cc-next {
+  display: none;
+}
+.cc-awards {
+  order: 5;
+  display: grid;
+  gap: 8px;
+  margin: 8px 4px 0;
+  padding: 0;
+  list-style: none;
+}
+.cc-award {
+  display: grid;
+  grid-template: 'medal kind' auto 'medal how' auto / 36px minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: 12px;
+  height: 58px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: var(--night-panel);
+}
+.cc-award small {
+  color: var(--table-muted);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 19px;
+  white-space: nowrap;
+}
+.cc-how {
+  display: flex;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 22px;
+  white-space: pre;
+}
+.cc-how b,
+.cc-with {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A short name stands whole. A long one, or two, give way to what they won with, but not all the way. */
+.cc-how b {
+  flex: none;
+  font-weight: inherit;
+}
+.cc-crowd .cc-how b {
+  flex: 0 1000 auto;
+  min-width: 5em;
+}
+.cc-dot {
+  flex: none;
+}
+.cc-medal {
+  grid-area: medal;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+.cc-medal svg {
+  width: 56%;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- what can be pressed ---------- */
+.cc-chip {
+  min-height: 52px;
+  padding: 0 24px;
+  border-radius: 28px;
+  background: var(--night-chip);
+  color: var(--white);
+  font-size: 16px;
+  font-weight: 800;
+}
+.cc-again {
+  min-height: 52px;
+  padding: 0 24px 2px;
+  border-radius: 28px;
+  background: var(--green);
+  box-shadow: inset 0 -4px 0 var(--green-d);
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 900;
+}
+.cc-again:active:not(:disabled) {
+  padding: 2px 24px 0;
+  box-shadow: inset 0 -2px 0 var(--green-d);
+}
+.cc-page button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+/* In reach also where the page is longer than the window. */
+.cc-count .cc-chip,
+.cc-actions {
+  order: 6;
+  position: sticky;
+  bottom: 0;
+}
+.cc-count .cc-chip {
+  bottom: 12px;
+  margin: auto 6px 22px;
+}
+.cc-actions {
+  display: grid;
+  grid-template-columns: 114px minmax(0, 1fr);
+  gap: 10px;
+  margin-top: auto;
+  padding: 10px 6px 22px;
+  background: var(--night);
+}
+.cc-refused {
+  grid-column: 1 / -1;
+  color: var(--ice);
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* ---------- a low phone: the same, closer together ---------- */
+@media (max-width: 1023px) and (max-height: 843px) {
+  .cc-page {
+    --rest: 393px;
+    padding-top: 8px;
+  }
+  .cc-player {
+    height: 70px;
+    padding-top: 6px;
+  }
+  .cc-player .avatar {
+    margin-block: -3px;
+    scale: 0.8;
+  }
+  .cc-who {
+    margin-top: 0;
+    line-height: 17px;
+  }
+  .cc-score {
+    line-height: 17px;
+  }
+  .cc-count > .cc-title,
+  .cc-head {
+    margin-block: 4px 6px;
+  }
+  .cc-title {
+    font-size: 25px;
+    line-height: 32px;
+  }
+  .cc-now,
+  .cc-made {
+    height: 42px;
+  }
+  .cc-panel,
+  .cc-made {
+    margin-top: 8px;
+  }
+  .cc-panel,
+  .cc-awards {
+    gap: 6px;
+  }
+  .cc-awards {
+    margin-top: 6px;
+  }
+  .cc-award {
+    height: 50px;
+  }
+  .cc-now {
+    gap: 10px;
+  }
+  .cc-says {
+    font-size: 15px;
+  }
+  .cc-reason {
+    height: 90px;
+    padding-block: 9px;
+  }
+  .cc-count .cc-chip {
+    margin-bottom: 10px;
+  }
+  .cc-actions {
+    padding-block: 8px 10px;
+  }
+}
+
+/* ---------- side by side ---------- */
+@media (min-width: 1024px) {
+  .cc-page {
+    --above: 32px;
+    --title: 28px;
+    --below: 48px;
+    --rest: calc(var(--above) + 104px + var(--title) + 20px + var(--below) + 2 * var(--down));
+    --gap: 10px;
+    --down: 10.6px;
+    --nine: clamp(320px, calc((var(--tall) - var(--rest)) / 4.2 * 3 + 2 * var(--gap)), min(100vw - 634px, 482px));
+    /* As high as the castle beside them: the players share what the rest of the column leaves. */
+    --high: calc((var(--nine) - 2 * var(--gap)) * 1.4 + 2 * var(--down));
+    --panel: 168px;
+    /* The gaps and the last line of the count, and what is between two players. */
+    --around: 70px;
+    --between: 12px;
+    --award: 96px;
+    /* The hint, the gaps and the buttons of the result. */
+    --else: 148px;
+    display: grid;
+    grid-template: 44px 60px auto / var(--nine) minmax(0, 1fr);
+    align-content: center;
+    column-gap: 38px;
+    max-width: 1440px;
+    padding: var(--above) 48px var(--below);
+  }
+  .cc-top {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cc-logo {
+    display: block;
+    margin-left: 3px;
+    color: var(--white);
+    font-size: 41px;
+    line-height: 44px;
+  }
+  .cc-count .cc-chip {
+    position: static;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 20px;
+  }
+  .cc-count > .cc-title,
+  .cc-head,
+  .cc-whose,
+  .cc-made {
+    margin: var(--title) 0 calc(var(--title) * -1);
+  }
+  .cc-title {
+    font-size: 42px;
+    line-height: 60px;
+  }
+  .cc-line {
+    justify-content: flex-start;
+  }
+  .cc-count > .cc-title {
+    grid-column: 1 / -1;
+  }
+  .cc-whose {
+    display: block;
+    grid-area: 2 / 1;
+    min-width: 0;
+  }
+  .cc-head {
+    grid-area: 2 / 2;
+    justify-content: flex-start;
+    gap: 12px;
+    margin-right: 190px;
+  }
+  .cc-head .cc-title {
+    font-size: 50px;
+  }
+  .cc-head .cc-title.cc-long {
+    font-size: 34px;
+  }
+  .cc-won {
+    width: 52px;
+    height: 52px;
+    margin-left: -2px;
+  }
+  .cc-stand {
+    grid-area: 3 / 1;
+    align-self: start;
+    margin-top: calc(var(--title) + 20px);
+  }
+  .cc-side {
+    grid-area: 3 / 2;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin-top: calc(var(--title) + 20px);
+  }
+  .cc-side > * {
+    order: 0;
+  }
+
+  .cc-panel {
+    grid-template: 'total says' auto 'total reason' auto / 168px minmax(0, 1fr);
+    flex: none;
+    align-content: center;
+    gap: 6px 26px;
+    height: var(--panel);
+    margin: 0;
+    padding: 18px 28px 0;
+    border-radius: 28px;
+    background: var(--night-panel);
+  }
+  .cc-now {
+    display: contents;
+  }
+  .cc-total {
+    grid-area: total;
+    align-self: center;
+    min-width: 0;
+    font-size: 104px;
+  }
+  .cc-says {
+    grid-area: says;
+    font-size: 32px;
+    line-height: 38px;
+  }
+  .cc-reason {
+    grid-area: reason;
+    gap: 8px;
+    height: auto;
+    padding: 0;
+    background: none;
+  }
+  .cc-why {
+    font-size: 20px;
+  }
+  .cc-dashes {
+    gap: 6px;
+  }
+  .cc-dash {
+    width: 20px;
+    height: 8px;
+    border-radius: 4px;
+  }
+  .cc-of {
+    font-size: 16px;
+  }
+
+  .cc-players {
+    flex: none;
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .cc-player {
+    flex-direction: row;
+    border-radius: 20px;
+    text-align: left;
+  }
+  .cc-who {
+    margin-top: 0;
+    color: var(--white);
+    font-size: 21px;
+    line-height: 1.3;
+  }
+  .cc-count .cc-players {
+    gap: var(--between);
+    margin-top: 20px;
+  }
+  .cc-count .cc-player {
+    display: grid;
+    grid-template: 'face who score' auto 'face bar score' 14px / 52px minmax(0, 1fr) 82px;
+    align-content: center;
+    align-items: center;
+    gap: 9px 18px;
+    height: clamp(
+      50px,
+      calc((var(--high) - var(--panel) - var(--around) - (var(--n) - 1) * var(--between)) / var(--n)),
+      98px
+    );
+    padding: 0 20px;
+    border-radius: 22px;
+  }
+  .cc-count .cc-player.cc-on {
+    box-shadow: none;
+  }
+  .cc-player > .avatar {
+    grid-area: face;
+  }
+  .cc-count .cc-who {
+    grid-area: who;
+  }
+  .cc-bar {
+    grid-area: bar;
+    display: block;
+    height: 14px;
+    overflow: hidden;
+    border-radius: 7px;
+    background: var(--night);
+  }
+  .cc-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--table-muted), var(--c-spot));
+  }
+  .cc-on .cc-bar i {
+    background: var(--green);
+  }
+  .cc-count .cc-score {
+    grid-area: score;
+    font-size: 36px;
+    line-height: 1;
+    text-align: right;
+  }
+  /* One line and its room: a second one hangs below it and moves nothing. */
+  .cc-page .cc-next {
+    display: block;
+    flex: none;
+    height: 30px;
+    margin-top: 20px;
+    color: var(--table-muted);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 30px;
+  }
+
+  .cc-result .cc-player {
+    align-items: center;
+    height: clamp(44px, calc((var(--high) - 2 * var(--award) - var(--else) - (var(--n) - 1) * 8px) / var(--n)), 72px);
+    padding: 0 22px 0 18px;
+  }
+  .cc-place {
+    display: block;
+    width: 34px;
+    margin-right: 12px;
+    color: var(--table-muted);
+    font-size: 24px;
+    font-weight: 900;
+    text-align: center;
+  }
+  .cc-on .cc-place {
+    color: var(--lime);
+  }
+  .cc-face {
+    flex: none;
+    margin-right: 16px;
+  }
+  .cc-result .cc-who {
+    flex: 1;
+  }
+  .cc-end {
+    flex: none;
+    flex-direction: row;
+    gap: 16px;
+    margin-left: 16px;
+  }
+  .cc-result .cc-score {
+    font-size: 34px;
+    line-height: 1;
+  }
+  .cc-player .go-icon {
+    display: block;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    margin-left: 28px;
+    color: var(--table-muted);
+  }
+  .cc-gold {
+    gap: 4px;
+    font-size: 18px;
+  }
+  .cc-made {
+    grid-area: 2 / 2;
+    place-self: center end;
+    gap: 6px;
+    height: 40px;
+    padding-top: 9px;
+    background: none;
+    color: var(--table-muted);
+  }
+  .cc-keys,
+  .cc-sum {
+    display: none;
+  }
+  .cc-result .cc-next {
+    height: 26px;
+    margin-top: 12px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 26px;
+  }
+  .cc-awards {
+    flex: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 8px;
+    margin: 18px 0 0;
+  }
+  .cc-award {
+    grid-template-columns: 52px minmax(0, 1fr);
+    column-gap: 18px;
+    height: var(--award);
+    padding: 0 20px;
+    border-radius: 20px;
+  }
+  .cc-award small {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .cc-how {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 22px;
+    white-space: normal;
+  }
+  .cc-how b,
+  .cc-with {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cc-how b {
+    font-size: 20px;
+    font-weight: 900;
+    line-height: 26px;
+  }
+  .cc-page .cc-dot {
+    display: none;
+  }
+  .cc-medal {
+    width: 52px;
+    height: 52px;
+  }
+  .cc-actions {
+    flex: none;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 10px 16px;
+    margin-top: auto;
+    padding: 26px 0 0;
+  }
+  .cc-chip,
+  .cc-again {
+    min-height: 56px;
+    font-size: 18px;
+  }
+  .cc-again {
+    font-size: 20px;
+  }
+}
+
+/* ---------- side by side in a low window ---------- */
+@media (min-width: 1024px) and (max-height: 819px) {
+  .cc-page {
+    --above: 16px;
+    --title: 6px;
+    --below: 20px;
+    --panel: 148px;
+    --around: 48px;
+    --between: 8px;
+    --award: 74px;
+    --else: 126px;
+  }
+  .cc-title {
+    font-size: 36px;
+  }
+  .cc-head .cc-title {
+    font-size: 40px;
+  }
+  .cc-won {
+    width: 44px;
+    height: 44px;
+  }
+  .cc-total {
+    font-size: 88px;
+  }
+  .cc-says {
+    font-size: 28px;
+    line-height: 34px;
+  }
+  .cc-count .cc-players {
+    margin-top: 12px;
+  }
+  .cc-count .cc-next {
+    height: 24px;
+    margin-top: 12px;
+    line-height: 20px;
+  }
+  .cc-result .cc-next {
+    height: 24px;
+    margin-top: 6px;
+    line-height: 24px;
+  }
+  .cc-awards {
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .cc-award small {
+    font-size: 15px;
+    line-height: 19px;
+  }
+  .cc-how {
+    line-height: 19px;
+  }
+  .cc-how b {
+    line-height: 24px;
+  }
+  .cc-actions {
+    padding-top: 14px;
+  }
+}
+/* Lower still: five players and four awards have to stand beside three small rows of cards. */
+@media (min-width: 1024px) and (max-height: 699px) {
+  .cc-page {
+    --panel: 132px;
+    --award: 66px;
+    --else: 96px;
+  }
+  .cc-panel {
+    padding-top: 8px;
+  }
+  .cc-says {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .cc-why {
+    font-size: 17px;
+    line-height: 22px;
+  }
+  .cc-count .cc-player {
+    gap: 4px 18px;
+  }
+  .cc-player > .avatar {
+    scale: 0.8;
+  }
+  .cc-result .cc-next {
+    display: none;
+  }
+}
+
+/* ---------- side by side in a narrow window ---------- */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .cc-panel {
+    grid-template-columns: 128px minmax(0, 1fr);
+    align-content: center;
+    gap: 4px 16px;
+    padding: 0 20px;
+  }
+  .cc-total {
+    font-size: 76px;
+  }
+  .cc-says {
+    font-size: 22px;
+    line-height: 30px;
+  }
+  .cc-why {
+    font-size: 17px;
+    line-height: 22px;
+  }
+  .cc-dashes {
+    gap: 4px;
+  }
+  .cc-dash {
+    width: 14px;
+  }
+  .cc-count .cc-next {
+    font-size: 15px;
+  }
+  .cc-head {
+    margin-right: 140px;
+  }
+  .cc-head .cc-title {
+    font-size: 30px;
+  }
+  .cc-head .cc-title.cc-long {
+    font-size: 20px;
+  }
+  .cc-award small {
+    font-size: 14px;
+  }
+  .cc-award {
+    grid-template-columns: 40px minmax(0, 1fr);
+    column-gap: 12px;
+    padding: 0 14px;
+  }
+  .cc-medal {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* ---------- what moves: the bars follow the count, and the light goes over the castle ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .cc-cell::after {
+    transition: opacity 0.18s;
+  }
+  .cc-bar i {
+    transition: width 0.3s var(--ease-out);
+  }
+}

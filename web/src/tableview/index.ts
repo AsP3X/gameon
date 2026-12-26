@@ -30,6 +30,7 @@ export {
   startSoloOnDevice,
 } from './actions';
 export type { DeviceSolo } from './actions';
+export { confetti } from './motion';
 export type { OnlineHooks, Place } from './state';
 import type { Place } from './state';
 
