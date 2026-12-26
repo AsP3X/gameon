@@ -228,15 +228,16 @@ main.cc-page button:focus-visible {
 }
 
 /* ---------- the players ---------- */
+/* The frame around every page takes the margins from all lists (`#gameon ul`, gameon.css). */
+#gameon :is(.cc-players, .cc-awards) {
+  margin: var(--over, 0) var(--beside, 0) 0;
+}
 .cc-players {
   order: 1;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .cc-player {
   position: relative;
@@ -432,9 +433,8 @@ main.cc-page button:focus-visible {
   order: 5;
   display: grid;
   gap: 8px;
-  margin: 8px 4px 0;
-  padding: 0;
-  list-style: none;
+  --over: 8px;
+  --beside: 4px;
 }
 .cc-award {
   display: grid;
@@ -594,7 +594,7 @@ main.cc-page button:focus-visible {
     gap: 6px;
   }
   .cc-awards {
-    margin-top: 6px;
+    --over: 6px;
   }
   .cc-award {
     height: 50px;
@@ -614,6 +614,9 @@ main.cc-page button:focus-visible {
   }
   .cc-actions {
     padding-block: 8px 10px;
+  }
+  .cc-refused {
+    margin-block: -4px;
   }
 }
 
@@ -782,7 +785,7 @@ main.cc-page button:focus-visible {
   }
   .cc-count .cc-players {
     gap: var(--between);
-    margin-top: 20px;
+    --over: 20px;
   }
   .cc-count .cc-player {
     display: grid;
@@ -912,7 +915,8 @@ main.cc-page button:focus-visible {
     flex: none;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px 8px;
-    margin: 18px 0 0;
+    --over: 18px;
+    --beside: 0px;
   }
   .cc-award {
     grid-template-columns: 52px minmax(0, 1fr);
@@ -958,6 +962,11 @@ main.cc-page button:focus-visible {
     margin-top: auto;
     padding: 26px 0 0;
   }
+  /* In the room above the buttons, so that nothing moves for it. */
+  .cc-refused {
+    position: absolute;
+    inset: 3px 0 auto;
+  }
   .cc-chip,
   .cc-again {
     min-height: 56px;
@@ -998,7 +1007,7 @@ main.cc-page button:focus-visible {
     line-height: 34px;
   }
   .cc-count .cc-players {
-    margin-top: 12px;
+    --over: 12px;
   }
   .cc-count .cc-next {
     height: 24px;
@@ -1012,7 +1021,7 @@ main.cc-page button:focus-visible {
   }
   .cc-awards {
     gap: 8px;
-    margin-top: 10px;
+    --over: 10px;
   }
   .cc-award small {
     font-size: 15px;
@@ -1026,6 +1035,11 @@ main.cc-page button:focus-visible {
   }
   .cc-actions {
     padding-top: 14px;
+  }
+  /* No room above them here, but under them. */
+  .cc-refused {
+    inset: 100% 0 auto;
+    line-height: 19px;
   }
 }
 /* Lower still: five players and four awards have to stand beside three small rows of cards. */
