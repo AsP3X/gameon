@@ -10,6 +10,8 @@ import { SocketClient } from './net/socket';
 import { GameOn } from './gameon/GameOn';
 import { OchoClient } from './ocho/client';
 import { ochoTransport } from './ocho/transport';
+import { CastleClient } from './castle/client';
+import { castleTransport } from './castle/transport';
 import type { Transport } from './net/socket';
 import { GameRecord } from './online/GameRecord';
 import { OnlineScreens } from './online/OnlineScreens';
@@ -40,6 +42,8 @@ export interface AppProps {
   places?: Places;
   /** How Ocho's pages reach Ocho's server. Tests hand in their own. */
   ochoSocket?: Transport;
+  /** How Castle Combo's pages reach its server. Tests hand in their own. */
+  castleSocket?: Transport;
 }
 
 /**
@@ -68,7 +72,13 @@ export interface AppProps {
  * A page that opens on a device whose last page was seated in a lobby or at a table connects by
  * itself: that is what a reload is. What it comes back to is whatever the server's `welcome` says.
  */
-export function App({ backend = appBackend, memory = appMemory, places, ochoSocket = ochoTransport }: AppProps) {
+export function App({
+  backend = appBackend,
+  memory = appMemory,
+  places,
+  ochoSocket = ochoTransport,
+  castleSocket = castleTransport,
+}: AppProps) {
   const app = useRef<HTMLDivElement>(null);
   const fx = useRef<HTMLCanvasElement>(null);
   const [online] = useState(
@@ -76,6 +86,9 @@ export function App({ backend = appBackend, memory = appMemory, places, ochoSock
   );
   /** Ocho's connection: made at Ocho's pages, and kept for as long as the page lives. */
   const [ocho] = useState(() => new OchoClient(ochoSocket));
+  /** Castle Combo's, likewise. It opens no socket until a page of the game asks it to. */
+  const [castle] = useState(() => new CastleClient(castleSocket));
+  useEffect(() => () => castle.close(), [castle]);
   const [router] = useState(() => {
     const made = createRouter(places ?? browserPlaces());
     // An address without a page of its own leads to one, and a device that was seated comes back

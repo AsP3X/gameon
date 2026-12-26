@@ -16,6 +16,8 @@ const api = process.env.SKT_API_TARGET ?? 'http://127.0.0.1:8080';
 const sktGame = process.env.SKT_GAME_TARGET ?? 'http://127.0.0.1:8092';
 // Where /ocho goes: Ocho's own server, beside the API.
 const ocho = process.env.SKT_OCHO_TARGET ?? 'http://127.0.0.1:8091';
+// Where /castle goes: Castle Combo's own server, the third one.
+const castle = process.env.SKT_CASTLE_TARGET ?? 'http://127.0.0.1:8093';
 // `npm run e2e` runs the browser script in e2e/ instead of the unit tests: it needs a browser.
 const e2e = process.env.SKT_E2E === '1';
 
@@ -111,6 +113,8 @@ export default defineConfig({
       // Ocho's lobby and table server (server/crates/ocho-server). The page's own Ocho addresses
       // are under /games/ocho, so nothing of the page is sent there.
       '/ocho/': { target: ocho, changeOrigin: true, ws: true },
+      // Castle Combo's (server/crates/castle-server). Its card pictures are under /cards/castle.
+      '/castle/': { target: castle, changeOrigin: true, ws: true },
     },
   },
   test: e2e

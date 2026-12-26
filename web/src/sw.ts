@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 /* The service worker: what makes the page installable and lets it open with no network.
 
-   It keeps the build's own files, and nothing else. `/api` and `/ocho` are never touched: every
+   It keeps the build's own files, and nothing else. `/api`, `/ocho` and `/castle` are never touched: every
    answer of the server is fetched from the server, so nothing here can show a player something old about a game,
    a table or an account. With no network the page still opens, the offline modes play, and the
    online screens say that the server cannot be reached.
@@ -63,7 +63,8 @@ sw.addEventListener('fetch', (event) => {
     request.method !== 'GET' ||
     url.origin !== sw.location.origin ||
     url.pathname.startsWith('/api/') ||
-    url.pathname.startsWith('/ocho/')
+    url.pathname.startsWith('/ocho/') ||
+    url.pathname.startsWith('/castle/')
   )
     return;
   event.respondWith(request.mode === 'navigate' ? page(request) : file(request));
