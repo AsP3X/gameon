@@ -73,6 +73,8 @@ def small(card, n):
         card.save(out, 'JPEG', quality=quality, optimize=True, progressive=True)
         if out.tell() <= MOST:
             break
+    else:
+        print(f'{n}.jpg is {out.tell():,} bytes at the lowest quality, more than {MOST:,}', file=sys.stderr)
     with open(f'{SMALL}/{n}.jpg', 'wb') as f:
         f.write(out.getvalue())
 

@@ -166,15 +166,16 @@ describe('a card read aloud', () => {
     expect(spokenCard(baker, 0)).toContain('Village card, costs nothing, Peasantry shield. Now: ');
   });
 
-  it('says in a castle what it is worth and scores, and no price', () => {
-    const vicar = by('vicar');
+  it('says in a castle what it is worth and scores, and its printed price, which other cards count', () => {
+    const vicar = by('vicar'),
+      knight = by('knight');
     expect(spokenPlaced(vicar, 6, 3)).toBe(
-      `${cardName(vicar.id)}, Village card, Faith shield. 6 points now. 3 of 5 gold on its purse. ` +
+      `${cardName(vicar.id)}, Village card, printed price 0, Faith shield. 6 points now. 3 of 5 gold on its purse. ` +
         'At the end: Its purse holds up to 5 gold. Each gold on it is worth 2 points.',
     );
-    expect(spokenPlaced(by('knight'), 1, null)).toContain('Military shield. 1 point now. At the end: ');
+    expect(spokenPlaced(knight, 1, null)).toContain('printed price 5, Military shield. 1 point now. At the end: ');
     expect(spokenPlaced(vicar, 10, 5, 6)).toContain('Faith shield. 10 points now, about to fall to 6. 5 of 5 gold');
     // Nobody is told what a rival's card is worth.
-    expect(spokenPlaced(by('knight'), null, null)).toContain('Military shield. At the end: ');
+    expect(spokenPlaced(knight, null, null)).toContain('Military shield. At the end: ');
   });
 });

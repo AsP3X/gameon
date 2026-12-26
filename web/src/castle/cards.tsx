@@ -58,8 +58,10 @@ function Shields({ card }: { card: CardInfo }) {
   );
 }
 
-/** The ribbon with the name, its ends cut to a swallow's tail. The longest names are of several words
-    and so narrower for each letter: they are set a tenth larger than their length alone would allow. */
+/** From this length on a name in one line would be too small to read: it is set in two. */
+const TWO_LINES = 17;
+/** The ribbon with the name, its ends cut to a swallow's tail. A long name in one line is of several
+    words and so narrower for each letter: it is set a tenth larger than its length alone allows. */
 function Ribbon({ name }: { name: string }) {
   return (
     <span className="ca-ribbon" style={{ '--letters': name.length > 14 ? name.length * 0.9 : name.length } as Vars}>
@@ -67,7 +69,7 @@ function Ribbon({ name }: { name: string }) {
         <path className="ca-ribbon-cloth" d="M0 0H140.25L132.25 11L140.25 22H0L8 11Z" />
         <path className="ca-ribbon-seam" d="M8 3H14M8 19H14M132.25 3H126.25M132.25 19H126.25" />
       </svg>
-      <span className="ca-name">{name}</span>
+      <span className={classes('ca-name', name.length >= TWO_LINES && 'ca-long-name')}>{name}</span>
     </span>
   );
 }

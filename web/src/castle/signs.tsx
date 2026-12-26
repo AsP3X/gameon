@@ -176,12 +176,17 @@ const ThreeCardsSign = ({ deck }: { deck: Deck }) => (
     ))}
   </Svg>
 );
-/** A card of the row you throw away. */
+/** A card of the row you throw away. Its price stands where every card has it, with the mark that
+    comes back behind the arrow: "+?" is as much as that price. */
 const DiscardSign = ({ deck }: { deck: Deck }) => (
-  <Svg sign={`discard a ${deck} card`}>
-    <rect className={`ca-${deck}`} x="3.5" y=".5" width="17" height="23" rx="2" />
-    <path className="ca-cross-edge" d="M6 6l12 12M18 6 6 18" />
-    <path className="ca-cross" d="M6 6l12 12M18 6 6 18" />
+  <Svg sign={`discard a ${deck} card`} wide={1.25} high={1.25} box="0 0 30 30">
+    <rect className={`ca-${deck}`} x="8" y=".7" width="20" height="28.6" rx="3" />
+    <path className="ca-cross-edge" d="M14 15.5l10 10M24 15.5l-10 10" />
+    <path className="ca-cross" d="M14 15.5l10 10M24 15.5l-10 10" />
+    <circle className="ca-coin-on" cx="9.2" cy="9.2" r="8.6" />
+    <text className="ca-letter" x="9.2" y="14.5" fontSize="14.6">
+      ?
+    </text>
   </Svg>
 );
 /** Any card that has this on it: shields, a printed price, a purse, a discount. */
@@ -374,7 +379,7 @@ function effectParts(e: Effect): Part[] {
     case 'fillTwo':
       return [word('fill', true), purse(), purse()];
     case 'discard':
-      return [part(1, <DiscardSign deck={e.from} />), part(0.9, <ThenSign />), word('+'), unit(e.unit)];
+      return [part(1.25, <DiscardSign deck={e.from} />), part(0.9, <ThenSign />), word('+?'), unit(e.unit)];
     case 'discount':
       return [...(e.castle ? [deckCard('castle')] : []), ...(e.village ? [deckCard('village')] : []), word('−1'), coin];
   }

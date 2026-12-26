@@ -183,12 +183,13 @@ export function spokenCard(card: CardInfo, price: number): string {
 }
 
 /**
- * A card in a castle as it is read aloud. `worth` is null where its points are not told, and
+ * A card in a castle as it is read aloud. Its price is paid, but some cards count the printed one:
+ * the sentences call it the same. `worth` is null where its points are not told, and
  * `after` is what they are about to fall to.
  */
 export function spokenPlaced(card: CardInfo, worth: number | null, purse: number | null, after?: number): string {
   const says = [
-    `${cardName(card.id)}, ${DECK_NAME[card.deck]} card, ${shieldWords(card.shields)}.`,
+    `${cardName(card.id)}, ${DECK_NAME[card.deck]} card, printed price ${card.cost}, ${shieldWords(card.shields)}.`,
     ...(worth === null ? [] : [`${points(worth)} now${after === undefined ? '' : `, about to fall to ${after}`}.`]),
     ...(card.purse === null || purse === null ? [] : [`${purse} of ${card.purse} gold on its purse.`]),
     `At the end: ${endSentence(card)}`,
