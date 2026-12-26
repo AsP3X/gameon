@@ -98,10 +98,10 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Count` | 1440 × 900 | The count, halfway through your castle |
 | `Castle-Result` | 1440 × 900 | The result on a wide screen |
 | `Castle-Phone-Count` | 390 × 844 | The result |
-| `Castle-Cards` | 1440 × 900 | How a card reads, every sign, every state |
+| `Castle-Cards` | 1440 × 1120 | How a card reads, every sign, the rarer ones in a group of their own, every state |
 | `Castle-Deck` | 1440 × 760 | The 27 finished fronts and the back |
-| `Castle-Rules`, `Castle-Phone-Rules` | 1440 × 900, 390 × 844 | The rules in short, every sign, and all the cards under two tabs, light and dark |
-| `Castle-Phone-Rules-Cards` | 390 × 844 | The same page on a phone, further down: every sign, and the cards |
+| `Castle-Rules`, `Castle-Phone-Rules` | 1440 × 1116, 390 × 844 | The rules in short, every sign, and all the cards under two tabs, light and dark |
+| `Castle-Phone-Rules-Cards` | 390 × 1125 | The same page on a phone, further down: every sign, and the cards |
 
 The game's name is set like Skull King's: Pirata One, the second word green (the `logo` class).
 
@@ -281,6 +281,25 @@ foot where Skull King has waves, and an ivory ribbon with the name. Purple is Ca
   in a castle, in the count. Gold is always the coin. A purse is one bag with the most it holds written
   on it. A Castle and Village pair is two cards joined by a plus. A shield you don't have is grey with
   a question mark.
+- **Rarer signs.** Twelve signs stand on only a few of the 78 cards. `Castle-Cards` and the rules page
+  show them below the others as "Rarer signs", each with one short sentence. A small white card shows
+  what a card must have to count.
+
+  | Sign | In words |
+  | --- | --- |
+  | Different shields joined by a plus | Each set of these shields |
+  | Three white shields, the last with "=" | Every three shields alike |
+  | Three Village cards | Every three Village cards |
+  | Small card with one shield | Each card with one shield |
+  | Small card with two shields | Each card with two shields |
+  | Small card with a purse | Each card with a purse |
+  | Small card with "−1" | Each card with a discount |
+  | Small card with a price, here 4 | Each card with this printed price |
+  | Small card with the price "5+" | Each printed price of 5 or more |
+  | Card in the row's colour with a red cross and a "?" price, then an arrow | Discard a card from that row and gain its price |
+  | The word "fill" | Fill two of your purses to the top |
+  | The word "all" | All players get it, you too |
+
 - **In a castle** the wall keeps only the scoring line, and the price gives way to today's points. At
   37 px wide there is no room for that line either: the card shows its points and its shields only.
 - **Back.** One for both decks: gold castle, crossed keys, midnight blue, with a plain margin so that
