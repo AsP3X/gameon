@@ -91,6 +91,7 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Phone-Face-down` | 390 × 844 | The same card placed face down |
 | `Castle-Phone-Waiting` | 390 × 844 | Another player's turn, their clock, the last move, the Castle row in reach |
 | `Castle-Small-Your-turn`, `Castle-Small-Place` | 360 × 664 | The same table on a small phone, five players |
+| `Castle-Small-Four-rows` | 360 × 664 | Four rows of spots; to be drawn when the table is built |
 | `Castle-Phone-Card` | 390 × 844 | One card explained in words |
 | `Castle-Phone-Choice` | 390 × 844 | An effect that asks you to choose |
 | `Castle-Phone-Rival` | 390 × 844 | Another player's castle |

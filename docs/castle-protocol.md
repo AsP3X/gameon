@@ -32,7 +32,7 @@ Every frame carries `id`, a number. The server's `ok` or `err` names it in `re`.
 | `castle.removeBot` | `id`, `index` (place in `lobby.members`) | the host, while waiting. That member must be a bot |
 | `castle.bots` | `id`, `level` | the host, while waiting. Every bot takes that level |
 | `castle.again` | `id` | a member, when the game is over. See [Playing again](#playing-again) |
-| `castle.back` | `id` | an away seat: "I'm back" |
+| `castle.back` | `id` | a member: "I'm back". When you are not away it is `ok` and changes nothing |
 | `castle.key` | `id`, `turn`, `use` | the active seat |
 | `castle.take` | `id`, `turn`, `card`, `row`, `col`, `up` | the active seat |
 | `castle.choose` | `id`, `turn`, `option` (place in `choice.options`, from 0) | the seat with the open choice |
@@ -55,8 +55,8 @@ The acting seat is the session. No message from the page carries a seat or a use
 | --- | --- | --- |
 | `ok` | `re` | a frame was accepted |
 | `err` | `re`, `code`, `message` | a frame was refused. Nothing changed. `message` is safe to show |
-| `castle.home` | `home` ([Home](#home-lobby-and-tables)) | in answer to `hello` |
-| `castle.lobby` | `lobby` ([Lobby](#home-lobby-and-tables)), or `null` when you are no longer in a waiting room | while waiting, after every change |
+| `castle.home` | `home` ([Home](#home-lobby-and-tables)) | in answer to `hello`, after `castle.leave`, and when a game you played ends |
+| `castle.lobby` | `lobby` ([Lobby](#home-lobby-and-tables)), or `null`: you have no seat any more | while waiting, after every change; `null` after `castle.leave` |
 | `castle.tables` | `tables`, a list of `OpenTable` | only to the player who asked, before `ok` for that `id` |
 | `castle.view` | `view` ([View](#the-view)), `table` ([TableInfo](#the-view)) | once a game has started, after every change. Each seat gets its own |
 | `castle.superseded` | | this account opened another connection, which now holds the seat. The page says "Playing in another tab" and does not reconnect by itself |
@@ -66,9 +66,19 @@ account is seated, `castle.lobby` (waiting) or `castle.view` (a game has started
 a `protocol` the server does not speak is answered with `PROTOCOL_UNSUPPORTED` alone, and the
 page says "Reload to update".
 
-After any other accepted frame the server sends `ok`, then the new `castle.lobby` or
+After any other accepted frame, `castle.leave` aside (below), the server sends `ok`, then the new `castle.lobby` or
 `castle.view` to everyone at the table. `castle.tables` is the one answer that comes before its
 `ok`.
+
+**What replaces what.** A `castle.view` replaces the lobby: no `null` lobby is sent when a game
+starts. After an online `castle.again`, a `castle.lobby` replaces the view. A `castle.lobby` with
+`null` makes the page drop both lobby and view.
+
+**After `castle.leave`**, wherever you were, you get `ok`, then `castle.lobby` with `null`, then a
+fresh `castle.home`. Others still at the table get its new lobby or view.
+
+**When a game ends**, each player gets the `over` view and right after it `castle.home`, because
+the record and the game to jump back into have changed.
 
 ### Errors
 
@@ -83,7 +93,7 @@ After any other accepted frame the server sends `ok`, then the new `castle.lobby
 | `NOT_FOUND` | No such table: "That table is gone." A private id given to `castle.joinOpen` too |
 | `LOBBY_FULL` | The table is full or already dealt: "That table is full." |
 | `NOT_SEATED` | You are not at a table |
-| `GAME_RUNNING` | Only possible before the game starts, and it has started |
+| `GAME_RUNNING` | The game has started, and this is only possible before that. Also the answer to `castle.again` before the end |
 | `NOT_HOST` | Only the host may do that |
 | `NOT_READY` | `castle.start` while a seat is empty or not ready |
 | `NOT_STARTED` | A move before the game has started |
@@ -113,7 +123,7 @@ interface OpenTable { id: string; hostName: string; seats: number; seated: numbe
 | `record.games`, `wins`, `best` | Games finished; games won, a shared first place included; your highest castle in points |
 | `Home.running` | The game to jump back into, or `null` |
 | `running.solo` | True for a game against bots that only you sit at |
-| `running.turn` | **Your** turn in that game, 1 to 9. Not the same count as `view.turn` |
+| `running.turn` | **Your** turn in that game, 1 to 9; it stays 9 once your nine turns are done. Not the same count as `view.turn` |
 | `running.bots`, `people` | How many seats are bots, and how many are people, you included |
 | `Lobby.id`, `code` | The table's id, and the code others type to join |
 | `Lobby.host` | The user id of the host |
@@ -178,12 +188,12 @@ your own list. Cards are listed in the order they were placed, so a card's `at` 
 | `choice.seat`, `card` | Who decides, and the card that asks |
 | `choice.options` | The options, only to the seat that decides; `null` to everyone else |
 | `View.mine` | The numbers about your own castle ([Your numbers](#your-numbers)) |
-| `View.happened` | What the latest change did ([What happened](#what-happened)) |
+| `View.happened` | What the move behind this view did; `[]` when no move did ([What happened](#what-happened)) |
 | `View.count` | The finish ([The count](#the-count)); `null` until the game is over |
-| `Row.cards` | The cards lying open in the row, left to right; fewer than 3 when the deck has run out |
+| `Row.cards` | The cards lying open in the row, left to right ([Rows](#rows)) |
 | `Row.deck`, `discard` | How many cards are left in the draw pile and in the discard pile |
 | `Row.closed` | True when the row has left the game |
-| `Seat.gold`, `keys` | Gold and keys held, not counting gold on purses |
+| `Seat.gold`, `keys` | Gold and keys held, not counting gold on purses. In the `over` view, see [The count](#the-count) |
 | `Seat.castleOff`, `villageOff` | Gold taken off the price of this seat's next Castle and Village cards |
 | `Seat.castle` | The cards placed, face up and face down |
 | `Placed.row`, `col` | Where the card lies |
@@ -193,7 +203,7 @@ your own list. Cards are listed in the order they were placed, so a card's `at` 
 | `TableInfo.code` | The join code; `null` for a solo game |
 | `TableInfo.solo` | True for a game against bots that only you sit at |
 | `TableInfo.players` | One per seat: name, whether a bot plays it, whether it is away |
-| `TableInfo.deadline` | The clock that is running, or `null` when none is ([The clock](#the-clock)) |
+| `TableInfo.deadline` | The clock that is running; `null` in solo, once the game is over, and while a bot or an away seat is about to move ([The clock](#the-clock)) |
 | `deadline.at` | When it runs out, in server time, milliseconds |
 | `deadline.now` | Server time when this frame was sent, milliseconds, so the page can correct its own |
 | `deadline.lengthMs` | The full length of this clock, for the ring |
@@ -201,6 +211,15 @@ your own list. Cards are listed in the order they were placed, so a card's `at` 
 **A face-down card** looks the same to everyone, its owner included: a spot with `card: null` and
 `purse: null`. Before it was taken it lay open in the row, as at a real table; after that no
 message says which card it is.
+
+### Rows
+
+An open row always holds 3 cards, except while a choice is open, when the row the card was taken
+from holds 2. An empty deck is refilled from its discards. A row that can't be filled to 3 even
+after reshuffling closes: it is sent as `cards: []`, `deck: 0`, `discard: 0`, `closed: true`. Its
+leftover cards are out of the game and are not in `offers`. The Messenger goes to, or stays at,
+the other row, and `keyUses` never has `move` again. The two rows can never both close. A card
+that discards from a row with no cards asks nothing and gives nothing.
 
 ## Your numbers
 
@@ -231,13 +250,14 @@ your purses, one point per key, and a position counted only once it is settled. 
 change of points so far: what it would be afterwards minus what it is now.
 
 `offers` covers all the cards in both rows, on anyone's turn, so you can plan while others play.
+`offers` and `down` are empty when you have no open spot left or the game is over.
 
 | Field | Meaning |
 | --- | --- |
 | `Mine.points` | Points so far |
 | `Mine.keys` | The part of `points` that your keys give |
 | `Mine.cards` | Each card in your castle and the points it gives now |
-| `Mine.offers` | One entry for each card in the two rows |
+| `Mine.offers` | One entry for each card in the two rows, or none, as said above |
 | `Mine.down` | One outcome per open spot for placing a card face down. It is the same for every card |
 | `Offer.card` | The card |
 | `Offer.price` | What you would pay, after your discounts |
@@ -261,7 +281,9 @@ change of points so far: what it would be afterwards minus what it is now.
 | `card` | the card placed face up | what that card would score | `null` |
 | `down` | `null` | what the face-down card itself scores: 0 | `null` |
 | `keys` | `null` | the change in points from keys | `null` |
-| `other` | another card of yours whose points change | the change, negative for a loss | the gold spent that causes a loss, else `null` |
+| `other` | another card of yours whose points change | the change, negative for a loss | the gold that left your counter and so caused the change, negative when gold came in; `null` when the change has another reason |
+
+Parts of 0 points are left out, except `card` and `down`, which are always there.
 
 An `Option`, one way to decide an open choice:
 
@@ -275,8 +297,10 @@ An `Option`, one way to decide an open choice:
 
 ## What happened
 
-`happened` lists, in order, what the latest change did, so the page can animate it. Everyone at
-the table gets the same public facts. The first view after `hello` is drawn as it stands.
+`happened` lists, in order, what a move did, so the page can animate it. Everyone at the table
+gets the same public facts. A move the server plays for a bot, for an away seat or after a missed
+deadline is a move too. In every view that a move did not produce (someone goes away, "I'm back",
+a reconnect) `happened` is `[]`.
 
 ```ts
 type Happening =
@@ -299,7 +323,7 @@ order.
 | --- | --- |
 | `key` | `seat` spent a key on `use` |
 | `take` | `seat` took the card at `slot` and put it at `row`, `col`. `up` says which way; `card` is `null` face down; `paid` is the gold paid |
-| `gain` | `seat` received `gold` and `keys`. `from` are the places, in the castle of seat `whose`, of the cards that earned them; empty when no card did |
+| `gain` | `seat` received `gold` and `keys`. `from` are the places, in the castle of seat `whose`, of the cards that earned them; empty when no card did, and then `whose` equals `seat` |
 | `purse` | `gold` was added to the purse of the card at `at` in the castle of `seat` |
 | `discard` | The card at `slot` was thrown away. `seat` is whose card effect did it, `null` when a key replaced the row |
 | `messenger` | The Messenger walked to the row `to` |
@@ -317,7 +341,7 @@ interface CastleCount {
 }
 interface AwardGiven {
   award: 'strongestRow' | 'bestCard' | 'fullestPurses' | 'mostKeys' | 'cheapest' | 'mostOfOneShield';
-  seats: number[]; value: number; card: number | null; shield: Shield | null;
+  value: number; winners: { seat: number; card: number | null; shield: Shield | null }[];
 }
 ```
 
@@ -327,8 +351,8 @@ interface AwardGiven {
 | `Count.castles` | One count per seat |
 | `Count.awards` | The awards given, in the order they are shown |
 | `CastleCount.seat` | Whose castle |
-| `CastleCount.moved` | The leftover gold that ran onto purses: the purse's place and the gold |
-| `CastleCount.cards` | The cards in reading order, top row first, left to right. `at` is a place in that seat's castle |
+| `CastleCount.moved` | The leftover gold that ran onto purses: the purse's place and the gold to add to it |
+| `CastleCount.cards` | All nine cards in reading order, top row first, left to right. `at` is a place in that seat's castle. A face-down card is listed with 0 points and nothing counted |
 | `cards[].points` | What the card scores |
 | `cards[].counted` | The cards it counted and what each of those gave |
 | `CastleCount.keys` | Points from keys |
@@ -336,10 +360,15 @@ interface AwardGiven {
 | `CastleCount.total` | The castle's points |
 | `CastleCount.place` | 1 for first. A shared place has the same number |
 | `AwardGiven.award` | Which award: strongest row, best single card, fullest purses, most keys left, cheapest castle (least gold paid), most shields of one kind |
-| `AwardGiven.seats` | Who won it; two when tied, and no award for a tie of more than two |
 | `AwardGiven.value` | The number it was won with. No award is given for 0 |
-| `AwardGiven.card` | The card, for `bestCard`; else `null` |
-| `AwardGiven.shield` | The shield, for `mostOfOneShield`; else `null` |
+| `AwardGiven.winners` | One winner, or two when tied; no award for a tie of more than two |
+| `winners[].seat` | Who won it |
+| `winners[].card` | That winner's card, for `bestCard`; else `null` |
+| `winners[].shield` | That winner's shield, for `mostOfOneShield`; else `null` |
+
+In the `over` view, `Seat.gold` and `Placed.purse` are from before the last gold runs onto the
+purses: `CastleCount.moved` is what to add to each purse, and `CastleCount.gold` is what stays
+outside. `mine.points` already counts it, as points so far always do.
 
 ## The clock
 
@@ -472,7 +501,8 @@ type Score =
 
 - The order of either deck.
 - The front of a face-down card, to anyone, its owner included.
-- Another player's points, `mine` numbers or choice options.
+- Another player's points, before the count.
+- Another player's `mine` numbers or choice options.
 
 Shuffles use the operating system's randomness. Bots get the view a player in that seat gets.
 

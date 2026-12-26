@@ -133,7 +133,7 @@ interface CastleCount {
 }
 interface AwardGiven {
   award: 'strongestRow' | 'bestCard' | 'fullestPurses' | 'mostKeys' | 'cheapest' | 'mostOfOneShield';
-  seats: number[]; value: number; card: number | null; shield: Shield | null;
+  value: number; winners: { seat: number; card: number | null; shield: Shield | null }[];  // one or two
 }
 interface TableInfo {
   id: string; code: string | null; solo: boolean;
