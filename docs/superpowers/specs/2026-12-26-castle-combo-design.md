@@ -2,7 +2,7 @@
 
 2026-12-26. Status: approved by the owner on 2026-12-26. Nothing is built yet.
 
-Screens: the twenty `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
+Screens: the twenty-four `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
 Card pictures: `design/card-art/castle-combo/`.
 "My call" marks a choice the designer made that the owner has not been asked about.
 
@@ -91,7 +91,7 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Phone-Face-down` | 390 × 844 | The same card placed face down |
 | `Castle-Phone-Waiting` | 390 × 844 | Another player's turn, their clock, the last move, the Castle row in reach |
 | `Castle-Small-Your-turn`, `Castle-Small-Place` | 360 × 664 | The same table on a small phone, five players |
-| `Castle-Small-Four-rows` | 360 × 664 | Four rows of spots; to be drawn when the table is built |
+| `Castle-Small-Four-rows` | 360 × 664 | A castle two by two with a card picked: four rows and four columns of spots, cards 37 px wide |
 | `Castle-Phone-Card` | 390 × 844 | One card explained in words |
 | `Castle-Phone-Choice` | 390 × 844 | An effect that asks you to choose |
 | `Castle-Phone-Rival` | 390 × 844 | Another player's castle |
@@ -100,6 +100,8 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Phone-Count` | 390 × 844 | The result |
 | `Castle-Cards` | 1440 × 900 | How a card reads, every sign, every state |
 | `Castle-Deck` | 1440 × 760 | The 27 finished fronts and the back |
+| `Castle-Rules`, `Castle-Phone-Rules` | 1440 × 900, 390 × 844 | The rules in short, every sign, and all the cards under two tabs, light and dark |
+| `Castle-Phone-Rules-Cards` | 390 × 844 | The same page on a phone, further down: every sign, and the cards |
 
 The game's name is set like Skull King's: Pirata One, the second word green (the `logo` class).
 
