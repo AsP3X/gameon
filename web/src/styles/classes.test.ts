@@ -146,3 +146,32 @@ describe("the class names of Ocho's pages", () => {
     expect(alone(ocho, 'lead') || alone(ocho, 'num') || /\.oc-[\w-]+\.(lead|num)(?![\w-])/.test(ocho)).toBe(false);
   });
 });
+
+describe("the class names of the castle's cards", () => {
+  /** Every stylesheet main.tsx loads, by its file name. */
+  const loaded = [
+    ...readFileSync(new URL('../main.tsx', import.meta.url), 'utf8').matchAll(/import '\.\/styles\/([\w-]+\.css)'/g),
+  ].map((m) => m[1] ?? '');
+
+  it('all begin with `ca-`, and no other stylesheet styles one', () => {
+    const castle = sheet('castle.css').replace(/url\([^)]*\)/g, '');
+    const names = [...castle.matchAll(/\.([a-z][\w-]*)/gi)].map((m) => m[1] ?? '');
+    expect(names.length).toBeGreaterThan(30);
+    expect(names.filter((name) => !name.startsWith('ca-'))).toEqual([]);
+    expect(loaded).toContain('castle.css');
+    expect(loaded.length).toBeGreaterThan(5);
+    for (const other of loaded.filter((name) => name !== 'castle.css'))
+      expect(styles(sheet(other), 'ca-[a-z-]+'), other).toBe(false);
+  });
+
+  it('take every colour from tokens.css', () => {
+    const castle = sheet('castle.css');
+    expect(castle.match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/gi)).toBeNull();
+    const tokens = sheet('tokens.css'),
+      used = new Set([...castle.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1] ?? '')),
+      // A measure castle.css or a card's own style sets is no token.
+      own = new Set([...castle.matchAll(/(--[\w-]+):/g)].map((m) => m[1] ?? ''));
+    const unknown = [...used].filter((name) => !own.has(name) && !tokens.includes(`${name}:`));
+    expect(unknown.sort()).toEqual(['--letters', '--w']);
+  });
+});

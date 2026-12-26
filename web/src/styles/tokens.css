@@ -40,6 +40,7 @@
   --gold: #ffc800;
   --gold-d: #e5a400;
   --gold-bg: #fff1c7;
+  --purple-bg: #f3e5ff;
   /* What is written on gold, in both themes: the legacy build's own value for its gold button. */
   --gold-ink: #4b3800;
   --orange: #ff9600;
@@ -60,6 +61,17 @@
   --c-loot: #ffc800;
   --c-kraken: #34485e;
   --c-whale: #dde7ee;
+  /* the castle game's cards (design/web.quill, Castle-Cards); their decks are --c-purple and --c-mermaid */
+  --c-paper: #fffaf0;
+  --c-paper-seam: #cbbd9d;
+  --c-score: #d7ffb8;
+  --c-castle-ink: #4c1d95;
+  --c-village-ink: #0b5a52;
+  --c-key: #0a6a9f;
+  --c-bag: #e39a45;
+  --c-spot: #6b8790;
+  --c-blank: #c5d1d5;
+  --c-midnight: #132349;
   --f-ui: 'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --f-logo: 'Pirata One', 'Nunito', Georgia, serif;
   --r: 16px;
@@ -86,6 +98,7 @@
     --blue-bg: #16323f;
     --blue-ink: #49c0f8;
     --gold-bg: #3a3217;
+    --purple-bg: #2b2350;
     --bone: #f4ecd8;
     --bone-line: #131f24;
     color-scheme: dark;
@@ -109,6 +122,7 @@
   --blue-bg: #16323f;
   --blue-ink: #49c0f8;
   --gold-bg: #3a3217;
+  --purple-bg: #2b2350;
   --bone: #f4ecd8;
   --bone-line: #131f24;
   color-scheme: dark;

@@ -12,6 +12,7 @@ import './styles/online.css';
 import './styles/gameon.css';
 import './styles/skullking.css';
 import './styles/ocho.css';
+import './styles/castle.css';
 import './styles/responsive.css';
 import './styles/flows.css';
 import './styles/desktop.css';

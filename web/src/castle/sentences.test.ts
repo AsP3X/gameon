@@ -1,0 +1,180 @@
+/* What each card says, against the approved wording: one row for every kind of effect, of thing that
+   is counted and of score, and then all 78 cards. */
+import { describe, expect, it } from 'vite-plus/test';
+import { CARDS } from '../protocol/generated/castle';
+import type { CardInfo } from '../protocol/generated/castle';
+import { cardName, MESSENGER } from './names';
+import { endSentence, gainWords, nowSentence, spokenCard, spokenPlaced } from './sentences';
+
+const by = (slug: string): CardInfo => {
+  const card = CARDS.find((c) => c.slug === slug);
+  if (!card) throw new Error(`No card is called ${slug}`);
+  return card;
+};
+
+describe('what a card does now', () => {
+  it.each([
+    // A gain, and each thing it can count.
+    ['judge', '2 keys.'],
+    ['monk', '1 key for each Faith shield in your castle.'],
+    ['spice-merchant', '2 gold for each Crafts shield in your castle.'],
+    ['glassblower', '1 gold for each Faith and each Crafts shield in your castle.'],
+    ['professor', '1 gold for each different shield in your castle.'],
+    ['carpenter', '1 key for each kind of shield missing from your castle.'],
+    ['vicar', '1 gold for each Village card in your castle.'],
+    ['knight', '1 gold for each Castle card in your castle.'],
+    ['woodcutter', '1 gold for each filled spot in your castle.'],
+    ['shepherd', '1 gold for each open spot in your castle.'],
+    ['chaplain', '1 gold for each card with one shield in your castle.'],
+    ['goldsmith', '1 key for each card with two shields in your castle.'],
+    ['pawnbroker', '1 gold for each card with a printed price of 4 in your castle.'],
+    ['traveler', '3 gold for each card with a printed price of 0 in your castle.'],
+    ['miraculously-cured', '1 key for each card with a purse in your castle.'],
+    ['brigand', '1 key for each Castle card of one neighbour.'],
+    // The other effects.
+    ['royal-guard', 'All players gain 1 key.'],
+    ['patron', 'All other players gain 2 gold.'],
+    ['beekeeper', '2 gold on each of your purses.'],
+    ['steward', 'Fill two of your purses to the top.'],
+    ['gravedigger', 'Discard a card from the Village row and gain its price in gold.'],
+    ['guildmaster', 'Discard a card from the Village row and gain its price in keys.'],
+    ['executioner', 'Discard a card from the Castle row and gain its price in gold.'],
+    ['philosopher', 'Castle cards cost you 1 gold less from now on.'],
+    ['captain', 'Village cards cost you 1 gold less from now on.'],
+    ['squire', 'All cards cost you 1 gold less from now on.'],
+    // Two effects, one of them or both.
+    ['banker', '2 gold on each of your purses, or 3 keys.'],
+    ['barbarian', '1 gold for each Scholarship shield of one neighbour, or 2 keys.'],
+    ['baker', '1 gold for each Peasantry shield and 1 key for each Village card in your castle.'],
+    ['witch', '1 gold for each Peasantry shield in your castle, and 1 key for each Faith shield of one neighbour.'],
+    ['templar', '1 gold for each Faith shield of one neighbour, and 1 key for each Military shield in your castle.'],
+    ['innkeeper', '2 gold on each of your purses, and all other players gain 2 gold.'],
+    ['his-holiness', '3 keys, and all other players gain 1 key.'],
+  ])('%s', (slug, sentence) => {
+    expect(nowSentence(by(slug))).toBe(sentence);
+  });
+});
+
+describe('what a card scores at the end', () => {
+  it.each([
+    // Points for each thing counted: where, and what.
+    ['monk', '2 points for each Peasantry shield in its row and its column.'],
+    ['princess', '3 points for each Nobility shield in its row.'],
+    ['nun', '3 points for each Faith shield in its column.'],
+    ['architect', '2 points for each different shield in your castle.'],
+    ['lookout', '4 points for each different shield in its column.'],
+    ['his-holiness', '6 points for each kind of shield missing from your castle.'],
+    ['chaplain', '2 points for each Village card in your castle.'],
+    ['executioner', '1 point for each Castle card in your castle.'],
+    ['blacksmith', '2 points for each card with two shields in your castle.'],
+    ['pawnbroker', '3 points for each card with a printed price of 4 in your castle.'],
+    ['patron', '5 points for each card with a printed price of 5 or more in your castle.'],
+    ['alchemist', '4 points for each card with a discount in your castle.'],
+    // Sets, pairs and threes.
+    ['doctor', '4 points for each set of one Scholarship and one Peasantry shield.'],
+    ['mercenary', '7 points for each set of one Faith, one Military and one Peasantry shield.'],
+    ['judge', '3 points for each pair of one Castle and one Village card.'],
+    ['general', '6 points for every three shields of the same kind.'],
+    ['brigand', '7 points for every three Village cards.'],
+    // Where it lies.
+    ['duchess', '8 points if it lies in the top row.'],
+    ['spice-merchant', '5 points if it lies in the middle row.'],
+    ['farmer', '7 points if it lies in the bottom row.'],
+    ['astronomer', '8 points if it lies in the left column.'],
+    ['spy', '6 points if it lies in the middle column.'],
+    ['captain', '8 points if it lies in the right column.'],
+    ['fisherman', '4 points if it lies in a corner.'],
+    ['baker', '3 points if it lies in the middle of an edge.'],
+    // The rest.
+    ['philosopher', '10 points if you have no Military shield.'],
+    ['carpenter', '8 points if you have a face-down card.'],
+    ['locksmith', '1 point for each key you have left.'],
+    ['vicar', 'Its purse holds up to 5 gold. Each gold on it is worth 2 points.'],
+    ['banker', '1 point for each gold on all your purses.'],
+  ])('%s', (slug, sentence) => {
+    expect(endSentence(by(slug))).toBe(sentence);
+  });
+});
+
+describe('all 78 cards', () => {
+  it('say two whole sentences', () => {
+    expect(CARDS).toHaveLength(78);
+    for (const card of CARDS)
+      for (const sentence of [nowSentence(card), endSentence(card)]) {
+        expect(sentence).toMatch(/^[A-Z0-9].*\.$/);
+        expect(sentence).not.toMatch(/undefined|null|NaN|\[object| {2}|\.\.|,,/);
+      }
+  });
+
+  it('say the same only when they do the same', () => {
+    const seen = new Map<string, string>();
+    for (const card of CARDS) {
+      const says = `${nowSentence(card)}|${endSentence(card)}`,
+        does = JSON.stringify([card.effects, card.either, card.score, card.purse]);
+      expect(seen.get(says) ?? does).toBe(does);
+      seen.set(says, does);
+    }
+  });
+});
+
+describe('what a gain brings, in words', () => {
+  it.each([
+    [[{ gold: 0, keys: 2, purses: 0 }], '2 keys'],
+    [[{ gold: 0, keys: 1, purses: 0 }], '1 key'],
+    [
+      [
+        { gold: 3, keys: 0, purses: 0 },
+        { gold: 0, keys: 2, purses: 0 },
+      ],
+      '3 gold or 2 keys',
+    ],
+    [[{ gold: 0, keys: 0, purses: 2 }], '2 gold on purses'],
+    [[{ gold: 2, keys: 1, purses: 0 }], '2 gold and 1 key'],
+    [[{ gold: 1, keys: 2, purses: 4 }], '1 gold, 2 keys and 4 gold on purses'],
+    [
+      [
+        { gold: 0, keys: 0, purses: 0 },
+        { gold: 0, keys: 3, purses: 0 },
+      ],
+      'nothing or 3 keys',
+    ],
+    [[{ gold: 0, keys: 0, purses: 0 }], 'nothing'],
+    [[], 'nothing'],
+  ])('%j is %s', (gains, words) => {
+    expect(gainWords(gains)).toBe(words);
+  });
+});
+
+describe('a card read aloud', () => {
+  it('has its name, deck, price, shields and both sentences', () => {
+    const monk = by('monk');
+    expect(spokenCard(monk, 4)).toBe(
+      `${cardName(monk.id)}, Village card, costs 4 gold, Faith and Peasantry shields, moves the ${MESSENGER}. ` +
+        'Now: 1 key for each Faith shield in your castle. ' +
+        'At the end: 2 points for each Peasantry shield in its row and its column.',
+    );
+  });
+
+  it('says one shield, two of a kind and no price as people would', () => {
+    const knight = by('knight'),
+      duchess = by('duchess'),
+      baker = by('baker');
+    expect(spokenCard(knight, 4)).toContain(
+      `${cardName(knight.id)}, Castle card, costs 4 gold, Military shield. Now: `,
+    );
+    expect(spokenCard(duchess, 5)).toContain('costs 5 gold, two Nobility shields. Now: ');
+    expect(spokenCard(baker, 0)).toContain('Village card, costs nothing, Peasantry shield. Now: ');
+  });
+
+  it('says in a castle what it is worth and scores, and no price', () => {
+    const vicar = by('vicar');
+    expect(spokenPlaced(vicar, 6, 3)).toBe(
+      `${cardName(vicar.id)}, Village card, Faith shield. 6 points now. 3 of 5 gold on its purse. ` +
+        'At the end: Its purse holds up to 5 gold. Each gold on it is worth 2 points.',
+    );
+    expect(spokenPlaced(by('knight'), 1, null)).toContain('Military shield. 1 point now. At the end: ');
+    expect(spokenPlaced(vicar, 10, 5, 6)).toContain('Faith shield. 10 points now, about to fall to 6. 5 of 5 gold');
+    // Nobody is told what a rival's card is worth.
+    expect(spokenPlaced(by('knight'), null, null)).toContain('Military shield. At the end: ');
+  });
+});
