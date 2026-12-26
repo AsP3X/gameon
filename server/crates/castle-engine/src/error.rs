@@ -95,7 +95,8 @@ pub enum ReplayError {
     /// The record doesn't begin with a whole deal.
     #[error("the record doesn't begin with a whole deal")]
     Deal,
-    /// The step at this index doesn't follow from the ones before it.
+    /// The step at this index of the record doesn't follow from the ones before it. When a
+    /// shuffle is missing or doesn't fit, it is the index of the move that needed it.
     #[error("step {0} of the record doesn't follow from the ones before it")]
     Step(usize),
 }

@@ -211,12 +211,22 @@ pub enum Happening {
 /// What a move did.
 ///
 /// `happened` is for everybody at the table. `steps` is for the record alone, see [`Step`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// `Debug` tells only how many steps there are.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Applied {
     /// What everybody sees, in order.
     pub happened: Vec<Happening>,
     /// What to add to the record: the move, then each shuffle it needed.
     pub steps: Vec<Step>,
+}
+
+impl fmt::Debug for Applied {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Applied")
+            .field("happened", &self.happened)
+            .field("steps", &self.steps.len())
+            .finish()
+    }
 }
 
 /// One of the two rows with its piles. A closed row has no card left in any of them.
@@ -641,6 +651,9 @@ impl Game {
     // Human: The order of the options is fixed, because the page shows them in it and a move names one by its number: "or" as printed, purses in pairs by the first and then the second, discards from left to right.
     // Agent: READS the last card of `seat`, whose other effects are done; RETURNS an empty list when it asks nothing, else two or more ways; a card asks at most once.
     /// The ways to decide what the card just placed by `seat` asks. Empty when it asks nothing.
+    ///
+    /// Ask only while nothing is decided yet: right after [`Game::place`], or in [`Phase::Choice`].
+    /// Later the answer means nothing. An "or" card, for example, gives both ways again.
     pub(crate) fn options(&self, seat: usize) -> Vec<Way> {
         let placed = self
             .players

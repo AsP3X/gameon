@@ -31,3 +31,5 @@ pub use scoring::{Points, points_so_far};
 mod card_tests;
 #[cfg(test)]
 mod game_tests;
+#[cfg(test)]
+mod testing;
