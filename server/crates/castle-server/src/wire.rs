@@ -239,6 +239,9 @@ impl ClientFrame {
             code: ErrorCode::Validation,
         };
         let value: Value = serde_json::from_str(text).map_err(|_| unread)?;
+        if !value.is_object() {
+            return Err(unread);
+        }
         let id = value.get("id").and_then(Value::as_u64).map(MessageId);
         let hello = value.get("t").and_then(Value::as_str) == Some("hello");
         let version = value.get("protocol").and_then(Value::as_u64);
@@ -247,12 +250,22 @@ impl ClientFrame {
             return Err(BadFrame { id, code });
         }
         let bad = BadFrame { id, ..unread };
-        let frame: Self = serde_json::from_value(value).map_err(|_| bad)?;
-        if frame.in_range() {
+        let frame = Self::deserialize(&value).map_err(|_| bad)?;
+        if frame.words_are_strings(&value) && frame.in_range() {
             Ok(frame)
         } else {
             Err(bad)
         }
+    }
+
+    /// serde also reads `{"easy": null}` as the word `easy`; on the wire a word is a string.
+    fn words_are_strings(&self, value: &Value) -> bool {
+        let field = match self {
+            Self::Solo { .. } | Self::Bots { .. } => "level",
+            Self::Key { .. } => "use",
+            _ => return true,
+        };
+        value.get(field).is_some_and(Value::is_string)
     }
 
     /// The number the reply names.

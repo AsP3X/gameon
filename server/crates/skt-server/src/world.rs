@@ -1655,13 +1655,14 @@ pub(crate) fn message_id(text: &str) -> Option<MessageId> {
     u32::try_from(id).ok().map(MessageId::new)
 }
 
-/// `queue.join` whose `mode` is neither casual nor ranked.
+/// What `ServerConfig.castle` says for this value of `CASTLE_ENABLED`.
 // Human: The same switch turns castle-server on, so the page offers the game only where its server answers. Anything but exactly 1 is off.
 // Agent: READS the value of CASTLE_ENABLED; RETURNS Some(true) for "1", otherwise None, which leaves the field out of the config.
 fn castle_switch(value: Option<&str>) -> Option<bool> {
     (value == Some("1")).then_some(true)
 }
 
+/// `queue.join` whose `mode` is neither casual nor ranked.
 fn queue_mode_rejected(text: &str) -> bool {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
         return false;

@@ -131,6 +131,21 @@ fn what_is_not_a_frame_is_refused() {
     ] {
         refused(text, ErrorCode::Validation, None);
     }
+    // A frame is one object: serde would also read these, in the order of the fields.
+    for text in [
+        r#"["hello",1,2]"#,
+        r#"["castle.leave",5]"#,
+        r#"["castle.take",5,0,1,0,0,true]"#,
+    ] {
+        refused(text, ErrorCode::Validation, None);
+    }
+    // `t` is a name, never the place of a kind in the list.
+    refused(
+        r#"{"t":0,"id":1,"protocol":2}"#,
+        ErrorCode::Validation,
+        Some(1),
+    );
+    refused(r#"{"t":6,"id":7}"#, ErrorCode::Validation, Some(7));
     refused(
         r#"{"t":"castle.fly","id":4}"#,
         ErrorCode::Validation,
@@ -162,6 +177,9 @@ fn a_wrong_value_is_refused() {
         json!({"t": "castle.open", "id": 7, "seats": 2, "open": "yes"}),
         json!({"t": "castle.removeBot", "id": 7, "index": 5}),
         json!({"t": "castle.bots", "id": 7, "level": 1}),
+        json!({"t": "castle.bots", "id": 7, "level": {"easy": null}}),
+        json!({"t": "castle.solo", "id": 7, "bots": 2, "level": {"easy": null}}),
+        json!({"t": "castle.key", "id": 7, "turn": 0, "use": {"move": null}}),
         json!({"t": "castle.key", "id": 7, "turn": 0, "use": "open"}),
         json!({"t": "castle.key", "id": 7, "turn": -1, "use": "move"}),
         json!({"t": "castle.take", "id": 7, "turn": 0, "card": 78, "row": 0, "col": 0, "up": true}),
@@ -203,6 +221,12 @@ fn unknown_fields_are_ignored() {
         }
     );
     assert_eq!(frame.id(), MessageId(9));
+    // A field that another kind of frame has is unknown to this one, whatever it holds.
+    let back = r#"{"t":"castle.back","id":3,"level":{"easy":null},"use":7}"#;
+    assert_eq!(
+        ClientFrame::parse(back),
+        Ok(ClientFrame::Back { id: MessageId(3) })
+    );
     let solo = r#"{"t":"castle.solo","id":2,"bots":4,"level":"hard"}"#;
     assert_eq!(
         ClientFrame::parse(solo),
