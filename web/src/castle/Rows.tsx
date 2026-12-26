@@ -1,0 +1,191 @@
+/* The two rows of cards, as the frames `Castle-Table`, `Castle-Phone-Your-turn` and
+   `Castle-Small-Your-turn` draw them: the one the Messenger stands at, outlined and bright, and the
+   one out of reach, dimmed. A wide window has that one above, a phone behind, a small phone as one
+   line. A row always has three places, also when fewer cards are left. */
+import type { ReactNode } from 'react';
+import { Icon } from '../gameon/icons';
+import { CARDS } from '../protocol/generated/castle';
+import type { CardId, Deck, Offer, Row, View } from '../protocol/generated/castle';
+import { CardBack, CardFront } from './cards';
+import type { Sizes } from './measures';
+import { cardName, MESSENGER } from './names';
+import { DECK_NAME } from './sentences';
+import { CoinSign, DeckSign, ShieldSign } from './signs';
+
+/** A card in a row was pressed. `near`: it lies in the row the Messenger stands at. */
+export type OnCard = (card: CardId, near: boolean) => void;
+
+export interface RowsProps {
+  view: View;
+  sizes: Sizes;
+  /** It is on you to take a card. */
+  taking: boolean;
+  onCard?: OnCard;
+  /** The card lifted out of the near row. */
+  picked?: CardId | null;
+  /** What that card says. On a phone it stands in the place of the row out of reach, on a small one
+      of the other players too, and on a wide window of the `hints`. */
+  words?: ReactNode;
+  /** What stands under the near row: the two keys, the last move, or the switch for a picked card. */
+  under: ReactNode;
+  /** Lines at the foot of a wide window's rows. */
+  hints: string[];
+}
+
+/** The two decks' emblems. */
+const EMBLEM = { castle: 'castle', village: 'house' } as const;
+
+const Title = ({ deck, note }: { deck: Deck; note: ReactNode }) => (
+  <div className="ct-head">
+    <Icon name={EMBLEM[deck]} />
+    <h2>{DECK_NAME[deck]} row</h2> <span className="ct-note">{note}</span>
+  </div>
+);
+
+/** A draw pile: up to three backs, for as many cards as it has, and how many are left. */
+const Pile = ({ row, width }: { row: Row; width: number }) => (
+  <div className="ct-pile">
+    <span className="ct-backs">
+      {Array.from({ length: Math.min(3, row.deck) }, (_, i) => (
+        <CardBack key={i} width={width} />
+      ))}
+    </span>
+    <span className="ct-left">
+      {row.deck}
+      <span className="ct-left-word"> left</span>
+    </span>
+  </div>
+);
+
+/** The three places of a row, each with `card` for the card that lies there. */
+function Places({ row, card }: { row: Row; card: (id: CardId) => ReactNode }) {
+  if (row.closed) return <p className="ct-closed">No cards left here</p>;
+  return (
+    <div className="ct-cards">
+      {[0, 1, 2].map((place) => {
+        const id = row.cards[place];
+        return id === undefined ? <span key={place} className="ct-gone" /> : card(id);
+      })}
+    </div>
+  );
+}
+
+/** The row out of reach on a small phone: price, shields and name of each card in one line. */
+function Line({
+  row,
+  deck,
+  offer,
+  onCard,
+}: { row: Row; deck: Deck; offer: (id: CardId) => Offer | undefined } & Press) {
+  return (
+    <div className="ct-far ct-far-line">
+      <Icon name={EMBLEM[deck]} />
+      <h2 className="go-sr">{DECK_NAME[deck]} row</h2>
+      <Places
+        row={row}
+        card={(id) => {
+          const card = CARDS[id],
+            of = offer(id);
+          return (
+            <button key={id} type="button" className="ct-chip" onClick={() => onCard?.(id, false)}>
+              <span>
+                {of?.payable === false ? <span className="ct-red-coin" /> : <CoinSign />}
+                <b>{of?.price ?? card?.cost}</b>
+                <span className="go-sr"> gold </span>
+                {card?.shields.map((shield, i) => (
+                  <ShieldSign key={i} of={shield} />
+                ))}
+                <span className="ct-name">{cardName(id)}</span>
+              </span>
+            </button>
+          );
+        }}
+      />
+    </div>
+  );
+}
+
+interface Press {
+  onCard?: OnCard;
+}
+
+export function Rows(p: RowsProps) {
+  const { view, sizes, picked = null, words } = p,
+    near = view.messenger,
+    far: Deck = near === 'castle' ? 'village' : 'castle',
+    you = view.seats[view.you],
+    off = far === 'castle' ? you?.castleOff : you?.villageOff;
+  const offer = (id: CardId): Offer | undefined => view.mine.offers.find((o) => o.card === id);
+  /** A row's card. Before your prices are known, or once you need none, it shows the printed one. */
+  const front = (within: boolean) => (id: CardId) => {
+    const card = CARDS[id],
+      of = offer(id),
+      lifted = within && id === picked;
+    return (
+      card && (
+        <button
+          key={id}
+          type="button"
+          className={`ct-card${lifted ? ' ct-picked' : ''}`}
+          onClick={() => p.onCard?.(id, within)}
+        >
+          <CardFront
+            card={card}
+            width={sizes.row}
+            price={of?.price}
+            payable={of?.payable}
+            dim={!within}
+            picked={lifted}
+          />
+        </button>
+      )
+    );
+  };
+  const strip = words !== undefined && <div className="ct-words">{words}</div>;
+  return (
+    <section className={`ct-rows${strip ? ' ct-worded' : ''}`}>
+      {strip && !sizes.wide ? (
+        strip
+      ) : sizes.tight ? (
+        <Line row={view.rows[far]} deck={far} offer={offer} onCard={p.onCard} />
+      ) : (
+        <div className="ct-far">
+          <Title
+            deck={far}
+            note={
+              !!off && (
+                <>
+                  <DeckSign deck={far} />
+                  {off} gold off for you
+                </>
+              )
+            }
+          />
+          <div className="ct-line">
+            <Pile row={view.rows[far]} width={sizes.pile} />
+            <Places row={view.rows[far]} card={front(false)} />
+          </div>
+        </div>
+      )}
+      <div className="ct-near">
+        <Title deck={near} note={p.taking ? `${MESSENGER} is here: take a card` : `The ${MESSENGER} is here`} />
+        <div className="ct-line">
+          <div className="ct-side">
+            <img className="ct-messenger" src="/cards/castle/messenger-head.jpg" alt="" draggable={false} />
+            <Pile row={view.rows[near]} width={sizes.pile} />
+          </div>
+          <Places row={view.rows[near]} card={front(true)} />
+        </div>
+      </div>
+      <div className="ct-under">{p.under}</div>
+      {sizes.wide &&
+        (strip || (
+          <div className="ct-hints">
+            {p.hints.map((hint) => (
+              <p key={hint}>{hint}</p>
+            ))}
+          </div>
+        ))}
+    </section>
+  );
+}

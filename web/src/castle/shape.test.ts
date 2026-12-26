@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { CARDS } from '../protocol/generated/castle';
 import type { Placed } from '../protocol/generated/castle';
 import { sample } from './fake';
-import { shape } from './shape';
+import { purseFill, shape } from './shape';
 
 /** A castle of face-down cards at these places, each `[row, col]`. */
 const castle = (...places: [number, number][]): Placed[] =>
@@ -62,5 +63,31 @@ describe('the rows and columns a castle is drawn in', () => {
       expect(cards.filter((c) => !still.rows.includes(c.row) || !still.cols.includes(c.col))).toEqual([]);
       expect([still.rows.length, still.cols.length]).toEqual([3, 3]);
     }
+  });
+});
+
+describe('how full a purse counts', () => {
+  it('is half the points the server gives its card, two for each gold', () => {
+    expect([0, 2, 10].map(purseFill)).toEqual([0, 1, 5]);
+  });
+
+  it('is never less than what lies on it, nor more than it holds, in any sample', () => {
+    let seen = 0;
+    for (const name of ['turn-4', 'turn-5', 'five', 'closed-row', 'choice-banker', 'choice-steward', 'over']) {
+      const { view } = sample(name);
+      view.seats[view.you]?.castle.forEach((placed, at) => {
+        const card = placed.card === null ? undefined : CARDS[placed.card],
+          points = view.mine.cards.find((c) => c.at === at)?.points;
+        if (!card || card.purse === null || points === undefined) return;
+        expect(purseFill(points)).toBeGreaterThanOrEqual(placed.purse ?? 0);
+        expect(purseFill(points)).toBeLessThanOrEqual(card.purse);
+        seen++;
+      });
+    }
+    expect(seen).toBeGreaterThan(3);
+  });
+
+  it('holds for every card with a purse: none scores in another way', () => {
+    expect(CARDS.filter((c) => c.purse !== null).map((c) => c.score.kind)).toEqual(Array(11).fill('purse'));
   });
 });

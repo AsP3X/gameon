@@ -23,7 +23,7 @@
   background: var(--purple);
 }
 .ct-is-pink {
-  background: color-mix(in srgb, var(--red), var(--purple));
+  background: var(--pink);
 }
 /* The clock round it: outside the picture, so that nothing beside it moves. */
 .ct-ring {
@@ -49,4 +49,1148 @@
 .ct-ring .ct-ring-left {
   stroke: var(--lime);
   stroke-linecap: round;
+}
+
+/* ---------- the table ----------
+   Always dark, whatever the page's theme. Its sizes come from src/castle/measures.ts as properties:
+   `--row`, `--pile` and `--stood` are the widths of a card in the rows, on a pile and in your castle.
+   The fixed heights and gaps below are the other half of those sums: a change here is a change there. */
+html:has(.ct-table),
+body:has(.ct-table) {
+  background: var(--night);
+}
+html:has(.ct-table) {
+  color-scheme: dark;
+}
+.ct-table {
+  --felt-edge: color-mix(in srgb, var(--table-felt) 72%, var(--night));
+  --spot: color-mix(in srgb, var(--night-panel) 40%, var(--night));
+  --shut: color-mix(in srgb, var(--night-panel) 58%, var(--night));
+  --spot-edge: color-mix(in srgb, var(--table-muted) 19%, var(--night-chip));
+  flex: 1;
+  display: flex;
+  background: var(--night);
+  color: var(--white);
+  font-size: 14px;
+  line-height: 1.2;
+}
+.ct-in {
+  width: var(--width);
+  margin-inline: auto;
+}
+.ct-table button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+.ct-table button:disabled {
+  cursor: default;
+}
+/* With `body`, to come before the app's own ring (flows.css), which is too dark for the felt. */
+body .ct-table button:focus-visible {
+  outline: 3px solid var(--ice);
+  outline-offset: 2px;
+}
+body .ct-table .ct-card:focus-visible {
+  z-index: 1;
+  outline-offset: 0;
+}
+.ct-table h2 {
+  font-size: inherit;
+  letter-spacing: 0;
+}
+.ct-table b {
+  font-weight: 900;
+}
+.ct-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- the line across the top ---------- */
+.ct-top {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+}
+.ct-table .ct-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--table-muted);
+}
+.ct-icon .go-icon {
+  width: 24px;
+  height: 24px;
+}
+.ct-turn {
+  flex: none;
+  white-space: nowrap;
+}
+.ct-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--night-chip);
+}
+.ct-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--green);
+}
+.ct-menu {
+  position: relative;
+}
+.ct-menu-list {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--night-chip);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--c-sk) 60%, transparent);
+}
+.ct-menu-list button {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-inline: 12px;
+  border-radius: 11px;
+  font-size: 16px;
+}
+.ct-menu-list .go-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--table-muted);
+}
+.ct-switch {
+  width: 40px;
+  height: 24px;
+  margin-inline-start: auto;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--night);
+}
+.ct-switch::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--table-muted);
+}
+[aria-checked='true'] > .ct-switch {
+  background: var(--green);
+}
+[aria-checked='true'] > .ct-switch::before {
+  translate: 16px 0;
+  background: var(--ink);
+}
+
+/* ---------- the two rows ---------- */
+.ct-rows {
+  position: relative;
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--table-felt) 93%, var(--white)),
+    var(--table-felt) 63%,
+    var(--felt-edge)
+  );
+}
+.ct-head {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  color: var(--table-muted);
+}
+.ct-head h2 {
+  font-weight: 900;
+}
+.ct-note {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: auto;
+}
+.ct-near .ct-head {
+  color: var(--lime);
+}
+.ct-near h2 {
+  color: var(--white);
+}
+.ct-line {
+  position: relative;
+  display: flex;
+}
+.ct-near .ct-line {
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--lime) 15%, transparent);
+}
+/* The outline lies over the box and takes no room from it. */
+.ct-near .ct-line::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--lime);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.ct-side {
+  flex: none;
+}
+.ct-messenger {
+  --size: calc(var(--pile) + 2px);
+  display: block;
+  width: var(--size);
+  height: var(--size);
+  border: 2px solid var(--lime);
+  border-radius: 50%;
+}
+.ct-pile {
+  flex: none;
+  /* A little lighter than the rest of the quiet text: the felt behind it is lighter too. */
+  color: color-mix(in srgb, var(--table-muted) 80%, var(--white));
+  text-align: center;
+}
+.ct-backs {
+  position: relative;
+  display: block;
+  width: var(--pile);
+  height: calc(var(--pile) * 1.4);
+}
+.ct-backs > * {
+  position: absolute;
+  inset: 0;
+}
+.ct-backs > :nth-last-child(2) {
+  translate: 3px 3px;
+}
+.ct-backs > :nth-last-child(3) {
+  translate: 6px 6px;
+}
+/* A pile that is used up leaves its place behind. */
+.ct-backs:empty {
+  border: 2px dashed var(--spot-edge);
+  border-radius: 6%;
+}
+.ct-left {
+  display: block;
+}
+.ct-far .ct-backs {
+  opacity: 0.8;
+}
+.ct-cards {
+  display: grid;
+  grid-template-columns: repeat(3, var(--row));
+}
+.ct-table .ct-card {
+  display: block;
+  width: var(--row);
+  height: calc(var(--row) * 1.4);
+  border-radius: calc(var(--row) * 0.06);
+}
+.ct-table .ct-picked {
+  z-index: 1;
+  translate: 0 -8px;
+}
+.ct-gone {
+  border-radius: calc(var(--row) * 0.06);
+  background: color-mix(in srgb, var(--night) 22%, transparent);
+}
+.ct-closed {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: var(--table-muted);
+}
+
+/* The row out of reach in one line. A chip is as high as a finger needs, its pill is lower. */
+.ct-far-line {
+  display: flex;
+  align-items: center;
+  color: var(--table-muted);
+}
+.ct-far-line .ct-cards {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+}
+.ct-far-line .ct-cards > * {
+  flex: 1 1 auto;
+  min-width: 82px;
+}
+.ct-far-line .ct-gone {
+  height: 30px;
+  border-radius: 10px;
+}
+.ct-table .ct-chip {
+  height: 44px;
+  margin-block: -7px;
+}
+.ct-chip > span {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding-inline: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--night) 40%, transparent);
+  font-size: 17px;
+}
+.ct-chip b {
+  margin-inline-end: 2px;
+  color: var(--white);
+  font-size: 14px;
+}
+.ct-chip .ct-name {
+  margin-inline-start: 2px;
+  font-size: 12px;
+}
+.ct-red-coin {
+  flex: none;
+  width: 0.95em;
+  height: 0.95em;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow: inset 0 0 0 0.096em var(--red-d);
+}
+
+/* ---------- under the row in reach ---------- */
+.ct-keyed {
+  display: flex;
+}
+.ct-table .ct-keyed button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--night-chip);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ct-cost {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 900;
+}
+.ct-cost svg {
+  font-size: 1.2em;
+}
+.ct-table .ct-keyed button:disabled {
+  background: color-mix(in srgb, var(--night) 30%, transparent);
+  color: var(--table-muted);
+}
+.ct-keyed button:disabled svg {
+  opacity: 0.6;
+}
+.ct-last {
+  display: flex;
+  align-items: center;
+  background: var(--night);
+}
+.ct-last > :last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* The words of a picked card (`words` of Rows.tsx). On a phone they take the place of the row out of
+   reach and of the title below it, on a small one of the other players too. */
+.ct-words {
+  border-radius: 14px;
+  background: var(--night);
+}
+.ct-tight:has(.ct-worded) .ct-others {
+  display: none;
+}
+
+/* ---------- your castle ---------- */
+.ct-castle {
+  position: relative;
+  background: var(--night-panel);
+}
+.ct-held,
+.ct-held > *,
+.ct-offs > * {
+  display: flex;
+  align-items: center;
+}
+.ct-points {
+  color: var(--lime);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ct-why {
+  overflow: hidden;
+  color: var(--table-muted);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-grid {
+  --gap: 5px;
+  --lower: 3.8px;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), max(44px, var(--card) + var(--gap)));
+  grid-auto-rows: calc(var(--card) * 1.4 + var(--lower));
+  justify-content: center;
+}
+.ct-cell {
+  display: grid;
+  justify-content: center;
+}
+.ct-spot {
+  width: var(--card);
+  height: calc(var(--card) * 1.4);
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--card) * 0.06);
+  background: var(--shut);
+}
+.ct-open {
+  border: 2px solid var(--spot-edge);
+  background: var(--spot);
+  color: var(--table-muted);
+}
+.ct-open .go-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---------- the foot: whose turn it is, or the main button ---------- */
+.ct-now,
+.ct-next {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  white-space: pre;
+}
+.ct-now {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+}
+.ct-next {
+  color: var(--lime);
+  font-weight: 800;
+}
+
+/* In one line where there is room for it, otherwise in two. */
+:is(.ct-tight, .ct-wide) .ct-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+}
+
+/* ---------- the other players ---------- */
+.ct-table .ct-rival {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  align-content: center;
+  align-items: center;
+  background: var(--night-panel);
+}
+.ct-rival > :is(.ct-gold, .ct-keys) {
+  display: flex;
+  align-items: center;
+}
+.ct-small {
+  grid-row: 1 / -1;
+}
+.ct-table .ct-active {
+  background: var(--table-felt);
+  box-shadow: inset 0 0 0 2px var(--lime);
+}
+.ct-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.ct-away {
+  position: absolute;
+  top: -9px;
+  right: 10px;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--table-muted);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* ---------- on a phone: everything under each other ---------- */
+.ct-phone .ct-in {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.ct-phone main {
+  display: flex;
+  flex-direction: column;
+}
+.ct-phone .ct-top {
+  height: 50px;
+  padding-inline: 8px;
+}
+.ct-phone .ct-bar {
+  order: 1;
+  margin-inline: 8px 10px;
+}
+.ct-phone .ct-turn {
+  order: 2;
+  width: 104px;
+}
+.ct-phone .ct-menu {
+  order: 3;
+}
+.ct-phone .ct-others {
+  padding-inline: 8px;
+}
+.ct-phone .ct-others ul {
+  height: 54px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.ct-phone .ct-rival {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  grid-template-rows: 22px 20px;
+  column-gap: 5px;
+  padding-inline: 7px 5px;
+  border-radius: 14px;
+  font-size: 13px;
+}
+.ct-phone .ct-rival .ct-name {
+  grid-column: 2;
+}
+.ct-phone .ct-rival > :is(.ct-gold, .ct-keys) {
+  grid-row: 2;
+  gap: 2px;
+  font-size: 14px;
+}
+.ct-phone .ct-rival > .ct-gold {
+  grid-column: 1 / 3;
+}
+.ct-phone .ct-rival > .ct-keys {
+  grid-column: 1 / 3;
+  margin-inline-start: 45px;
+}
+.ct-phone .ct-narrow {
+  grid-template-columns: 10px minmax(0, 1fr);
+  column-gap: 4px;
+  padding-inline: 8px 5px;
+}
+.ct-phone .ct-narrow > :is(.ct-gold, .ct-keys) {
+  font-size: 13.5px;
+}
+.ct-phone .ct-narrow > .ct-gold {
+  margin-inline-start: -3px;
+}
+.ct-phone .ct-narrow > .ct-keys {
+  margin-inline-start: 30px;
+}
+.ct-phone .ct-small {
+  grid-column: 3;
+}
+.ct-phone .ct-rows {
+  display: flex;
+  flex-direction: column;
+  height: calc(118px + var(--row) * 2);
+  margin: 5px 8px;
+  border-radius: 20px;
+}
+.ct-phone .ct-head {
+  height: 26px;
+  gap: 7px;
+  padding: 3px 10px 0;
+  font-size: 13px;
+}
+.ct-phone .ct-head h2 {
+  font-size: 14px;
+}
+.ct-phone .ct-head > .go-icon {
+  width: 17px;
+  height: 17px;
+}
+.ct-phone .ct-near .ct-note {
+  font-weight: 800;
+}
+.ct-phone .ct-line {
+  margin-inline: 4px;
+  padding-inline: 5px 4px;
+}
+.ct-phone .ct-far .ct-line {
+  height: calc(var(--row) * 0.6);
+  overflow: hidden;
+}
+.ct-phone .ct-near .ct-head {
+  height: 25px;
+}
+.ct-phone .ct-near .ct-line {
+  height: calc(var(--row) * 1.4 + 10px);
+  padding-top: 5px;
+}
+.ct-phone .ct-far .ct-backs {
+  opacity: 0.68;
+}
+.ct-phone .ct-line > :first-child {
+  width: 47px;
+}
+.ct-phone .ct-line > .ct-cards {
+  flex: 1;
+  justify-content: space-between;
+}
+.ct-phone .ct-side {
+  padding-top: 1px;
+}
+.ct-phone .ct-near .ct-pile {
+  margin-top: 8px;
+}
+.ct-phone .ct-left {
+  width: var(--pile);
+  margin-top: 8px;
+  font-size: 13px;
+}
+.ct-phone .ct-far .ct-left,
+.ct-phone .ct-left-word,
+.ct-phone .ct-worded .ct-near .ct-head,
+.ct-phone .ct-castle h2 {
+  /* As .go-sr: there for a screen reader. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ct-phone .ct-under {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  padding-inline: 8px;
+}
+.ct-phone .ct-keyed {
+  gap: 6px;
+}
+.ct-table.ct-phone .ct-keyed button {
+  flex: 188 1 0;
+  height: 44px;
+  border-radius: 22px;
+}
+.ct-table.ct-phone .ct-keyed > :last-child {
+  flex-grow: 164;
+}
+.ct-phone .ct-last {
+  height: 44px;
+  gap: 9px;
+  padding-inline: 10px;
+  border-radius: 22px;
+}
+.ct-phone .ct-words {
+  flex: none;
+  height: calc(var(--row) * 0.6 + 36px);
+  margin: 6px 6px 9px;
+}
+.ct-phone .ct-castle {
+  height: calc(66.6px + var(--stood) * 4.2);
+  margin-inline: 8px;
+  display: grid;
+  grid-template: 25px 21px auto / auto 1fr;
+  align-items: center;
+  padding: 7px 0 6px;
+  border-radius: 20px;
+}
+.ct-phone .ct-held {
+  gap: 12px;
+  padding-left: 12px;
+  font-size: 18px;
+}
+.ct-phone .ct-held > *,
+.ct-phone .ct-offs > * {
+  gap: 4px;
+}
+.ct-phone .ct-points {
+  padding-right: 13px;
+  text-align: end;
+  font-size: 15px;
+}
+.ct-phone .ct-points b {
+  font-size: 19px;
+}
+.ct-phone .ct-why {
+  grid-column: 1 / -1;
+  padding-inline: 13px;
+  font-size: 13px;
+}
+.ct-phone .ct-grid {
+  grid-column: 1 / -1;
+  align-self: start;
+}
+.ct-phone .ct-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  height: 64px;
+  margin-top: auto;
+  padding: 4px 8px 0;
+  background: var(--night);
+}
+.ct-phone .ct-now {
+  height: 28px;
+  align-items: center;
+  font-size: 21px;
+}
+.ct-phone .ct-next {
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+/* ---------- on a small phone: closer, and the row out of reach in one line ---------- */
+.ct-tight .ct-top {
+  height: 42px;
+}
+.ct-tight .ct-others {
+  padding-inline: 6px;
+}
+.ct-tight .ct-others ul {
+  height: 44px;
+  gap: 4px;
+}
+.ct-tight .ct-rival {
+  grid-template-rows: 20px 18px;
+  padding-top: 2px;
+  border-radius: 12px;
+}
+.ct-tight .ct-rival:not(.ct-narrow) {
+  column-gap: 4px;
+  padding-inline: 6px 4px;
+}
+.ct-tight .ct-rows {
+  height: calc(119px + var(--row) * 1.4);
+  margin: 4px 6px 2px;
+  border-radius: 18px;
+}
+.ct-tight .ct-far-line {
+  height: 39px;
+  gap: 6px;
+  padding: 1px 10px 0 9px;
+}
+.ct-tight .ct-far-line > .go-icon {
+  width: 16px;
+  height: 16px;
+}
+.ct-tight .ct-near .ct-head {
+  height: 19px;
+  gap: 5px;
+  padding-inline: 9px;
+  font-size: 12.5px;
+}
+.ct-tight .ct-near .ct-head h2 {
+  font-size: 13px;
+}
+.ct-tight .ct-line {
+  margin-inline: 3px;
+  padding-inline: 4px;
+}
+.ct-tight .ct-near .ct-line {
+  height: calc(var(--row) * 1.4 + 9px);
+  padding-top: 4px;
+  border-radius: 12px;
+}
+.ct-tight .ct-line > :first-child {
+  width: 43px;
+}
+.ct-tight .ct-near .ct-pile {
+  margin-top: 7px;
+}
+.ct-tight .ct-under {
+  padding-inline: 4px;
+}
+.ct-tight .ct-worded {
+  height: calc(165px + var(--row) * 1.4);
+  margin-top: 2px;
+  border-radius: 0 0 18px 18px;
+}
+.ct-tight .ct-words {
+  height: 96px;
+  margin: 0 0 8px;
+  border-radius: 0 0 14px 14px;
+}
+.ct-tight .ct-castle {
+  height: calc(61px + var(--stood) * 4.2);
+  margin-inline: 6px;
+  grid-template-rows: 24px 20px auto;
+  padding-block: 7px 4px;
+  border-radius: 18px;
+}
+/* Two discounts beside everything else: a little closer. */
+.ct-tight .ct-held:has(.ct-offs > :nth-child(2)) {
+  gap: 8px;
+}
+.ct-tight .ct-grid {
+  --lower: 2.6px;
+}
+.ct-tight .ct-foot {
+  height: 49px;
+  column-gap: 10px;
+  padding-top: 3px;
+}
+.ct-tight .ct-next {
+  margin-top: 0;
+}
+.ct-tight .ct-now {
+  height: auto;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 900;
+}
+
+/* ---------- on a wide window: rows, castle and players side by side ---------- */
+.ct-wide {
+  --rivals: calc(172px + 80px * var(--broad));
+  --margin: calc(12px + 12px * var(--broad));
+  --between: calc(10px + 4px * var(--broad));
+  font-size: 16px;
+}
+.ct-wide .ct-in {
+  display: grid;
+  grid-template-rows: calc(64px + 20px * var(--high)) 1fr;
+  height: var(--height);
+  margin-block: auto;
+  padding: 0 var(--margin) calc(12px + 12px * var(--high));
+}
+.ct-wide main {
+  display: grid;
+  grid-template-columns:
+    calc(var(--row) * 3 + var(--pile) + 42px + 24px * var(--broad)) minmax(0, 1fr)
+    var(--rivals);
+  gap: var(--between);
+}
+.ct-logo {
+  margin-inline: 14px auto;
+  font-family: var(--f-logo);
+  font-size: calc(32px + 7px * var(--broad));
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.ct-logo span {
+  color: var(--green);
+}
+.ct-wide .ct-turn {
+  margin-inline: 16px calc(16px + 14px * var(--broad));
+  font-size: 17px;
+}
+.ct-wide .ct-bar {
+  max-width: 408px;
+}
+.ct-tools {
+  width: calc(var(--rivals) + var(--between) + 26px);
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.ct-wide .ct-rows {
+  display: flex;
+  flex-direction: column;
+  padding-inline: calc(4px + 4px * var(--broad));
+  border-radius: 28px;
+}
+.ct-wide .ct-head {
+  height: calc(40px + 14px * var(--high));
+  gap: 10px;
+  padding-inline: 12px;
+}
+.ct-wide .ct-near .ct-head {
+  height: calc(40px + 16.4px * var(--high));
+}
+.ct-wide .ct-head h2 {
+  font-size: 19px;
+}
+.ct-wide .ct-head > .go-icon {
+  width: 24px;
+  height: 24px;
+}
+.ct-wide .ct-line {
+  gap: calc(12px + 5px * var(--broad));
+  padding-inline: calc(6px + 4px * var(--broad)) calc(4px + 1px * var(--broad));
+}
+.ct-wide .ct-far .ct-line {
+  height: calc(var(--row) * 1.4);
+}
+.ct-wide .ct-near .ct-line {
+  height: calc(var(--row) * 1.4 + 16px + 6.4px * var(--high));
+  padding-top: calc(9px + 5px * var(--high));
+  border-radius: 20px;
+}
+.ct-wide .ct-cards {
+  gap: calc(4px + 5px * var(--broad));
+}
+.ct-wide .ct-side {
+  margin-top: -2px;
+}
+.ct-wide .ct-messenger {
+  --size: calc(var(--pile) * 0.88);
+  margin-inline: auto;
+  border-width: 3px;
+}
+.ct-wide .ct-near .ct-pile {
+  margin-top: calc(6px + 6px * var(--high));
+}
+.ct-wide .ct-left {
+  margin-top: calc(8px + 3px * var(--high));
+  font-size: 15px;
+}
+.ct-wide .ct-under {
+  padding: calc(14px + 14px * var(--high)) 10px 0;
+}
+.ct-wide .ct-keyed {
+  gap: 12px;
+}
+.ct-table.ct-wide .ct-keyed button {
+  flex: 320 1 0;
+  gap: 8px;
+  height: calc(48px + 8px * var(--high));
+  border-radius: 28px;
+  font-size: calc(16px + 2px * var(--broad));
+}
+.ct-table.ct-wide .ct-keyed > :last-child {
+  flex-grow: 274;
+}
+.ct-wide .ct-last {
+  height: calc(48px + 8px * var(--high));
+  gap: 12px;
+  padding-inline: 15px;
+  border-radius: 28px;
+  font-size: 17px;
+}
+.ct-hints {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 10px calc(4px + 14px * var(--high));
+  color: var(--table-muted);
+  text-align: center;
+}
+.ct-wide .ct-worded .ct-under {
+  padding-top: calc(8px + 8px * var(--high));
+}
+.ct-wide .ct-words {
+  flex: 1;
+  margin: calc(8px + 6px * var(--high)) 10px;
+}
+.ct-wide .ct-castle {
+  display: grid;
+  grid-template:
+    calc(31px + 13px * var(--high)) calc(23px + 5px * var(--high))
+    calc(36px + 8px * var(--high)) 1fr auto / auto 1fr;
+  align-items: center;
+  padding: 0 calc(12px + 13px * var(--broad)) calc(12px + 2px * var(--high));
+  border-radius: 28px;
+}
+.ct-wide :is(.ct-castle h2, .ct-points, .ct-why) {
+  margin-inline: calc(-3px * var(--broad));
+}
+.ct-wide .ct-castle h2 {
+  align-self: end;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: calc(21px + 4px * var(--broad));
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ct-wide .ct-points {
+  grid-column: 2;
+  align-self: end;
+  text-align: end;
+  font-size: 17px;
+}
+.ct-wide .ct-points b {
+  font-size: 23px;
+}
+.ct-wide .ct-why {
+  grid-column: 1 / -1;
+  align-self: start;
+  font-size: calc(13px + 2px * var(--broad));
+}
+.ct-wide .ct-held {
+  grid-area: 3 / 1 / auto / -1;
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(3, var(--stood));
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+}
+.ct-wide .ct-held > * {
+  justify-content: center;
+  gap: 6px;
+  border-radius: 14px;
+  background: var(--night);
+  font-size: 22px;
+}
+.ct-wide .ct-held .ct-offs {
+  gap: 4px;
+  font-size: calc(14px + 2px * var(--broad));
+}
+.ct-wide .ct-offs > * {
+  gap: 7px;
+}
+.ct-wide .ct-offs > * > :first-child {
+  font-size: 21px;
+}
+.ct-wide .ct-offs b {
+  font-weight: inherit;
+}
+.ct-wide .ct-grid {
+  --gap: 6px;
+  --lower: calc(4px + 1.6px * var(--high));
+  grid-column: 1 / -1;
+  align-content: center;
+}
+.ct-wide .ct-open .go-icon {
+  width: 24px;
+  height: 24px;
+}
+.ct-wide .ct-foot {
+  position: sticky;
+  bottom: 0;
+  grid-column: 1 / -1;
+  height: calc(52px + 4px * var(--high));
+  column-gap: 14px;
+  background: var(--night-panel);
+}
+.ct-wide .ct-now {
+  font-size: calc(19px + 3px * var(--broad));
+}
+.ct-wide .ct-next {
+  font-size: calc(15px + 2px * var(--broad));
+}
+.ct-wide .ct-others ul {
+  --places: max(3, var(--seats) - 1);
+  height: 100%;
+  display: grid;
+  grid-auto-rows: calc((100% - 12px * (var(--places) - 1)) / var(--places));
+  row-gap: 12px;
+}
+.ct-wide .ct-rival {
+  --pitch: max(26px, var(--rival) * 0.785);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto;
+  justify-items: start;
+  column-gap: 8px;
+  padding-inline: calc(12px + 4px * var(--broad)) calc(10px + 6px * var(--broad));
+  border-radius: 24px;
+  font-size: calc(14px + 3px * var(--broad));
+}
+.ct-wide .ct-rival .ct-name {
+  max-width: 100%;
+  margin-block: 9px calc(var(--pitch) / 2 - 10px);
+}
+.ct-wide .ct-gold > :first-child {
+  font-size: 1.14em;
+}
+.ct-wide .ct-rival > :is(.ct-gold, .ct-keys) {
+  gap: 6px;
+  font-size: 20px;
+  line-height: var(--pitch);
+}
+.ct-wide .ct-small {
+  grid-area: 1 / 2 / span 5 / auto;
+}
+/* On the lower edge of the picture. */
+.ct-wide .ct-rival > :first-child,
+.ct-wide .ct-away {
+  grid-area: 1 / 1;
+}
+.ct-wide .ct-away {
+  position: relative;
+  inset: 6px auto auto;
+  align-self: end;
+}
+
+/* ---------- before leaving a game with others ---------- */
+.ct-ask {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 24px;
+  background: color-mix(in srgb, var(--c-sk) 60%, transparent);
+}
+.ct-ask-box {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 18px 20px;
+  border-radius: 22px;
+  background: var(--night-panel);
+  font-size: 16px;
+  line-height: 1.4;
+}
+.ct-ask-box > .ct-icon {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.ct-ask-box h2 {
+  padding-right: 44px;
+  font-size: 22px;
+}
+.ct-ask-box p {
+  color: var(--table-muted);
+}
+.ct-ask-box [role='alert'] {
+  color: var(--white);
+}
+.ct-table :is(.ct-main, .ct-give) {
+  min-height: 52px;
+  border-radius: 26px;
+  font-size: 17px;
+  font-weight: 900;
+  text-align: center;
+}
+.ct-table .ct-main {
+  margin-top: 6px;
+  background: var(--green);
+  box-shadow: inset 0 -4px 0 var(--green-d);
+  color: var(--ink);
+}
+.ct-table .ct-give {
+  background: var(--night-chip);
+}
+
+/* Narrower than any phone we draw for, or a small window at 200%: the numbers before the pictures. */
+@media (max-width: 349px) {
+  .ct-tight .ct-rival .ct-small {
+    display: none;
+  }
 }
