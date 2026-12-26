@@ -6,30 +6,41 @@
 //!
 //! [`Game`] does not implement `Serialize`, because it knows the order of the decks and the front of
 //! every face-down card. Its record, a list of [`Step`], knows the same. The record is there to be
-//! stored and never leaves the server.
+//! stored and never leaves the server. What a player is sent is a [`View`], made for one seat by
+//! [`Game::view`]. Bots get the same.
 
 mod cards;
 mod castle;
+mod count;
 mod effects;
 mod error;
 mod game;
 mod rng;
 mod scoring;
 pub mod stage;
+mod sums;
+mod view;
 
 pub use cards::{
     Area, CardId, CardInfo, Deck, Effect, Place, Score, Shield, Tally, Unit, card, cards,
 };
 pub use castle::{Castle, Placed, Player, Spot};
+pub use count::{Award, AwardGiven, CastleCount, Count, CountedCard, Moved, Winner};
 pub use effects::{Gain, gains, price};
 pub use error::{CreateError, Rejection, ReplayError, StepError};
 pub use game::{Applied, Game, Happening, Intent, KeyUse, Phase, Step};
 pub use rng::Rng;
 pub use scoring::{Points, points_so_far};
+pub use sums::{CardPoints, ChoiceOption, Loss, Mine, Offer, Outcome, Part, PartKind};
+pub use view::{Choice, PlacedView, Row, Rows, Seat, View};
 
 #[cfg(test)]
 mod card_tests;
 #[cfg(test)]
+mod count_tests;
+#[cfg(test)]
 mod game_tests;
 #[cfg(test)]
 mod testing;
+#[cfg(test)]
+mod view_tests;

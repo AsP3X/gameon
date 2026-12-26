@@ -25,36 +25,36 @@ pub struct Points {
 /// `player` itself stays as it is. A position counts only once its direction is settled.
 #[must_use]
 pub fn points_so_far(player: &Player) -> Points {
-    let castle = with_loose_gold(player);
+    let Player { castle, keys, .. } = with_loose_gold(player);
     let cards: Vec<i32> = castle
         .cards()
         .iter()
         .map(|placed| {
             placed
                 .front()
-                .map_or(0, |card| points(card, *placed, &castle, player.keys))
+                .map_or(0, |card| points(card, *placed, &castle, keys))
         })
         .collect();
-    let keys = i32::from(player.keys);
+    let keys = i32::from(keys);
     let total = cards.iter().sum::<i32>() + keys;
     Points { cards, keys, total }
 }
 
-/// The castle as it is counted, with the gold on the counter run onto its purses.
-fn with_loose_gold(player: &Player) -> Castle {
-    let mut castle = player.castle.clone();
-    let mut loose = player.gold;
-    for placed in &mut castle.0 {
-        let gold = placed.room().min(loose);
+/// The player as they are counted: the gold on the counter has run onto the purses, and what found
+/// no room is left there.
+pub(crate) fn with_loose_gold(player: &Player) -> Player {
+    let mut player = player.clone();
+    for placed in &mut player.castle.0 {
+        let gold = placed.room().min(player.gold);
         placed.purse = placed.purse.saturating_add(gold);
-        loose = loose.saturating_sub(gold);
+        player.gold = player.gold.saturating_sub(gold);
     }
-    castle
+    player
 }
 
 // Human: One card's points. It looks only at its owner's castle and keys.
 // Agent: READS castle with the loose gold already on its purses; CALLS Castle::tally, shields, is_at; every factor comes from a u8, so an i32 cannot overflow.
-fn points(card: &CardInfo, placed: Placed, castle: &Castle, keys: u8) -> i32 {
+pub(crate) fn points(card: &CardInfo, placed: Placed, castle: &Castle, keys: u8) -> i32 {
     let cards_of = |deck| castle.count(Tally::Cards { deck });
     let (points, times) = match card.score {
         Score::Per {

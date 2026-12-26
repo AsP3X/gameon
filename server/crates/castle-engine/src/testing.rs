@@ -94,6 +94,25 @@ pub(crate) fn start(castle: &str, village: &str, messenger: Deck) -> Game {
     staged(setup(newcomers(2), castle, village, messenger))
 }
 
+/// The sample game of the design before its fourth turn: Farmer, Princess and Vicar placed in this
+/// order, 9 gold, 3 keys and 23 points so far. The other player has as many cards, one face down.
+pub(crate) fn before_turn_four() -> Game {
+    let yours = [("farmer", 0), ("princess", -1), ("vicar", -2)];
+    let you = Player {
+        castle: stage::castle(
+            yours
+                .map(|(slug, row)| placed(id(slug), row, 0, true))
+                .into(),
+        ),
+        paid: 8,
+        ..holding("", 9, 3)
+    };
+    let rival = holding("steward:1 lookout #pilgrim", 7, 5);
+    let castle = "knight jester banker | nun judge";
+    let village = "philosopher woodcutter monk | baker witch";
+    staged(setup(vec![you, rival], castle, village, Deck::Village))
+}
+
 /// `slug` lies first in its row, the Messenger is there, and `active` is to move.
 pub(crate) fn with_card_in_reach(players: Vec<Player>, active: u8, slug: &str) -> Game {
     let deck = info(slug).deck;

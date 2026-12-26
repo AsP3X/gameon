@@ -477,7 +477,7 @@ impl Game {
         }
     }
 
-    fn player(&self, seat: usize) -> Result<&Player, StepError> {
+    pub(crate) fn player(&self, seat: usize) -> Result<&Player, StepError> {
         self.players.get(seat).ok_or(StepError::Broken)
     }
 

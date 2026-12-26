@@ -33,14 +33,14 @@ impl Gain {
         }
     }
 
-    fn onto_purses(gold: u8) -> Self {
+    pub(crate) fn onto_purses(gold: u8) -> Self {
         Self {
             purses: gold,
             ..Self::default()
         }
     }
 
-    fn plus(self, other: Self) -> Self {
+    pub(crate) fn plus(self, other: Self) -> Self {
         Self {
             gold: self.gold.saturating_add(other.gold),
             keys: self.keys.saturating_add(other.keys),
