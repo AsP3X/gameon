@@ -764,7 +764,7 @@ export function Games({ online, ocho, who, seated, season, onJoin }: GamesProps)
             </h1>
             <Shelves shelf={shelf} onPick={setShelf} />
           </div>
-          {resume && <Jump resume={resume} />}
+          {resume && <Jump resume={resume} game="Skull King" />}
           <LiveGames shelf={shelf} />
           {me && !me.guest && !wide && (
             <Link to={AT.ranked} className="btn blue go-btn full go-mobile-ranked">

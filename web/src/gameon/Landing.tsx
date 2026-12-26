@@ -144,7 +144,7 @@ function Hero({
         <h1 id="go-hero-title" tabIndex={-1} ref={title}>
           Game night, <span className="go-accent">switched on.</span>
         </h1>
-        {resume && <Jump resume={resume} />}
+        {resume && <Jump resume={resume} game="Skull King" />}
         <ul className="go-doors" aria-label="Live games">
           {DOORS.map((door) => (
             <li key={door.id} className="go-door" aria-labelledby={door.id}>

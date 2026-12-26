@@ -6,7 +6,7 @@
    Skull King's own pages (its home and
    the solo setup), the online screens, and the screens the legacy renderer draws.
 
-   Never a page: `/api`, `/ocho`, `/assets`, `/sw.js`, `/index.html`, `/manifest.json`. The server and the
+   Never a page: `/api`, `/ocho`, `/castle`, `/assets`, `/sw.js`, `/index.html`, `/manifest.json`. The server and the
    build answer those. */
 import type { UserId } from '../protocol/generated';
 
@@ -30,6 +30,12 @@ export const AT = {
   /** Ocho's sit-down with Teams chosen: the shelf's "Teams" way. */
   ochoTeams: '/games/ocho/teams',
   ochoRules: '/games/ocho/how-to-play',
+  /** The castle game's home, the one address of its waiting room, table and finish, and its rules with
+      all the cards (src/castle). Not under `/castle/`: that is its server. They have a page only while
+      the server has the game switched on; until then they lead where nobody's address does. */
+  castle: '/games/castle',
+  castleTable: '/games/castle/table',
+  castleRules: '/games/castle/cards',
   home: '/skull-king',
   solo: '/skull-king/solo',
   oneScreen: '/skull-king/one-screen',
@@ -84,6 +90,10 @@ export type Route =
   | { page: 'ocho' }
   | { page: 'ochoTeams' }
   | { page: 'ochoRules' }
+  /* The castle game: likewise, and only while it is switched on. */
+  | { page: 'castle' }
+  | { page: 'castleTable' }
+  | { page: 'castleRules' }
   /* The legacy renderer's screens. Skull King's home is the page's own, with the renderer under it. */
   | { page: 'home' }
   /** The new-game screen, for a game on one screen. */
@@ -103,6 +113,8 @@ export type Route =
 /** The pages the legacy renderer draws. */
 export type LegacyPage = 'home' | 'setup' | 'table' | 'score';
 export type LegacyRoute = Extract<Route, { page: LegacyPage }>;
+/** The pages of the castle game: the frame's, once the server says the game is there. */
+export type CastlePage = 'castle' | 'castleTable' | 'castleRules';
 /** The pages of the frame around the game. They need no connection. */
 export type FramePage =
   | 'landing'
@@ -118,7 +130,8 @@ export type FramePage =
   | 'suggest'
   | 'ocho'
   | 'ochoTeams'
-  | 'ochoRules';
+  | 'ochoRules'
+  | CastlePage;
 export type FrameRoute = Extract<Route, { page: FramePage }>;
 /** The solo setup. It needs a connection only when a game is asked for. */
 export type SoloRoute = Extract<Route, { page: 'solo' }>;
@@ -141,8 +154,13 @@ const FRAME: ReadonlySet<string> = new Set<FramePage>([
   'ocho',
   'ochoTeams',
   'ochoRules',
+  'castle',
+  'castleTable',
+  'castleRules',
 ]);
 export const isFrame = (route: Route): route is FrameRoute => FRAME.has(route.page);
+export const isCastle = (route: Route): route is Extract<Route, { page: CastlePage }> =>
+  route.page === 'castle' || route.page === 'castleTable' || route.page === 'castleRules';
 export const isOnline = (route: Route): route is OnlineRoute =>
   !isLegacy(route) && !isFrame(route) && route.page !== 'solo';
 /** The online screens' first page. */
@@ -173,6 +191,9 @@ const PAGES: Record<string, Route> = {
   [AT.ocho]: { page: 'ocho' },
   [AT.ochoTeams]: { page: 'ochoTeams' },
   [AT.ochoRules]: { page: 'ochoRules' },
+  [AT.castle]: { page: 'castle' },
+  [AT.castleTable]: { page: 'castleTable' },
+  [AT.castleRules]: { page: 'castleRules' },
 };
 
 /**

@@ -10,12 +10,15 @@
    a table. Nothing here decides anything about a
    game, a rating or a seat. */
 import { useEffect, useState } from 'react';
+import { CastlePage, Shapes } from '../castle/CastlePage';
+import { CastleClient } from '../castle/client';
+import { castleTransport } from '../castle/transport';
 import type { Online, OnlineState } from '../net/online';
 import { OchoClient } from '../ocho/client';
 import { ochoTransport } from '../ocho/transport';
 import { OchoPage, OchoRules } from '../ocho/Ocho';
 import type { LobbyId } from '../protocol/generated';
-import { AT } from '../router/addresses';
+import { AT, isCastle } from '../router/addresses';
 import type { FrameRoute } from '../router/addresses';
 import { SignIn, SignUp } from './Account';
 import { accountOf, GoContext } from './Frame';
@@ -42,20 +45,62 @@ export interface GameOnProps {
   /** Ocho's connection, kept by the page so a table outlasts a visit to another page. A frame
       without one makes its own when it first needs it. */
   ocho?: OchoClient;
+  /** The castle game's, likewise. */
+  castle?: CastleClient;
+  /** One of the renderer's sheets is open over the page: what is behind it takes no input. */
+  behind?: boolean;
 }
 
-export function GameOn({ online, state, route, go, up, back, onJoin, ocho: given }: GameOnProps) {
+/** How long the page waits before it asks again for what the server has switched on. */
+const CONFIG_RETRY_MS = 5000;
+
+export function GameOn({
+  online,
+  state,
+  route,
+  go,
+  up,
+  back,
+  onJoin,
+  ocho: given,
+  castle: givenCastle,
+  behind = false,
+}: GameOnProps) {
   const [invite, setInvite] = useState('');
   useEffect(() => {
     if (route.page !== 'ocho') setInvite('');
   }, [route.page]);
   const [own] = useState(() => given ?? new OchoClient(ochoTransport));
   const ocho = given ?? own;
-  // At Games and at Ocho's table the player is on their way in: a browser without a session gets
-  // its guest there. Ocho's server reads that session and makes none of its own.
-  const who = useWho(online, state.me, route.page === 'games' || route.page === 'ocho' || route.page === 'ochoTeams');
+  const [ownCastle] = useState(() => givenCastle ?? new CastleClient(castleTransport));
+  const castle = givenCastle ?? ownCastle;
+  // The castle game is there only when the server says so. Null until it has said anything.
+  const { config } = state,
+    castleOn = config && config.castle === true,
+    atCastle = isCastle(route);
+  // At Games and at a game's table the player is on their way in: a browser without a session gets
+  // its guest there. The games' own servers read that session and make none of their own.
+  const who = useWho(
+    online,
+    state.me,
+    route.page === 'games' ||
+      route.page === 'ocho' ||
+      route.page === 'ochoTeams' ||
+      (castleOn === true && (route.page === 'castle' || route.page === 'castleTable')),
+  );
   const season = state.config ? state.config.season : undefined;
   const account = accountOf(who) != null;
+
+  // Switched off, the castle game's addresses are nobody's.
+  useEffect(() => {
+    if (atCastle && castleOn === false) go(AT.home, { replace: true });
+  }, [atCastle, castleOn, go]);
+  // A page that cannot know yet whether it is there asks again by itself.
+  useEffect(() => {
+    if (!atCastle || castleOn !== null) return;
+    const timer = setInterval(() => void online.identify(false), CONFIG_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [online, atCastle, castleOn]);
 
   // Whoever has an account has nothing to sign up for.
   useEffect(() => {
@@ -69,11 +114,25 @@ export function GameOn({ online, state, route, go, up, back, onJoin, ocho: given
   const toFooter = (): void => back(AT.landing);
   return (
     <GoContext value={go}>
-      <div id="gameon">
+      <div id="gameon" inert={behind}>
         {route.page === 'ocho' || route.page === 'ochoTeams' ? (
           <OchoPage invite={invite} key={route.page} ocho={ocho} who={who} teams={route.page === 'ochoTeams'} go={go} />
         ) : route.page === 'ochoRules' ? (
           <OchoRules />
+        ) : isCastle(route) ? (
+          castleOn ? (
+            <CastlePage
+              castle={castle}
+              who={who}
+              page={route.page}
+              go={go}
+              up={up}
+              back={back}
+              onAgain={() => void online.identify(true)}
+            />
+          ) : (
+            <Shapes page={route.page} />
+          )
         ) : route.page === 'games' ? (
           <Games online={online} ocho={ocho} who={who} seated={state.lobby != null} season={season} onJoin={onJoin} />
         ) : route.page === 'signUp' ? (

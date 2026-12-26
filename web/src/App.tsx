@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import type { GameSettings, LobbyId } from './protocol/generated';
 import { Api } from './net/api';
@@ -17,7 +17,7 @@ import { GameRecord } from './online/GameRecord';
 import { OnlineScreens } from './online/OnlineScreens';
 import { BOARDING_MS } from './online/Queue';
 import { TableOverlay } from './online/TableOverlay';
-import { AT, HUB, isFrame, isLegacy, isOnline, routeOf, settle } from './router/addresses';
+import { AT, HUB, isCastle, isFrame, isLegacy, isOnline, routeOf, settle } from './router/addresses';
 import { SkullKingHome } from './skullking/Home';
 import { SoloLeft, SoloSetup } from './skullking/Solo';
 import { browserPlaces } from './router/places';
@@ -100,6 +100,12 @@ export function App({
   const path = useSyncExternalStore(router.subscribe, router.getPath);
   const route = useMemo(() => routeOf(path), [path]);
   const state = useSyncExternalStore(online.subscribe, online.getState);
+  // What the castle game's server said to one account is not the next one's to see, nor is its socket:
+  // both are let go of before the page is drawn for whoever is here now.
+  const account = state.me?.user.id ?? null;
+  useLayoutEffect(() => {
+    if (account) return () => castle.reset();
+  }, [castle, account]);
   /** The page is in its online part: connected, or trying to be. */
   const [linked, setLinked] = useState(() => online.wasSeated);
   const [record, setRecord] = useState(false);
@@ -219,9 +225,11 @@ export function App({
   // They take the renderer's place: its home screen is still there, but not to be seen.
   const covered = screens || framed != null || soloLeft;
   useEffect(() => coverTavern(covered), [covered]);
-  // A sheet of the renderer's own, opened from the bar of an online screen (the sound settings),
-  // shows over that screen: the renderer is at home underneath, and has nothing else to draw.
-  const over = screens && isOnline(route) && sheet;
+  // A sheet of the renderer's own, opened from the bar of an online screen or of the castle game (the
+  // sound settings), shows over that screen: the renderer is at home underneath, and has nothing else
+  // to draw.
+  const atCastle = framed != null && isCastle(framed),
+    over = sheet && ((screens && isOnline(route)) || atCastle);
   // Skull King's home and the solo setup: the page's own, with the renderer under them for its sheets.
   const atHome = !table && !covered && route.page === 'home',
     atSolo = !table && !covered && route.page === 'solo';
@@ -331,6 +339,8 @@ export function App({
             router.go(AT.publicTables);
           }}
           ocho={ocho}
+          castle={castle}
+          behind={atCastle && sheet}
         />
       )}
     </>

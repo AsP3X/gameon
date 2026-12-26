@@ -1,6 +1,6 @@
 /* The address table: which page each address shows, and where an address leads that has none. */
 import { describe, expect, it } from 'vite-plus/test';
-import { AT, isFrame, isLegacy, isOnline, joinAt, playerAt, routeOf, settle } from './addresses';
+import { AT, isCastle, isFrame, isLegacy, isOnline, joinAt, playerAt, routeOf, settle } from './addresses';
 
 const ID = '018f6b4a-6a2e-7c3a-8b1d-9e0f1a2b3c4d';
 
@@ -32,6 +32,9 @@ describe('the addresses', () => {
     expect(routeOf('/games/ocho')).toEqual({ page: 'ocho' });
     expect(routeOf('/games/ocho/teams')).toEqual({ page: 'ochoTeams' });
     expect(routeOf('/games/ocho/how-to-play')).toEqual({ page: 'ochoRules' });
+    expect(routeOf('/games/castle')).toEqual({ page: 'castle' });
+    expect(routeOf('/games/castle/table')).toEqual({ page: 'castleTable' });
+    expect(routeOf('/games/castle/cards')).toEqual({ page: 'castleRules' });
   });
 
   it('keeps an address that has a page, and both addresses of the new-game screen', () => {
@@ -53,6 +56,8 @@ describe('the addresses', () => {
       '/api/v1/me',
       '/ocho',
       '/ocho/v1/ws',
+      '/castle',
+      '/castle/v1/ws',
       '/assets/main.js',
       '/sw.js',
       '/index.html',
@@ -60,7 +65,7 @@ describe('the addresses', () => {
     ])
       expect(routeOf(path)).toEqual({ page: 'home' });
     expect(
-      Object.values(AT).some((at) => /^\/(api|ocho|assets|sw\.js|index\.html|manifest\.json)(\/|$)/.test(at)),
+      Object.values(AT).some((at) => /^\/(api|ocho|castle|assets|sw\.js|index\.html|manifest\.json)(\/|$)/.test(at)),
     ).toBe(false);
   });
 
@@ -122,6 +127,10 @@ describe('the addresses', () => {
     // Ocho's pages are the frame's too: Skull King's connection is not theirs.
     for (const path of ['/games/ocho', '/games/ocho/teams', '/games/ocho/how-to-play'])
       expect(kind(path)).toBe('frame');
+    // And the castle game's, which are told apart from the rest: they can be switched off.
+    const castle = ['/games/castle', '/games/castle/table', '/games/castle/cards'];
+    for (const path of castle) expect(kind(path)).toBe('frame');
+    expect(Object.values(AT).filter((at) => isCastle(routeOf(at)))).toEqual(castle);
     for (const path of ['/skull-king/online', '/skull-king/online/join', '/skull-king/ranked'])
       expect(kind(path)).toBe('online');
   });

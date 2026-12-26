@@ -44,6 +44,7 @@ describe('the Castle Combo connection', () => {
     expect(fake.opened).toBe(0);
     expect(castle.getState()).toEqual({
       link: 'idle',
+      seated: null,
       home: null,
       lobby: null,
       view: null,
@@ -287,6 +288,92 @@ describe('the Castle Combo connection', () => {
     expect(castle.getState().view).not.toBeNull();
     fake.push({ t: 'castle.lobby', lobby: null });
     expect(castle.getState()).toMatchObject({ home, lobby: null, view: null, table: null });
+  });
+
+  it('knows whether there is a seat once the server has said, and from the ok of an intent that takes one', async () => {
+    const { fake, castle } = await online();
+    const seated = (): boolean | null => castle.getState().seated;
+    // `hello` is answered in three parts, and only the last one says it.
+    fake.push({ t: 'castle.home', home });
+    expect(seated()).toBeNull();
+    fake.push({ t: 'castle.lobby', lobby: null });
+    expect(seated()).toBe(false);
+    // The table follows its `ok`: in between there is a seat, and nothing to show of it yet.
+    for (const intent of [
+      { t: 'castle.solo', bots: 3, level: 'normal' },
+      { t: 'castle.open', seats: 4, open: true },
+      { t: 'castle.join', code: 'QK7M2P' },
+      { t: 'castle.joinOpen', table: 'l1' },
+    ] as const) {
+      let known: boolean | null = null;
+      void castle.send(intent).then(() => (known = seated()));
+      expect(seated()).toBe(false);
+      fake.ok();
+      await tick();
+      expect(known).toBe(true);
+      expect(castle.getState()).toMatchObject({ seated: true, lobby: null, view: null });
+      fake.push({ t: 'castle.lobby', lobby: null });
+    }
+    // A refusal takes none, and neither does an intent about something else.
+    void castle.send({ t: 'castle.join', code: 'QK7M2P' });
+    fake.err('NOT_FOUND', 'That table is gone.');
+    void castle.send({ t: 'castle.tables' });
+    fake.ok();
+    expect(seated()).toBe(false);
+
+    fake.push({ t: 'castle.lobby', lobby });
+    expect(seated()).toBe(true);
+    castle.forget();
+    expect(seated()).toBe(false);
+    fake.push(view());
+    expect(seated()).toBe(true);
+    // A connection that is only lost changes nothing about it.
+    fake.drop();
+    expect(seated()).toBe(true);
+  });
+
+  it('keeps nothing of an account that is reset, and connects again only when asked', async () => {
+    const { fake, castle } = await online();
+    fake.push({ t: 'castle.home', home });
+    fake.push({ t: 'castle.tables', tables: [{ id: 'l1', hostName: 'Remy', seats: 2, seated: 1 }] });
+    fake.push(view());
+    const waiting = castle.send({ t: 'castle.tables' });
+    castle.reset();
+    const empty = { link: 'idle', seated: null, home: null, lobby: null, view: null, table: null, tables: null };
+    expect(castle.getState()).toEqual(empty);
+    expect(await waiting).toMatchObject({ ok: false, code: 'OFFLINE' });
+    expect(fake.closed).toBe(1);
+    // What the last account's socket still says is not the next one's.
+    fake.push({ t: 'castle.home', home }, 0);
+    await tick(BACKOFF_MAX_MS);
+    expect(castle.getState()).toEqual(empty);
+    expect(fake.opened).toBe(1);
+    castle.open();
+    await tick();
+    expect(castle.getState()).toEqual({ ...empty, link: 'online' });
+    expect(fake.sent.at(-1)).toMatchObject({ t: 'hello' });
+  });
+
+  it('is reset out of superseded, out of unsupported and out of the wait for a lost connection', async () => {
+    const ends: [string, (fake: FakeCastle) => void][] = [
+      ['superseded', (fake) => fake.push({ t: 'castle.superseded' })],
+      ['unsupported', (fake) => fake.err('PROTOCOL_UNSUPPORTED', 'Reload to update')],
+      ['offline', (fake) => fake.drop()],
+    ];
+    for (const [link, end] of ends) {
+      const { fake, castle } = await online();
+      fake.push(view());
+      end(fake);
+      expect(castle.getState().link).toBe(link);
+      castle.reset();
+      expect(castle.getState()).toMatchObject({ link: 'idle', view: null, table: null });
+      await tick(BACKOFF_MAX_MS);
+      expect(fake.opened).toBe(1);
+      castle.open();
+      await tick();
+      expect(castle.getState().link).toBe('online');
+      expect(fake.opened).toBe(2);
+    }
   });
 
   it('gives each caller of sample() a copy of its own', () => {

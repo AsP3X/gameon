@@ -18,6 +18,11 @@ export type CastleLink = 'idle' | 'connecting' | 'online' | 'offline' | 'superse
 
 export interface CastleState {
   link: CastleLink;
+  /**
+   * Whether this account has a seat: null until the server has said. True also in the moment between
+   * the `ok` of an intent that takes a seat and the lobby or the view that follows it.
+   */
+  seated: boolean | null;
   home: Home | null;
   /** The waiting room. Never set together with `view`. */
   lobby: Lobby | null;
@@ -35,13 +40,35 @@ const OFFLINE: CastleResult = { ok: false, code: 'OFFLINE', message: 'Not connec
 export const BACKOFF_BASE_MS = 500;
 export const BACKOFF_MAX_MS = 15_000;
 
+/** Before the server has said anything. */
+const EMPTY: CastleState = {
+  link: 'idle',
+  seated: null,
+  home: null,
+  lobby: null,
+  view: null,
+  table: null,
+  tables: null,
+};
+/** The intents that take a seat when they are accepted. */
+const SITS: ReadonlySet<Intent['t']> = new Set<Intent['t']>([
+  'castle.solo',
+  'castle.open',
+  'castle.join',
+  'castle.joinOpen',
+]);
+
 type Listener = () => void;
+interface Pending {
+  sits: boolean;
+  resolve: (result: CastleResult) => void;
+}
 
 export class CastleClient {
   private readonly transport: Transport;
   private readonly listeners = new Set<Listener>();
-  private readonly pending = new Map<number, (result: CastleResult) => void>();
-  private state: CastleState = { link: 'idle', home: null, lobby: null, view: null, table: null, tables: null };
+  private readonly pending = new Map<number, Pending>();
+  private state: CastleState = EMPTY;
   private wire: Wire | null = null;
   private attempt = 0;
   private failures = 0;
@@ -99,19 +126,32 @@ export class CastleClient {
 
   /** Forget the lobby and the table on this page: the player has left them. Home and list stay. */
   forget(): void {
-    this.set({ lobby: null, view: null, table: null });
+    this.set({ seated: false, lobby: null, view: null, table: null });
   }
 
-  /** Send one intent. The promise settles with the server's `ok` or `err`, or `OFFLINE`. */
-  send(intent: Intent): Promise<CastleResult> {
+  /**
+   * Another account, or none: let go of the socket, which was the last one's, and forget all it
+   * said, also after `castle.superseded` or `PROTOCOL_UNSUPPORTED`. `open` connects again.
+   */
+  reset(): void {
+    this.drop();
+    this.failures = 0;
+    this.set(EMPTY);
+  }
+
+  /**
+   * Send one intent. The promise settles with the server's `ok` or `err`, or `OFFLINE`. It can be
+   * handed on without the client.
+   */
+  send = (intent: Intent): Promise<CastleResult> => {
     const wire = this.wire;
     if (!wire || this.state.link !== 'online') return Promise.resolve(OFFLINE);
     const id = this.nextId++;
     return new Promise((resolve) => {
-      this.pending.set(id, resolve);
+      this.pending.set(id, { sits: SITS.has(intent.t), resolve });
       wire.send(JSON.stringify({ ...intent, id }));
     });
-  }
+  };
 
   /** Let go of the socket, of the one on its way and of the wait for the next. */
   private drop(): void {
@@ -164,13 +204,16 @@ export class CastleClient {
   private settleAll(): void {
     const waiting = [...this.pending.values()];
     this.pending.clear();
-    for (const resolve of waiting) resolve(OFFLINE);
+    for (const { resolve } of waiting) resolve(OFFLINE);
   }
 
   private settle(id: number, result: CastleResult): void {
-    const resolve = this.pending.get(id);
+    const waiting = this.pending.get(id);
+    if (!waiting) return;
     this.pending.delete(id);
-    resolve?.(result);
+    // Known before the caller hears of it: the page goes to the table's address next.
+    if (result.ok && waiting.sits) this.set({ seated: true });
+    waiting.resolve(result);
   }
 
   /** Stop for good, or until `retry`: the socket is let go and no other is made. */
@@ -196,10 +239,10 @@ export class CastleClient {
         return;
       case 'castle.lobby':
         // `null` is also how `hello` says there is no seat: a table kept from before goes then.
-        this.set({ lobby: frame.lobby, view: null, table: null });
+        this.set({ seated: frame.lobby !== null, lobby: frame.lobby, view: null, table: null });
         return;
       case 'castle.view':
-        this.set({ lobby: null, view: frame.view, table: frame.table });
+        this.set({ seated: true, lobby: null, view: frame.view, table: frame.table });
         return;
       case 'castle.tables':
         this.set({ tables: frame.tables });

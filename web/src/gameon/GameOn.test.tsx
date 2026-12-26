@@ -8,11 +8,15 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { App } from '../App';
+import { fakeCastle } from '../castle/fake';
+import type { FakeCastle } from '../castle/fake';
+import { GAME } from '../castle/names';
 import { Api } from '../net/api';
 import type { Backend, RestResponse } from '../net/api';
 import { connectRaw, framesOf } from '../net/mock/raw';
 import type { RawClient } from '../net/mock/raw';
 import { MockServer, STANDARD } from '../net/mock/server';
+import type { MockOptions } from '../net/mock/server';
 import { Online } from '../net/online';
 import { SocketClient } from '../net/socket';
 import { OchoClient } from '../ocho/client';
@@ -47,6 +51,8 @@ let server: MockServer;
 let page: Backend;
 /** Ocho's server, as the page reaches it: nothing answers until a test pushes a frame. */
 let ochoServer: FakeOcho;
+/** The castle game's server, likewise. The mock leaves the game switched off unless a test asks for it. */
+let castleServer: FakeCastle;
 
 const $ = (selector: string): HTMLElement | null => document.querySelector<HTMLElement>(selector);
 const texts = (selector: string): string[] =>
@@ -134,7 +140,7 @@ async function openAt(at: string): Promise<void> {
   await act(async () => {
     root?.render(
       <StrictMode>
-        <App backend={page} places={places} ochoSocket={ochoServer.transport} />
+        <App backend={page} places={places} ochoSocket={ochoServer.transport} castleSocket={castleServer.transport} />
       </StrictMode>,
     );
     await vi.advanceTimersByTimeAsync(0);
@@ -214,6 +220,17 @@ async function openFrame(answers: Answers, at: string): Promise<void> {
 /** A guest as the mock makes them, to build other players from. */
 const aGuest = async (): Promise<Me> => (await server.browser().rest('POST', '/auth/guest')).body as Me;
 
+/** A new account server, and the page's browser at it. */
+function serve(more: MockOptions = {}): void {
+  server = new MockServer({
+    random: seeded(4),
+    timers: { bidMs: 300, playMs: 200, abilityMs: 200, trickEndMs: 60, roundEndMs: 100 },
+    bot: { minMs: 20, maxMs: 40 },
+    ...more,
+  });
+  page = server.browser();
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(Math, 'random').mockImplementation(seeded(21));
@@ -233,13 +250,9 @@ beforeEach(() => {
   document.title = 'Skull King Tavern';
   document.body.innerHTML = '<div id="root"></div>';
   host = document.querySelector<HTMLDivElement>('#root') ?? document.createElement('div');
-  server = new MockServer({
-    random: seeded(4),
-    timers: { bidMs: 300, playMs: 200, abilityMs: 200, trickEndMs: 60, roundEndMs: 100 },
-    bot: { minMs: 20, maxMs: 40 },
-  });
-  page = server.browser();
+  serve();
   ochoServer = fakeOcho();
+  castleServer = fakeCastle();
 });
 
 afterEach(() => {
@@ -1464,5 +1477,69 @@ describe('signing in', () => {
     await type('#signin-password', 'three sheets');
     await submit();
     expect($('.go-send [role="alert"]')?.textContent).toBe('Too fast. Wait a moment and try again.');
+  });
+});
+
+describe('the switch of the castle game', () => {
+  const ADDRESSES = ['/games/castle', '/games/castle/table', '/games/castle/cards'];
+
+  it.each(ADDRESSES)('off: %s leads where an address of nobody does, and makes no player', async (at) => {
+    await openAt('/nowhere');
+    const nobodys = places.path();
+    closePage();
+    await openAt(at);
+    expect(places.entries()).toEqual({ paths: [nobodys], at: 0 });
+    expect($('.sk-home h1')?.textContent).toBe('Skull King');
+    expect((await session()).status).toBe(401);
+    expect(castleServer.opened).toBe(0);
+  });
+
+  it.each(ADDRESSES)('on: %s has a page', async (at) => {
+    serve({ castle: true });
+    await openAt(at);
+    expect(places.path()).toBe(at);
+    expect($('.ch-page, .ch-shapes')).not.toBeNull();
+  });
+
+  it.each(ADDRESSES)('%s shows only its shapes while the config is on its way', async (at) => {
+    serve({ castle: true });
+    const real = page.rest;
+    let answer = (): void => {};
+    const config = new Promise<void>((resolve) => (answer = resolve));
+    page = {
+      ...page,
+      rest: async (method, path, body) => {
+        if (path === '/config') await config;
+        return real(method, path, body);
+      },
+    };
+    await openAt(at);
+    expect(places.path()).toBe(at);
+    expect($('.ch-shapes')?.textContent).toBe('Loading');
+    // It may yet turn out that there is no such game: it is not named, and nobody is made for it.
+    expect(document.body.textContent).not.toContain(GAME.first);
+    expect((await session()).status).toBe(401);
+    expect(castleServer.opened).toBe(0);
+    await act(async () => answer());
+    await settle();
+    expect(places.path()).toBe(at);
+    expect($('.ch-shapes') === null || at.endsWith('/table')).toBe(true);
+    expect(castleServer.opened).toBe(at.endsWith('/cards') ? 0 : 1);
+  });
+
+  it('asks again by itself when the config did not come', async () => {
+    serve({ castle: true });
+    const real = page.rest;
+    let down = true;
+    page = {
+      ...page,
+      rest: (method, path, body) =>
+        down && path === '/config' ? Promise.resolve(refused(503, 'INTERNAL')) : real(method, path, body),
+    };
+    await openAt('/games/castle');
+    expect($('.ch-shapes')).not.toBeNull();
+    down = false;
+    await settle(RETRY_MS);
+    expect($('.ch-play')).not.toBeNull();
   });
 });
