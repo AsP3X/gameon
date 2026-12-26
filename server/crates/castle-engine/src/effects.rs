@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::cards::{CardInfo, Effect, Unit};
+use crate::cards::{CardInfo, Effect, Tally, Unit};
 use crate::castle::{Castle, Player};
 
 /// What an effect brings the player who placed the card.
@@ -20,7 +20,7 @@ pub struct Gain {
 }
 
 impl Gain {
-    fn of(unit: Unit, amount: u8) -> Self {
+    pub(crate) fn of(unit: Unit, amount: u8) -> Self {
         match unit {
             Unit::Gold => Self {
                 gold: amount,
@@ -79,7 +79,8 @@ pub fn gains(card: &CardInfo, players: &[Player], seat: usize) -> Vec<Gain> {
     }
 }
 
-fn gain(effect: Effect, player: &Player, players: &[Player], seat: usize) -> Gain {
+/// What one effect brings the player at `seat`. Zeros for what depends on others or on a row.
+pub(crate) fn gain(effect: Effect, player: &Player, players: &[Player], seat: usize) -> Gain {
     match effect {
         Effect::Gain {
             unit,
@@ -89,11 +90,9 @@ fn gain(effect: Effect, player: &Player, players: &[Player], seat: usize) -> Gai
         } => {
             let times = match per {
                 None => 1,
-                Some(tally) if neighbour => neighbours(players, seat)
-                    .map(|other| other.castle.count(tally))
-                    .max()
-                    .unwrap_or(0),
-                Some(tally) => player.castle.count(tally),
+                Some(tally) => counted_at(tally, neighbour, players, seat)
+                    .and_then(|whose| players.get(whose))
+                    .map_or(0, |owner| owner.castle.count(tally)),
             };
             Gain::of(unit, amount.saturating_mul(times))
         }
@@ -114,16 +113,32 @@ fn gain(effect: Effect, player: &Player, players: &[Player], seat: usize) -> Gai
     }
 }
 
-/// The players left and right of `seat`. With two players both are the same one; alone at the
-/// table there is none.
-fn neighbours(players: &[Player], seat: usize) -> impl Iterator<Item = &Player> {
-    let left = players.get(seat.saturating_add(1)).or(players.first());
-    let right = seat
-        .checked_sub(1)
-        .map_or(players.last(), |before| players.get(before));
-    left.into_iter()
-        .chain(right)
-        .filter(move |_| players.len() > 1)
+/// The seat in whose castle `tally` is counted for the player at `seat`: their own, or that of the
+/// neighbour who gives more. If both give the same it is the next player's. `None` when there is
+/// no neighbour.
+pub(crate) fn counted_at(
+    tally: Tally,
+    neighbour: bool,
+    players: &[Player],
+    seat: usize,
+) -> Option<usize> {
+    if !neighbour {
+        return Some(seat);
+    }
+    // Of equals, `max_by_key` takes the last.
+    neighbours(players.len(), seat)
+        .max_by_key(|other| players.get(*other).map(|other| other.castle.count(tally)))
+}
+
+/// The seat before `seat` and the one after it. With two players both are the same one; alone at
+/// the table there is none.
+fn neighbours(seats: usize, seat: usize) -> impl Iterator<Item = usize> {
+    let before = seat.checked_sub(1).unwrap_or(seats.saturating_sub(1));
+    let after = seat
+        .checked_add(1)
+        .filter(|after| *after < seats)
+        .unwrap_or(0);
+    [before, after].into_iter().filter(move |_| seats > 1)
 }
 
 /// Free places on each card, 0 for one without a purse.

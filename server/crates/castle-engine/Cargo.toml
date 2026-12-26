@@ -1,12 +1,13 @@
 [package]
 name = "castle-engine"
-description = "Castle Combo rules: the cards, a castle, what effects give, and points"
+description = "Castle Combo rules: the cards, a castle, the turn, its record, and points"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
 [dependencies]
 serde.workspace = true
+thiserror.workspace = true
 ts-rs.workspace = true
 
 [dev-dependencies]

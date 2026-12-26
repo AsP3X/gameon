@@ -1,5 +1,7 @@
 //! A castle: its shape, the spots a card can go to, and counting what lies in it.
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -63,8 +65,9 @@ impl Area {
 /// One card in a castle.
 ///
 /// It names the front of a face-down card, which nobody may be sent, so it does not implement
-/// `Serialize`. Neither do [`Castle`] and [`Player`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// `Serialize`. Neither do [`Castle`] and [`Player`]. `Debug` leaves the front of a face-down card
+/// out, so a log line can't tell it either.
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Placed {
     /// Where it lies.
     pub spot: Spot,
@@ -88,6 +91,17 @@ impl Placed {
         self.front()
             .and_then(|card| card.purse)
             .map_or(0, |limit| limit.saturating_sub(self.purse))
+    }
+}
+
+impl fmt::Debug for Placed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut out = f.debug_struct("Placed");
+        out.field("spot", &self.spot).field("up", &self.up);
+        if self.up {
+            out.field("card", &self.card).field("purse", &self.purse);
+        }
+        out.finish()
     }
 }
 
@@ -180,6 +194,19 @@ impl Castle {
     /// Count in the whole castle.
     pub(crate) fn count(&self, tally: Tally) -> u8 {
         self.tally(tally, |_| true)
+    }
+
+    // Human: The cards the gold or the keys come from. A second Nob adds no new type, so it earns nothing where types are counted; an empty spot or a missing type is no card at all.
+    // Agent: READS the castle as it grew, one card at a time; RETURNS the index of each card that made the count of `tally` larger, in ascending order.
+    pub(crate) fn earners(&self, tally: Tally) -> Vec<usize> {
+        let with_first = |many: usize| {
+            self.tally(tally, |spot| {
+                self.0.iter().take(many).any(|placed| placed.spot == spot)
+            })
+        };
+        (0..self.0.len())
+            .filter(|at| with_first(at + 1) > with_first(*at))
+            .collect()
     }
 
     /// Shields of one type on all face-up cards.
@@ -292,7 +319,7 @@ impl Span {
     }
 }
 
-/// A count as a `u8`. Nine cards never come near the limit.
-fn small(count: usize) -> u8 {
+/// A count, a seat or a place as a `u8`. Nine cards and five seats never come near the limit.
+pub(crate) fn small(count: usize) -> u8 {
     u8::try_from(count).unwrap_or(u8::MAX)
 }

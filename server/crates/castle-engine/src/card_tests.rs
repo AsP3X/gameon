@@ -1323,22 +1323,22 @@ fn an_area_is_measured_from_the_card() {
 
 // ---------------------------------------------------------------- castles written by hand
 
-fn info(slug: &str) -> &'static CardInfo {
+pub(crate) fn info(slug: &str) -> &'static CardInfo {
     cards()
         .iter()
         .find(|card| card.slug == slug)
         .unwrap_or_else(|| panic!("no card is called {slug}"))
 }
 
-fn id(slug: &str) -> CardId {
+pub(crate) fn id(slug: &str) -> CardId {
     info(slug).id
 }
 
-const fn spot(row: i8, col: i8) -> Spot {
+pub(crate) const fn spot(row: i8, col: i8) -> Spot {
     Spot { row, col }
 }
 
-const fn placed(card: CardId, row: i8, col: i8, up: bool) -> Placed {
+pub(crate) const fn placed(card: CardId, row: i8, col: i8, up: bool) -> Placed {
     Placed {
         spot: spot(row, col),
         card,
@@ -1358,7 +1358,7 @@ fn shape(spots: &[(i8, i8)]) -> Castle {
     )
 }
 
-fn holding(castle: &str, gold: u8, keys: u8) -> Player {
+pub(crate) fn holding(castle: &str, gold: u8, keys: u8) -> Player {
     Player {
         gold,
         keys,
