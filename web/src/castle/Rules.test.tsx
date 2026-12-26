@@ -5,10 +5,16 @@ import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { App } from '../App';
+import { MockServer } from '../net/mock/server';
 import type { Me } from '../protocol/generated';
 import { CARDS } from '../protocol/generated/castle';
 import type { CardInfo, Deck } from '../protocol/generated/castle';
+import { memoryPlaces } from '../router/places';
+import type { MemoryPlaces } from '../router/places';
 import { CardFront } from './cards';
+import { fakeCastle, sample } from './fake';
+import type { FakeCastle } from './fake';
 import { Legend } from './Legend';
 import { cardName, MESSENGER } from './names';
 import { Rules } from './Rules';
@@ -289,5 +295,46 @@ describe('all the cards', () => {
     act(() => $('dialog button[aria-label="Close"]')?.click());
     expect($('dialog')).toBeNull();
     expect(document.activeElement).toBe(card);
+  });
+});
+
+describe('the page at its address', () => {
+  const HOME = '/games/castle',
+    TABLE = '/games/castle/table',
+    RULES = '/games/castle/cards';
+  /** The whole app, on the rules, which were opened from `from` or by their own address. */
+  const openRules = async (from: string | null, castle: FakeCastle): Promise<MemoryPlaces> => {
+    vi.stubGlobal('scrollTo', nothing);
+    localStorage.clear();
+    const places = memoryPlaces(from ?? RULES);
+    if (from) places.push(RULES, { from });
+    const page = new MockServer({ castle: true }).browser();
+    // Who came from the table has a session. Who opened the address by itself has none, and gets none.
+    if (from) await page.rest('POST', '/auth/guest');
+    draw(<App backend={page} places={places} castleSocket={castle.transport} />);
+    await vi.waitFor(() => act(() => expect($('h1')?.textContent).toBe('How to play')));
+    return places;
+  };
+
+  it('leads back to the table it was opened from, and the seat there is kept', async () => {
+    const castle = fakeCastle();
+    const places = await openRules(TABLE, castle);
+    await vi.waitFor(() => act(() => expect(castle.sent.map((frame) => frame.t)).toContain('hello')));
+    act(() => castle.push({ t: 'castle.view', ...sample('turn-4') }));
+    expect($('h1')?.textContent).toBe('How to play');
+    act(() => button('Back').click());
+    expect(places.path()).toBe(TABLE);
+    expect($('.cr-page')).toBeNull();
+    expect([castle.opened, castle.closed]).toEqual([1, 0]);
+    expect(castle.sent.map((frame) => frame.t)).not.toContain('castle.leave');
+  });
+
+  it('is there while the game’s server is down, and leads home when it was opened by itself', async () => {
+    const castle = fakeCastle();
+    castle.refuse = true;
+    const places = await openRules(null, castle);
+    expect($$('.cr-card')).toHaveLength(39);
+    act(() => button('Back').click());
+    expect(places.path()).toBe(HOME);
   });
 });

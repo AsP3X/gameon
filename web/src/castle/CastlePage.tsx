@@ -16,6 +16,7 @@ import type { CastlePage as Page } from '../router/addresses';
 import type { CastleClient } from './client';
 import { Bar, Home } from './Home';
 import { GAME } from './names';
+import { Rules } from './Rules';
 import { Waiting } from './Waiting';
 
 /* ---------- stand-ins, each replaced by the import of the component of the same name ---------- */
@@ -51,23 +52,6 @@ function Finish({ onLeave }: { view: View; table: TableInfo; send: CastleClient[
         </h1>
         <button type="button" className="btn ghost" onClick={onLeave}>
           Leave
-        </button>
-      </main>
-    </div>
-  );
-}
-
-/** The rules and all the cards: `import { Rules } from './Rules'`. `onBack` leads to where they were opened. */
-function Rules({ onBack }: { onBack: () => void }) {
-  const title = useTitle(`GameOn · ${GAME.name} · Rules and all the cards`);
-  return (
-    <div className="ch-page">
-      <main className="ch-notice">
-        <h1 tabIndex={-1} ref={title}>
-          Rules and all the cards
-        </h1>
-        <button type="button" className="btn ghost" onClick={onBack}>
-          Back
         </button>
       </main>
     </div>
@@ -145,7 +129,7 @@ export function CastlePage({ castle, who, page, go, up, back, invite = '', onAga
   }, [standing, up]);
 
   // The rules are the page's own words: they need nobody's answer.
-  if (page === 'castleRules') return <Rules onBack={() => back(AT.castle)} />;
+  if (page === 'castleRules') return <Rules onBack={() => back(AT.castle)} me={who.is === 'player' ? who.me : null} />;
   if (link === 'superseded')
     return (
       <Notice
