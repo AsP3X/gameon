@@ -1,0 +1,108 @@
+//! What a castle is worth if the game ended now.
+
+use serde::Serialize;
+use ts_rs::TS;
+
+use crate::cards::{CardInfo, Deck, Score, Shield, Tally};
+use crate::castle::{Castle, Placed, Player};
+
+/// Points so far.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase", export_to = "Points.ts")]
+pub struct Points {
+    /// What each card gives, by its place in [`Castle::cards`]. 0 for a face-down card.
+    pub cards: Vec<i32>,
+    /// One point for each key.
+    pub keys: i32,
+    /// Everything together.
+    pub total: i32,
+}
+
+/// The score of `player` if the game ended now, by the end rules.
+///
+/// Loose gold is counted into purses, in the order the cards were placed and up to each limit;
+/// `player` itself stays as it is. A position counts only once its direction is settled.
+#[must_use]
+pub fn points_so_far(player: &Player) -> Points {
+    let castle = with_loose_gold(player);
+    let cards: Vec<i32> = castle
+        .cards()
+        .iter()
+        .map(|placed| {
+            placed
+                .front()
+                .map_or(0, |card| points(card, *placed, &castle, player.keys))
+        })
+        .collect();
+    let keys = i32::from(player.keys);
+    let total = cards.iter().sum::<i32>() + keys;
+    Points { cards, keys, total }
+}
+
+/// The castle as it is counted, with the gold on the counter run onto its purses.
+fn with_loose_gold(player: &Player) -> Castle {
+    let mut castle = player.castle.clone();
+    let mut loose = player.gold;
+    for placed in &mut castle.0 {
+        let gold = placed.room().min(loose);
+        placed.purse = placed.purse.saturating_add(gold);
+        loose = loose.saturating_sub(gold);
+    }
+    castle
+}
+
+// Human: One card's points. It looks only at its owner's castle and keys.
+// Agent: READS castle with the loose gold already on its purses; CALLS Castle::tally, shields, is_at; every factor comes from a u8, so an i32 cannot overflow.
+fn points(card: &CardInfo, placed: Placed, castle: &Castle, keys: u8) -> i32 {
+    let cards_of = |deck| castle.count(Tally::Cards { deck });
+    let (points, times) = match card.score {
+        Score::Per {
+            points,
+            tally,
+            area,
+        } => (
+            points,
+            castle.tally(tally, |other| area.holds(placed.spot, other)),
+        ),
+        Score::Set { points, of } => (
+            points,
+            of.iter()
+                .map(|shield| castle.shields(*shield))
+                .min()
+                .unwrap_or(0),
+        ),
+        Score::Pair { points } => (points, cards_of(Deck::Castle).min(cards_of(Deck::Village))),
+        Score::Three {
+            points,
+            village: true,
+        } => (points, cards_of(Deck::Village) / 3),
+        Score::Three {
+            points,
+            village: false,
+        } => (
+            points,
+            Shield::ALL
+                .iter()
+                .map(|shield| castle.shields(*shield) / 3)
+                .fold(0, u8::saturating_add),
+        ),
+        Score::At { points, place } => (points, u8::from(castle.is_at(placed.spot, place))),
+        Score::Without { points, shield } => (points, u8::from(castle.shields(shield) == 0)),
+        Score::FaceDown { points } => (
+            points,
+            u8::from(castle.cards().iter().any(|placed| !placed.up)),
+        ),
+        Score::Keys { points } => (points, keys),
+        Score::Purse => (2, placed.purse),
+        Score::AllPurses => {
+            return castle
+                .cards()
+                .iter()
+                .filter(|placed| placed.front().is_some())
+                .map(|placed| i32::from(placed.purse))
+                .sum();
+        }
+    };
+    i32::from(points) * i32::from(times)
+}

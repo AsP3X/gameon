@@ -11,12 +11,13 @@ COPY crates/skt-server/Cargo.toml crates/skt-server/Cargo.toml
 COPY crates/skt-bot-pass/Cargo.toml crates/skt-bot-pass/Cargo.toml
 COPY crates/ocho-engine/Cargo.toml crates/ocho-engine/Cargo.toml
 COPY crates/ocho-server/Cargo.toml crates/ocho-server/Cargo.toml
+COPY crates/castle-engine/Cargo.toml crates/castle-engine/Cargo.toml
 
 # Compile dependencies before the real sources, so a source-only change keeps this layer.
 # Cargo loads every workspace member before it builds one package. Stub each member
 # here. skt-bot-pass is a terminal binary and is not part of this image.
 RUN mkdir -p crates/skt-engine/src crates/skt-protocol/src crates/skt-server/src crates/skt-bot-pass/src \
-        crates/ocho-engine/src crates/ocho-server/src \
+        crates/ocho-engine/src crates/ocho-server/src crates/castle-engine/src \
     && echo 'fn main() {}' > crates/skt-server/src/main.rs \
     && echo 'fn main() {}' > crates/skt-server/src/game_main.rs \
     && echo 'fn main() {}' > crates/skt-bot-pass/src/main.rs \
@@ -25,9 +26,10 @@ RUN mkdir -p crates/skt-engine/src crates/skt-protocol/src crates/skt-server/src
     && echo '' > crates/skt-protocol/src/lib.rs \
     && echo '' > crates/skt-server/src/lib.rs \
     && echo '' > crates/ocho-engine/src/lib.rs \
+    && echo '' > crates/castle-engine/src/lib.rs \
     && cargo build --locked --release -p skt-server --bin skt-server \
     && rm -rf crates/skt-engine/src crates/skt-protocol/src crates/skt-server/src crates/skt-bot-pass/src \
-        crates/ocho-engine/src crates/ocho-server/src
+        crates/ocho-engine/src crates/ocho-server/src crates/castle-engine/src
 
 COPY crates crates
 # sqlx::migrate! embeds these files at compile time. The path in store.rs is
