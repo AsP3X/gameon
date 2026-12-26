@@ -147,12 +147,12 @@ describe("the class names of Ocho's pages", () => {
   });
 });
 
-describe("the class names of the castle's cards", () => {
-  /** Every stylesheet main.tsx loads, by its file name. */
-  const loaded = [
-    ...readFileSync(new URL('../main.tsx', import.meta.url), 'utf8').matchAll(/import '\.\/styles\/([\w-]+\.css)'/g),
-  ].map((m) => m[1] ?? '');
+/** Every stylesheet main.tsx loads, by its file name. */
+const loaded = [
+  ...readFileSync(new URL('../main.tsx', import.meta.url), 'utf8').matchAll(/import '\.\/styles\/([\w-]+\.css)'/g),
+].map((m) => m[1] ?? '');
 
+describe("the class names of the castle's cards", () => {
   it('all begin with `ca-`, and no other stylesheet styles one', () => {
     const castle = sheet('castle.css').replace(/url\([^)]*\)/g, '');
     const names = [...castle.matchAll(/\.([a-z][\w-]*)/gi)].map((m) => m[1] ?? '');
@@ -173,5 +173,46 @@ describe("the class names of the castle's cards", () => {
       own = new Set([...castle.matchAll(/(--[\w-]+):/g)].map((m) => m[1] ?? ''));
     const unknown = [...used].filter((name) => !own.has(name) && !tokens.includes(`${name}:`));
     expect(unknown.sort()).toEqual(['--letters', '--w']);
+  });
+});
+
+/* The castle game's screens were built side by side, each with a stylesheet and a prefix of its own.
+   A sheet may have nothing in it yet. */
+const SCREENS = [
+  { file: 'castle-home.css', prefix: 'ch-' },
+  { file: 'castle-table.css', prefix: 'ct-' },
+  { file: 'castle-count.css', prefix: 'cc-' },
+  { file: 'castle-rules.css', prefix: 'cr-' },
+];
+
+/** The selectors of a stylesheet, one by one. A step of an animation is none. */
+const selectors = (css: string): string[] =>
+  [...css.matchAll(/([^{};]+)\{/g)]
+    .map((m) => (m[1] ?? '').trim())
+    .filter((rule) => !rule.startsWith('@') && !/^(from|to|[\d.]+%)/.test(rule))
+    .flatMap((rule) => rule.split(/,(?![^(]*\))/).map((one) => one.trim()));
+
+describe("the class names of the castle game's screens", () => {
+  it('reads the selectors of a stylesheet', () => {
+    const css =
+      '@media (min-width: 9px) { .a .b, .c:is(.d, .e) { top: 0; } } @keyframes z { from { top: 0; } 50% { top: 1px; } }';
+    expect(selectors(css)).toEqual(['.a .b', '.c:is(.d, .e)']);
+  });
+
+  it.each(SCREENS)('stand in every selector of $file as `$prefix`, and in no other stylesheet', ({ file, prefix }) => {
+    expect(loaded).toContain(file);
+    // So nothing in it reaches a page that has none of its classes.
+    expect(selectors(sheet(file)).filter((one) => !one.includes(`.${prefix}`))).toEqual([]);
+    for (const other of loaded.filter((name) => name !== file))
+      expect(styles(sheet(other), `${prefix}[a-z-]+`), other).toBe(false);
+  });
+
+  it.each(SCREENS)('name the animations of $file too', ({ file, prefix }) => {
+    const names = [...sheet(file).matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1] ?? '');
+    expect(names.filter((name) => !name.startsWith(prefix))).toEqual([]);
+  });
+
+  it.each(SCREENS)('go with colours from tokens.css in $file', ({ file }) => {
+    expect(sheet(file).match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/gi)).toBeNull();
   });
 });
