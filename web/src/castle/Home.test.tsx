@@ -475,7 +475,7 @@ describe("the castle game's table address", () => {
     await pushed(table('first'));
     expect($('.ct-turn')?.textContent).toBe('Turn 1 of 9');
     await pushed(table('over'));
-    expect($('h1')?.textContent).toBe('The finish');
+    expect($('h1')?.textContent).toBe('Counting Anne’s castle');
     // Playing again is the waiting room, and a seat that is gone is the home.
     await pushed(lobby());
     expect($('.ch-waiting')).not.toBeNull();
@@ -493,6 +493,7 @@ describe("the castle game's table address", () => {
     expect(sent()).toEqual([]);
     await press('Continue');
     await pushed(table('over'));
+    await press('Skip the count');
     await press('Leave');
     expect(places.path()).toBe(HOME);
     expect(sent()).toEqual([{ t: 'castle.leave' }]);

@@ -7,37 +7,17 @@
    table, or the finish. Without a seat it leads to the home. What each of them draws is a component
    of its own; here is only which one is up. */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { useTitle } from '../gameon/Frame';
 import type { Go, Who } from '../gameon/Frame';
-import type { TableInfo, View } from '../protocol/generated/castle';
 import { reloadPage } from '../online/reload';
 import { AT } from '../router/addresses';
 import type { CastlePage as Page } from '../router/addresses';
 import type { CastleClient } from './client';
+import { Finish } from './Finish';
 import { Bar, Home } from './Home';
 import { GAME } from './names';
 import { Rules } from './Rules';
 import { Table } from './Table';
 import { Waiting } from './Waiting';
-
-/* ---------- stand-ins, each replaced by the import of the component of the same name ---------- */
-
-/** The count and the result: `import { Finish } from './Finish'`. */
-function Finish({ onLeave }: { view: View; table: TableInfo; send: CastleClient['send']; onLeave: () => void }) {
-  const title = useTitle(`GameOn · ${GAME.name} · The finish`);
-  return (
-    <div className="ch-page">
-      <main className="ch-notice">
-        <h1 tabIndex={-1} ref={title}>
-          The finish
-        </h1>
-        <button type="button" className="btn ghost" onClick={onLeave}>
-          Leave
-        </button>
-      </main>
-    </div>
-  );
-}
 
 /* ---------- between the pages ---------- */
 
