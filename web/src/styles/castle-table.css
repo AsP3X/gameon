@@ -1,2 +1,52 @@
 /* The castle game's table and a turn at it (src/castle/Table.tsx and what it shows). Every selector has
    a class of its own, `ct-`; colours come from tokens.css only. */
+
+/* ---------- a player's picture ---------- */
+.ct-avatar {
+  width: var(--size);
+  height: var(--size);
+  box-shadow: none;
+  color: var(--ink);
+  font-size: calc(var(--size) * 0.5);
+  line-height: 1;
+}
+.ct-is-green {
+  background: var(--green);
+}
+.ct-is-orange {
+  background: var(--orange);
+}
+.ct-is-blue {
+  background: var(--blue);
+}
+.ct-is-purple {
+  background: var(--purple);
+}
+.ct-is-pink {
+  background: color-mix(in srgb, var(--red), var(--purple));
+}
+/* The clock round it: outside the picture, so that nothing beside it moves. */
+.ct-ring {
+  position: relative;
+  flex: none;
+  display: block;
+}
+.ct-ring .ct-avatar {
+  scale: 0.95;
+}
+.ct-ring svg {
+  position: absolute;
+  inset: -17.5%;
+  width: 135%;
+  height: 135%;
+  rotate: -90deg;
+}
+.ct-ring :is(.ct-ring-all, .ct-ring-left) {
+  fill: none;
+  stroke: var(--night-chip);
+  stroke-width: 9;
+}
+.ct-ring .ct-ring-left {
+  stroke: var(--lime);
+  stroke-linecap: round;
+}
