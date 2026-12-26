@@ -31,4 +31,8 @@ export type ServerConfig = {
    * Emote ids this process accepts. See [`EMOTES`].
    */
   emotes: Array<string>;
+  /**
+   * `true` when the Castle Combo game is switched on. Absent otherwise, never `false`.
+   */
+  castle?: boolean;
 };

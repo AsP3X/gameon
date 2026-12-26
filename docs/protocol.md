@@ -134,6 +134,7 @@ type ServerConfig = {
   standard: GameSettings;           // quick play and ranked, spelled out below
   season: Season | null;
   emotes: string[];                 // yoho, arr, nice, oops, thinking, laugh, cry, gg
+  castle?: boolean;                 // true when Castle Combo is switched on (CASTLE_ENABLED=1); else left out
 };
 type TableColor =
   | '#1cb0f6' | '#ff9600' | '#ce82ff' | '#ff4b4b'

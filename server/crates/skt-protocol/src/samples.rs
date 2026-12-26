@@ -131,6 +131,7 @@ fn rest(dir: &Path, write: bool) -> Result<(), ExportError> {
             standard: GameSettings::standard(),
             season: None,
             emotes: emote_ids(),
+            castle: Some(true),
         },
     )?;
     put(
