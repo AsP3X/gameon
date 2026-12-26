@@ -145,7 +145,7 @@ describe('a card that counts itself says so', () => {
   /** Which of its effects count it, one answer for each. */
   const now = (card: CardInfo): boolean[] =>
     card.effects.map((e) =>
-      e.kind === 'purses'
+      e.kind === 'purses' || e.kind === 'fillTwo'
         ? card.purse !== null
         : e.kind === 'gain' && e.per !== null && !e.neighbour && countsItself(e.per, card),
     );
@@ -157,8 +157,11 @@ describe('a card that counts itself says so', () => {
     if (score.kind === 'allPurses') return card.purse !== null;
     return score.kind === 'pair';
   };
+  /** Two purses out of several are chosen, so its own is only one that can be. */
+  const chosen = (card: CardInfo): boolean => card.effects.some((e, i) => e.kind === 'fillTwo' && now(card)[i]);
   /** What stands in the sentence for it: the card, or its purse. */
-  const told = (card: CardInfo): RegExp => new RegExp(`, ${it_(card)}(’s)? included(?=[,.])`, 'g');
+  const told = (card: CardInfo): RegExp =>
+    new RegExp(`, ${it_(card)}${chosen(card) ? '’s may be one' : '(’s)? included'}(?=[,.])`, 'g');
 
   it('in both sentences of all 78 cards, where the rule says so and nowhere else', () => {
     for (const card of CARDS) {
@@ -211,6 +214,8 @@ describe('a card that counts itself says so', () => {
       '4 points for each set of one Scholarship and one Peasantry shield, @.',
     ],
     ['judge', null, '3 points for each pair of one Castle and one Village card, @.'],
+    // Its purse is filled only if the player picks it.
+    ['steward', 'Fill two of your purses to the top, the Steward’s may be one.', null],
     // A title needs no "the".
     ['his-majesty', null, '4 points for each Nobility shield in its column, @.'],
   ])('%s', (slug, sayNow, sayEnd) => {

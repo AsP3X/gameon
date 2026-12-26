@@ -212,6 +212,8 @@ export function inFull(card: CardInfo): { now: string; end: string } {
   const effects = card.effects.map((e) => {
     // Its purse is there when the gold comes, so it gets some too.
     if (e.kind === 'purses' && card.purse !== null) return `${effect(e)}, ${it}’s included`;
+    // And it is one of those to choose two from.
+    if (e.kind === 'fillTwo' && card.purse !== null) return `${effect(e)}, ${it}’s may be one`;
     // What a neighbour has is counted without it.
     const itself = e.kind === 'gain' && e.per !== null && !e.neighbour && isCounted(card, e.per);
     return itself ? effect(e) + included : effect(e);
