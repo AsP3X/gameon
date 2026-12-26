@@ -2955,3 +2955,151 @@ html:has(.go-sheet[open]) {
     display: inline;
   }
 }
+
+/* ---------- the third live game: the castle's, there when the server has it switched on ---------- */
+/* Its three cards, one drawing at one size: `--s` scales it, and the page it stands on sets that. The
+   queen lies on top; the other two are placed from her middle, as `Castle-Home` has them. */
+.go-castle-fan {
+  position: relative;
+  width: calc(452px * var(--s, 1));
+  height: calc(304px * var(--s, 1));
+}
+.go-castle-fan > span {
+  --x: 0px;
+  --y: 0px;
+  --turn: 0deg;
+  --size: 1;
+  position: absolute;
+  left: calc((227px + var(--x)) * var(--s, 1));
+  top: calc((143px + var(--y)) * var(--s, 1));
+  transform: translate(-50%, -50%) rotate(var(--turn)) scale(calc(var(--s, 1) * var(--size)));
+}
+.go-castle-fan > span:nth-child(1) {
+  --x: -123px;
+  --y: 2px;
+  --turn: -9deg;
+}
+.go-castle-fan > span:nth-child(2) {
+  --size: 1.186;
+  z-index: 1;
+}
+.go-castle-fan > span:nth-child(3) {
+  --x: 120px;
+  --y: 29px;
+  --turn: 9deg;
+}
+#gameon :is(.go-door, .go-lib-game)[data-tone='purple'] {
+  --tone: var(--c-purple);
+  background: var(--purple-bg);
+}
+#gameon :is(.go-door, .go-lib-game) .go-castle-fan {
+  --s: 0.2;
+}
+/* Three games in one line of the picker, on a phone too. */
+#gameon .go-invite form > div:has(> button:nth-child(3)) {
+  gap: 6px;
+}
+#gameon .go-invite form > div:has(> button:nth-child(3)) > button {
+  padding-inline: 12px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.go-lib-players {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+/* The list stands in a box only so that a question over it can take its input away. */
+.go-finder-inert {
+  display: contents;
+}
+@media (min-width: 700px) {
+  #gameon :is(.go-doors, .go-lib-games):has([data-tone='purple']) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #gameon :is(.go-door, .go-lib-game) .go-castle-fan {
+    --s: 0.3;
+  }
+  #gameon .go-doors:has([data-tone='purple']) .go-door-name h2 {
+    font-size: 24px;
+  }
+}
+@media (min-width: 1000px) {
+  #gameon .go-lib-game .go-castle-fan {
+    --s: 0.42;
+  }
+  #gameon :is(.go-door, .go-lib-game)[data-tone='purple'] {
+    background:
+      radial-gradient(ellipse at 50% -20%, color-mix(in srgb, var(--c-purple) 30%, transparent), transparent 66%),
+      var(--purple-bg);
+  }
+  /* Three beside each other are narrower than two: their hands and names are sized to that. */
+  #gameon .go-hero .go-doors:has([data-tone='purple']) {
+    gap: clamp(12px, 1.2vw, 20px);
+  }
+  #gameon .go-doors:has([data-tone='purple']) .go-door {
+    padding: clamp(14px, 1.4vw, 22px);
+  }
+  #gameon .go-doors:has([data-tone='purple']) .go-door .go-fan {
+    --fan-w: clamp(56px, 5.6vw, 84px);
+  }
+  #gameon .go-doors:has([data-tone='purple']) [data-tone='gold'] .go-door-art > * {
+    --oc-fan-w: clamp(54px, 5.4vw, 80px);
+  }
+  #gameon .go-doors:has([data-tone='purple']) .go-door .go-castle-fan {
+    --s: 0.32;
+  }
+  #gameon .go-doors:has([data-tone='purple']) .go-door-name h2 {
+    font-size: clamp(20px, 1.9vw, 30px);
+  }
+  #gameon .go-doors:has([data-tone='purple']) .go-door .btn {
+    padding-inline: 6px;
+    font-size: clamp(14px, 1.1vw, 17px);
+  }
+  /* The library's rail goes below the three cards until there is room for it beside them. */
+  #gameon .go-lib:has(> .go-lib-games [data-tone='purple']) > .go-lib-games {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #gameon .go-lib:has(> .go-lib-games [data-tone='purple']) > .go-lib-cols {
+    grid-column: 1 / -1;
+    flex-flow: row;
+  }
+  #gameon .go-lib:has(> .go-lib-games [data-tone='purple']) > .go-lib-cols > section {
+    flex: 1;
+  }
+}
+@media (min-width: 1240px) {
+  #gameon .go-doors:has([data-tone='purple']) .go-door .go-castle-fan {
+    --s: 0.41;
+  }
+  #gameon .go-lib:has(> .go-lib-games [data-tone='purple']) {
+    grid-template-columns: minmax(0, 2.4fr) minmax(300px, 1fr);
+  }
+  #gameon .go-lib:has(> .go-lib-games [data-tone='purple']) > .go-lib-games {
+    grid-column: 1;
+    gap: clamp(12px, 1.2vw, 20px);
+  }
+  #gameon .go-lib:has(> .go-lib-games [data-tone='purple']) > .go-lib-cols {
+    grid-column: 2;
+    flex-flow: column;
+  }
+  #gameon .go-lib:has(> .go-lib-games [data-tone='purple']) > .go-lib-cols > section {
+    flex: none;
+  }
+  #gameon .go-lib-games:has([data-tone='purple']) .go-lib-game {
+    padding: clamp(16px, 1.5vw, 24px);
+  }
+  #gameon .go-lib-games:has([data-tone='purple']) .go-fan {
+    --fan-w: clamp(76px, 6.3vw, 96px);
+  }
+  #gameon .go-lib-games:has([data-tone='purple']) [data-tone='gold'] .go-lib-art > * {
+    --oc-fan-w: clamp(74px, 6.1vw, 92px);
+  }
+  #gameon .go-lib-games:has([data-tone='purple']) .go-castle-fan {
+    --s: 0.48;
+  }
+  #gameon .go-lib-games:has([data-tone='purple']) h2 {
+    font-size: clamp(28px, 2.2vw, 34px);
+  }
+}

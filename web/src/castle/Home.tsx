@@ -115,7 +115,11 @@ export function SeatAsk(props: {
       aria-labelledby={`${ids}-title`}
       aria-describedby={`${ids}-text`}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') props.onKeep();
+        if (e.key !== 'Escape') return;
+        // A dialog this one stands in would close too.
+        e.preventDefault();
+        e.stopPropagation();
+        props.onKeep();
       }}
     >
       <div className="box">
@@ -149,6 +153,109 @@ export function SeatAsk(props: {
   );
 }
 
+const REFUSED: Record<string, string> = { NOT_FOUND: 'That table is gone.', LOBBY_FULL: 'That table is full.' };
+
+export interface Sitting {
+  /** Ask for a seat. When there is one already, the player is asked first what becomes of it. */
+  take: (intent: Intent) => void;
+  busy: boolean;
+  /** Why the last wish was refused. `gone` when its table went or filled up: a list that had it is old. */
+  refused: { intent: Intent; text: string; gone: boolean } | null;
+  /** Drop the refusal, and the question that was not answered: the player keeps the seat. */
+  forget: () => void;
+  /** The question, while it is up. What it stands over has to be inert. */
+  ask: ReactNode;
+}
+
+/**
+ * Sitting down at the castle game, from its home or from the open games: one account has one seat, so
+ * the one there is has to be given up first, and not without a word. With the seat the page goes to
+ * the table's address.
+ */
+export function useSitting(castle: CastleClient, go: Go): Sitting {
+  const state = useSyncExternalStore(castle.subscribe, castle.getState),
+    seat = seatOf(state);
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<Sitting['refused']>(null);
+  /** The wish that waits for the player's answer about the seat they have. */
+  const [asking, setAsking] = useState<Intent | null>(null);
+
+  // Nothing follows a player who went to another page while the server was asked.
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  // The keyboard goes back to what was pressed when the question has its answer.
+  const pressed = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (asking) return;
+    pressed.current?.focus({ preventScroll: true });
+    pressed.current = null;
+  }, [asking]);
+
+  const sit = async (intent: Intent, giveUp: boolean): Promise<void> => {
+    setBusy(true);
+    setRefused(null);
+    const left = giveUp ? await castle.send({ t: 'castle.leave' }) : null;
+    // A seat that is gone already is as good as given up.
+    const r = left && !left.ok && left.code !== 'NOT_SEATED' ? left : await castle.send(intent);
+    // Whoever opens a table or sits down at one is ready to play, as at Ocho.
+    if (r.ok && intent.t !== 'castle.solo') void castle.send({ t: 'castle.ready', ready: true });
+    setBusy(false);
+    if (!r.ok) setRefused({ intent, text: REFUSED[r.code] ?? r.message, gone: Object.hasOwn(REFUSED, r.code) });
+    else if (here.current) go(AT.castleTable);
+  };
+  const take = (intent: Intent): void => {
+    // Until the server has said whether there is a seat, nothing can be asked about it.
+    if (busy || state.link !== 'online' || state.seated === null) return;
+    Sound.play('tap');
+    // A game that is over has nothing left to lose: its seat is given up without a word.
+    if (seat === null || seat === 'over') {
+      void sit(intent, seat === 'over');
+      return;
+    }
+    pressed.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setAsking(intent);
+  };
+
+  const answer = {
+    onKeep: () => setAsking(null),
+    onGive: () => {
+      setAsking(null);
+      if (asking) void sit(asking, true);
+    },
+  };
+  const ask = !asking ? null : seat === 'solo' ? (
+    <SeatAsk
+      title="End the game you have running?"
+      text="It ends without a result."
+      keep="Keep it"
+      give="End it"
+      {...answer}
+    />
+  ) : (
+    <SeatAsk
+      title="You have a seat at a table"
+      text={
+        seat === 'waiting'
+          ? 'You can sit at one table at a time.'
+          : 'Give it up and a bot plays on for you, and you get no result.'
+      }
+      keep="Keep my seat"
+      give="Give up my seat"
+      {...answer}
+    />
+  );
+  const forget = (): void => {
+    setRefused(null);
+    setAsking(null);
+  };
+  return { take, busy, refused, forget, ask };
+}
+
 /* ---------- pieces ---------- */
 
 /** One number out of a few, as a row of pills. */
@@ -178,8 +285,6 @@ function Refused({ children }: { children: ReactNode }) {
   );
 }
 
-const REFUSED: Record<string, string> = { NOT_FOUND: 'That table is gone.', LOBBY_FULL: 'That table is full.' };
-
 /* ---------- the page ---------- */
 
 export interface HomeProps {
@@ -204,35 +309,22 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
   const [seats, setSeats] = useState(4);
   const [listed, setListed] = useState(true);
   const [code, setCode] = useState(invite);
-  const [busy, setBusy] = useState(false);
-  /** Why the last wish was refused, on the card it was made on. */
-  const [refused, setRefused] = useState<{ way: Way; text: string } | null>(null);
-  /** The wish that waits for the player's answer about the seat they have. */
-  const [asking, setAsking] = useState<Intent | null>(null);
+  const { take, busy, refused, forget, ask } = useSitting(castle, go);
   const [load, setLoad] = useState<'loading' | 'failed' | 'ready'>('loading');
   const [round, setRound] = useState(0);
   const codeField = useRef<HTMLInputElement>(null);
-  const page = useRef<HTMLDivElement>(null);
 
   const me = who.is === 'player' ? who.me : null,
     down = who.is === 'unknown' || state.link === 'offline',
     ready = me != null && state.link === 'online' && state.seated !== null,
-    seat = seatOf(state),
     resume = resumeOf(state),
-    record = state.home?.record ?? null;
+    record = state.home?.record ?? null,
+    /** The card the refused wish was made on. */
+    refusedOn: Way | null = refused && (refused.intent.t === 'castle.solo' ? 'solo' : 'online');
 
   useEffect(() => {
     if (invite) codeField.current?.focus();
   }, [invite]);
-
-  // Nothing follows a player who went to another page while the server was asked.
-  const here = useRef(false);
-  useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-    };
-  }, []);
 
   // The open tables are asked for when their card is open and there is a connection, and again each
   // time it comes back: nothing pushes changes to them.
@@ -252,47 +344,13 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
     setRound((n) => n + 1);
   };
 
-  // The keyboard goes back to what was pressed when the question has its answer.
-  const pressed = useRef<HTMLElement | null>(null);
-  const ask = (intent: Intent): void => {
-    pressed.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setAsking(intent);
-  };
+  // The table went or filled up: the list is read again.
   useEffect(() => {
-    if (asking) return;
-    pressed.current?.focus({ preventScroll: true });
-    pressed.current = null;
-  }, [asking]);
-
-  /** Sit down as `intent` says, after giving up the seat there is, if there is one. */
-  const sit = async (intent: Intent, giveUp: boolean): Promise<void> => {
-    const way: Way = intent.t === 'castle.solo' ? 'solo' : 'online';
-    setBusy(true);
-    setRefused(null);
-    const left = giveUp ? await castle.send({ t: 'castle.leave' }) : null;
-    // A seat that is gone already is as good as given up.
-    const r = left && !left.ok && left.code !== 'NOT_SEATED' ? left : await castle.send(intent);
-    // Whoever opens a table or sits down at one is ready to play, as at Ocho.
-    if (r.ok && way === 'online') void castle.send({ t: 'castle.ready', ready: true });
-    setBusy(false);
-    if (r.ok) {
-      if (here.current) go(AT.castleTable);
-      return;
-    }
-    setRefused({ way, text: REFUSED[r.code] ?? r.message });
-    // The table went or filled up: the list is read again.
-    if (Object.hasOwn(REFUSED, r.code)) listAgain();
-  };
-  const take = (intent: Intent): void => {
-    if (!ready || busy) return;
-    Sound.play('tap');
-    // A game that is over has nothing left to lose: its seat is given up without a word.
-    if (seat === null || seat === 'over') void sit(intent, seat === 'over');
-    else ask(intent);
-  };
+    if (refused?.gone) listAgain();
+  }, [refused]);
   const toggle = (way: Way) => (): void => {
     if (way === 'online' && open !== 'online') setLoad('loading');
-    setRefused(null);
+    forget();
     setOpen(open === way ? null : way);
   };
 
@@ -306,7 +364,7 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
 
   return (
     <>
-      <div className="ch-page ch-home" ref={page} inert={asking != null}>
+      <div className="ch-page ch-home" inert={ask != null}>
         <Bar to={AT.games} label="Games" me={me} />
         <main className="ch-body">
           <div className="ch-side">
@@ -379,7 +437,7 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
                 <li className="ch-solo">
                   <Numbers label="Bots" from={BOTS} value={bots} onPick={setBots} />
                   <label className="ch-skill">
-                    <span>Bot skill:</span>
+                    <span className="ch-skill-name">Bot skill:</span>
                     <select value={level} onChange={(e) => setLevel(LEVELS[e.target.selectedIndex]?.[0] ?? 'normal')}>
                       {LEVELS.map(([value, name]) => (
                         <option key={value} value={value}>
@@ -389,7 +447,7 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
                     </select>
                     <Icon name="chevronDown" />
                   </label>
-                  {refused?.way === 'solo' && <Refused>{refused.text}</Refused>}
+                  {refusedOn === 'solo' && <Refused>{refused?.text}</Refused>}
                   <button
                     type="button"
                     className="btn ch-start"
@@ -410,9 +468,9 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
                 onToggle={toggle('online')}
                 dim={down}
               >
-                {refused?.way === 'online' && (
+                {refusedOn === 'online' && (
                   <li>
-                    <Refused>{refused.text}</Refused>
+                    <Refused>{refused?.text}</Refused>
                   </li>
                 )}
                 <li className="ch-part">
@@ -488,36 +546,7 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
           </section>
         </main>
       </div>
-      {asking &&
-        (seat === 'solo' ? (
-          <SeatAsk
-            title="End the game you have running?"
-            text="It ends without a result."
-            keep="Keep it"
-            give="End it"
-            onKeep={() => setAsking(null)}
-            onGive={() => {
-              setAsking(null);
-              void sit(asking, true);
-            }}
-          />
-        ) : (
-          <SeatAsk
-            title="You have a seat at a table"
-            text={
-              seat === 'waiting'
-                ? 'You can sit at one table at a time.'
-                : 'Give it up and a bot plays on for you, and you get no result.'
-            }
-            keep="Keep my seat"
-            give="Give up my seat"
-            onKeep={() => setAsking(null)}
-            onGive={() => {
-              setAsking(null);
-              void sit(asking, true);
-            }}
-          />
-        ))}
+      {ask}
     </>
   );
 }

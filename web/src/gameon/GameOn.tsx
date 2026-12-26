@@ -66,10 +66,12 @@ export function GameOn({
   castle: givenCastle,
   behind = false,
 }: GameOnProps) {
-  const [invite, setInvite] = useState('');
+  /** A code typed on the landing, for the one visit to its game's page that follows. */
+  const [invite, setInvite] = useState<{ game: 'ocho' | 'castle'; code: string } | null>(null);
   useEffect(() => {
-    if (route.page !== 'ocho') setInvite('');
+    setInvite((was) => (was?.game === route.page ? was : null));
   }, [route.page]);
+  const inviteTo = (game: 'ocho' | 'castle'): string => (invite?.game === game ? invite.code : '');
   const [own] = useState(() => given ?? new OchoClient(ochoTransport));
   const ocho = given ?? own;
   const [ownCastle] = useState(() => givenCastle ?? new CastleClient(castleTransport));
@@ -116,7 +118,14 @@ export function GameOn({
     <GoContext value={go}>
       <div id="gameon" inert={behind}>
         {route.page === 'ocho' || route.page === 'ochoTeams' ? (
-          <OchoPage invite={invite} key={route.page} ocho={ocho} who={who} teams={route.page === 'ochoTeams'} go={go} />
+          <OchoPage
+            invite={inviteTo('ocho')}
+            key={route.page}
+            ocho={ocho}
+            who={who}
+            teams={route.page === 'ochoTeams'}
+            go={go}
+          />
         ) : route.page === 'ochoRules' ? (
           <OchoRules />
         ) : isCastle(route) ? (
@@ -128,13 +137,23 @@ export function GameOn({
               go={go}
               up={up}
               back={back}
+              invite={inviteTo('castle')}
               onAgain={() => void online.identify(true)}
             />
           ) : (
             <Shapes page={route.page} />
           )
         ) : route.page === 'games' ? (
-          <Games online={online} ocho={ocho} who={who} seated={state.lobby != null} season={season} onJoin={onJoin} />
+          <Games
+            online={online}
+            ocho={ocho}
+            castle={castle}
+            who={who}
+            seated={state.lobby != null}
+            season={season}
+            config={config}
+            onJoin={onJoin}
+          />
         ) : route.page === 'signUp' ? (
           <SignUp
             who={who}
@@ -172,13 +191,14 @@ export function GameOn({
           <SuggestPage who={who} onBack={toFooter} />
         ) : (
           <Landing
-            onOchoInvite={(code) => {
-              setInvite(code);
-              go(AT.ocho);
+            onInvite={(game, code) => {
+              setInvite({ game, code });
+              go(game === 'castle' ? AT.castle : AT.ocho);
             }}
             online={online}
             who={who}
             season={season}
+            config={config}
           />
         )}
       </div>

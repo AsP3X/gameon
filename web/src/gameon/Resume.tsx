@@ -53,9 +53,16 @@ export function Jump({ resume, game, home = false }: { resume: Resume; game: str
         {resume.mode && <b>{resume.mode}</b>}
         <span>{resume.line}</span>
       </div>
-      <Link to={resume.to} className="btn go-btn">
-        Continue
-      </Link>
+      {home ? (
+        <Link to={resume.to} className="ch-jump-go">
+          <span className="go-sr">Continue</span>
+          <Icon name="chevronRight" />
+        </Link>
+      ) : (
+        <Link to={resume.to} className="btn go-btn">
+          Continue
+        </Link>
+      )}
     </section>
   );
 }

@@ -1,59 +1,69 @@
-/* Games: the library. The two live games are the page, each with its own Play, and above them the
+/* Games: the library. The live games are the page, each with its own Play, and above them the
    way back into a game that is still open. On a wide window the way to the open games and the
    player's seat sit under the games, and what is coming under those. On a phone the games scroll
    above a bar whose two buttons open the open games and the player's seat.
 
-   The open games are one dialog for both widths: Skull King's public tables and Ocho's, in one list,
-   and the way to open a table of either. Nothing is listed on the page itself.
+   The open games are one dialog for both widths: every live game's public tables in one list, and the
+   way to open a table of each. Nothing is listed on the page itself.
 
    A player who comes here is on their way in, so a browser without a session gets a guest here, as
    it does when it connects. Everything about the player and the tables is what the servers said
-   (`Me`, `GET /lobbies`, `ocho.tables`). Ocho's socket is opened only when the dialog is. The game
+   (`Me`, `GET /lobbies`, `ocho.tables`, `castle.tables`). Ocho's socket and the castle game's are
+   opened only when the dialog is, and the castle game's never while it is switched off. The game
    saved on this device is read from where the renderer keeps it. Sitting down at a Skull King table
-   is not done here: the online screens do it. An Ocho table is sat down at by its lobby id, and
-   Ocho's page takes it from there. */
+   is not done here: the online screens do it. An Ocho table or a castle one is sat down at by its id,
+   and that game's page takes it from there. */
 import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, MouseEvent, ReactNode, RefObject } from 'react';
+import type { CastleClient } from '../castle/client';
+import { useSitting } from '../castle/Home';
+import { GAME } from '../castle/names';
 import type { Online } from '../net/online';
 import type { OchoClient, OchoLink } from '../ocho/client';
 import { ChoiceButton } from '../ocho/Ocho';
 import type { OpenTable } from '../ocho/wire';
-import type { LobbyId, LobbySummary, Me, Season } from '../protocol/generated';
+import type { LobbyId, LobbySummary, Me, Season, ServerConfig } from '../protocol/generated';
+import type { OpenTable as CastleTable } from '../protocol/generated/castle';
 import { initialOf } from '../online/parts';
 import { describeRow } from '../online/settings';
 import { AT } from '../router/addresses';
 import { cssColor, whole } from '../tableview/dom';
 import { driveSlider } from '../tableview/slider';
-import { CardFan, OchoFan } from './art';
-import { showsOcho, showsSkullKing, soonOn } from './catalog';
+import { soonOn } from './catalog';
 import type { Shelf } from './catalog';
 import { FootLinks, Footer, GoContext, Link, Nav, useTitle, useWide } from './Frame';
 import type { Who } from './Frame';
 import { Icon } from './icons';
-import { DOORS, Shelves } from './Landing';
+import { doors, Shelves } from './Landing';
+import type { Door, Game } from './Landing';
 import { Jump, resumeOf } from './Resume';
 import { savedGame } from './saved';
 
 type Load = 'loading' | 'failed' | 'ready';
 /** Skull King's public tables with a free seat, kept while they are read again. */
 type SkTables = { state: Load; open: LobbySummary[] };
-type Game = 'sk' | 'ocho';
-const GAME_NAME: Record<Game, string> = { sk: 'Skull King', ocho: 'Ocho' };
+const GAME_NAME: Record<Game, string> = { sk: 'Skull King', ocho: 'Ocho', castle: GAME.name };
+/** "Skull King", "Skull King and Ocho", "Skull King, Ocho and …". */
+const listed = (words: string[]): string =>
+  words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 
-/** The live games the shelf shows, one row each: its art, its name and line, how to play it, and Play. */
-function LiveGames({ shelf }: { shelf: Shelf }) {
-  const live = DOORS.filter((door) => (door.to === AT.ocho ? showsOcho(shelf) : showsSkullKing(shelf)));
+/**
+ * The live games the shelf shows, one card each: its art, its name and line, how to play it, and
+ * Play. How many can play is said once the games differ in it.
+ */
+function LiveGames({ games, shelf }: { games: Door[]; shelf: Shelf }) {
+  const live = games.filter((door) => door.shown(shelf)),
+    differ = new Set(games.map((door) => door.players)).size > 1;
   if (live.length === 0) return <p className="go-start-none">No live game on this shelf yet. These are on the way.</p>;
   return (
     <ul className="go-lib-games">
       {live.map((door) => {
-        const ocho = door.to === AT.ocho,
-          name = ocho ? 'go-ocho-title' : 'go-sk-title';
+        const name = `go-${door.game}-title`;
         return (
-          <li key={door.id} className="go-lib-game" aria-labelledby={name}>
-            <span className={ocho ? 'go-lib-art ocho' : 'go-lib-art sk'}>{ocho ? <OchoFan /> : <CardFan />}</span>
+          <li key={door.id} className="go-lib-game" data-tone={door.tone} aria-labelledby={name}>
+            <span className={`go-lib-art ${door.game}`}>{door.fan}</span>
             <div className="go-lib-text">
-              {ocho ? (
+              {door.game === 'ocho' ? (
                 <h2 id={name}>{door.name}</h2>
               ) : (
                 <h2 id={name} className="logo">
@@ -61,10 +71,11 @@ function LiveGames({ shelf }: { shelf: Shelf }) {
                 </h2>
               )}
               <p>{door.line}</p>
+              {differ && <small className="go-lib-players">{door.players}</small>}
               <Link
-                to={ocho ? AT.ochoRules : AT.howToPlay}
+                to={door.rules}
                 className="go-text-link go-lib-rules"
-                label={ocho ? 'How to play Ocho' : undefined}
+                label={door.game === 'sk' ? undefined : `How to play ${door.name}`}
               >
                 How to play
               </Link>
@@ -211,17 +222,17 @@ function Sheet({
   );
 }
 
-/** One open table of either game, as the dialog lists it. */
+/** One open table of any game, as the dialog lists it. */
 interface Row {
   key: string;
   game: Game;
   /** The name the search also finds the row by: its host's. */
   host: string;
-  /** What the table plays: a Skull King length of game, or Ocho. */
+  /** What the table plays: a Skull King length of game, or the game. */
   pill: string;
   title: string;
-  /** The rounds or the kind of match, then the seats. */
-  lines: [string, string];
+  /** The rounds or the kind of match, where there is a choice of it, then the seats. */
+  lines: string[];
   /** The host's colour, as the server sent it. Null when it sent none: no colour is made up. */
   color: string | null;
   join: () => void;
@@ -259,6 +270,20 @@ function ochoRow(table: OpenTable, onJoin: (id: string) => void): Row {
   };
 }
 
+function castleRow(table: CastleTable, onJoin: (id: string) => void): Row {
+  return {
+    key: `castle-${table.id}`,
+    game: 'castle',
+    host: table.hostName,
+    pill: GAME.name,
+    title: `${table.hostName}’s table`,
+    lines: [`${table.seated} of ${table.seats} seats`],
+    // It sends no colours either.
+    color: null,
+    join: () => onJoin(table.id),
+  };
+}
+
 /** Whether a row is one the search asks for: by its host, its game, or anything the row says. */
 function matches(row: Row, query: string): boolean {
   const q = query.trim().toLowerCase();
@@ -269,11 +294,6 @@ function matches(row: Row, query: string): boolean {
 }
 
 type Filter = 'all' | Game;
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'sk', label: 'Skull King' },
-  { value: 'ocho', label: 'Ocho' },
-];
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
@@ -425,6 +445,8 @@ function NewOcho(props: {
 }
 
 interface FinderProps {
+  /** The live games: each has a chip, and those with a list of their own have it read. */
+  games: Game[];
   sk: SkTables;
   ochoTables: OpenTable[] | null;
   ochoLoad: Load;
@@ -434,22 +456,28 @@ interface FinderProps {
   refused: string | null;
   /** Why the last Ocho table could not be opened. */
   failed: string | null;
+  castleTables: CastleTable[] | null;
+  castleLoad: Load;
+  /** The castle game is asked for a seat. */
+  castleBusy: boolean;
   onJoinSk: (id: LobbyId) => void;
   onJoinOcho: (id: string) => void;
+  onJoinCastle: (id: string) => void;
   onAgainSk: () => void;
   onAgainOcho: () => void;
+  onAgainCastle: () => void;
   onOpenOcho: (players: number, teams: boolean, to500: boolean) => void;
   search: RefObject<HTMLInputElement | null>;
 }
 
 /**
- * The open games: a search and the games' chips over one list of both games' tables that have a
+ * The open games: a search and the games' chips over one list of all games' tables that have a
  * free seat, Skull King's first, each in its server's order. The chips and the search hide rows and
- * never reorder them. Under the list, the way to open a table of either game. One game late or
- * failing leaves the other's rows where they are.
+ * never reorder them. Under the list, the way to open a table of each game. One game late or
+ * failing leaves the others' rows where they are.
  */
 function Finder(props: FinderProps) {
-  const { sk, ochoTables, link } = props;
+  const { games, sk, ochoTables, link } = props;
   const ids = useId();
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
@@ -460,11 +488,18 @@ function Finder(props: FinderProps) {
     ...(ochoTables ?? [])
       .filter((table) => table.seated < table.players)
       .map((table) => ochoRow(table, props.onJoinOcho)),
+    ...(props.castleTables ?? [])
+      .filter((table) => table.seated < table.seats)
+      .map((table) => castleRow(table, props.onJoinCastle)),
   ];
   const shown = rows.filter((row) => (filter === 'all' || row.game === filter) && matches(row, query));
-  const loading = sk.state === 'loading' || ocho === 'loading';
-  const skFailed = sk.state === 'failed',
-    ochoFailed = ocho === 'failed';
+  const LOADS: Record<Game, { load: Load; again: () => void }> = {
+    sk: { load: sk.state, again: props.onAgainSk },
+    ocho: { load: ocho, again: props.onAgainOcho },
+    castle: { load: props.castleLoad, again: props.onAgainCastle },
+  };
+  const loading = games.some((game) => LOADS[game].load === 'loading'),
+    failed = games.filter((game) => LOADS[game].load === 'failed');
 
   return (
     <div className="go-finder-body">
@@ -484,9 +519,9 @@ function Finder(props: FinderProps) {
             />
           </label>
           <div className="go-finder-chips" role="group" aria-label="Game">
-            {FILTERS.map((f) => (
-              <button key={f.value} type="button" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>
-                {f.label}
+            {(['all', ...games] as Filter[]).map((one) => (
+              <button key={one} type="button" aria-pressed={filter === one} onClick={() => setFilter(one)}>
+                {one === 'all' ? 'All' : GAME_NAME[one]}
               </button>
             ))}
           </div>
@@ -526,14 +561,15 @@ function Finder(props: FinderProps) {
                       type="button"
                       className="btn ghost go-btn small"
                       aria-describedby={`${format} ${title}`}
-                      disabled={row.game === 'ocho' && props.busy}
+                      disabled={(row.game === 'ocho' && props.busy) || (row.game === 'castle' && props.castleBusy)}
                       onClick={row.join}
                     >
                       Join
                     </button>
                     <span className="go-table-more">
-                      <small>{row.lines[0]}</small>
-                      <small>{row.lines[1]}</small>
+                      {row.lines.map((line) => (
+                        <small key={line}>{line}</small>
+                      ))}
                     </span>
                   </li>
                 );
@@ -551,31 +587,17 @@ function Finder(props: FinderProps) {
               <span></span>
             </div>
           )}
-          {skFailed && ochoFailed ? (
+          {failed.length > 0 ? (
             <div className="go-tables-note">
               <p className="alert" role="alert">
-                The tables could not be loaded.
+                {failed.length === games.length
+                  ? 'The tables could not be loaded.'
+                  : `${listed(failed.map((game) => `${GAME_NAME[game]}’s`))} tables could not be loaded.`}
               </p>
               <button
                 type="button"
                 className="btn ghost go-btn full"
-                onClick={() => {
-                  props.onAgainSk();
-                  props.onAgainOcho();
-                }}
-              >
-                Try again
-              </button>
-            </div>
-          ) : skFailed || ochoFailed ? (
-            <div className="go-tables-note">
-              <p className="alert" role="alert">
-                {skFailed ? 'Skull King’s tables could not be loaded.' : 'Ocho’s tables could not be loaded.'}
-              </p>
-              <button
-                type="button"
-                className="btn ghost go-btn full"
-                onClick={skFailed ? props.onAgainSk : props.onAgainOcho}
+                onClick={() => failed.forEach((game) => LOADS[game].again())}
               >
                 Try again
               </button>
@@ -599,6 +621,11 @@ function Finder(props: FinderProps) {
         <Link to={AT.newPublicTable} className="btn ghost go-btn full">
           Open a Skull King table
         </Link>
+        {games.includes('castle') && (
+          <Link to={AT.castle} className="btn ghost go-btn full">
+            Open a {GAME.name} table
+          </Link>
+        )}
         <NewOcho link={link} busy={props.busy} error={props.failed} onOpen={props.onOpenOcho} />
       </section>
     </div>
@@ -609,10 +636,14 @@ export interface GamesProps {
   online: Online;
   /** Ocho's connection, kept by the page. Games opens it only when the open games are looked at. */
   ocho: OchoClient;
+  /** The castle game's, likewise, and never while the server has the game switched off. */
+  castle: CastleClient;
   who: Who;
   /** The player sits in a lobby on the connection this page still has. */
   seated: boolean;
   season: Season | null | undefined;
+  /** What the server has switched on. Null until it has said. */
+  config: ServerConfig | null;
   /** Sit down at one of Skull King's open tables. */
   onJoin: (id: LobbyId) => void;
 }
@@ -621,7 +652,7 @@ export interface GamesProps {
 const joinRefusal = (code: string, message: string): string =>
   code === 'NOT_FOUND' ? 'That table is gone.' : code === 'LOBBY_FULL' ? 'That table is full.' : message;
 
-export function Games({ online, ocho, who, seated, season, onJoin }: GamesProps) {
+export function Games({ online, ocho, castle, who, seated, season, config, onJoin }: GamesProps) {
   const title = useTitle('GameOn · Games');
   const wide = useWide();
   const go = useContext(GoContext);
@@ -637,6 +668,10 @@ export function Games({ online, ocho, who, seated, season, onJoin }: GamesProps)
   const [refused, setRefused] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const ochoState = useSyncExternalStore(ocho.subscribe, ocho.getState);
+  const castleState = useSyncExternalStore(castle.subscribe, castle.getState);
+  const [castleLoad, setCastleLoad] = useState<Load>('loading');
+  const [castleRound, setCastleRound] = useState(0);
+  const sitting = useSitting(castle, go);
   const youOpener = useRef<HTMLButtonElement>(null);
   const finderOpener = useRef<HTMLElement | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -644,6 +679,13 @@ export function Games({ online, ocho, who, seated, season, onJoin }: GamesProps)
     session = me != null,
     resume = resumeOf(me, seated, saved),
     link = ochoState.link,
+    live = doors(config),
+    castleOn = live.some((door) => door.game === 'castle'),
+    castleLink = castleState.link,
+    // A player's own table is on the server's list too. It is not one to join.
+    castleTables = (castleOn && castleState.tables?.filter((table) => table.id !== castleState.lobby?.id)) || null,
+    // A connection that is lost, or that another tab has, is a list that failed.
+    castleLost = castleLink !== 'online' && castleLink !== 'connecting' && castleLink !== 'idle',
     // The You sheet is a phone's: a window that grows wide closes it. The open games stay open.
     youOpen = !wide && you;
 
@@ -681,6 +723,21 @@ export function Games({ online, ocho, who, seated, season, onJoin }: GamesProps)
     };
   }, [ocho, finder, link, ochoRound]);
 
+  // The castle game's socket and list, the same way, and only while there is such a game.
+  useEffect(() => {
+    if (castleOn && finder && session) castle.open();
+  }, [castle, castleOn, finder, session]);
+  useEffect(() => {
+    if (!castleOn || !finder || castleLink !== 'online') return;
+    let stale = false;
+    void castle.send({ t: 'castle.tables' }).then((r) => {
+      if (!stale) setCastleLoad(r.ok ? 'ready' : 'failed');
+    });
+    return () => {
+      stale = true;
+    };
+  }, [castle, castleOn, finder, castleLink, castleRound]);
+
   const againSk = (): void => {
     setSk((was) => ({ state: 'loading', open: was.open }));
     setSkRound((n) => n + 1);
@@ -694,12 +751,29 @@ export function Games({ online, ocho, who, seated, season, onJoin }: GamesProps)
     }
     setOchoRound((n) => n + 1);
   };
+  const againCastle = (): void => {
+    setCastleLoad('loading');
+    if (castleLink === 'offline') {
+      castle.close();
+      castle.open();
+    } else castle.retry();
+    setCastleRound((n) => n + 1);
+  };
+  // Its table went or filled up: the list is read again.
+  const gone = sitting.refused?.gone ? sitting.refused : null;
+  useEffect(() => {
+    if (!gone) return;
+    setCastleLoad('loading');
+    setCastleRound((n) => n + 1);
+  }, [gone]);
   const openFinder = (e: MouseEvent<HTMLElement>): void => {
     finderOpener.current = e.currentTarget;
     setRefused(null);
     setFailed(null);
     setSk((was) => ({ state: 'loading', open: was.open }));
     setOchoLoad('loading');
+    setCastleLoad('loading');
+    sitting.forget();
     setFinder(true);
   };
   const closeFinder = (): void => {
@@ -715,6 +789,7 @@ export function Games({ online, ocho, who, seated, season, onJoin }: GamesProps)
   const joinOcho = async (id: string): Promise<void> => {
     setBusy(true);
     setRefused(null);
+    sitting.forget();
     const r = await ocho.send({ t: 'ocho.joinOpen', lobby: id });
     setBusy(false);
     if (r.ok) {
@@ -765,7 +840,7 @@ export function Games({ online, ocho, who, seated, season, onJoin }: GamesProps)
             <Shelves shelf={shelf} onPick={setShelf} />
           </div>
           {resume && <Jump resume={resume} game="Skull King" />}
-          <LiveGames shelf={shelf} />
+          <LiveGames games={live} shelf={shelf} />
           {me && !me.guest && !wide && (
             <Link to={AT.ranked} className="btn blue go-btn full go-mobile-ranked">
               Skull King · Find a ranked game
@@ -776,7 +851,7 @@ export function Games({ online, ocho, who, seated, season, onJoin }: GamesProps)
               <section className="go-lib-find" aria-labelledby="go-find-title">
                 <h2 id="go-find-title">Open games</h2>
                 <div className="go-lib-find-card">
-                  <p>Skull King and Ocho, in one list.</p>
+                  <p>{listed(live.map((door) => door.name))}, in one list.</p>
                   <button type="button" className="btn go-btn" onClick={openFinder}>
                     <Icon name="search" />
                     Look for open games
@@ -808,21 +883,33 @@ export function Games({ online, ocho, who, seated, season, onJoin }: GamesProps)
 
       {finder && tablesHere && (
         <Sheet title="Open games" onClose={closeFinder} className="go-finder" first={search}>
-          <Finder
-            sk={sk}
-            ochoTables={ochoState.tables}
-            ochoLoad={ochoLoad}
-            link={link}
-            busy={busy}
-            refused={refused}
-            failed={failed}
-            onJoinSk={onJoin}
-            onJoinOcho={(id) => void joinOcho(id)}
-            onAgainSk={againSk}
-            onAgainOcho={againOcho}
-            onOpenOcho={(players, teams, to500) => void openOcho(players, teams, to500)}
-            search={search}
-          />
+          <div className="go-finder-inert" inert={sitting.ask != null}>
+            <Finder
+              games={live.map((door) => door.game)}
+              sk={sk}
+              ochoTables={ochoState.tables}
+              ochoLoad={ochoLoad}
+              link={link}
+              busy={busy}
+              refused={refused ?? sitting.refused?.text ?? null}
+              failed={failed}
+              castleTables={castleTables}
+              castleLoad={castleLost ? 'failed' : castleLoad}
+              castleBusy={sitting.busy}
+              onJoinSk={onJoin}
+              onJoinOcho={(id) => void joinOcho(id)}
+              onJoinCastle={(id) => {
+                setRefused(null);
+                sitting.take({ t: 'castle.joinOpen', table: id });
+              }}
+              onAgainSk={againSk}
+              onAgainOcho={againOcho}
+              onAgainCastle={againCastle}
+              onOpenOcho={(players, teams, to500) => void openOcho(players, teams, to500)}
+              search={search}
+            />
+          </div>
+          {sitting.ask}
         </Sheet>
       )}
       {youOpen && (

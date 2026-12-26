@@ -1,4 +1,4 @@
-/* The landing: what GameOn is, the two games that are live, the ways to sit down, the ranked season,
+/* The landing: what GameOn is, the games that are live, the ways to sit down, the ranked season,
    and the games that are announced. A wide window reads the ways before the season, a phone the
    season first. It is the page a visitor with no session sees, and it gives them none: it asks the
    server who they are and nothing more. The season is the server's (`GET /config`), and so are the
@@ -10,12 +10,13 @@ import { GoContext } from './Frame';
 import { useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import type { Online } from '../net/online';
-import type { LadderEntry, Season } from '../protocol/generated';
+import type { LadderEntry, Season, ServerConfig } from '../protocol/generated';
 import { initialOf } from '../online/parts';
 import { AT } from '../router/addresses';
 import { cssColor, reduced, whole } from '../tableview/dom';
-import { CardFan, IconKey, Mascot, OchoFan, OchoKey } from './art';
-import { KIND_NAME, SHELVES, SOON, TIERS } from './catalog';
+import { GAME } from '../castle/names';
+import { CardFan, CastleFan, IconKey, Mascot, OchoFan, OchoKey } from './art';
+import { KIND_NAME, SHELVES, showsCastle, showsOcho, showsSkullKing, SOON, TIERS } from './catalog';
 import type { Shelf, SoonGame } from './catalog';
 import { accountOf, Footer, Link, Nav, useTitle, useWide } from './Frame';
 import type { Who } from './Frame';
@@ -24,24 +25,40 @@ import { Icon } from './icons';
 /** The podium has three steps: with fewer players on the ladder there is none. */
 const PODIUM = 3;
 
-/** A live game at the top of the landing: its name, its hand, one line of what it is, and Play. */
+export type Game = 'sk' | 'ocho' | 'castle';
+
+/** A live game, as the landing and Games show it: its name, its hand, one line of what it is, and Play. */
 export interface Door {
   id: string;
+  game: Game;
   name: string;
   to: string;
+  /** Where its rules are. */
+  rules: string;
   line: string;
-  /** The game's mark beside its name: decoration, the name says it. */
+  /** How many can play it. */
+  players: string;
+  /** The colour behind its cards (`data-tone` in gameon.css). */
+  tone: string;
+  /** Whether it is on a shelf of the library. */
+  shown: (shelf: Shelf) => boolean;
+  /** The game's mark beside its name, if it has one: decoration, the name says it. */
   mark: ReactNode;
   logo: ReactNode;
   fan: ReactNode;
 }
 
-export const DOORS: Door[] = [
+const DOORS: Door[] = [
   {
     id: 'go-door-sk',
+    game: 'sk',
     name: 'Skull King',
     to: AT.home,
+    rules: AT.howToPlay,
     line: 'The pirate trick-taking game',
+    players: '2–8 players',
+    tone: 'blue',
+    shown: showsSkullKing,
     mark: <Mascot />,
     logo: (
       <>
@@ -52,24 +69,51 @@ export const DOORS: Door[] = [
   },
   {
     id: 'go-door-ocho',
+    game: 'ocho',
     name: 'Ocho',
     to: AT.ocho,
+    rules: AT.ochoRules,
     line: 'Match the colour or the number',
+    players: '2–8 players',
+    tone: 'gold',
+    shown: showsOcho,
     mark: <OchoKey />,
     logo: 'Ocho',
     fan: <OchoFan />,
   },
+  {
+    id: 'go-door-castle',
+    game: 'castle',
+    name: GAME.name,
+    to: AT.castle,
+    rules: AT.castleRules,
+    line: GAME.line,
+    players: '2–5 players',
+    tone: 'purple',
+    shown: showsCastle,
+    mark: null,
+    logo: (
+      <>
+        {GAME.first} <span>{GAME.second}</span>
+      </>
+    ),
+    fan: <CastleFan />,
+  },
 ];
 
-/**
- * The top of the landing: the two live games side by side, as two equal felts, each with its own
- * Play. On a phone they stack, Skull King first. What it costs to sit down is the line under them.
- */
-function Invitation({ onOchoInvite }: Pick<LandingProps, 'onOchoInvite'>) {
+/** The live games, in the shelf's order. The castle game is one only while the server says so. */
+export function doors(config: ServerConfig | null): Door[] {
+  return DOORS.filter((door) => door.game !== 'castle' || config?.castle === true);
+}
+
+/** A table's code for one of the live games. Skull King has an address for one; the others' own pages take it. */
+function Invitation({ config, onInvite }: Pick<LandingProps, 'config' | 'onInvite'>) {
   const go = useContext(GoContext);
   const [code, setCode] = useState('');
-  const [game, setGame] = useState('Skull King');
+  const [game, setGame] = useState<Game>('sk');
   const [error, setError] = useState(false);
+  const live = doors(config),
+    name = live.find((door) => door.game === game)?.name;
   return (
     <details className="go-invite">
       <summary>
@@ -79,8 +123,9 @@ function Invitation({ onOchoInvite }: Pick<LandingProps, 'onOchoInvite'>) {
         onSubmit={(event) => {
           event.preventDefault();
           const value = code.trim().toUpperCase();
-          if (game === 'Ocho' && /^[A-Z0-9]{6}$/.test(value)) {
-            onOchoInvite(value);
+          if (game !== 'sk') {
+            if (/^[A-Z0-9]{6}$/.test(value)) onInvite(game, value);
+            else setError(true);
             return;
           }
           const path = joinAt(value);
@@ -92,17 +137,17 @@ function Invitation({ onOchoInvite }: Pick<LandingProps, 'onOchoInvite'>) {
         }}
       >
         <div role="group" aria-label="Choose a game">
-          {['Skull King', 'Ocho'].map((name) => (
+          {live.map((door) => (
             <button
               type="button"
-              key={name}
-              aria-pressed={game === name}
+              key={door.game}
+              aria-pressed={game === door.game}
               onClick={() => {
-                setGame(name);
+                setGame(door.game);
                 setError(false);
               }}
             >
-              {name}
+              {door.name}
             </button>
           ))}
         </div>
@@ -123,19 +168,24 @@ function Invitation({ onOchoInvite }: Pick<LandingProps, 'onOchoInvite'>) {
           />
         </label>
         <button type="submit" className="btn go-btn">
-          Continue to {game}
+          Continue to {name}
         </button>
-        {error && <p role="alert">Check the six letters or numbers in your {game} code.</p>}
+        {error && <p role="alert">Check the six letters or numbers in your {name} code.</p>}
       </form>
     </details>
   );
 }
 
+/**
+ * The top of the landing: the live games side by side, as equal felts, each with its own Play. On a
+ * phone they stack, Skull King first. What it costs to sit down is the line under them.
+ */
 function Hero({
   title,
   who,
-  onOchoInvite,
-}: { title: RefObject<HTMLHeadingElement | null> } & Pick<LandingProps, 'who' | 'onOchoInvite'>) {
+  config,
+  onInvite,
+}: { title: RefObject<HTMLHeadingElement | null> } & Pick<LandingProps, 'who' | 'config' | 'onInvite'>) {
   const [saved] = useState(savedGame);
   const resume = resumeOf(who.is === 'player' ? who.me : null, false, saved);
   return (
@@ -146,10 +196,10 @@ function Hero({
         </h1>
         {resume && <Jump resume={resume} game="Skull King" />}
         <ul className="go-doors" aria-label="Live games">
-          {DOORS.map((door) => (
-            <li key={door.id} className="go-door" aria-labelledby={door.id}>
+          {doors(config).map((door) => (
+            <li key={door.id} className="go-door" data-tone={door.tone} aria-labelledby={door.id}>
               <div className="go-door-name">
-                <span aria-hidden="true">{door.mark}</span>
+                {door.mark && <span aria-hidden="true">{door.mark}</span>}
                 <h2 id={door.id} className="logo">
                   {door.logo}
                 </h2>
@@ -171,7 +221,7 @@ function Hero({
           ))}
         </ul>
       </div>
-      <Invitation onOchoInvite={onOchoInvite} />
+      <Invitation config={config} onInvite={onInvite} />
     </section>
   );
 }
@@ -263,11 +313,14 @@ function Podium({ top }: { top: LadderEntry[] }) {
 }
 
 export interface LandingProps {
-  onOchoInvite: (code: string) => void;
+  /** A code for a table of a game that has no address for one: its own page takes it from there. */
+  onInvite: (game: 'ocho' | 'castle', code: string) => void;
   online: Online;
   who: Who;
   /** The live season, null when the server has none, undefined until it has said. */
   season: Season | null | undefined;
+  /** What the server has switched on. Null until it has said. */
+  config: ServerConfig | null;
 }
 
 /**
@@ -395,7 +448,7 @@ function Ways({ heading }: { heading: RefObject<HTMLHeadingElement | null> }) {
   );
 }
 
-export function Landing({ online, who, season, onOchoInvite }: LandingProps) {
+export function Landing({ online, who, season, config, onInvite }: LandingProps) {
   const title = useTitle('GameOn · Game night, switched on');
   const ways = useRef<HTMLHeadingElement>(null);
   const wide = useWide();
@@ -423,7 +476,7 @@ export function Landing({ online, who, season, onOchoInvite }: LandingProps) {
     <>
       <Nav page="landing" who={who} onWays={toWays} />
       <main className="go-wide">
-        <Hero title={title} who={who} onOchoInvite={onOchoInvite} />
+        <Hero title={title} who={who} config={config} onInvite={onInvite} />
         {!wide && ranked}
         <Ways heading={ways} />
         {wide && ranked}

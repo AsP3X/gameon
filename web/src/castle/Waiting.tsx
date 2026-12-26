@@ -83,7 +83,7 @@ export function Waiting({ castle, lobby, meId, link, up }: WaitingProps) {
             <ul className="oc-rows" aria-labelledby="ch-players">
               {lobby.members.map((m, seat) => (
                 <li key={m.bot ? `bot-${seat}` : m.user} className="oc-row">
-                  <Avatar name={m.name} color={seatColor(seat)} size={40} />
+                  <Avatar name={m.name} color={seatColor(seat)} size={32} />
                   <span className="oc-row-text">
                     <b>{m.user === meId ? 'You' : m.name}</b>
                     <small>{m.user === lobby.host ? 'Host' : m.bot ? 'Bot' : 'Player'}</small>

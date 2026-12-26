@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { App } from '../App';
-import { fakeCastle } from '../castle/fake';
+import { fakeCastle, sample } from '../castle/fake';
 import type { FakeCastle } from '../castle/fake';
 import { GAME } from '../castle/names';
 import { Api } from '../net/api';
@@ -217,6 +217,9 @@ async function openFrame(answers: Answers, at: string): Promise<void> {
   });
   await settle();
 }
+/** Anne's public Ocho table, as `ocho.tables` lists it, and its row. */
+const anneOcho = { id: 'o1', hostName: 'Anne', players: 4, seated: 1, teams: false, match: 'one' };
+const ANNE_OCHO = ['Ocho', 'Anne’s table', 'Free-for-all · One hand', '1 of 4 seats'];
 /** A guest as the mock makes them, to build other players from. */
 const aGuest = async (): Promise<Me> => (await server.browser().rest('POST', '/auth/guest')).body as Me;
 
@@ -491,9 +494,6 @@ describe('Games', () => {
   });
   const mira: LobbySummary = { id: 'lobby-1', hostName: 'Mira', hostColor: '#ce82ff', settings: SETTINGS, players: 1 };
   const MIRA = ['Swift', 'Mira’s table', '5 rounds · 5 cards each', '1 of 3 seats'];
-  /** Anne's public Ocho table, as `ocho.tables` lists it, and its row. */
-  const anneOcho = { id: 'o1', hostName: 'Anne', players: 4, seated: 1, teams: false, match: 'one' };
-  const ANNE_OCHO = ['Ocho', 'Anne’s table', 'Free-for-all · One hand', '1 of 4 seats'];
   const listing = async (lobbies: LobbySummary[]): Promise<void> => {
     const guest = await aGuest();
     await openFrame({ 'POST /auth/guest': () => ok(guest), 'GET /lobbies': () => ok({ lobbies }) }, '/games');
@@ -1541,5 +1541,227 @@ describe('the switch of the castle game', () => {
     down = false;
     await settle(RETRY_MS);
     expect($('.ch-play')).not.toBeNull();
+  });
+});
+
+describe('three games on the shelf', () => {
+  /** Answer the page's last `castle.tables` with these rows, before its `ok`, as its server does. */
+  const castleLists = async (tables: unknown[]): Promise<void> => {
+    const asked = castleServer.sent.findLast((frame) => frame.t === 'castle.tables');
+    if (!asked) throw new Error('The page did not ask for the open tables');
+    await act(async () => {
+      castleServer.push({ t: 'castle.tables', tables });
+      castleServer.push({ t: 'ok', re: asked.id });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  };
+  const castleSays = (...frames: unknown[]): Promise<void> =>
+    act(async () => {
+      for (const frame of frames) castleServer.push(frame);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  const noSeat = [
+    { t: 'castle.home', home: { record: null, running: null } },
+    { t: 'castle.lobby', lobby: null },
+  ];
+  const calico = { id: 'c1', hostName: 'Calico', seats: 5, seated: 2 };
+  const CALICO = [GAME.name, 'Calico’s table', '2 of 5 seats'];
+  const doors = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.go-hero .go-door'));
+  const live = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.go-lib-game'));
+  const heads = (cards: HTMLElement[]): (string | null | undefined)[] =>
+    cards.map((card) => card.querySelector('h2')?.textContent);
+  const chips = (): string[] => texts('.go-finder-chips button');
+
+  it('has the castle game third on the landing and on Games, with its way in and its rules', async () => {
+    serve({ castle: true });
+    await openAt('/');
+    expect(heads(doors())).toEqual(['Skull King', 'Ocho', GAME.name]);
+    expect(doors()[2]?.querySelector('p')?.textContent).toBe('Build a castle in nine cards');
+    expect(link(`Play ${GAME.name}`).getAttribute('href')).toBe('/games/castle');
+    expect(doors()[2]?.querySelector('.go-door-art > [aria-hidden="true"]')).not.toBeNull();
+    // Looking at the landing makes nobody, and connects nobody.
+    expect((await session()).status).toBe(401);
+
+    await follow('Games');
+    expect(heads(live())).toEqual(['Skull King', 'Ocho', GAME.name]);
+    expect(texts('.go-lib-players')).toEqual(['2–8 players', '2–8 players', '2–5 players']);
+    const third = live()[2];
+    expect(third?.getAttribute('aria-labelledby')).toBe('go-castle-title');
+    expect(third?.querySelector('.go-lib-text p')?.textContent).toBe('Build a castle in nine cards');
+    expect(third?.querySelector('.go-lib-art > [aria-hidden="true"]')?.querySelectorAll('[role=img]')).toHaveLength(3);
+    expect(
+      Array.from(third?.querySelectorAll('a') ?? [], (a) => [a.getAttribute('aria-label'), a.getAttribute('href')]),
+    ).toEqual([
+      [`How to play ${GAME.name}`, '/games/castle/cards'],
+      [null, '/games/castle'],
+    ]);
+    // It is a card game.
+    await press('Dice');
+    expect(live()).toHaveLength(0);
+    await press('Cards');
+    expect(live()).toHaveLength(3);
+    expect($('.go-lib-find p')?.textContent).toBe(`Skull King, Ocho and ${GAME.name}, in one list.`);
+    expect(castleServer.opened).toBe(0);
+  });
+
+  it('shows exactly the two games of today while it is switched off, and never calls its server', async () => {
+    await openAt('/');
+    expect(heads(doors())).toEqual(['Skull King', 'Ocho']);
+    expect(texts('.go-invite [role=group] button')).toEqual(['Skull King', 'Ocho']);
+    await follow('Games');
+    expect(heads(live())).toEqual(['Skull King', 'Ocho']);
+    expect($('.go-lib-players')).toBeNull();
+    expect($('.go-lib-find p')?.textContent).toBe('Skull King and Ocho, in one list.');
+    await openGames([anneOcho]);
+    await settle(60_000);
+    expect(chips()).toEqual(['All', 'Skull King', 'Ocho']);
+    expect(document.body.textContent).not.toContain(GAME.first);
+    expect(document.querySelector('a[href^="/games/castle"]')).toBeNull();
+    expect(castleServer.opened).toBe(0);
+  });
+
+  it("takes a code from the landing to the castle game's home, and sits nobody down by it", async () => {
+    serve({ castle: true });
+    await openAt('/');
+    expect(texts('.go-invite [role=group] button')).toEqual(['Skull King', 'Ocho', GAME.name]);
+    await press(GAME.name);
+    await type('.go-invite input', 'qk7');
+    await submit();
+    expect($('.go-invite [role=alert]')?.textContent).toBe(
+      `Check the six letters or numbers in your ${GAME.name} code.`,
+    );
+    await type('.go-invite input', 'qk7m2p');
+    await submit();
+    expect(places.path()).toBe('/games/castle');
+    const field = document.querySelector<HTMLInputElement>('.ch-code input');
+    expect(field?.value).toBe('QK7M2P');
+    expect(field?.closest('[hidden]')).toBeNull();
+    expect(document.activeElement).toBe(field);
+    await castleSays(...noSeat);
+    expect(castleServer.sent.some((frame) => frame.t === 'castle.join')).toBe(false);
+    // The code was for that one visit.
+    await follow('Games');
+    await follow(`Play ${GAME.name}`);
+    expect(document.querySelector<HTMLInputElement>('.ch-code input')?.value).toBe('');
+  });
+
+  it('lists its open tables after the others, under a filter of their own, and sits down at one', async () => {
+    serve({ castle: true });
+    await openAt('/games');
+    const dialog = await openGames([anneOcho]);
+    expect(castleServer.opened).toBe(1);
+    await castleSays(...noSeat);
+    await castleLists([calico, { id: 'c2', hostName: 'Full', seats: 2, seated: 2 }]);
+    expect(rowsOf(dialog)).toEqual([ANNE_OCHO, CALICO]);
+    expect(dialog.querySelector('.go-tables-head .pill')?.textContent).toBe('2');
+    expect(chips()).toEqual(['All', 'Skull King', 'Ocho', GAME.name]);
+    await press(GAME.name);
+    expect(rowsOf(dialog)).toEqual([CALICO]);
+    await type('dialog input[type="search"]', 'castle');
+    expect(rowsOf(dialog)).toEqual([CALICO]);
+
+    await press('Join');
+    expect(castleServer.sent.at(-1)).toMatchObject({ t: 'castle.joinOpen', table: 'c1' });
+    await castleSays({ t: 'err', re: castleServer.sent.at(-1)?.id, code: 'LOBBY_FULL', message: 'No.' });
+    expect(dialog.querySelector('.go-tables-refused')?.textContent).toBe('That table is full.');
+    // The list is read again after that.
+    expect(castleServer.sent.at(-1)).toMatchObject({ t: 'castle.tables' });
+    await castleLists([calico]);
+    await press('Join');
+    await castleSays({ t: 'ok', re: castleServer.sent.at(-1)?.id });
+    expect(places.path()).toBe('/games/castle/table');
+  });
+
+  it('asks about the seat the player has before it takes one from the list', async () => {
+    serve({ castle: true });
+    await openAt('/games');
+    const dialog = await openGames([]);
+    await castleSays(noSeat[0], { t: 'castle.view', ...sample('five') });
+    await castleLists([calico]);
+    await press('Join');
+    const ask = dialog.querySelector('[role=alertdialog]');
+    expect(Array.from(ask?.querySelectorAll('button') ?? [], (b) => b.textContent)).toEqual([
+      'Keep my seat',
+      'Give up my seat',
+    ]);
+    // Escape answers the question, and leaves the list open.
+    await act(async () => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(dialog.querySelector('[role=alertdialog]')).toBeNull();
+    expect(dialog.open).toBe(true);
+    await press('Join');
+    await press('Give up my seat');
+    expect(castleServer.sent.at(-1)).toMatchObject({ t: 'castle.leave' });
+  });
+
+  it("leaves out the player's own table, which is no table to join", async () => {
+    serve({ castle: true });
+    await openAt('/games');
+    const dialog = await openGames([]);
+    const member = { user: 'user-1', name: 'Calico', ready: true, bot: false };
+    const lobby = { ...calico, code: 'QK7M2P', host: 'user-1', open: true, level: 'normal', members: [member] };
+    await castleSays(noSeat[0], { t: 'castle.lobby', lobby });
+    await castleLists([calico]);
+    expect(dialog.textContent).not.toContain('Calico’s table');
+  });
+
+  it('has forgotten the question when the open games are closed over it', async () => {
+    serve({ castle: true });
+    await openAt('/games');
+    let dialog = await openGames([]);
+    await castleSays(noSeat[0], { t: 'castle.view', ...sample('five') });
+    await castleLists([calico]);
+    await press('Join');
+    expect(dialog.querySelector('[role=alertdialog]')).not.toBeNull();
+    await clickOn(dialog.querySelector<HTMLButtonElement>('.go-sheet-close') ?? host);
+    dialog = await sheet('Tables');
+    expect(dialog.querySelector('[role=alertdialog]')).toBeNull();
+  });
+
+  it("keeps the other games' tables when its server fails, and asks only it again", async () => {
+    serve({ castle: true });
+    castleServer.refuse = true;
+    await openAt('/games');
+    const dialog = await openGames([anneOcho]);
+    expect(rowsOf(dialog)).toEqual([ANNE_OCHO]);
+    expect(texts('dialog .go-tables [role="alert"]')).toEqual([`${GAME.name}’s tables could not be loaded.`]);
+    const ocho = ochoServer.sent.length;
+    castleServer.refuse = false;
+    await press('Try again');
+    await settle();
+    await castleSays(...noSeat);
+    await castleLists([calico]);
+    expect(rowsOf(dialog)).toEqual([ANNE_OCHO, CALICO]);
+    expect(dialog.querySelector('.go-tables [role="alert"]')).toBeNull();
+    expect(ochoServer.sent).toHaveLength(ocho);
+  });
+
+  it('names the games whose tables did not come, and all of them in one word', async () => {
+    serve({ castle: true });
+    castleServer.refuse = true;
+    await openAt('/games');
+    await openGames(null);
+    await act(async () => {
+      ochoServer.err('INTERNAL', 'Something went wrong.');
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(texts('dialog .go-tables [role="alert"]')).toEqual([
+      `Ocho’s and ${GAME.name}’s tables could not be loaded.`,
+    ]);
+    closePage();
+    const real = page.rest;
+    page = {
+      ...page,
+      rest: (method, path, body) =>
+        path.startsWith('/lobbies') ? Promise.resolve(refused(500, 'INTERNAL')) : real(method, path, body),
+    };
+    await openAt('/games');
+    await openGames(null);
+    await act(async () => {
+      ochoServer.err('INTERNAL', 'Something went wrong.');
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(texts('dialog .go-tables [role="alert"]')).toEqual(['The tables could not be loaded.']);
   });
 });
