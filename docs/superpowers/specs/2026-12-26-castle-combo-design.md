@@ -1,0 +1,515 @@
+# Castle Combo on GameOn: design
+
+2026-12-26. Status: approved by the owner on 2026-12-26. Nothing is built yet.
+
+Screens: the twenty `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
+Card pictures: `design/card-art/castle-combo/`.
+"My call" marks a choice the designer made that the owner has not been asked about.
+
+## Intent
+
+Add Castle Combo as the third game on the shelf, after Skull King and Ocho. It is a 2 to 5 player
+drafting game: nine turns, nine cards, one 3 by 3 castle. It should feel like it was always part of
+GameOn: the same frame, the same table colours, the same way of sitting down, and a finish as good
+as Skull King's.
+
+It also brings something the shelf lacks. Skull King hides cards and Ocho is quick matching. Here
+everything lies open and the fun is in seeing how cards add up. So the screens have one main job:
+**show what a card would do for you before you take it.**
+
+## Goals
+
+- Play solo against 1 to 4 bots, or online with 2 to 5 seats, at an open table or by a code.
+- A first-time player finishes a game without opening the rules.
+- On a phone, the two rows, your castle, your gold and keys and the main button fit on one screen
+  without scrolling, down to 360 by 664: a small phone with the browser's bars showing.
+- The server decides everything, as for the other two games.
+
+## Not in this version
+
+Scoring a game played with real cards, the shared display, one phone passed around, ranked play,
+playing without a connection, and the 12-card expansion. The first four are good next steps, and
+nothing here should block them.
+
+## What would make it a failure
+
+- Players do sums in their head because the screen doesn't show the points.
+- The screen shows a number and nobody can say where it comes from.
+- A card's effect happens and nobody can tell what changed.
+- It looks like a different app from Skull King.
+- It copies the publisher's art or card text.
+- The cards look like app tiles. They are playing cards: upright, illustrated, with a back.
+
+## Constraints
+
+- `AGENTS.md` and `docs/agent-rules/` apply. Claude builds the page, the server and the designs; ChatGPT
+  makes the pictures. There is no Grok here (the owner, 2026-12-26).
+- **Name and rights.** The name, the art and the card text belong to Catch Up Games. The art here is
+  original and the wording is ours. "Castle Combo" is a working title: the live site is the deployed
+  `dev` build, so before the game is switched on there the owner needs the publisher's permission or
+  a name of our own. Until then it is off there: no tile, its addresses lead where every unknown
+  address leads today, Skull King's home (the app has no "not found" page), and the proxy doesn't
+  pass `/castle/`. It runs locally and in tests. The switch is one server-side setting. The game's
+  name, the Messenger's name and all card names sit in one data file, so a change of names touches
+  nothing else. Don't use code or images from the Game Park or Board Game Arena versions.
+- **Green.** Every green button, the picked half of a switch and every progress bar is Duolingo's green,
+  `--green` (`#58cc02`); main buttons have the `--green-d` (`#58a700`) edge. The paler `--lime` is only
+  for points and for outlining what is in reach or picked, never the fill of a button. Labels on
+  green are dark: white on this green is too faint to meet our contrast rule.
+- Colours come from `web/src/styles/tokens.css`. One token is new: `--purple-bg`, `#f3e5ff` in
+  light and `#2b2350` in dark, beside `--blue-bg` and `--gold-bg`.
+
+## Approaches
+
+**A. Its own game server, as Ocho has (picked, my call).** A `castle-engine` crate with the rules
+and a `castle-server` process with tables, reached at `/castle/v1`. The page only draws. One copy of
+the rules, nothing to keep in step, and solo and online are the same thing. The cost: solo needs a
+connection, and there is one more process to run.
+
+**B. A browser copy of the rules first, then a server copy.** This is how Skull King grew. Solo
+works offline and the first playable version comes sooner, but there are two rule engines for 78
+cards that must agree exactly.
+
+**C. Score real games first.** The smallest build, and it reuses the shared display. But Castle
+Combo is scored once, at the end, so it would be used for two minutes a game, and it wouldn't put a
+playable game on the shelf.
+
+A is picked because Ocho already proved that shape here, and because everything lies open: the
+server can send each player exactly what every possible move would give, so the page needs no rules.
+
+## Screens
+
+| Frame | Size | Shows |
+| --- | --- | --- |
+| `Castle-Shelf` | 1440 × 900 | The shelf with three games |
+| `Castle-Home`, `Castle-Phone-Home` | 1440 × 900, 390 × 844 | The game's own page, light and dark |
+| `Castle-Table` | 1440 × 900 | The wide table with a card picked |
+| `Castle-Table-Five` | 1440 × 900 | The wide table with five players, nothing picked |
+| `Castle-Phone-Your-turn` | 390 × 844 | Your turn, nothing picked |
+| `Castle-Phone-Place` | 390 × 844 | A card picked, points on every open spot |
+| `Castle-Phone-Growing` | 390 × 844 | The same with a castle two wide: four columns to choose from, and a card that loses points |
+| `Castle-Phone-Face-down` | 390 × 844 | The same card placed face down |
+| `Castle-Phone-Waiting` | 390 × 844 | Another player's turn, their clock, the last move, the Castle row in reach |
+| `Castle-Small-Your-turn`, `Castle-Small-Place` | 360 × 664 | The same table on a small phone, five players |
+| `Castle-Phone-Card` | 390 × 844 | One card explained in words |
+| `Castle-Phone-Choice` | 390 × 844 | An effect that asks you to choose |
+| `Castle-Phone-Rival` | 390 × 844 | Another player's castle |
+| `Castle-Count` | 1440 × 900 | The count, halfway through your castle |
+| `Castle-Result` | 1440 × 900 | The result on a wide screen |
+| `Castle-Phone-Count` | 390 × 844 | The result |
+| `Castle-Cards` | 1440 × 900 | How a card reads, every sign, every state |
+| `Castle-Deck` | 1440 × 760 | The 27 finished fronts and the back |
+
+The game's name is set like Skull King's: Pirata One, the second word green (the `logo` class).
+
+Both tables are always dark, as Skull King's is. The shelf and the home page follow the theme.
+
+### Shelf
+
+The third live card has a purple backdrop, a fan of three cards, "Build a castle in nine cards" and
+"2–5 players". The running Games page keeps its layout: where `Castle-Shelf` arranges things
+differently, the running page wins. What changes is that four places written for exactly two games
+take a list: the live cards on Games, the doors on the landing page, the filter over the open games,
+and the game picker beside "Have a table code?". An open Castle Combo table appears in the same list
+as the others; if its server can't be reached, the other games' tables still show.
+
+### Home
+
+Skull King's layout: name, "Jump back in" when a game is running, your record, three lines of rules
+on the left; the fan and Play on the right. Solo opens to the number of bots (1 to 4, 3 chosen) and
+their skill (Easy, Normal, Hard). Online opens to: open a table (2 to 5 seats, open or private),
+open tables, and join with a code. The waiting room is Ocho's, with the same add-a-bot control and
+without the team and match settings. The record shows games, wins and best castle, and is left out
+until there is one finished game; on a phone it sits below the last row. A shared first place counts
+as a win.
+
+"Rules and all the cards" opens one page: the rules in short, as Ocho has them, and below them every
+card front, Castle and Village under two tabs. The same page opens from the table's book icon, on a
+phone from the menu at the top right, which also holds the sound switch. It has no frame yet; one is
+drawn before the page is built.
+
+### Table
+
+On a phone, from the top: leave, progress and turn, the rivals, the two rows, your castle, the
+button. On a wide screen the rows, your castle and the rivals' castles stand side by side. From
+1024 px the wide layout applies; below that, the phone layout, centred.
+
+- The Messenger stands beside his row, next to its draw pile. That row is outlined and bright, and its
+  title says so: "Messenger is here: take a card".
+- On a wide screen the other row lies above, dimmed but readable. On a phone it stands behind the
+  first: its price, shields and Messenger sign show, and a tap opens a card. When the Messenger
+  walks, the two rows change places.
+- A price is shown after your discounts, with a small dark "−1" hanging on the coin.
+- A card you can't afford has a red coin. Picking it chooses "Face down" for you.
+- The three cards you may take always stay bright, also while one of them is picked, so you can go on
+  comparing. The picked one rises 8 px and gets a green outline. Only the other row is dimmed.
+- In a castle a card shows only its scoring sign and what it is worth now. Its effect is over. A card
+  with a purse shows how full that purse counts ("3 of 5") instead of the sign.
+- Your gold, keys, discounts and points stand in one line above your castle. Under the points is
+  always one line that explains them.
+- Rivals show gold, keys and a small castle, with a face-down card in the blue and gold of the back.
+  Tap one to see it in full. Their points are never shown before the count, and the server doesn't
+  send them (my call: it keeps the finish exciting).
+- With four rivals, a phone shows four narrower seats: a coloured dot, name, gold and keys, without
+  the small castle. On a wide screen the four castles shrink to fit the same column.
+- **Low screens.** Below 844 px of height the phone table gives way in this order: castle cards shrink
+  from 67 to 50 px wide, then the row out of reach becomes one line (price, shields, name), then the
+  words for a picked card take the place of the rivals. `Castle-Small-*` shows all three. Below 664 px
+  the page scrolls, with the main button always in view.
+
+## A turn
+
+1. **Spend a key, if you like.** "Move Messenger" or "New cards", once a turn, before you take a
+   card. New cards replaces the Messenger's row. Both ask nothing further. Both are off when you
+   have no key or have used your one.
+2. **Pick a card** in the bright row. It rises, and every spot where it can go shows the points it
+   would add. Two lines say in words what it does **now** and what it scores at the **end**; the "i"
+   beside them opens the card in full, and so does a long press or a tap on the lifted card. On a
+   phone these words take the place of the other row, on a wide screen that of the two key buttons.
+   "Face up: pay 4" and "Face down: free, +6 gold, +2 keys, scores 0" switch the numbers. Picking is
+   only on your screen: tap another card or ✕ to put it back.
+3. **Pick a spot.** The card appears there and your points, gold and keys show before and after. One
+   line says what the number is made of: "+8 = Monk 6 + 2 keys".
+   The spot that adds most is chosen for nobody: the numbers are shown, no advice is given.
+4. **Place it.** The button names the card and the price. Tapping the same spot twice does the same.
+   Placing, spending a key and deciding are all final.
+5. **The effect plays by itself**: gold or keys fly from the cards that earned them. If it needs a
+   decision, the choice takes the place of the two rows, so your castle stays in view.
+6. **The Messenger walks** if the card has his sign, the row fills up, and the turn passes.
+
+Nine effects can ask for a decision:
+
+| Cards | Decision |
+| --- | --- |
+| Banker, Barbarian, Bombardier, Militiaman, Blacksmith | One of two gains, each with the points it leads to |
+| Steward | Which two purses to fill, only when more than two have room |
+| Gravedigger, Guildmaster, Executioner | Which card in the other row to discard, each with what it gives |
+
+Nothing is chosen beforehand: the button reads "Choose one" until you do. Gold for a purse says so
+("It stays on your purse"), because it never reaches your counter.
+
+"Neighbour" means the player to your left or right, whichever gives more. The server picks the
+better one; there is never a reason to want less.
+
+### Points so far
+
+"23 points so far" means: the score if the game ended now, by the end rules, with loose gold counted
+into purses and one point per key. A position ("bottom row") counts only once it is settled: rows
+when the castle is three high, columns when it is three wide. The number on a spot is the points so
+far after placing there, minus the points so far now. If the card asks for a decision, the number
+takes the choice that gives the most points.
+
+**Every number has a reason.** The line under the points reads "What you would score if the game ended
+now" when nothing is picked, "Each number is what your whole score gains there" once a card is picked,
+and the sum itself once a spot is chosen. The sum names the card, the keys gained, and every other
+card whose points change: "+6 = Philosopher 10 − 4 from the Vicar (2 gold spent)". A card that would
+lose points shows it on its badge in orange, "10 → 6", as soon as the loss is certain. If the sum is
+too long for the line, it names the two biggest parts and "the rest".
+
+The server works out these numbers for every seated player after every change, for all six cards in
+both rows, and sends each player their own. So you can plan while others play, with real numbers:
+picking a card on someone else's turn shows its points on your spots, without the button to place it.
+A card explained in words gives the range over the open spots ("2 to 6 points"), never the best one.
+
+### Where a card can go
+
+A spot must touch one of your cards by a side, and no row or column may grow past three. The castle
+has no fixed place until it is three wide and three high. While you choose a spot, a castle one or
+three wide shows three columns, and one two wide shows four, so both sides are offered. Rows work the
+same way. At four across the cards keep their size: a spot is 67 by 94 px on a phone and 50 by 70 px
+on a small one. While four rows show, castle cards shrink so that the panel keeps its height, from 67
+to 50 px wide on a phone and from 50 to 37 px on a small one, with every spot still at least 44 by
+44 px to tap (a new frame, `Castle-Small-Four-rows`). Places you can't use are left blank, so a
+castle two wide never looks four wide. At all other times the castle sits in its three by three. The
+first card goes in the middle without asking.
+
+### Time and leaving
+
+The clock is Skull King's ring around the player's picture, with its own lengths: 60 seconds a turn,
+30 for a decision, the same at every table. A missed deadline plays a Normal bot's move for that
+turn. Two in a row mark the seat away, and an away seat is played after 1.5 seconds. "I'm back" on
+the table, or any move, ends that. Solo has no clock. Bots take 0.8 to 1.5 seconds a move. (My call;
+Ocho has no clock today.)
+
+- **Solo:** ✕ goes home and keeps the game for "Jump back in". Starting a new one asks "End the game
+  you have running?" and the old one leaves no result.
+- **Online:** ✕ asks "Keep my seat" or "Give up my seat". Keeping it goes home, the clock runs on,
+  and "Jump back in" returns to it. Giving it up puts a Normal bot there to the end, because an empty
+  seat would change its neighbours' cards. That player gets no result.
+- **Dropped connection:** the same as keeping the seat. A player who was away for five or more of
+  the nine turns gets no result.
+- **Nobody left:** after ten minutes without a person at the table an online game ends without
+  results. A solo game is put away instead and comes back from the record.
+- A player has one Castle Combo seat at a time. Opening or joining another table while seated offers
+  these same two choices.
+
+## The finish
+
+1. "The last card is down." Leftover gold runs onto the purses, up to each one's limit.
+2. Castles are counted from last place to first. Cards score in reading order. The scoring card is
+   outlined, everything it counts is ringed with its share ("+2" on each of four crowns), and the rest
+   dims. Beside the total stands "8 from the Jester" and one line of why. Then the keys. The bars move
+   as it counts. A phone counts in the layout of `Castle-Phone-Count`, with the line of why where the
+   awards come later.
+3. The result follows on the same screen, on a phone as `Castle-Phone-Count`, on a wide screen as
+   `Castle-Result`: places with a crown and Skull King's confetti, the castle, and awards (two on a
+   phone, up to four on a wide screen). Picking a player shows how their castle scored. There is no
+   separate podium. Ties go to the most gold outside purses, then the win is shared.
+4. "Play again" keeps the table and its people. "Leave" goes to the home page.
+
+A castle takes about 8 seconds, and "Skip the count" jumps to the result for you only. With reduced
+motion each castle appears counted, one after the other.
+
+Awards, in this order, passing over one whose winner already has an award: strongest row, best single
+card, fullest purses, most keys left, cheapest castle (the least gold paid), most shields of one
+kind. No award is given for a tie of more than two, or for a value of 0.
+
+## Cards
+
+Proper playing cards, 5 to 7, from the same family as Skull King's: deck colour all the way round, a
+white inner line, one large inked figure cut off cleanly at that line, a drawn stone wall across the
+foot where Skull King has waves, and an ivory ribbon with the name. Purple is Castle, teal is Village.
+
+- **Front.** Price top left with the Messenger's hat under it if he walks, shields top right, and on
+  the wall two lines: what happens now, and on green what it scores at the end. A card with two effects
+  has one line for each. The ribbon shows from 130 px wide; phone-size cards leave it out, and the
+  explained card has it.
+- **One sign, one meaning.** Points always stand in the same green tag: on the scoring line, on a card
+  in a castle, in the count. Gold is always the coin. A purse is one bag with the most it holds written
+  on it. A Castle and Village pair is two cards joined by a plus. A shield you don't have is grey with
+  a question mark.
+- **In a castle** the wall keeps only the scoring line, and the price gives way to today's points.
+- **Back.** One for both decks: gold castle, crossed keys, midnight blue, with a plain margin so that
+  the rounded corners cut nothing off. It is on the draw piles and on every card placed face down. The
+  owner can't look at such a card again.
+- **Small castles** of rivals show only the pictures.
+
+The figures and the wall were made with ChatGPT from our own descriptions, on a transparent ground. The
+deck colour, the emblem behind and every sign are drawn, never part of the picture, so a price or a
+rule can't be wrong in the art. Everything is in `design/card-art/castle-combo/`: `figures/` cut out,
+`fronts/` finished at 1040 by 1456, `back.webp`, `wall.webp`, and `tools/plates.py`, which builds the
+card pictures from them. 27 of the 78 characters and the Messenger are done and set the style;
+`PROMPTS.md` there has the brief to follow for the other 51. The app gets them as small web pictures,
+about 110 KB each, loaded as needed, with the deck colour shown until then.
+
+Six shields differ by picture as well as colour. `Castle-Cards` has every sign. Each card needs two
+sentences in our own words: when you place it, and at the end. Write them from the card's data so
+that sentence and rule can't differ, with the current value: "Now: 2 keys."
+
+## States every screen needs
+
+| State | What the player sees |
+| --- | --- |
+| Loading a table | The table's shapes in place, no spinner before half a second |
+| Connection lost | Skull King's "Connection lost" box with "Try now", over the table |
+| Can't reach the game | On its home: "Castle Combo can't be reached right now." and "Try again". The other games are not affected |
+| No open tables | "No open tables right now. Open one and others can sit down." |
+| Table gone or full | "That table is gone." and "That table is full." |
+| Not your turn | `Castle-Phone-Waiting`: the title names who plays ("Anne is choosing"), the line below who comes next, the row shows the last move. Any card can be picked to plan ahead, and any castle opened |
+| A move is refused | The card returns to the row, with one line saying why |
+| An old page | "Reload to update", as Skull King has it: the first message carries a version number |
+
+## What moves
+
+A card flies from the row to its spot (420 ms, as in Ocho). Gold and keys fly to your counters
+(300 ms). The Messenger walks between the rows (400 ms). A row slides to fill a gap. The points
+count up. Nothing else moves. With reduced motion things appear in place. Sounds reuse Skull King's
+for a card, coins, your turn and the win; the key needs a new one.
+
+## Server and messages
+
+The exact names are fixed in a new `docs/castle-protocol.md`, written before either side builds, in
+the style of `docs/ocho-protocol.md`. It must carry:
+
+- **From the page:** a version number first; open, join, join an open table, give up the seat,
+  ready, start, play again, add or remove a bot, bot skill, "I'm back"; and three moves: use a key
+  (move or new cards), take (which card, which spot, face up or down), choose (which option). No
+  message names a seat.
+- **To every seat:** both rows, the Messenger, how many cards are left in each deck and discard,
+  every castle with gold, keys, purses and discounts, whose turn and its deadline, any open
+  decision, and a list of what just happened for the animations.
+- **To each player, about their own castle:** each card's points now, the points so far, and for all
+  six cards in the rows the price, what the effect would give, and for each spot and way up what
+  gold, keys and points become, and the parts of that sum: the card, the keys, and each other card
+  whose points change. The page never works out a reason itself. At most 6 cards, 12 spots and two
+  ways up.
+- **Only at the end:** for each card what it counted and what each of those gave, the other castles'
+  points, totals, places and awards.
+- **On the home page:** your record and the game to jump back into.
+
+The page's types are generated from the Rust types, as Skull King's are, into a folder of their own
+under `web/src/protocol/generated/`.
+
+The only hidden things are the order of the decks and a face-down card's front. Neither is ever
+sent, and each has a leak test. Shuffles use the operating system's randomness. Bots get the view a
+player in that seat gets.
+
+**The record.** Every game is stored with its deal and its moves in order, and the result is written
+in one transaction with a new forward migration. A running game can be rebuilt from its moves, so
+it survives a restart and "Jump back in" works on another device. The record on the home page is
+read from there. (Ocho stores nothing today; the server-authority rule asks for this.)
+
+## Accessibility
+
+Every card has a spoken label with its name, price, shields and both sentences. Spots are buttons
+in a grid moved through with the arrow keys, labelled "Bottom left, adds 8 points". Escape puts a
+card back. Turn changes and effects are announced. Targets are 44 px or more.
+
+## Done when
+
+- A full solo game and a full five-person game can be played at 360 by 664 and at 1440 px, in both
+  themes, and a dropped player comes back to the same castle.
+- Every one of the 78 cards has a test for its effect and its scoring.
+- This sample game replays exactly. It is the one on the screens. The test sets the rows and the
+  Messenger before each turn, since other players move him in between:
+
+| Turn | Move | Spot (row, column) | Gold, keys after |
+| --- | --- | --- | --- |
+| Start | | | 15, 2 |
+| 1 | Farmer for 5 | 3, 2 | 10, 4 |
+| 2 | Key: new cards. Princess for 3 | 2, 2 | 7, 3 |
+| 3 | Vicar for 0 | 1, 2 | 9, 3 (23 points so far) |
+| 4 | Monk for 4 | 3, 1 | 5, 5 (31 points so far) |
+| 5 | Philosopher for 2 | 1, 3 | 3, 5 |
+| 6 | Jester for 1 | 2, 3 | 6, 5 |
+| 7 | Key: move Messenger. Professor for 2 | 1, 1 | 8, 4 |
+| 8 | Shepherd for 5 | 3, 3 | 4, 4 |
+| 9 | Queen Mother for 1 | 2, 1 | 3, 4 and 2 gold on each purse |
+
+The end: Professor 6, Vicar 10, Philosopher 10, Queen Mother 4, Princess 12, Jester 8, Monk 8,
+Farmer 7, Shepherd 12, keys 4. **81 points.**
+
+## Left to the builder
+
+The inside of the engine and the server, table names, how the page is split into components, how
+clever each bot level is (Easy may miss things, Normal plays the best points for now, Hard also
+looks at what the next player gets), the order in which the remaining 51 pictures are made,
+exact easing, and test layout.
+
+Build order: rules, then server and messages, then the shelf for three games, then the table, then
+the finish. The tile is switched on last.
+
+---
+
+## Appendix A: the rules
+
+**Setup.** 78 cards: 39 Castle, 39 Village. Shuffle each deck. Turn up 3 of each. The Messenger
+starts at the Village row. Everyone has 15 gold and 2 keys; the supply has no limit. The first
+player is random, then clockwise. Everyone plays exactly nine turns.
+
+**Turn.**
+1. Optional, one key at most: move the Messenger to the other row, or discard the 3 cards in his
+   row and turn up 3 new ones.
+2. Take one card from his row. Face up: pay its price less your discounts, never below 0; a card
+   doesn't discount itself. Face down: always allowed, pay nothing, gain 6 gold and 2 keys.
+3. Place it at once, touching one of your cards by a side. No row or column may pass 3.
+4. A face-up card's effect happens; the card counts itself. Two lines: both, unless it says "or".
+5. If the card is face up and has the Messenger sign, he goes to the other row. Fill both rows to 3.
+
+**Details.**
+- Face-down cards have no shields, colour, price or score, and don't move the Messenger. They fill a
+  spot, and they count for the Carpenter.
+- "Neighbour" is one player directly left or right. "Opponents" is everyone else.
+- Conditions on price use the printed price.
+- Effects fill purses from the supply, up to each limit. You can't spend gold on a purse, and your
+  own gold goes there only at the end.
+- An empty deck is refilled by shuffling its discards. If a row still can't be filled to 3, that row
+  leaves the game, the Messenger stays at the other one, and keys can only bring new cards.
+
+**The end.** Leftover gold goes onto purses, up to each limit. Each face-up card scores, looking only
+at your own castle. Each key is 1 point. Gold outside purses is 0. Ties: most gold outside purses,
+then the win is shared.
+
+## Appendix B: the 78 cards
+
+Shields: Nob Nobility, Fai Faith, Sch Scholarship, Mil Military, Cra Crafts, Pea Peasantry.
+⇄ moves the Messenger. "−1 Castle" takes 1 gold off every later Castle card, "−1 all" off both kinds.
+"Purse N" scores 2 points per gold on it and holds N. "Cross" is the card's row and column, itself
+counted once. "Type" is a different shield type in the castle, or in the row or column named. A "set"
+or "pair" scores once for each complete one.
+
+### Castle (39)
+| Card | Cost | Shields | ⇄ | Ability | Scoring |
+|---|---|---|---|---|---|
+| Steward | 0 | Nob | | Fill 2 of your purses | Purse 3 |
+| Chatelaine | 2 | Nob, Cra | | −1 Castle | 2 per type in row |
+| Apothecary | 3 | Sch | ⇄ | −1 Castle | 3 per Sch in column |
+| Baron | 3 | Nob | | −1 all | 10 if no Pea |
+| Jester | 3 | Nob | ⇄ | 2 gold per Nob | 2 per Nob in cross |
+| Nun | 3 | Fai | ⇄ | 1 gold per Castle card | 3 per Fai in column |
+| Princess | 3 | Nob | ⇄ | −1 Castle | 3 per Nob in row |
+| Queen Mother | 3 | Nob, Nob | | 2 gold on each purse | Purse 5 |
+| Architect | 4 | Sch | ⇄ | −1 Village | 2 per type in grid |
+| Cardinal | 4 | Fai | | 1 key per Castle card | 3 per Fai in row |
+| Devout | 4 | Fai | | 1 gold per empty space | 10 if no Cra |
+| Goldsmith | 4 | Sch, Cra | ⇄ | 1 key per two-shield card | 6 if left column |
+| Gravedigger | 4 | Fai, Sch | | Discard 1 from Village row, gain its cost in gold | Purse 8 |
+| Judge | 4 | Sch | ⇄ | 2 keys | 3 per Castle + Village pair |
+| Pawnbroker | 4 | Cra | ⇄ | 1 gold per cost-4 card | 3 per cost-4 card |
+| Professor | 4 | Sch | ⇄ | 1 gold per type | 3 per Sch in row |
+| Royal Guard | 4 | Nob, Mil | ⇄ | All players gain 1 key | 3 per Nob in column |
+| Scribe | 4 | Fai | ⇄ | 1 gold per Fai | 3 per Sch in cross |
+| Astronomer | 5 | Sch, Sch | | −1 Castle | 8 if left column |
+| Captain | 5 | Mil, Mil | ⇄ | −1 Village | 8 if right column |
+| Chaplain | 5 | Fai | ⇄ | 1 gold per one-shield card | 2 per Village card |
+| Duchess | 5 | Nob, Nob | | 2 keys | 8 if top row |
+| Glassblower | 5 | Cra | ⇄ | 1 gold per Fai and per Cra | 4 per Fai + Cra set |
+| Guildmaster | 5 | Cra, Cra | ⇄ | Discard 1 from Village row, gain its cost in keys | 5 if bottom row |
+| Knight | 5 | Mil | | 1 gold per Castle card | 3 per Nob in cross |
+| Mother Superior | 5 | Fai, Fai | | 4 keys | 5 if top row |
+| Officer | 5 | Mil | | 1 gold per Nob and per Mil | 4 per Nob + Mil set |
+| Templar | 5 | Fai, Mil | ⇄ | 1 gold per neighbour's Fai; 1 key per own Mil | 1 per key |
+| Alchemist | 6 | Sch | | −1 all | 4 per discount card |
+| Chancellor | 6 | Nob, Sch | | 1 key per Sch | 2 per Castle card |
+| His Majesty | 6 | Nob, Fai | ⇄ | Opponents gain 1 gold | 4 per Nob in column |
+| Lookout | 6 | Mil | | 1 key per Mil | 4 per type in column |
+| Pilgrim | 6 | Fai | ⇄ | −1 Village | 4 per type in row |
+| Prince | 6 | Nob | | 1 gold per Nob | 4 per Nob in row |
+| Banker | 7 | Cra | ⇄ | 2 gold on each purse OR 3 keys | 1 per gold on all your purses |
+| General | 7 | Mil | | 1 key per type | 6 per 3 identical shields |
+| Her Majesty the Queen | 7 | Nob | | 1 key per Nob | 10 per Nob + Sch + Cra set |
+| His Holiness | 7 | Fai | | 3 keys; opponents gain 1 key | 6 per missing type |
+| Patron | 7 | Sch | | Opponents gain 2 gold | 5 per card costing 5+ |
+
+### Village (39)
+| Card | Cost | Shields | ⇄ | Ability | Scoring |
+|---|---|---|---|---|---|
+| Baker | 0 | Pea | | 1 gold per Pea; 1 key per Village card | 3 if middle of an edge |
+| Beggar | 0 | Pea | | 1 gold per filled space | 2 per Fai in cross |
+| Carpenter | 0 | Cra | ⇄ | 1 key per missing type | 8 if any face-down card |
+| Executioner | 0 | Mil | ⇄ | Discard 1 from Castle row, gain its cost in gold | 1 per Castle card |
+| Farmhand | 0 | Pea | ⇄ | −1 Village | Purse 5 |
+| Innkeeper | 0 | Cra | | 2 gold on each purse; opponents gain 2 gold | Purse 6 |
+| Spice Merchant | 0 | Cra | | 2 gold per Cra | 5 if middle row |
+| Squire | 0 | Mil | | −1 all | 2 per Cra in cross |
+| Traveler | 0 | Pea | | 3 gold per cost-0 card | 2 per cost-0 card |
+| Vicar | 0 | Fai | ⇄ | 1 gold per Village card | Purse 5 |
+| Woodcutter | 0 | Pea | | 1 gold per filled space | 5 if right column |
+| Barbarian | 2 | Mil | ⇄ | 1 gold per neighbour's Sch OR 2 keys | 10 if no Sch |
+| Beekeeper | 2 | Pea | | 2 gold on each purse | Purse 9 |
+| Bombardier | 2 | Mil | | 1 gold per neighbour's Cra OR 2 keys | 3 per Mil in column |
+| Fisherman | 2 | Pea, Pea | | −1 Castle | 4 if in a corner |
+| Inventor | 2 | Sch, Sch | | 1 gold per Sch | 1 per Village card |
+| Master-at-Arms | 2 | Mil, Mil | | 1 gold per Mil | Purse 4 |
+| Militiaman | 2 | Mil | ⇄ | 1 gold per neighbour's Pea OR 2 keys | 3 per Mil in row |
+| Miraculously Cured | 2 | Fai, Fai | ⇄ | 1 key per purse card | Purse 4 |
+| Philosopher | 2 | Sch | | −1 Castle | 10 if no Mil |
+| Potter | 2 | Cra, Cra | ⇄ | 2 gold on each purse | Purse 4 |
+| Winemaker | 2 | Sch, Pea | | 1 gold per Village card | 2 per type in column |
+| Armorer | 3 | Cra | | −1 all | 3 per Mil in cross |
+| Clockmaker | 3 | Cra | ⇄ | 1 gold per Cra | 3 per Cra in row |
+| Sculptor | 3 | Fai, Cra | ⇄ | 1 key per Fai | Purse 7 |
+| Stonemason | 3 | Cra | ⇄ | −1 Village | 3 per Cra in column |
+| Locksmith | 4 | Cra, Pea | ⇄ | 1 key per Cra | 1 per key |
+| Monk | 4 | Fai, Pea | ⇄ | 1 key per Fai | 2 per Pea in cross |
+| Revolutionary | 4 | Pea | ⇄ | 1 key per Village card | 9 if no Nob |
+| Spy | 4 | Sch, Mil | | 1 gold per Sch; 1 key per neighbour's Mil | 6 if middle column |
+| Stable Boy | 4 | Pea, Nob | | 1 key per Nob | 3 per Pea in column |
+| Witch | 4 | Pea | ⇄ | 1 gold per Pea; 1 key per neighbour's Fai | 9 if no Fai |
+| Blacksmith | 5 | Mil, Cra | | 1 gold per neighbour's Nob OR 2 keys | 2 per two-shield card |
+| Doctor | 5 | Sch | ⇄ | 1 gold per Sch and per Pea | 4 per Sch + Pea set |
+| Farmer | 5 | Pea, Pea | ⇄ | 1 key per Pea | 7 if bottom row |
+| Shepherd | 5 | Pea | ⇄ | 1 gold per empty space | 3 per Pea in row |
+| Usurper | 5 | Pea | ⇄ | 1 key per one-shield card | 2 per Castle card |
+| Mercenary | 6 | Mil, Pea | | 1 gold per type | 7 per Fai + Mil + Pea set |
+| Brigand | 7 | Pea | | 1 key per neighbour's Castle card | 7 per 3 Village cards |

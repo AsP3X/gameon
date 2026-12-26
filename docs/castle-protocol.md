@@ -1,0 +1,471 @@
+# Castle Combo game server
+
+The account API stays `skt-server` at `/api/v1`. Castle Combo's lobby and tables are a separate
+process, `castle-server`, at `/castle/v1`. The page proxies that prefix and opens its socket at
+`/castle/v1/ws`. The browser sends the same `skt_session` cookie. Castle Combo checks it against
+`sessions` and does not issue cookies.
+
+A frame is one JSON object. `t` is the kind. Field names are camelCase; the Rust types have the
+same names in PascalCase. The page's types are generated from the Rust types. Both sides ignore
+fields and message types they don't know.
+
+The server holds the only copy of the rules and works out every number a player sees. The page
+draws what it is sent and sends what the player wants to do.
+
+## Client
+
+Every frame carries `id`, a number. The server's `ok` or `err` names it in `re`.
+
+| `t` | Fields | Who |
+| --- | --- | --- |
+| `hello` | `id`, `protocol` (`1`) | first frame |
+| `castle.solo` | `id`, `bots` (1–4), `level` | anyone not seated. The game starts at once |
+| `castle.open` | `id`, `seats` (2–5), `open` (true: listed for anyone; false: by code only) | anyone not seated |
+| `castle.join` | `id`, `code` | anyone not seated |
+| `castle.tables` | `id` | anyone |
+| `castle.joinOpen` | `id`, `table` (the `id` of an open table) | anyone not seated |
+| `castle.leave` | `id` | a member. What it does is under [Leaving](#leaving) |
+| `castle.ready` | `id`, `ready` | a member, while waiting |
+| `castle.start` | `id` | the host, while waiting, when every seat is filled and ready |
+| `castle.addBot` | `id` | the host, while waiting and a seat is open. The bot is ready and plays at `lobby.level` |
+| `castle.removeBot` | `id`, `index` (place in `lobby.members`) | the host, while waiting. That member must be a bot |
+| `castle.bots` | `id`, `level` | the host, while waiting. Every bot takes that level |
+| `castle.again` | `id` | a member, when the game is over. Everyone still there goes back to the waiting room |
+| `castle.back` | `id` | an away seat: "I'm back" |
+| `castle.key` | `id`, `turn`, `use` | the active seat |
+| `castle.take` | `id`, `turn`, `card`, `row`, `col`, `up` | the active seat |
+| `castle.choose` | `id`, `turn`, `option` (place in `choice.options`, from 0) | the seat with the open choice |
+
+`level` is `easy`, `normal` or `hard`. `use` is `move` (the Messenger walks to the other row) or
+`cards` (the Messenger's row is replaced). A key is spent before the card is taken, one a turn.
+
+In `castle.take`, `card` is the card's id, `row` and `col` are the spot it goes to, and `up` is
+true to pay for it and place it face up, false to place it face down.
+
+In the three moves, `turn` is `view.turn` as the player saw it. A move for any other turn is
+refused with `STALE`, so a move sent twice, or one that arrives after the turn was played for
+you, never counts for a later turn.
+
+The acting seat is the session. No message from the page carries a seat or a user id.
+
+## Server
+
+| `t` | Fields | When |
+| --- | --- | --- |
+| `ok` | `re` | a frame was accepted |
+| `err` | `re`, `code`, `message` | a frame was refused. Nothing changed. `message` is safe to show |
+| `castle.home` | `home` ([Home](#home-lobby-and-tables)) | in answer to `hello` |
+| `castle.lobby` | `lobby` ([Lobby](#home-lobby-and-tables)), or `null` when you are no longer in a waiting room | while waiting, after every change |
+| `castle.tables` | `tables`, a list of `OpenTable` | only to the player who asked, before `ok` for that `id` |
+| `castle.view` | `view` ([View](#the-view)), `table` ([TableInfo](#the-view)) | once a game has started, after every change. Each seat gets its own |
+| `castle.superseded` | | this account opened another connection, which now holds the seat. The page says "Playing in another tab" and does not reconnect by itself |
+
+**After `hello`** the replies come in this order: `ok`, then `castle.home`, then, only when this
+account is seated, `castle.lobby` (waiting) or `castle.view` (a game has started). A `hello` with
+a `protocol` the server does not speak is answered with `PROTOCOL_UNSUPPORTED` alone, and the
+page says "Reload to update".
+
+After any other accepted frame the server sends `ok`, then the new `castle.lobby` or
+`castle.view` to everyone at the table. `castle.tables` is the one answer that comes before its
+`ok`.
+
+### Errors
+
+| `code` | Meaning |
+| --- | --- |
+| `PROTOCOL_UNSUPPORTED` | The page is too old or too new for this server |
+| `UNAUTHENTICATED` | There is no valid session |
+| `FORBIDDEN` | This connection is not allowed to do that, for example from another origin |
+| `RATE_LIMITED` | Too many frames in a short time |
+| `VALIDATION` | A frame or a field has the wrong shape or is out of range |
+| `ALREADY_SEATED` | You already have a Castle Combo seat |
+| `NOT_FOUND` | No such table: "That table is gone." A private id given to `castle.joinOpen` too |
+| `LOBBY_FULL` | The table is full or already dealt: "That table is full." |
+| `NOT_SEATED` | You are not at a table |
+| `GAME_RUNNING` | Only possible before the game starts, and it has started |
+| `NOT_HOST` | Only the host may do that |
+| `NOT_READY` | `castle.start` while a seat is empty or not ready |
+| `NOT_STARTED` | A move before the game has started |
+| `NOT_YOUR_TURN` | Another seat is to move |
+| `STALE` | The move names a `turn` that is not the current one |
+| `ILLEGAL_MOVE` | The rules don't allow it now |
+| `INTERNAL` | The server failed |
+
+## Home, lobby and tables
+
+```ts
+type Level = 'easy' | 'normal' | 'hard';
+interface Home {
+  record: { games: number; wins: number; best: number } | null;
+  running: { solo: boolean; turn: number; bots: number; people: number } | null;
+}
+interface Lobby {
+  id: string; code: string; host: string; seats: number; open: boolean; level: Level;
+  members: { user: string; name: string; ready: boolean; bot: boolean }[];
+}
+interface OpenTable { id: string; hostName: string; seats: number; seated: number }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `Home.record` | Your finished games; `null` until there is one |
+| `record.games`, `wins`, `best` | Games finished; games won, a shared first place included; your highest castle in points |
+| `Home.running` | The game to jump back into, or `null` |
+| `running.solo` | True for a game against bots that only you sit at |
+| `running.turn` | **Your** turn in that game, 1 to 9. Not the same count as `view.turn` |
+| `running.bots`, `people` | How many seats are bots, and how many are people, you included |
+| `Lobby.id`, `code` | The table's id, and the code others type to join |
+| `Lobby.host` | The user id of the host |
+| `Lobby.seats` | Seats the table will deal, 2 to 5 |
+| `Lobby.open` | True when the table is listed for anyone |
+| `Lobby.level` | The skill of every bot at this table |
+| `Lobby.members` | Who has sat down: user id, name, ready, and whether it is a bot |
+| `OpenTable.id` | What `castle.joinOpen` takes as `table` |
+| `OpenTable.hostName`, `seats`, `seated` | The host's name, the seats, and how many are taken |
+
+`castle.tables` lists the open tables that are still waiting, full ones included, oldest first. A
+private table is not on it, and neither is any join code.
+
+## The view
+
+```ts
+type Deck = 'castle' | 'village';
+type KeyUse = 'move' | 'cards';
+
+interface View {
+  you: number; turn: number; turns: number;
+  phase: 'turn' | 'choice' | 'over'; active: number;
+  messenger: Deck; rows: { castle: Row; village: Row };
+  seats: Seat[];
+  keyUses: KeyUse[];
+  choice: { seat: number; card: number; options: Option[] | null } | null;
+  mine: Mine; happened: Happening[]; count: Count | null;
+}
+interface Row { cards: number[]; deck: number; discard: number; closed: boolean }
+interface Seat { gold: number; keys: number; castleOff: number; villageOff: number; castle: Placed[] }
+interface Placed { row: number; col: number; card: number | null; purse: number | null }
+
+interface TableInfo {
+  id: string; code: string | null; solo: boolean;
+  players: { name: string; bot: boolean; away: boolean }[];
+  deadline: { at: number; now: number; lengthMs: number } | null;
+}
+```
+
+Cards are named by their id, a number from 0 to 77 (see [Card data](#card-data)). Seats are
+numbered from 0 in the order of play; `seats`, `players` and every `seat` field use that number.
+
+**Spots.** `row` and `col` count from the first card of that castle, which lies at 0,0. Rows grow
+downward and columns to the right. Both are always −2 to 2.
+
+**`at`** is a place in a castle list: the index into `seats[n].castle`, from 0. In `mine` it is
+your own list. Cards are listed in the order they were placed, so a card's `at` never changes.
+
+**`turn`** counts from 0 over the whole game, not per player. `turns` is 9 × the number of seats.
+
+| Field | Meaning |
+| --- | --- |
+| `View.you` | Your seat |
+| `View.turn`, `turns` | The turn being played, and how many the game has |
+| `View.phase` | `turn`: the active seat may spend a key and takes a card. `choice`: an effect waits for a decision. `over`: the game has ended |
+| `View.active` | The seat whose turn it is |
+| `View.messenger` | The row the Messenger stands at; cards are taken from it |
+| `View.rows` | The two rows, Castle and Village |
+| `View.seats` | Every castle and what its owner holds |
+| `View.keyUses` | What you may do with a key right now; empty when you may not |
+| `View.choice` | The open decision, or `null` |
+| `choice.seat`, `card` | Who decides, and the card that asks |
+| `choice.options` | The options, only to the seat that decides; `null` to everyone else |
+| `View.mine` | The numbers about your own castle ([Your numbers](#your-numbers)) |
+| `View.happened` | What the latest change did ([What happened](#what-happened)) |
+| `View.count` | The finish ([The count](#the-count)); `null` until the game is over |
+| `Row.cards` | The cards lying open in the row, left to right; fewer than 3 when the deck has run out |
+| `Row.deck`, `discard` | How many cards are left in the draw pile and in the discard pile |
+| `Row.closed` | True when the row has left the game |
+| `Seat.gold`, `keys` | Gold and keys held, not counting gold on purses |
+| `Seat.castleOff`, `villageOff` | Gold taken off the price of this seat's next Castle and Village cards |
+| `Seat.castle` | The cards placed, face up and face down |
+| `Placed.row`, `col` | Where the card lies |
+| `Placed.card` | The card, or `null` when it lies face down |
+| `Placed.purse` | Gold on the card's purse; `null` for a card without a purse and for a face-down card |
+| `TableInfo.id` | The table |
+| `TableInfo.code` | The join code; `null` for a solo game |
+| `TableInfo.solo` | True for a game against bots that only you sit at |
+| `TableInfo.players` | One per seat: name, whether a bot plays it, whether it is away |
+| `TableInfo.deadline` | The clock that is running, or `null` when none is ([The clock](#the-clock)) |
+| `deadline.at` | When it runs out, in server time, milliseconds |
+| `deadline.now` | Server time when this frame was sent, milliseconds, so the page can correct its own |
+| `deadline.lengthMs` | The full length of this clock, for the ring |
+
+**A face-down card** looks the same to everyone, its owner included: a spot with `card: null` and
+`purse: null`. Before it was taken it lay open in the row, as at a real table; after that no
+message says which card it is.
+
+## Your numbers
+
+`mine` is worked out for each seat and sent only to that seat. No one else's points are sent
+before the count.
+
+```ts
+interface Mine {
+  points: number; keys: number; cards: { at: number; points: number }[];
+  offers: Offer[];
+  down: Outcome[];
+}
+interface Offer {
+  card: number; price: number; reach: boolean; payable: boolean;
+  now: Gain[];
+  least: number; most: number;
+  loses: { at: number; before: number; after: number }[];
+  spots: Outcome[];
+}
+interface Gain { gold: number; keys: number; purses: number }
+interface Outcome { row: number; col: number; gold: number; keys: number; points: number; adds: number; parts: Part[] }
+interface Part { kind: 'card' | 'down' | 'keys' | 'other'; card: number | null; points: number; spent: number | null }
+interface Option { gold: number; keys: number; purses: number; points: number; adds: number; discard: number | null; fill: number[] }
+```
+
+**Points so far** is your score if the game ended now, by the end rules: loose gold counted into
+your purses, one point per key, and a position counted only once it is settled. **`adds`** is the
+change of points so far: what it would be afterwards minus what it is now.
+
+`offers` covers all the cards in both rows, on anyone's turn, so you can plan while others play.
+
+| Field | Meaning |
+| --- | --- |
+| `Mine.points` | Points so far |
+| `Mine.keys` | The part of `points` that your keys give |
+| `Mine.cards` | Each card in your castle and the points it gives now |
+| `Mine.offers` | One entry for each card in the two rows |
+| `Mine.down` | One outcome per open spot for placing a card face down. It is the same for every card |
+| `Offer.card` | The card |
+| `Offer.price` | What you would pay, after your discounts |
+| `Offer.reach` | True when the card is in the Messenger's row |
+| `Offer.payable` | True when you have the gold for `price` |
+| `Offer.now` | What the card's effect would give you if placed face up now; two entries when the card says "or" |
+| `Offer.least`, `most` | The lowest and highest points the card itself would score over your open spots |
+| `Offer.loses` | Your cards that would lose points wherever you put this one: the card's place, its points now and after. Only losses that hold at every spot are listed |
+| `Offer.spots` | One outcome per open spot for placing the card face up; empty when the card isn't payable |
+| `Gain.gold`, `keys` | Gold and keys that reach your counters |
+| `Gain.purses` | Gold that goes onto your purses and stays there |
+| `Outcome.row`, `col` | The spot |
+| `Outcome.gold`, `keys`, `points` | Your gold, keys and points so far **after** placing there |
+| `Outcome.adds` | The change of points so far. When the card asks for a decision, the choice with the most points is taken |
+| `Outcome.parts` | The sum behind `adds`; the parts add up to it |
+
+**`parts`** says where the number comes from, so the page never works out a reason itself.
+
+| `kind` | `card` | `points` | `spent` |
+| --- | --- | --- | --- |
+| `card` | the card placed face up | what that card would score | `null` |
+| `down` | `null` | what the face-down card itself scores: 0 | `null` |
+| `keys` | `null` | the change in points from keys | `null` |
+| `other` | another card of yours whose points change | the change, negative for a loss | the gold spent that causes a loss, else `null` |
+
+An `Option`, one way to decide an open choice:
+
+| Field | Meaning |
+| --- | --- |
+| `gold`, `keys`, `purses` | What this option gives, as in `Gain` |
+| `points` | Your points so far after taking it |
+| `adds` | `points` minus `mine.points` of this view |
+| `discard` | The card of the other row that this option throws away, or `null` |
+| `fill` | The places (`at`) of the purses this option fills; empty when it picks none |
+
+## What happened
+
+`happened` lists, in order, what the latest change did, so the page can animate it. Everyone at
+the table gets the same public facts. The first view after `hello` is drawn as it stands.
+
+```ts
+type Happening =
+  | { t: 'key'; seat: number; use: KeyUse }
+  | { t: 'take'; seat: number; deck: Deck; slot: number; up: boolean; card: number | null; row: number; col: number; paid: number }
+  | { t: 'gain'; seat: number; gold: number; keys: number; whose: number; from: number[] }
+  | { t: 'purse'; seat: number; at: number; gold: number }
+  | { t: 'discard'; seat: number | null; deck: Deck; slot: number }
+  | { t: 'messenger'; to: Deck }
+  | { t: 'fill'; deck: Deck; slot: number; card: number }
+  | { t: 'closed'; deck: Deck };
+```
+
+`deck` names a row, and `slot` is a place in that row's `cards`, from 0.
+
+| `t` | Meaning |
+| --- | --- |
+| `key` | `seat` spent a key on `use` |
+| `take` | `seat` took the card at `slot` and put it at `row`, `col`. `up` says which way; `card` is `null` face down; `paid` is the gold paid |
+| `gain` | `seat` received `gold` and `keys`. `from` are the places, in the castle of seat `whose`, of the cards that earned them; empty when no card did |
+| `purse` | `gold` was added to the purse of the card at `at` in the castle of `seat` |
+| `discard` | The card at `slot` was thrown away. `seat` is whose card effect did it, `null` when a key replaced the row |
+| `messenger` | The Messenger walked to the row `to` |
+| `fill` | `card` was turned up at `slot` |
+| `closed` | That row left the game |
+
+## The count
+
+```ts
+interface Count { order: number[]; castles: CastleCount[]; awards: AwardGiven[] }
+interface CastleCount {
+  seat: number; moved: { at: number; gold: number }[];
+  cards: { at: number; points: number; counted: { at: number; points: number }[] }[];
+  keys: number; gold: number; total: number; place: number;
+}
+interface AwardGiven {
+  award: 'strongestRow' | 'bestCard' | 'fullestPurses' | 'mostKeys' | 'cheapest' | 'mostOfOneShield';
+  seats: number[]; value: number; card: number | null; shield: Shield | null;
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `Count.order` | The seats in the order to count them: last place first |
+| `Count.castles` | One count per seat |
+| `Count.awards` | The awards given, in the order they are shown |
+| `CastleCount.seat` | Whose castle |
+| `CastleCount.moved` | The leftover gold that ran onto purses: the purse's place and the gold |
+| `CastleCount.cards` | The cards in reading order, top row first, left to right. `at` is a place in that seat's castle |
+| `cards[].points` | What the card scores |
+| `cards[].counted` | The cards it counted and what each of those gave |
+| `CastleCount.keys` | Points from keys |
+| `CastleCount.gold` | Gold left outside purses; it breaks ties |
+| `CastleCount.total` | The castle's points |
+| `CastleCount.place` | 1 for first. A shared place has the same number |
+| `AwardGiven.award` | Which award: strongest row, best single card, fullest purses, most keys left, cheapest castle (least gold paid), most shields of one kind |
+| `AwardGiven.seats` | Who won it; two when tied, and no award for a tie of more than two |
+| `AwardGiven.value` | The number it was won with. No award is given for 0 |
+| `AwardGiven.card` | The card, for `bestCard`; else `null` |
+| `AwardGiven.shield` | The shield, for `mostOfOneShield`; else `null` |
+
+## The clock
+
+The server keeps the time. The page only shows it.
+
+| Case | Time |
+| --- | --- |
+| A turn | 60 s |
+| A choice | 30 s |
+| An away seat | played after 1.5 s |
+| A bot | moves after 0.8 to 1.5 s |
+| Solo | no clock; `deadline` is `null` |
+
+A missed deadline plays a Normal bot's move for that turn. Two missed deadlines in a row mark the
+seat away. `castle.back`, or any move, ends that.
+
+## Leaving
+
+What `castle.leave` does depends on where you are.
+
+| Where | What happens |
+| --- | --- |
+| Waiting | You give up the seat |
+| Solo game | The game ends without a result |
+| Online game | A Normal bot takes the seat to the end. You get no result |
+| Over | You leave the table |
+
+Going back to the home page keeps the seat and sends nothing, and so does a dropped connection:
+the clock runs on. A player who was away for five or more of the nine turns gets no result. After
+ten minutes without a person at the table, an online game ends without results and a solo game is
+put away; it comes back from the record.
+
+## Card data
+
+The 78 cards reach the page as a generated file, `cards.ts`, under
+`web/src/protocol/generated/castle/`. A card id is a number: 0 to 38 are Castle cards, 39 to 77
+Village cards. Names are not in it.
+
+```ts
+type Shield = 'nobility' | 'faith' | 'scholarship' | 'military' | 'crafts' | 'peasantry';
+type Deck = 'castle' | 'village';
+type Unit = 'gold' | 'keys';
+interface CardInfo {
+  id: number; slug: string; deck: Deck; cost: number; shields: Shield[]; messenger: boolean;
+  effects: Effect[]; either: boolean; score: Score; purse: number | null;
+}
+type Effect =
+  | { kind: 'gain'; unit: Unit; amount: number; per: Tally | null; neighbour: boolean }
+  | { kind: 'everyone'; unit: Unit; amount: number }
+  | { kind: 'opponents'; unit: Unit; amount: number }
+  | { kind: 'purses'; gold: number }
+  | { kind: 'fillTwo' }
+  | { kind: 'discard'; from: Deck; unit: Unit }
+  | { kind: 'discount'; castle: boolean; village: boolean };
+type Tally =
+  | { kind: 'shields'; of: Shield[] }
+  | { kind: 'types' } | { kind: 'missingTypes' }
+  | { kind: 'cards'; deck: Deck }
+  | { kind: 'placed' } | { kind: 'empty' }
+  | { kind: 'oneShield' } | { kind: 'twoShields' }
+  | { kind: 'cost'; is: number } | { kind: 'costFrom'; least: number }
+  | { kind: 'purseCards' } | { kind: 'discountCards' };
+type Area = 'castle' | 'row' | 'column' | 'cross';
+type Place = 'topRow' | 'middleRow' | 'bottomRow' | 'leftColumn' | 'middleColumn' | 'rightColumn' | 'corner' | 'edgeMiddle';
+type Score =
+  | { kind: 'per'; points: number; tally: Tally; area: Area }
+  | { kind: 'set'; points: number; of: Shield[] }
+  | { kind: 'pair'; points: number }
+  | { kind: 'three'; points: number; village: boolean }
+  | { kind: 'at'; points: number; place: Place }
+  | { kind: 'without'; points: number; shield: Shield }
+  | { kind: 'faceDown'; points: number }
+  | { kind: 'keys'; points: number }
+  | { kind: 'purse' }
+  | { kind: 'allPurses' };
+```
+
+| Type | Meaning |
+| --- | --- |
+| `Shield` | One of the six shield types |
+| `Deck` | Which of the two decks, and which row |
+| `Unit` | What an effect pays in |
+| `CardInfo` | One card: its `id`, `slug` (for file names), `deck`, printed `cost`, `shields`, whether it moves the Messenger, its `effects`, `either` (true: you get one of the two, "or"), how it scores, and `purse`, the most gold its purse holds, or `null` |
+| `Effect` | What happens when the card is placed face up (below) |
+| `Tally` | What is counted (below) |
+| `Area` | Where it is counted: the whole castle, the card's row, its column, or both (`cross`, the card itself once) |
+| `Place` | A position that scores; `edgeMiddle` is the middle of an edge |
+| `Score` | How the card scores at the end (below) |
+
+| `Effect.kind` | Meaning |
+| --- | --- |
+| `gain` | You gain `amount` of `unit`, once for each thing `per` counts, or once when `per` is `null`. `neighbour`: counted in the castle of the neighbour that gives more |
+| `everyone` | Every player gains `amount` of `unit` |
+| `opponents` | Every other player gains `amount` of `unit` |
+| `purses` | `gold` goes onto each of your purses |
+| `fillTwo` | Two of your purses are filled |
+| `discard` | Throw away one card of the row `from`; gain its printed cost in `unit` |
+| `discount` | Later cards cost 1 gold less: Castle cards (`castle`), Village cards (`village`) |
+
+| `Tally.kind` | Counts |
+| --- | --- |
+| `shields` | Shields of the types in `of` |
+| `types`, `missingTypes` | Different shield types present; types absent |
+| `cards` | Cards of `deck` |
+| `placed`, `empty` | Filled spots; empty spots |
+| `oneShield`, `twoShields` | Cards with one shield; with two |
+| `cost`, `costFrom` | Cards with printed cost `is`; with printed cost `least` or more |
+| `purseCards`, `discountCards` | Cards with a purse; with a discount |
+
+| `Score.kind` | Scores |
+| --- | --- |
+| `per` | `points` for each thing `tally` counts in `area` |
+| `set` | `points` for each complete set of the shields in `of` |
+| `pair` | `points` for each pair of one Castle and one Village card |
+| `three` | `points` for each three identical shields, or, when `village` is true, each three Village cards |
+| `at` | `points` if the card lies at `place` |
+| `without` | `points` if the castle has no `shield` |
+| `faceDown` | `points` if the castle has a face-down card |
+| `keys` | `points` for each key |
+| `purse` | 2 points for each gold on this card's purse |
+| `allPurses` | 1 point for each gold on all your purses |
+
+## What is never sent
+
+- The order of either deck.
+- The front of a face-down card, to anyone, its owner included.
+- Another player's points, `mine` numbers or choice options.
+
+Shuffles use the operating system's randomness. Bots get the view a player in that seat gets.
+
+## The switch
+
+`CASTLE_ENABLED=1` turns the game on. With anything else, only `/castle/v1/health` answers.
