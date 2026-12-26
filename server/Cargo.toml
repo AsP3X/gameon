@@ -8,6 +8,7 @@ members = [
     "crates/ocho-engine",
     "crates/ocho-server",
     "crates/castle-engine",
+    "crates/castle-server",
 ]
 default-members = ["crates/skt-server"]
 

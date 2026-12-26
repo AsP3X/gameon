@@ -1,0 +1,20 @@
+[package]
+name = "castle-server"
+description = "Castle Combo lobby and table server: its messages and their TypeScript"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "export-castle"
+path = "src/bin/export_castle.rs"
+
+[dependencies]
+castle-engine = { path = "../castle-engine" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+
+[lints]
+workspace = true

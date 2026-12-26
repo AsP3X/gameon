@@ -1,0 +1,6 @@
+{
+  "t": "err",
+  "re": 4,
+  "code": "LOBBY_FULL",
+  "message": "That table is full."
+}

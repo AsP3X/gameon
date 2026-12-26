@@ -1,0 +1,16 @@
+{
+  "t": "castle.home",
+  "home": {
+    "record": {
+      "games": 12,
+      "wins": 5,
+      "best": 81
+    },
+    "running": {
+      "solo": true,
+      "turn": 4,
+      "bots": 3,
+      "people": 1
+    }
+  }
+}

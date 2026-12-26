@@ -1,0 +1,31 @@
+{
+  "t": "castle.lobby",
+  "lobby": {
+    "id": "8f14e45f-ea3b-4a7c-9d21-3c6b5a0f7d92",
+    "code": "QK7M2P",
+    "host": "user-1",
+    "seats": 4,
+    "open": true,
+    "level": "normal",
+    "members": [
+      {
+        "user": "user-1",
+        "name": "Niklas",
+        "ready": true,
+        "bot": false
+      },
+      {
+        "user": "user-2",
+        "name": "Calico",
+        "ready": false,
+        "bot": false
+      },
+      {
+        "user": "user-3",
+        "name": "Morgan",
+        "ready": true,
+        "bot": true
+      }
+    ]
+  }
+}
