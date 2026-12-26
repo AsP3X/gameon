@@ -1,2 +1,728 @@
-/* The castle game's rules and the page with all its cards (src/castle/Rules.tsx). Every selector has a
-   class of its own, `cr-`; colours come from tokens.css only. */
+/* The castle game's rules and the page with all its cards (src/castle/Rules.tsx), and one card explained
+   (src/castle/Explained.tsx), as `Castle-Rules`, `Castle-Phone-Rules`, `Castle-Phone-Rules-Cards` and
+   `Castle-Phone-Card` in design/web.quill draw them. Every selector has a class of its own, `cr-`;
+   colours come from tokens.css only.
+
+   The two halves of the page measure the room they have, not the window: the rules fill a tablet as
+   they fill the left of a wide window. src/castle/Rules.tsx picks the size of the cards by the same
+   two widths. */
+
+/* The colours both the page and the explained card use. The dark ones are the table's. */
+.cr-page,
+.cr-explained {
+  --cr-ink: light-dark(var(--ink), var(--white));
+  --cr-muted: light-dark(var(--muted), var(--table-muted));
+  --cr-soft: light-dark(var(--soft), var(--night-panel));
+  --cr-chip: light-dark(var(--soft), var(--night-chip));
+  color: var(--cr-ink);
+}
+
+/* ---------- the page ---------- */
+.cr-page {
+  --cr-left: 12px;
+  --cr-right: 12px;
+  --cr-bar: 56px;
+  /* What a sign takes from the page's colours: names of its own, or it would be made from itself. */
+  --cr-key-ink: light-dark(var(--c-key), var(--ice));
+  --cr-hole: light-dark(var(--white), transparent);
+  --cr-edge: light-dark(var(--c-spot), color-mix(in srgb, var(--c-spot), var(--white) 28%));
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+}
+.cr-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--cr-bar);
+  padding: 4px 14px 0 8px;
+  background: var(--bg);
+}
+.cr-back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  font-weight: 800;
+}
+.cr-back svg {
+  width: 22px;
+  height: 22px;
+}
+.cr-corner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cr-main {
+  display: grid;
+  gap: 26px;
+}
+.cr-page :is(h1, .cr-heading) {
+  font-family: var(--ledger-serif);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* ---------- the rules in short ---------- */
+.cr-rules {
+  width: 100%;
+  max-width: 624px;
+  margin-inline: auto;
+}
+.cr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 16px;
+}
+.cr-head h1 {
+  font-size: 29px;
+  line-height: 40px;
+}
+.cr-jumps {
+  display: flex;
+  gap: 8px;
+}
+.cr-jumps button {
+  min-width: 76px;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--cr-chip);
+  font-size: 15px;
+  font-weight: 800;
+}
+.cr-goal,
+.cr-start {
+  padding-inline: 16px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 19px;
+}
+.cr-goal {
+  margin-top: 2px;
+}
+.cr-start {
+  color: var(--cr-muted);
+  font-weight: 600;
+}
+.cr-turn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 12px 0;
+  padding: 14px 12px;
+  border-radius: 20px;
+  background: var(--cr-soft);
+}
+.cr-turn ol {
+  flex: 1;
+  display: grid;
+  gap: 9px;
+}
+.cr-turn li {
+  display: flex;
+  gap: 9px;
+}
+.cr-turn li p {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.cr-step {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--purple-bg);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+}
+.cr-topics {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding-inline: 16px;
+}
+.cr-topic {
+  display: flex;
+  gap: 14px;
+}
+.cr-topic > div {
+  padding-top: 4px;
+}
+.cr-topic h2 {
+  font-size: 16px;
+  letter-spacing: 0;
+  line-height: 22px;
+}
+.cr-topic p {
+  color: var(--cr-muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.cr-picture {
+  --cr-size: 48px;
+  flex: none;
+  display: grid;
+  align-items: center;
+  width: var(--cr-size);
+  height: calc(var(--cr-size) * 1.4);
+}
+.cr-round {
+  display: grid;
+  place-items: center;
+  width: var(--cr-size);
+  height: var(--cr-size);
+  border: 3px solid var(--lime);
+  border-radius: 50%;
+}
+.cr-round.cr-key {
+  --c-key: var(--cr-key-ink);
+  border: 0;
+  background: light-dark(var(--blue-bg), var(--night-chip));
+  font-size: calc(var(--cr-size) * 0.54);
+}
+.cr-finished {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+}
+.cr-finished img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  border-radius: 1px;
+  object-fit: cover;
+}
+
+/* With room for two columns the cards are larger and the turn stands on the page itself. */
+.cr-roomy {
+  padding-inline: 12px;
+}
+.cr-roomy .cr-head {
+  padding-inline: 0;
+}
+.cr-roomy h1 {
+  font-size: 42px;
+  line-height: 56px;
+}
+.cr-roomy :is(.cr-goal, .cr-start) {
+  padding: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+}
+.cr-roomy .cr-turn {
+  align-items: start;
+  gap: 24px;
+  margin: 20px 0 0;
+  padding: 0;
+  background: none;
+}
+.cr-roomy .cr-turn ol {
+  position: relative;
+  top: 8px;
+  gap: 10px;
+}
+.cr-roomy .cr-turn li {
+  gap: 16px;
+  min-height: 72px;
+}
+.cr-roomy .cr-turn li p {
+  font-size: 17px;
+  line-height: 1.4;
+}
+.cr-roomy .cr-step {
+  width: 36px;
+  height: 36px;
+  margin-top: 5px;
+  font-size: 18px;
+}
+.cr-roomy .cr-topics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px 28px;
+  margin-top: 32px;
+  padding: 0;
+}
+.cr-roomy .cr-topic {
+  gap: 16px;
+}
+.cr-roomy .cr-topic > div {
+  padding: 0;
+}
+.cr-roomy .cr-topic h2 {
+  font-size: 17px;
+  line-height: 25px;
+}
+.cr-roomy .cr-topic p {
+  font-size: 15px;
+}
+.cr-roomy .cr-picture {
+  --cr-size: 76px;
+}
+.cr-roomy .cr-round:not(.cr-key) {
+  border-width: 5px;
+}
+
+/* ---------- the signs ---------- */
+.cr-look {
+  width: 100%;
+  max-width: 624px;
+  margin-inline: auto;
+  padding: 0 12px 24px;
+}
+.cr-heading {
+  padding-inline: 4px;
+  font-size: 24px;
+  line-height: 36px;
+  scroll-margin-top: calc(var(--cr-bar) - 2px);
+}
+.cr-legend {
+  --cr-gap: 6px;
+  display: grid;
+  gap: var(--cr-gap);
+  margin-top: 4px;
+  padding: 12px;
+  border-radius: 20px;
+  background: var(--purple-bg);
+}
+.cr-legend ul {
+  display: grid;
+}
+.cr-sign {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.cr-says {
+  text-wrap: balance;
+}
+.cr-shown {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 44px;
+  line-height: 1;
+}
+.cr-shown > span {
+  display: flex;
+}
+.cr-shown b {
+  font-weight: 900;
+}
+.cr-shown .cr-less {
+  margin-left: 2px;
+  font-size: 17px;
+}
+/* What is drawn as a line on the ground takes the colour of the words beside it. */
+.cr-shown {
+  --c-key: var(--cr-key-ink);
+}
+.cr-shown
+  :is([data-sign='row'], [data-sign='column'], [data-sign='cross'], [data-sign='neighbour'], [data-sign='then']) {
+  --ink: var(--cr-ink);
+}
+.cr-shown :is([data-sign='bottomRow'], [data-sign='empty']) {
+  --ink: var(--cr-ink);
+  --white: var(--cr-hole);
+  --c-spot: var(--cr-edge);
+}
+.cr-legend .cr-shields {
+  grid-template-columns: repeat(3, 1fr);
+}
+.cr-shields .cr-sign {
+  gap: 5px;
+  min-height: 38px;
+  font-size: 13.5px;
+}
+.cr-shields .cr-shown {
+  width: 28px;
+  margin-left: 2px;
+  font-size: 28px;
+}
+.cr-legend .cr-entries {
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: 4px;
+}
+.cr-entries .cr-sign {
+  gap: 7px;
+  min-height: 37px;
+  padding-block: 1px;
+}
+.cr-rarer {
+  margin-block: 8px calc(4px - var(--cr-gap));
+  padding-inline: 6px;
+  font-size: 16px;
+  letter-spacing: 0;
+}
+
+.cr-wide .cr-sign {
+  font-size: 15px;
+}
+.cr-wide .cr-shields {
+  grid-template-columns: repeat(6, 1fr);
+}
+.cr-wide .cr-shields .cr-sign {
+  flex-direction: column;
+  gap: 2px;
+}
+.cr-wide .cr-shields .cr-shown {
+  width: auto;
+  margin: 0;
+  font-size: 36px;
+}
+.cr-wide .cr-shields .cr-says {
+  line-height: 26px;
+}
+.cr-legend.cr-wide .cr-entries {
+  grid-template-columns: repeat(3, 1fr);
+}
+.cr-legend.cr-wide {
+  --cr-gap: 12px;
+}
+.cr-wide .cr-entries .cr-shown {
+  width: 50px;
+}
+.cr-wide .cr-entries .cr-sign {
+  gap: 8px;
+  min-height: 41px;
+}
+
+/* ---------- all the cards ---------- */
+.cr-all {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-top: 10px;
+}
+.cr-all .cr-heading {
+  font-size: 23px;
+  /* The tabs beside it are higher than the line. */
+  scroll-margin-top: calc(var(--cr-bar) + 6px);
+}
+.cr-all > p {
+  display: none;
+  color: var(--cr-muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+.cr-tabs {
+  display: flex;
+  height: 52px;
+  padding: 4px;
+  border-radius: 26px;
+  background: light-dark(var(--soft), var(--night-panel));
+}
+.cr-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 95px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  font-size: 15px;
+  font-weight: 700;
+}
+.cr-tab b {
+  font-weight: 900;
+}
+.cr-tab[aria-selected='true'] {
+  background: var(--green);
+  color: var(--ink);
+}
+.cr-count {
+  display: none;
+  color: var(--cr-muted);
+}
+[aria-selected='true'] .cr-count {
+  color: inherit;
+}
+.cr-spacious .cr-heading {
+  padding: 0;
+  font-size: 26px;
+}
+.cr-spacious .cr-all > p {
+  display: block;
+  grid-row: 2;
+}
+.cr-spacious .cr-tabs {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  width: 300px;
+}
+.cr-spacious .cr-tab {
+  font-size: 17px;
+}
+.cr-spacious .cr-count {
+  display: inline;
+  font-size: 15px;
+}
+.cr-cards {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+}
+.cr-cards ul {
+  display: grid;
+  justify-content: space-between;
+}
+.cr-card {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  text-align: inherit;
+}
+
+/* ---------- one card explained ---------- */
+.cr-explained {
+  --cr-box: light-dark(var(--soft), var(--night));
+  color: var(--cr-ink);
+}
+.cr-explained.cr-night {
+  color-scheme: dark;
+}
+.cr-panel {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  width: min(100%, 480px);
+  max-height: 92dvh;
+  margin-inline: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 26px 16px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: light-dark(var(--white), var(--night-panel));
+}
+.cr-panel::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: calc(50% - 30px);
+  width: 60px;
+  height: 5px;
+  border-radius: 3px;
+  background: light-dark(var(--line), var(--night-chip));
+}
+.cr-top {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 6px;
+  padding-left: 4px;
+}
+.cr-facts {
+  container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+}
+.cr-title {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  min-height: 30px;
+}
+.cr-title h2 {
+  min-width: 0;
+  font-family: var(--ledger-serif);
+  /* A long name is smaller rather than broken inside a word: a letter is up to 0.67 of its size wide. */
+  font-size: clamp(16px, calc((100cqi - 44px) / (var(--cr-letters) * 0.67)), 27px);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.19;
+}
+.cr-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px -4px 0 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--cr-muted);
+  font-size: 22px;
+}
+.cr-facts ul {
+  display: grid;
+  gap: 4px;
+}
+.cr-facts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.cr-facts .cr-deck {
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--cr-muted);
+  font-weight: 700;
+}
+.cr-facts .cr-deck [data-sign] {
+  font-size: 18px;
+}
+.cr-facts .cr-has [data-sign] {
+  font-size: 26px;
+}
+.cr-facts .cr-pays [data-sign] {
+  font-size: 28px;
+}
+.cr-facts .cr-pays {
+  min-height: 34px;
+  margin-top: 4px;
+  font-size: 19px;
+  font-weight: 900;
+}
+.cr-box {
+  padding: 8px 14px 9px;
+  border-radius: 14px;
+  background: var(--cr-box);
+}
+.cr-box h3 {
+  color: light-dark(var(--green-ink), var(--lime));
+  font-size: 14px;
+  letter-spacing: 0;
+  line-height: 20px;
+}
+.cr-box p {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cr-explained[open] .cr-panel {
+    animation: cr-up 220ms var(--ease-out);
+  }
+}
+@keyframes cr-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+/* Wider than a phone it stands in the middle of the window. */
+@media (min-width: 600px) {
+  .cr-explained[open] {
+    justify-content: center;
+  }
+  .cr-explained[open] .cr-panel {
+    padding: 20px 16px 16px;
+    border-radius: 24px;
+    animation: none;
+  }
+  .cr-panel::before {
+    display: none;
+  }
+}
+
+/* ---------- a narrow phone ---------- */
+@media (max-width: 385px) {
+  .cr-legend {
+    padding-inline: 8px;
+  }
+  .cr-head h1 {
+    font-size: 26px;
+    white-space: nowrap;
+  }
+  .cr-jumps {
+    gap: 6px;
+  }
+  .cr-jumps button {
+    min-width: 66px;
+  }
+  .cr-all .cr-heading {
+    font-size: 20px;
+    white-space: nowrap;
+  }
+  .cr-tab {
+    gap: 5px;
+    min-width: 86px;
+    padding: 0 6px;
+  }
+}
+
+/* ---------- a wide window: the rules beside what there is to look up ---------- */
+@media (min-width: 1024px) {
+  .cr-page {
+    --cr-left: clamp(40px, 5.56vw, 80px);
+    --cr-right: clamp(24px, 2.78vw, 40px);
+    --cr-bar: 90px;
+  }
+  .cr-bar {
+    padding-block: 0;
+    padding-inline: calc(var(--cr-left) - 40px) var(--cr-right);
+  }
+  .cr-back {
+    gap: 8px;
+    font-size: 18px;
+  }
+  .cr-back svg {
+    width: 24px;
+    height: 24px;
+  }
+  .cr-main {
+    grid-template-columns: minmax(0, 600fr) minmax(0, 680fr);
+    align-items: start;
+    gap: var(--cr-right);
+    padding: 0 var(--cr-right) 0 var(--cr-left);
+  }
+  .cr-rules,
+  .cr-look {
+    max-width: none;
+  }
+  .cr-rules {
+    position: sticky;
+    padding: 0 0 32px;
+  }
+  .cr-rarer {
+    padding: 0;
+  }
+  .cr-jumps {
+    display: none;
+  }
+  .cr-look {
+    padding: 20px 28px 28px;
+    border-radius: 32px 32px 0 0;
+    background: var(--purple-bg);
+  }
+  .cr-look .cr-heading {
+    padding: 0;
+    font-size: 26px;
+  }
+  .cr-look .cr-tabs {
+    background: light-dark(var(--white), var(--night-panel));
+  }
+  .cr-look .cr-legend {
+    margin-top: 10px;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+}
