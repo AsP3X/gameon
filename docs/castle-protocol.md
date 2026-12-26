@@ -15,7 +15,8 @@ draws what it is sent and sends what the player wants to do.
 
 ## Client
 
-Every frame carries `id`, a number. The server's `ok` or `err` names it in `re`.
+Every frame carries `id`, a number. The server's `ok` or `err` names it in `re`. The page's ids start
+at 1: an `err` for a frame whose `id` can't be read carries `re: 0`.
 
 | `t` | Fields | Who |
 | --- | --- | --- |
@@ -56,15 +57,16 @@ The acting seat is the session. No message from the page carries a seat or a use
 | `ok` | `re` | a frame was accepted |
 | `err` | `re`, `code`, `message` | a frame was refused. Nothing changed. `message` is safe to show |
 | `castle.home` | `home` ([Home](#home-lobby-and-tables)) | in answer to `hello`, after `castle.leave`, and when a game you played ends |
-| `castle.lobby` | `lobby` ([Lobby](#home-lobby-and-tables)), or `null`: you have no seat any more | while waiting, after every change; `null` after `castle.leave` |
+| `castle.lobby` | `lobby` ([Lobby](#home-lobby-and-tables)), or `null`: you have no seat any more | while waiting, after every change; `null` after `castle.leave`, and after `hello` when you have no seat |
 | `castle.tables` | `tables`, a list of `OpenTable` | only to the player who asked, before `ok` for that `id` |
 | `castle.view` | `view` ([View](#the-view)), `table` ([TableInfo](#the-view)) | once a game has started, after every change. Each seat gets its own |
 | `castle.superseded` | | this account opened another connection, which now holds the seat. The page says "Playing in another tab" and does not reconnect by itself |
 
-**After `hello`** the replies come in this order: `ok`, then `castle.home`, then, only when this
-account is seated, `castle.lobby` (waiting) or `castle.view` (a game has started). A `hello` with
-a `protocol` the server does not speak is answered with `PROTOCOL_UNSUPPORTED` alone, and the
-page says "Reload to update".
+**After `hello`** the replies come in this order: `ok`, then `castle.home`, then exactly one of
+these: `castle.lobby` (this account is seated and the table is waiting), `castle.view` (its game has
+started), or `castle.lobby` with `null` (it has no seat). So a page that comes back after its table
+has ended drops what it still shows. A `hello` with a `protocol` the server does not speak is
+answered with `PROTOCOL_UNSUPPORTED` alone, and the page says "Reload to update".
 
 After any other accepted frame, `castle.leave` aside (below), the server sends `ok`, then the new `castle.lobby` or
 `castle.view` to everyone at the table. `castle.tables` is the one answer that comes before its

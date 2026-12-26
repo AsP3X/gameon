@@ -328,10 +328,19 @@ dependencies = [
 name = "castle-server"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "castle-engine",
+ "futures-util",
+ "rand 0.9.5",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
  "thiserror",
+ "tokio",
+ "tokio-tungstenite 0.29.0",
+ "tracing",
+ "tracing-subscriber",
  "ts-rs",
 ]
 

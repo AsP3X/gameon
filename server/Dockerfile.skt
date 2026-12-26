@@ -26,6 +26,7 @@ RUN mkdir -p crates/skt-engine/src crates/skt-protocol/src crates/skt-server/src
     && echo '' > crates/ocho-engine/src/lib.rs \
     && echo '' > crates/castle-engine/src/lib.rs \
     && echo '' > crates/castle-server/src/lib.rs \
+    && echo 'fn main() {}' > crates/castle-server/src/main.rs \
     && echo 'fn main() {}' > crates/castle-server/src/bin/export_castle.rs \
     && cargo build --locked --release -p skt-server --bin skt-game \
     && rm -rf crates/skt-engine/src crates/skt-protocol/src crates/skt-server/src crates/skt-bot-pass/src \
