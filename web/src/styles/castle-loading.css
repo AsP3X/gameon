@@ -135,37 +135,55 @@
   flex: none;
 }
 
-/* ---------- the home's ---------- */
+/* ---------- the home's ----------
+   Its title, its cards and its two ways to play; on a wide window what is on the left, and the game. Each
+   where castle-home.css has it. */
 .cl-home > .cl-in {
   flex: 1;
   max-width: 1440px;
   margin-inline: auto;
-  display: grid;
-  grid-template-rows: 48px 204px minmax(120px, 1fr) 66px;
-  gap: 12px;
-  padding: 60px 12px 24px;
+  padding: 52px 12px 24px;
   opacity: var(--cl-breath);
 }
 .cl-home i {
+  height: 204px;
   border-radius: 22px;
   background: var(--soft);
 }
-.cl-home i:first-child {
+.cl-home i:nth-child(1) {
   width: 60%;
-  justify-self: center;
+  height: 48px;
+  margin: 0 auto 33px;
+}
+.cl-home i:nth-child(3) {
+  margin-block: 44px 10px;
+}
+.cl-home i:nth-child(4) {
+  height: 66px;
 }
 @media (min-width: 1000px) {
   .cl-home > .cl-in {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: 88px 96px minmax(200px, 1fr);
-    gap: 32px 80px;
-    padding: 90px 40px 32px;
+    display: grid;
+    grid-template: 106px 206px minmax(326px, 1fr) / repeat(2, minmax(0, 1fr));
+    padding: 90px 40px 28px;
   }
-  .cl-home i:first-child {
-    justify-self: start;
+  .cl-home i {
+    height: 144px;
+    margin: auto min(79px, 5.5vw) 0 min(40px, 2.8vw);
   }
-  .cl-home i:last-child {
+  .cl-home i:nth-child(1) {
+    height: 76px;
+    margin-block: auto 0;
+    margin-inline: min(40px, 2.8vw) auto;
+  }
+  .cl-home i:nth-child(3) {
+    height: 290px;
+    margin-block: 36px 0;
+  }
+  .cl-home i:nth-child(4) {
     grid-area: 1 / 2 / 4 / 3;
+    height: auto;
+    margin: 0;
   }
 }
 
@@ -246,6 +264,7 @@
 }
 .cl-castle {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   background: var(--night-panel);
 }
 .cl-castle > .cl-head {
@@ -372,7 +391,7 @@
 }
 .cl-phone .cl-line {
   --size: calc(var(--pile) + 2px);
-  justify-content: space-between;
+  gap: 5px;
   height: calc(var(--row) * 1.4 + 9px);
   margin-inline: 4px;
   padding: 4px 4px 0 5px;
@@ -384,6 +403,7 @@
 }
 .cl-phone .cl-line > div {
   width: 47px;
+  margin-right: auto;
   padding-top: 1px;
 }
 .cl-phone .cl-messenger + .cl-pile {
@@ -449,6 +469,7 @@
   padding: 0 9px;
 }
 .cl-tight .cl-line {
+  gap: 3px;
   margin-inline: 3px;
   padding: 4px 4px 0;
 }
@@ -655,4 +676,19 @@
 }
 .cl-card.cl-village b {
   color: var(--c-village-ink);
+}
+
+/* ---------- forced colours (see castle.css) ----------
+   The backgrounds that the outline is made of are gone there: it is drawn as lines. */
+@media (forced-colors: active) {
+  .cl-shapes i {
+    outline: 1px solid GrayText;
+    outline-offset: -1px;
+  }
+  .cl-card {
+    forced-color-adjust: none;
+  }
+  #gameon .cl-notice .btn {
+    border: 1px solid ButtonText;
+  }
 }
