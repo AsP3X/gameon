@@ -598,7 +598,7 @@ function Finder(props: FinderProps) {
             <div className="go-tables-note">
               <p className="alert" role="alert">
                 {props.castleHalt === 'superseded'
-                  ? `You are playing ${GAME.name} in another tab or on another device. Only one can play at a time.`
+                  ? `${GAME.name} is open in another tab or on another device. Only one can be used at a time.`
                   : `This page is out of date. Reload it to see ${GAME.name}’s tables.`}
               </p>
               {props.castleHalt === 'superseded' ? (

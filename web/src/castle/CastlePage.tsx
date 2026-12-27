@@ -18,7 +18,7 @@ import { Bar, Home } from './Home';
 import { GAME } from './names';
 import { Rules } from './Rules';
 import { CastleSounds } from './sounds';
-import { Cover, HALT, useWhoAgain } from './States';
+import { Cover, HALT, useAwake, useWhoAgain } from './States';
 import type { Note } from './States';
 import { Table } from './Table';
 import { Waiting } from './Waiting';
@@ -137,6 +137,7 @@ export function CastlePage({ castle, who, page, go, up, back, invite = null, onA
   }, [standing, up]);
 
   useWhoAgain(state, onAgain);
+  useAwake(castle);
   const note = useNote(castle, state, who);
   const ending = useEnding(state, page === 'castleTable');
   useSounds(view, page === 'castleTable');
@@ -182,6 +183,7 @@ export function CastlePage({ castle, who, page, go, up, back, invite = null, onA
           view={atTable.view}
           table={atTable.table}
           send={castle.send}
+          own={state.own}
           // The seat is kept: the home offers the way back to it.
           onLeave={home}
           onRules={() => go(AT.castleRules)}

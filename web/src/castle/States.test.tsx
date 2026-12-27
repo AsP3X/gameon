@@ -10,7 +10,7 @@ import { AT } from '../router/addresses';
 import type { CastlePage as Page } from '../router/addresses';
 import { Sound } from '../sound/sound';
 import { CastlePage } from './CastlePage';
-import { BACKOFF_BASE_MS, CastleClient } from './client';
+import { ANSWER_MS, BACKOFF_BASE_MS, CastleClient, LATE_MS } from './client';
 import { fakeCastle, sample } from './fake';
 import type { FakeCastle } from './fake';
 import { all, atTable, button, draw, one, PHONE, press, put, resize, says, send, SIZES, SMALL } from './onTable';
@@ -100,6 +100,37 @@ describe('the clock', () => {
     expect(ring('.ct-foot')).toEqual(['0', '60000ms', '60']);
   });
 
+  it('is the same clock when the server works its end out anew, a little beside the last', async () => {
+    resize(PHONE);
+    const at = Date.now() - 3_600_000 + 20_000,
+      /** The view is sent again, with an end that is `off` ms from the first. */
+      again = (off: number): void => {
+        const drawn = timed(0),
+          now = Date.now() - 3_600_000;
+        drawn.table.deadline = { at: at + off, now, lengthMs: 60_000 };
+        draw(drawn);
+      },
+      heard: string[] = [];
+    again(0);
+    const ring = one('.ct-foot .ct-clock');
+    new MutationObserver(() => heard.push(says(one('.ct-foot [data-aloud]')))).observe(one('.ct-foot'), {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    for (const off of [1, -1, 2, 0]) {
+      await pass(3000);
+      again(off);
+      expect(one('.ct-foot .ct-clock')).toBe(ring);
+    }
+    await pass(1000);
+    expect([...new Set(heard)].filter(Boolean)).toEqual(['15 seconds left.']);
+    expect(says(one('.ct-foot .ct-seconds'))).toBe('7');
+    // One that runs for longer is another.
+    again(5000);
+    expect(one('.ct-foot .ct-clock')).not.toBe(ring);
+  });
+
   it('counts the last fifteen seconds in figures, and says it aloud once', async () => {
     resize(PHONE);
     draw(timed(20_000));
@@ -154,11 +185,77 @@ describe('a deadline that was missed', () => {
     await pass(3000);
     draw(after(before));
     expect(says(one('.ct-foot'))).toContain(LINE);
-    draw(timed(60_000, 2));
+    const third = timed(60_000, 2);
+    third.view.happened = [{ t: 'key', seat: 1, use: 'cards' }];
+    draw(third);
     expect(says(one('.ct-foot'))).toContain(LINE);
     const next = timed(60_000);
     next.view.turn = 16;
     draw(next);
+    expect(says(one('.ct-foot'))).not.toContain(LINE);
+  });
+
+  it('is told also when a key is spent for you first, and no move of it is called yours', async () => {
+    resize(PHONE);
+    const before = timed(3000);
+    draw(before);
+    await pass(3000);
+    // The server is not through with this turn: there is no clock any more.
+    const key = timed(0);
+    key.table.deadline = null;
+    key.view.keyUses = [];
+    key.view.happened = [{ t: 'key', seat: 0, use: 'cards' }];
+    draw(key);
+    expect(says(one('.ct-foot'))).toContain(LINE);
+    await pass(100);
+    expect(says(one('.ct-aloud'))).toBe('The table brought new cards.');
+    await pass(1000);
+    draw(after(key));
+    expect(says(one('.ct-foot'))).toContain(LINE);
+    expect(says(one('.ct-last'))).toMatch(/The table placed a card face down$/);
+    await pass(100);
+    expect(says(one('.ct-aloud'))).toBe('The table placed a card face down.');
+  });
+
+  it('is not told once you have spent a key yourself in time, nor when you finish the turn after all', async () => {
+    resize(PHONE);
+    draw(timed(3000));
+    await pass(100);
+    await press(button('New cards'));
+    const key = timed(2000);
+    key.view.keyUses = [];
+    key.view.happened = [{ t: 'key', seat: 0, use: 'cards' }];
+    draw(key);
+    expect(says(one('.ct-foot'))).not.toContain(LINE);
+    await pass(100);
+    expect(says(one('.ct-aloud'))).toBe('You brought new cards.');
+    // The time runs out, a key is spent for you, and you place the card yourself before the server does.
+    act(() => put(null));
+    draw(timed(3000));
+    await pass(3000);
+    const theirs = timed(0);
+    theirs.table.deadline = null;
+    theirs.view.keyUses = [];
+    theirs.view.happened = [{ t: 'key', seat: 0, use: 'cards' }];
+    draw(theirs);
+    expect(says(one('.ct-foot'))).toContain(LINE);
+    await press(one('.ct-near [data-card]'));
+    await press(one('.ct-put'));
+    await press(one('.ct-foot .ct-main'));
+    draw(after(theirs));
+    expect(says(one('.ct-foot'))).not.toContain(LINE);
+  });
+
+  it('is over when another turn of yours has gone by unseen, as in another tab', async () => {
+    resize(PHONE);
+    const before = timed(3000);
+    draw(before);
+    await pass(3000);
+    draw(after(before));
+    expect(says(one('.ct-foot'))).toContain(LINE);
+    const back = timed(60_000, 1);
+    back.view.turn = 17;
+    draw(back);
     expect(says(one('.ct-foot'))).not.toContain(LINE);
   });
 
@@ -326,6 +423,87 @@ describe('a lost connection', () => {
     expect(says(one('.ct-cover button'))).toBe('Try now');
   });
 
+  it('is not taken for another tab while the page connects anew', async () => {
+    resize(PHONE);
+    await open(table(timed(60_000)));
+    act(() => put(null));
+    server.refuse = true;
+    await drop();
+    // "Try again" at the open tables, and then back to the table (Games.tsx).
+    act(() => {
+      castle.close();
+      server.refuse = false;
+      castle.open();
+    });
+    page();
+    await pass(1000);
+    expect(castle.getState().link).toBe('connecting');
+    expect(says(one('.ct-cover h2'))).toBe('Connection lost');
+  });
+
+  it('is not tried for ever when nobody answers: then it can be asked for again', async () => {
+    resize(PHONE);
+    await open(table(timed(60_000)));
+    server.hang = true;
+    await drop();
+    await pass(BACKOFF_BASE_MS);
+    expect(server.opened).toBe(2);
+    await press(button('Try now'));
+    await pass(500);
+    expect(says(one('.ct-cover button'))).toBe('Trying…');
+    await pass(ANSWER_MS);
+    expect(says(one('.ct-cover button'))).toBe('Try now');
+    server.hang = false;
+    await press(button('Try now'));
+    expect(server.opened).toBe(3);
+    await greet(table(timed(30_000)));
+    expect(all('.ct-cover')).toHaveLength(0);
+  });
+
+  it('is noticed while another player has the move, when their time is long out and nothing came', async () => {
+    resize(PHONE);
+    await open(table(timed(20_000, 1)));
+    const asked = server.sent.length;
+    await pass(20_000 + LATE_MS - 1);
+    expect(server.sent).toHaveLength(asked);
+    await pass(1);
+    expect(server.sent.slice(asked)).toEqual([expect.objectContaining({ t: 'castle.tables' })]);
+    expect(all('.ct-cover')).toHaveLength(0);
+    await pass(ANSWER_MS);
+    expect(says(one('.ct-cover h2'))).toBe('Connection lost');
+  });
+
+  it('is looked for when the page is seen again and when the network is back, also in a solo game', async () => {
+    resize(PHONE);
+    const solo = sample('turn-4');
+    solo.table = { ...solo.table, solo: true, deadline: null };
+    let hidden = true;
+    vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+    for (const wakes of [
+      () => document.dispatchEvent(new Event('visibilitychange')),
+      () => window.dispatchEvent(new Event('online')),
+    ]) {
+      act(() => put(null));
+      await open(table(solo));
+      const asked = server.sent.length;
+      await pass(3_600_000);
+      hidden = true;
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(server.sent).toHaveLength(asked);
+      hidden = false;
+      act(() => void wakes());
+      expect(server.sent.slice(asked)).toEqual([expect.objectContaining({ t: 'castle.tables' })]);
+      await pass(ANSWER_MS);
+      expect(says(one('.ct-cover h2'))).toBe('Connection lost');
+      castle.close();
+    }
+    // The page is gone, and asks nothing any more.
+    act(() => put(null));
+    const { length } = server.sent;
+    act(() => void window.dispatchEvent(new Event('online')));
+    expect(server.sent).toHaveLength(length);
+  });
+
   it('closes what is open above the table, which would lie above this too', async () => {
     resize(PHONE);
     await open(table(timed(60_000)));
@@ -383,7 +561,8 @@ describe('a lost connection', () => {
 
   it('leads somebody who was signed out to signing in, and does not leave them at a table they lost', async () => {
     await madeGuest(me('u0'));
-    expect(says(one('.ch-note'))).toBe('You were signed out. Sign in to come back to your game. Sign in');
+    // They need not have had a game.
+    expect(says(one('.ch-note'))).toBe('You were signed out. Sign in to go on. Sign in');
     expect(one('.ch-note a').getAttribute('href')).toBe(AT.signIn);
   });
 
@@ -431,7 +610,8 @@ describe('a page that must not try again', () => {
 });
 
 describe('a seat in the waiting room that was freed', () => {
-  const WORDS = 'You were away too long, so your seat was freed.';
+  // Which of the two it was the page can't tell.
+  const WORDS = 'Your seat is gone. You were away too long, or the table was closed.';
 
   it('is told of at the home, where the page goes', async () => {
     resize(PHONE);
@@ -474,6 +654,143 @@ describe('a seat in the waiting room that was freed', () => {
     await pass(BACKOFF_BASE_MS);
     await greet(NOBODY);
     expect(all('.ch-note')).toHaveLength(0);
+  });
+});
+
+/* ---------- a move on its way ---------- */
+
+describe('a move that is on its way', () => {
+  const LOST = 'Your move didn’t arrive. Please make it again.',
+    LINE = 'Time ran out. The table played for you.';
+  const said = (): string[] => all('.ct-foot [role="alert"]').map(says);
+  /** Your first card in reach, on the first free spot. */
+  const place = async (): Promise<void> => {
+    await press(one('.ct-near [data-card]'));
+    await press(one('.ct-put'));
+    await press(one('.ct-foot .ct-main'));
+  };
+  /** The connection goes and comes back, and this is what the server says then. */
+  const returns = async (seat: unknown): Promise<void> => {
+    await drop();
+    await pass(BACKOFF_BASE_MS);
+    await greet(seat);
+  };
+  /** After your turn, told by a view that no move is behind. */
+  const later = (happened: Drawn['view']['happened'] = []): Drawn => {
+    const next = timed(60_000, 1);
+    next.view.happened = happened;
+    return next;
+  };
+
+  it('and got lost is asked for again, until you make it or the turn is over', async () => {
+    resize(PHONE);
+    await open(table(timed(60_000)));
+    await place();
+    expect(server.sent.at(-1)).toMatchObject({ t: 'castle.take' });
+    await returns(table(timed(50_000)));
+    expect(all('.ct-cover')).toHaveLength(0);
+    expect(said()).toEqual([LOST]);
+    // Somebody goes away: it is still so.
+    await say(table(timed(45_000)));
+    expect(said()).toEqual([LOST]);
+    await press(one('.ct-near [data-card]'));
+    expect(said()).toEqual([]);
+    await press(one('.ct-put'));
+    await press(one('.ct-foot .ct-main'));
+    expect(server.sent.at(-1)).toMatchObject({ t: 'castle.take' });
+    await say(table(later()));
+    expect(said()).toEqual([]);
+  });
+
+  it('is asked for again also when it was a key or a decision, and when another tab had the seat meanwhile', async () => {
+    resize(PHONE);
+    await open(table(timed(60_000)));
+    await press(button('New cards'));
+    await returns(table(timed(50_000)));
+    expect(said()).toEqual([LOST]);
+    // It came through after all: the turn is the same one, and still nothing is asked for again.
+    const spent = timed(48_000);
+    spent.view.keyUses = [];
+    spent.view.happened = [{ t: 'key', seat: 0, use: 'cards' }];
+    await say(table(spent));
+    expect(said()).toEqual([]);
+
+    act(() => put(null));
+    const asks = sample('choice-banker');
+    asks.table = { ...asks.table, solo: false, deadline: clock(30_000, 30_000) };
+    await open(table(asks));
+    await press(one('.ct-option'));
+    await press(one('.ct-choice .ct-main'));
+    expect(server.sent.at(-1)).toMatchObject({ t: 'castle.choose' });
+    await returns(table(structuredClone(asks)));
+    expect(said()).toEqual([LOST]);
+
+    act(() => put(null));
+    await open(table(timed(60_000)));
+    await place();
+    await say({ t: 'castle.superseded' });
+    await press(button('Play here'));
+    await greet(table(timed(50_000)));
+    expect(said()).toEqual([LOST]);
+  });
+
+  it('is not asked for again when it arrived, when it was answered, or when none was made', async () => {
+    resize(PHONE);
+    await open(table(timed(60_000)));
+    await place();
+    await returns(table(later()));
+    expect(said()).toEqual([]);
+
+    act(() => put(null));
+    await open(table(timed(60_000)));
+    await place();
+    await act(async () => {
+      server.err('ILLEGAL_MOVE', 'That card can’t go there.');
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(said()).toEqual(['That card can’t go there.']);
+    await returns(table(timed(50_000)));
+    expect(said()).not.toContain(LOST);
+
+    act(() => put(null));
+    await open(table(timed(60_000)));
+    await press(one('.ct-near [data-card]'));
+    await returns(table(timed(50_000)));
+    expect(said()).toEqual([]);
+  });
+
+  it('is not forgotten when you look at the rules meanwhile', async () => {
+    resize(PHONE);
+    await open(table(timed(2000)));
+    await place();
+    page('castleRules');
+    await pass(100);
+    page();
+    // It is still on its way: nothing else can be sent.
+    expect(button('New cards').disabled).toBe(true);
+    expect(server.sent.filter((frame) => frame.t === 'castle.take')).toHaveLength(1);
+    await pass(3000);
+    const take = { t: 'take', seat: 0, deck: 'village', slot: 0, up: true, card: 51, row: 0, col: 1, paid: 0 } as const;
+    await say(table(later([take])));
+    expect(said()).not.toContain(LINE);
+
+    // And one the server made while you read the rules is known when you come back.
+    act(() => put(null));
+    await open(table(timed(2000)));
+    page('castleRules');
+    await pass(2000);
+    await say(table(later([{ ...take, up: false, card: null }])));
+    page();
+    expect(said()).toEqual([LINE]);
+
+    // One that got lost while you read them, too.
+    act(() => put(null));
+    await open(table(timed(60_000)));
+    await place();
+    page('castleRules');
+    await returns(table(timed(50_000)));
+    page();
+    expect(said()).toEqual([LOST]);
   });
 });
 
@@ -533,5 +850,46 @@ describe('what is said aloud', () => {
     await pass(100);
     expect(says(region)).toBe('');
     expect(one('.ct-aloud')).toBe(region);
+  });
+
+  it('is not lost when another view follows at once', async () => {
+    resize(PHONE);
+    draw(timed(60_000, 3));
+    await pass(100);
+    draw(timed(60_000));
+    await pass(50);
+    const away = timed(60_000);
+    if (away.table.players[2]) away.table.players[2].away = true;
+    draw(away);
+    await pass(50);
+    expect(says(one('.ct-aloud'))).toBe('Your turn, 4 of 9.');
+    // And what is said again is something new: a voice hears it, though it reads the same.
+    const words = one('.ct-aloud').firstElementChild;
+    act(() => put(null));
+    draw(timed(60_000));
+    await pass(100);
+    expect(one('.ct-aloud').firstElementChild).not.toBe(words);
+  });
+
+  it('is all said when both views tell something', async () => {
+    resize(PHONE);
+    draw(timed(60_000, 2));
+    await pass(100);
+    const took = (seat: number, next: number): Drawn => {
+      const drawn = timed(60_000, next);
+      drawn.view.turn = next || 16;
+      drawn.view.happened = [
+        { t: 'take', seat, deck: 'village', slot: 0, up: false, card: null, row: 1, col: 0, paid: 0 },
+      ];
+      return drawn;
+    };
+    draw(took(2, 3));
+    await pass(60);
+    draw(took(3, 0));
+    await pass(200);
+    const [, , c = '', d = ''] = timed(0).table.players.map(({ name }) => name);
+    expect(says(one('.ct-aloud'))).toBe(
+      `${c} placed a card face down. ${d} placed a card face down. Your turn, 5 of 9.`,
+    );
   });
 });

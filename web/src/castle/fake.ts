@@ -23,6 +23,8 @@ export interface FakeCastle {
   closed: number;
   /** While true, a socket asked for is not opened: there is no server. */
   refuse: boolean;
+  /** While true, a socket asked for neither opens nor fails: the network swallows everything. */
+  hang: boolean;
 }
 
 export function fakeCastle(): FakeCastle {
@@ -34,8 +36,10 @@ export function fakeCastle(): FakeCastle {
     opened: 0,
     closed: 0,
     refuse: false,
+    hang: false,
     transport: () => {
       fake.opened++;
+      if (fake.hang) return new Promise(() => undefined);
       if (fake.refuse) return Promise.reject(new Error('No server'));
       const made: Wire = {
         send: (data) => fake.sent.push(JSON.parse(data) as Record<string, unknown>),

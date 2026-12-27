@@ -1,0 +1,64 @@
+/* What the page knows of your own moves and no view tells: whether one is on its way, whether one got
+   lost with the connection, and whether the last one was made for you because your time was out.
+
+   It hangs on the connection and not on the table that is drawn (client.ts keeps it): you can look at
+   the rules while a move is on its way, and the views go on coming. */
+import type { TableInfo, View } from '../protocol/generated/castle';
+import { leftOf } from './clock';
+
+export interface Own {
+  /** The moment your move was sent from, until the server refuses it or the game has gone on. */
+  sent: string | null;
+  /** The same of a move the server had not answered when the connection went: nobody knows if it arrived. */
+  unsure: string | null;
+  /** It did not: this view, the first one since, still waits for it. */
+  lost: boolean;
+  /** The server made your last move: your time was out. Until your next turn. */
+  forced: boolean;
+}
+export const NOTHING: Own = { sent: null, unsure: null, lost: false, forced: false };
+
+export interface Seen {
+  view: View;
+  table: TableInfo;
+}
+
+/** A view can be longer on its way than the one before, so your time seems not quite out when it comes. */
+const SLACK_MS = 5000;
+
+/** Every move that is accepted changes one of these three. As long as they are the same, the table waits. */
+export const momentOf = ({ turn, phase, keyUses }: View): string => `${turn} ${phase} ${keyUses.length}`;
+
+/** You make a move. */
+export const sending = (own: Own, view: View): Own => ({ ...own, sent: momentOf(view), unsure: null, lost: false });
+/** The server refuses it: nothing has changed. */
+export const refused = (own: Own, sent: string): Own => (own.sent === sent ? { ...own, sent: null } : own);
+/** The connection went before there was an answer. */
+export const cutOff = (own: Own, sent: string): Own => (own.sent === sent ? { ...own, sent: null, unsure: sent } : own);
+
+/**
+ * Another view has come. The server doesn't say when it has moved for somebody, but here it is certain:
+ * this page holds your one connection, your clock had run out, no move of yours was on its way, and the
+ * view says that a move of yours was made. When views were missed it says of none, and then nothing is known.
+ */
+export function following(own: Own, was: Seen | null, { view, table }: Seen): Own {
+  const { you, happened } = view;
+  // The turns of a game only go up.
+  if (!was || was.table.id !== table.id || view.turn < was.view.turn) return NOTHING;
+  const moment = momentOf(view),
+    yours = view.active === you && view.phase !== 'over',
+    next = view.turn !== was.view.turn,
+    moved =
+      happened.some((h) => (h.t === 'take' || h.t === 'key') && h.seat === you) ||
+      (happened.length > 0 && was.view.choice?.seat === you && !view.choice),
+    // Somebody who goes away makes a view too, and changes nothing about a move that is on its way.
+    sent = own.sent === moment ? moment : null;
+  const { deadline } = was.table,
+    out = was.view.active === you && deadline !== null && leftOf(deadline) < SLACK_MS;
+  let forced = own.forced;
+  // After a key the server finishes the turn without a clock, and that is still for the same deadline.
+  if (moved) forced = own.sent === null && own.unsure === null && (forced || out);
+  // Your next turn; or moves were missed, and yours may have been among them, made in another tab.
+  else if (next && (yours || !happened.length)) forced = false;
+  return { sent, unsure: null, lost: yours && own.unsure === moment, forced };
+}

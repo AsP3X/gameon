@@ -64,12 +64,19 @@ function act(castle: CastleClient, link: CastleLink): void {
  */
 export function Cover({ castle, state, solo }: { castle: CastleClient; state: CastleState; solo: boolean }) {
   const { link, failed } = state,
-    // Connecting is what follows on "Play here". A lost connection is `offline` until there is another.
-    { title, text, action } = link === 'offline' ? lost(solo) : HALT[link === 'unsupported' ? link : 'superseded'],
+    // "Play here" connects, and until that is done it is still the other tab's seat.
+    [taken, setTaken] = useState(link === 'superseded'),
+    { title, text, action } =
+      link === 'unsupported'
+        ? HALT.unsupported
+        : link === 'superseded' || (taken && link === 'connecting')
+          ? HALT.superseded
+          : lost(solo),
     button = useRef<HTMLButtonElement>(null);
   /** The attempt the player asked for, by how many had failed before it. */
   const [asked, setAsked] = useState<number | null>(null),
     slow = useSlow(asked === failed);
+  if (link !== 'connecting' && taken !== (link === 'superseded')) setTaken(!taken);
   // Before the browser takes the keyboard off what has just become inert, and back once it is so no more.
   const before = useRef<Element | null>(null);
   useLayoutEffect(() => {
@@ -117,8 +124,9 @@ export function Cover({ castle, state, solo }: { castle: CastleClient; state: Ca
 /** What the home says to somebody who is there because something of theirs is gone. */
 export type Note = 'freed' | 'signedOut' | 'guestEnded';
 const NOTE: Record<Note, string> = {
-  freed: 'You were away too long, so your seat was freed.',
-  signedOut: 'You were signed out. Sign in to come back to your game.',
+  // Waiting rooms are not stored: after a restart of the server they are gone, and it looks the same here.
+  freed: 'Your seat is gone. You were away too long, or the table was closed.',
+  signedOut: 'You were signed out. Sign in to go on.',
   guestEnded: 'Your guest session has ended, so you start anew.',
 };
 export function HomeNote({ note }: { note: Note }) {
@@ -156,4 +164,20 @@ export function useWhoAgain({ failed }: CastleState, ask: () => void): void {
   useEffect(() => {
     if (failed >= ASK_AT && (failed - ASK_AT) % ASK_EVERY === 0) latest.current();
   }, [failed]);
+}
+
+/** A device that wakes up, or is in another network, can hold a connection that is dead: then it is asked. */
+export function useAwake(castle: CastleClient): void {
+  useEffect(() => {
+    const seen = (): void => {
+        if (!document.hidden) castle.check();
+      },
+      online = (): void => castle.check();
+    document.addEventListener('visibilitychange', seen);
+    window.addEventListener('online', online);
+    return () => {
+      document.removeEventListener('visibilitychange', seen);
+      window.removeEventListener('online', online);
+    };
+  }, [castle]);
 }

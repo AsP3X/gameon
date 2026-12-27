@@ -2,11 +2,12 @@
    socket, and the two frames after which the page stays quiet. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { Home, Lobby } from '../protocol/generated/castle';
-import { ANSWER_MS, BACKOFF_BASE_MS, BACKOFF_MAX_MS, CastleClient } from './client';
+import { ANSWER_MS, BACKOFF_BASE_MS, BACKOFF_MAX_MS, CastleClient, LATE_MS } from './client';
 import type { CastleResult } from './client';
 import { fakeCastle, sample } from './fake';
 import type { FakeCastle } from './fake';
 import { GAME } from './names';
+import { NOTHING } from './own';
 
 const tick = (ms = 0): Promise<void> => vi.advanceTimersByTimeAsync(ms).then(() => {});
 
@@ -58,6 +59,7 @@ describe('the Castle Combo connection', () => {
       view: null,
       table: null,
       tables: null,
+      own: NOTHING,
     });
     castle.open();
     expect(castle.getState().link).toBe('connecting');
@@ -361,6 +363,7 @@ describe('the Castle Combo connection', () => {
       view: null,
       table: null,
       tables: null,
+      own: NOTHING,
     };
     expect(castle.getState()).toEqual(empty);
     expect(await waiting).toMatchObject({ ok: false, code: 'OFFLINE' });
@@ -441,6 +444,100 @@ describe('the Castle Combo connection', () => {
     await tick(10 * ANSWER_MS);
     expect(castle.getState().link).toBe('online');
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('gives up a socket that never opens, and shuts it when it opens after all', async () => {
+    const fake = fakeCastle(),
+      castle = new CastleClient(fake.transport);
+    fake.hang = true;
+    castle.open();
+    await tick(ANSWER_MS - 1);
+    expect(castle.getState()).toMatchObject({ link: 'connecting', failed: 0 });
+    await tick(1);
+    expect(castle.getState()).toMatchObject({ link: 'offline', failed: 1 });
+    fake.hang = false;
+    await tick(BACKOFF_BASE_MS);
+    await up(fake);
+    expect(castle.getState()).toMatchObject({ link: 'online', failed: 0 });
+    // Let go while it is on its way, it is not given up a second time.
+    castle.close();
+    fake.hang = true;
+    castle.open();
+    castle.close();
+    await tick(2 * ANSWER_MS);
+    expect(castle.getState().link).toBe('idle');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('asks whether anybody is there when a view is overdue, and goes on asking quietly while it is', async () => {
+    const { fake } = await online(),
+      asked = () => fake.sent.filter((frame) => frame.t === 'castle.tables').length,
+      drawn = (deadline: number | null, active: number, solo = false, phase?: 'over') => {
+        const { view, table } = sample('turn-4');
+        Object.assign(view, { active, phase: phase ?? 'turn' });
+        const now = 1_000_000;
+        return {
+          t: 'castle.view',
+          view,
+          table: { ...table, solo, deadline: deadline === null ? null : { at: now + deadline, now, lengthMs: 60_000 } },
+        };
+      };
+    /** Time goes by at a server that answers. */
+    const answered = async (ms: number): Promise<void> => {
+      for (let left = ms; left > 0; left -= 500) {
+        await tick(500);
+        if (fake.sent.at(-1)?.t === 'castle.tables') fake.ok();
+      }
+      expect(fake.opened).toBe(1);
+    };
+    fake.push(drawn(30_000, 1));
+    await tick(30_000 + LATE_MS - 1);
+    expect(asked()).toBe(0);
+    await answered(500);
+    expect(asked()).toBe(1);
+    // Nothing is wrong with the connection. The server may be at its record.
+    await answered(60_000);
+    expect(asked()).toBeGreaterThan(1);
+    expect(asked()).toBeLessThan(8);
+    // The next view has a time of its own.
+    fake.push(drawn(60_000, 2));
+    let before = asked();
+    await answered(60_000);
+    expect(asked()).toBe(before);
+    // Nobody has a clock where the server moves, and it doesn't take long to.
+    fake.push(drawn(null, 1, true));
+    await answered(10_000);
+    expect(asked()).toBe(before + 1);
+    // In a solo game you may think as long as you like, and at the end nothing comes any more.
+    for (const quiet of [drawn(null, 0, true), drawn(null, 0, false, 'over')]) {
+      fake.push(quiet);
+      before = asked();
+      await answered(600_000);
+      expect(asked()).toBe(before);
+    }
+    fake.push(drawn(1000, 1));
+    fake.push({ t: 'castle.lobby', lobby });
+    await answered(600_000);
+    expect(asked()).toBe(before);
+  });
+
+  it('asks no more often than the server allows, and never while it waits for an answer', async () => {
+    const { fake, castle } = await online(),
+      { length } = fake.sent;
+    void castle.send({ t: 'castle.ready', ready: true });
+    castle.check();
+    expect(fake.sent).toHaveLength(length + 1);
+    fake.ok();
+    for (let k = 0; k < 100; k++) {
+      castle.check();
+      if (fake.sent.at(-1)?.t === 'castle.tables') fake.ok();
+      await tick(100);
+    }
+    // 30 in 10 s are allowed, and the player wants to make moves too.
+    expect(fake.sent.length).toBeLessThan(length + 8);
+    castle.close();
+    castle.check();
+    expect(fake.sent.length).toBeLessThan(length + 8);
   });
 
   it('is superseded by the close code alone, and answers without a promise to try again', async () => {

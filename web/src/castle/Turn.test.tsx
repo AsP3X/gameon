@@ -199,10 +199,10 @@ describe('placing the card', () => {
   });
 
   it.each([
-    ['had not arrived', () => sample('turn-4')],
-    ['had arrived', () => placed()],
-    ['had arrived, and its card asks', () => sample('choice-banker')],
-  ])('says that there is no connection only until it is back, when the move %s', async (_, then) => {
+    ['had not arrived', () => sample('turn-4'), ['Your move didn’t arrive. Please make it again.']],
+    ['had arrived', () => placed(), []],
+    ['had arrived, and its card asks', () => sample('choice-banker'), []],
+  ])('says that there is no connection only until it is back, when the move %s', async (_, then, news) => {
     send.mockResolvedValueOnce({ ok: false, code: 'OFFLINE', message: 'Not connected. Trying again…' });
     show('turn-4');
     await pick('monk');
@@ -210,7 +210,7 @@ describe('placing the card', () => {
     await press(place());
     expect(says(one('.ct-foot [role=alert]'))).toBe('Not connected. Trying again…');
     draw(then());
-    expect(all('.ct-foot [role=alert]')).toEqual([]);
+    expect(all('.ct-foot [role=alert]').map(says)).toEqual(news);
   });
 
   it('a refusal that comes late leaves alone what you picked since', async () => {

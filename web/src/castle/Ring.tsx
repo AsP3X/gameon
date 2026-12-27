@@ -28,8 +28,21 @@ function Circle({ deadline }: { deadline: Deadline }) {
     </svg>
   );
 }
+/** The server works the end out anew for every view, and it can lie a little beside the last. */
+const SAME_MS = 1000;
+/** The clock that runs already, as long as `deadline` is still the same one. */
+function useClock(deadline: Deadline): Deadline {
+  const [clock, setClock] = useState(deadline);
+  if (clock.lengthMs === deadline.lengthMs && Math.abs(clock.at - deadline.at) < SAME_MS) return clock;
+  setClock(deadline);
+  return deadline;
+}
+
 /** The ring by itself. It fills what it stands in. */
-export const Ring = ({ deadline }: { deadline: Deadline }) => <Circle key={deadline.at} deadline={deadline} />;
+export function Ring({ deadline }: { deadline: Deadline }) {
+  const clock = useClock(deadline);
+  return <Circle key={clock.at} deadline={clock} />;
+}
 
 function Counting({ deadline }: { deadline: Deadline }) {
   const [seconds, setSeconds] = useState<number | null>(null),
@@ -65,9 +78,12 @@ function Counting({ deadline }: { deadline: Deadline }) {
 }
 
 /** Your own clock, for the end of the foot. */
-export const OwnClock = ({ deadline }: { deadline: Deadline }) => (
-  <span className="ct-mine">
-    <Ring deadline={deadline} />
-    <Counting key={deadline.at} deadline={deadline} />
-  </span>
-);
+export function OwnClock({ deadline }: { deadline: Deadline }) {
+  const clock = useClock(deadline);
+  return (
+    <span className="ct-mine">
+      <Ring deadline={clock} />
+      <Counting key={clock.at} deadline={clock} />
+    </span>
+  );
+}

@@ -7,8 +7,10 @@
    Nothing is decided on this side: an intent goes out, and the next `castle.view` is the answer. */
 import type { Transport, Wire } from '../net/socket';
 import type { Home, Lobby, OpenTable, TableInfo, View } from '../protocol/generated/castle';
-import { arrived } from './clock';
+import { arrived, leftOf } from './clock';
 import { GAME } from './names';
+import { cutOff, following, NOTHING, refused, sending } from './own';
+import type { Own, Seen } from './own';
 import { parseFrame, PROTOCOL } from './wire';
 import type { Intent } from './wire';
 
@@ -38,6 +40,8 @@ export interface CastleState {
   table: TableInfo | null;
   /** The open tables the server last listed. Null until it has listed them once. */
   tables: OpenTable[] | null;
+  /** What became of your own moves in this game. */
+  own: Own;
 }
 
 /** `OFFLINE` is this client's own: there was no socket to send on, or it closed before the answer. */
@@ -52,6 +56,19 @@ const OFFLINE = offline('Not connected. Trying again…'),
   };
 /** How long the server may owe an answer. A network can go without the browser noticing for minutes. */
 export const ANSWER_MS = 10_000;
+/** How long after its time a view may still be on its way before the page asks whether anybody is there. */
+export const LATE_MS = 3000;
+/** How long the server takes at most to move for a bot, or for somebody who is away. */
+const SERVER_MS = 1500;
+/** While a view is overdue the page asks again, now and then, and never more often than this for any reason. */
+const ASK_EVERY_MS = 15_000,
+  ASK_REST_MS = 2000;
+/** When the next view has to be there. Null while the game waits for a player who has no clock, or is over. */
+function dueIn({ view, table }: Seen): number | null {
+  if (view.phase === 'over') return null;
+  if (table.deadline) return leftOf(table.deadline);
+  return table.solo && view.active === view.you ? null : SERVER_MS;
+}
 /** The server's close code for a socket that another one took over from. */
 const SUPERSEDED = 4001;
 export const BACKOFF_BASE_MS = 500;
@@ -68,7 +85,10 @@ const EMPTY: CastleState = {
   view: null,
   table: null,
   tables: null,
+  own: NOTHING,
 };
+/** The moves of the game. */
+const MOVES: ReadonlySet<Intent['t']> = new Set<Intent['t']>(['castle.key', 'castle.take', 'castle.choose']);
 /** The intents that take a seat when they are accepted. */
 const SITS: ReadonlySet<Intent['t']> = new Set<Intent['t']>([
   'castle.solo',
@@ -81,6 +101,8 @@ type Listener = () => void;
 interface Pending {
   sits: boolean;
   leaves: boolean;
+  /** For a move, the moment of the game it was sent from (own.ts). */
+  move: string | null;
   resolve: (result: CastleResult) => void;
 }
 
@@ -96,6 +118,11 @@ export class CastleClient {
   /** The `hello` that has no answer yet, by its id. */
   private hello: number | null = null;
   private owed: ReturnType<typeof setTimeout> | null = null;
+  /** A socket was asked for and has neither opened nor failed. */
+  private reaching = false;
+  /** Runs until a view is overdue, and when the page last asked whether anybody is there. */
+  private overdue: ReturnType<typeof setTimeout> | null = null;
+  private asked = -Infinity;
   /** The next word about the seat answers a `hello` that followed on a lost connection. */
   private returning = false;
 
@@ -147,9 +174,33 @@ export class CastleClient {
     }
   }
 
+  /**
+   * Whether anybody is still there: after a sleep, or in another network, a socket can be dead without a
+   * word. This asks for something that changes nothing, and `owe` sees to it that it is answered.
+   */
+  check(): void {
+    const now = performance.now();
+    // An answer that is owed tells as much.
+    if (this.state.link !== 'online' || this.owed || now - this.asked < ASK_REST_MS) return;
+    this.asked = now;
+    void this.send({ t: 'castle.tables' });
+  }
+
+  /** From now on the page waits for a view, or for none. */
+  private expect(seen: Seen | null): void {
+    if (this.overdue) clearTimeout(this.overdue);
+    const due = seen && dueIn(seen),
+      ask = (): void => {
+        this.check();
+        this.overdue = setTimeout(ask, ASK_EVERY_MS);
+      };
+    this.overdue = due === null ? null : setTimeout(ask, due + LATE_MS);
+  }
+
   /** Forget the lobby and the table on this page: the player has left them. Home and list stay. */
   forget(): void {
-    this.set({ seated: false, freed: false, lobby: null, view: null, table: null });
+    this.expect(null);
+    this.set({ seated: false, freed: false, lobby: null, view: null, table: null, own: NOTHING });
   }
 
   /** The page has taken note that the seat in the waiting room went. */
@@ -172,12 +223,19 @@ export class CastleClient {
    */
   send = (intent: Intent): Promise<CastleResult> => {
     const wire = this.wire,
-      { link } = this.state;
+      { link, view, own } = this.state;
     if (link === 'superseded' || link === 'unsupported') return Promise.resolve(HALTED[link]);
     if (!wire || link !== 'online') return Promise.resolve(OFFLINE);
-    const id = this.nextId++;
+    const id = this.nextId++,
+      next = view && MOVES.has(intent.t) ? sending(own, view) : null;
+    if (next) this.set({ own: next });
     return new Promise((resolve) => {
-      this.pending.set(id, { sits: SITS.has(intent.t), leaves: intent.t === 'castle.leave', resolve });
+      this.pending.set(id, {
+        sits: SITS.has(intent.t),
+        leaves: intent.t === 'castle.leave',
+        move: next && next.sent,
+        resolve,
+      });
       if (!this.owed) this.owe();
       wire.send(JSON.stringify({ ...intent, id }));
     });
@@ -191,26 +249,32 @@ export class CastleClient {
     const wire = this.wire;
     this.wire = null;
     this.hello = null;
+    this.reaching = false;
     this.returning = false;
+    this.expect(null);
     this.settleAll(answer);
     this.owe();
     wire?.close();
   }
 
-  /** The server owes an answer, or none any more. What it does not answer in time is not a connection. */
+  /** A socket or an answer is owed, or none any more. What does not come in time is not a connection. */
   private owe(): void {
     if (this.owed) clearTimeout(this.owed);
-    this.owed = this.hello === null && !this.pending.size ? null : setTimeout(() => this.lost(), ANSWER_MS);
+    const waits = this.reaching || this.hello !== null || this.pending.size > 0;
+    this.owed = waits ? setTimeout(() => this.lost(), ANSWER_MS) : null;
   }
 
   private connect(): void {
     const attempt = ++this.attempt;
+    this.reaching = true;
+    this.owe();
     this.transport().then(
       (wire) => {
         if (attempt !== this.attempt) {
           wire.close();
           return;
         }
+        this.reaching = false;
         this.wire = wire;
         wire.onmessage = (data) => {
           if (attempt === this.attempt) this.receive(data);
@@ -260,7 +324,11 @@ export class CastleClient {
   private settleAll(answer: CastleResult): void {
     const waiting = [...this.pending.values()];
     this.pending.clear();
-    for (const { resolve } of waiting) resolve(answer);
+    for (const { move, resolve } of waiting) {
+      // Whoever let go of the socket says so to the page next, and this with it.
+      if (move !== null) this.state = { ...this.state, own: cutOff(this.state.own, move) };
+      resolve(answer);
+    }
   }
 
   private settle(id: number, result: CastleResult): void {
@@ -270,6 +338,7 @@ export class CastleClient {
     this.owe();
     // Known before the caller hears of it: the page goes to the table's address next.
     if (result.ok && waiting.sits) this.set({ seated: true });
+    if (!result.ok && waiting.move !== null) this.set({ own: refused(this.state.own, waiting.move) });
     waiting.resolve(result);
   }
 
@@ -301,21 +370,26 @@ export class CastleClient {
         const { lobby } = frame,
           freed = !lobby && (this.state.freed || (this.returning && this.state.lobby !== null));
         this.returning = false;
+        this.expect(null);
         // `null` is also how `hello` says there is no seat: a table kept from before goes then.
-        this.set({ seated: lobby !== null, freed, lobby, view: null, table: null });
+        this.set({ seated: lobby !== null, freed, lobby, view: null, table: null, own: NOTHING });
         return;
       }
-      case 'castle.view':
+      case 'castle.view': {
+        const { view, table, own } = this.state;
         this.returning = false;
         arrived(frame.table);
+        this.expect(frame);
         this.set({
           freed: false,
           seated: true,
           lobby: null,
           view: frame.view,
           table: frame.table,
+          own: following(own, view && table && { view, table }, frame),
         });
         return;
+      }
       case 'castle.tables':
         this.set({ tables: frame.tables });
         return;

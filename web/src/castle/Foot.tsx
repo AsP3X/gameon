@@ -19,6 +19,9 @@ import { yourTurn } from './turns';
 /** A name inside a sentence. It is cut off where the line is too short, the words around it are not. */
 const Name = ({ children }: { children: string }) => <span className="ct-name">{children}</span>;
 
+/** From this many letters on, a line takes three lines beside your clock, unless it is a little smaller. */
+const LONG = 62;
+
 export interface TurnProps {
   view: View;
   table: TableInfo;
@@ -59,10 +62,11 @@ export function WhoseTurn({ view, table, sizes, picked, last, said }: TurnProps)
     return `${pick} a card in the ${DECK_NAME[view.messenger]} row`;
   };
 
+  const by = said && said.seat !== null ? nameOf(said.seat) : '';
   const news = said && (
-    <p className="ct-next ct-news" role="alert">
-      {said.seat !== null && <Name>{nameOf(said.seat)}</Name>}
-      {said.seat !== null && ' '}
+    <p className={by.length + said.did.length > LONG ? 'ct-next ct-news ct-long-news' : 'ct-next ct-news'} role="alert">
+      {by && <Name>{by}</Name>}
+      {by && ' '}
       {said.did}
     </p>
   );
@@ -119,33 +123,6 @@ export function Away({ send }: { send: CastleClient['send'] }) {
       </button>
     </div>
   );
-}
-
-/**
- * Whether your last move was the server's, because your time was out. The view doesn't say so, but this
- * page can tell: it holds the one connection you have, it had a clock of yours running and sent no move
- * since the last view, and this one says that a move was made. A view that was missed tells of none, and then nothing is said.
- */
-export function useForced(view: View, table: TableInfo, busy: boolean): boolean {
-  const [kept, setKept] = useState({ view, table, busy, forced: false });
-  let now = kept;
-  if (kept.view !== view) {
-    const { view: before, forced } = kept,
-      moved =
-        view.happened.some((h) => h.t === 'take' && h.seat === view.you) ||
-        (view.happened.length > 0 && before.choice?.seat === view.you && !view.choice);
-    now = {
-      view,
-      table,
-      busy,
-      forced: moved
-        ? (before.active === view.you && kept.table.deadline !== null && !kept.busy) || (forced && !kept.busy)
-        : // Until it is your turn again.
-          forced && !(view.active === view.you && view.turn !== before.turn),
-    };
-  } else if (busy && !kept.busy) now = { ...kept, busy };
-  if (now !== kept) setKept(now);
-  return now.forced;
 }
 
 /** The foot itself. The keyboard waits on it where the thing it was on is gone. Your clock is at its end. */

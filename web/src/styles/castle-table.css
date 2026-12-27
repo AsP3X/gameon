@@ -716,23 +716,25 @@ body .ct-table .ct-put:focus-visible {
   color: var(--lime);
   font-weight: 800;
 }
-/* A sentence of any length: it takes a second line. */
+/* A sentence of any length, as large as the line it stands in for: it takes a second line. */
 .ct-table .ct-whose > .ct-news {
   display: block;
   width: 100%;
   margin-top: 0;
-  font-size: 13.5px;
-  line-height: 15px;
+  line-height: 1.04;
   text-align: center;
   text-wrap: balance;
   white-space: normal;
+  /* Letters are higher than such a line, and would make a full page longer than the window. */
+  overflow: clip;
+  overflow-clip-margin: 0.5px;
+}
+/* What two lines leave free, one line has around it. */
+:is(.ct-tight, .ct-wide) .ct-whose:has(.ct-now + .ct-news) {
+  align-content: space-evenly;
 }
 :is(.ct-tight, .ct-wide) .ct-whose:has(.ct-news) .ct-now {
-  line-height: 1.05;
-}
-.ct-tight .ct-whose > .ct-news {
-  font-size: 13px;
-  line-height: 14px;
+  line-height: 1;
 }
 .ct-news .ct-name {
   display: inline-block;
@@ -1135,6 +1137,16 @@ body .ct-table .ct-put:focus-visible {
   margin-top: 4px;
   font-size: 14px;
 }
+.ct-phone:not(.ct-tight) .ct-now:has(+ .ct-news) {
+  height: 26px;
+}
+.ct-phone:not(.ct-tight) .ct-now + .ct-news {
+  padding-top: 2px;
+}
+/* Under a choice it stands alone. */
+.ct-phone:not(.ct-tight) .ct-news:first-child {
+  padding-top: 17px;
+}
 .ct-phone .ct-placing:has(.ct-mine) .ct-next {
   margin-top: 0;
   font-size: 13px;
@@ -1252,6 +1264,14 @@ body .ct-table .ct-put:focus-visible {
   --foot-lower: 1.5px;
   height: 49px;
   padding-top: 3px;
+}
+/* A notice of two lines under the title needs all of it. */
+.ct-tight .ct-foot:has(.ct-news) {
+  padding-top: 0;
+}
+/* The longest ones would take a third line beside your clock. */
+.ct-tight .ct-foot:has(.ct-mine) .ct-long-news {
+  font-size: 12.5px;
 }
 .ct-tight .ct-whose {
   height: 100%;
@@ -1625,6 +1645,13 @@ body .ct-table .ct-put:focus-visible {
 }
 .ct-wide .ct-next {
   font-size: calc(15px + 2px * var(--broad));
+}
+/* Two more lines have to stand under it in the same foot. */
+.ct-wide .ct-whose:has(.ct-news) .ct-now {
+  font-size: calc(17px + 3px * var(--broad));
+}
+.ct-wide .ct-foot:has(.ct-mine) .ct-long-news {
+  font-size: calc(12.5px + 2.5px * var(--broad));
 }
 .ct-wide .ct-others ul {
   --places: max(3, var(--seats) - 1);

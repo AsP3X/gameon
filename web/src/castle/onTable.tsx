@@ -10,6 +10,8 @@ import type { TableInfo, View } from '../protocol/generated/castle';
 import { prefs } from '../tableview/state';
 import type { CastleClient } from './client';
 import { sample } from './fake';
+import { cutOff, following, momentOf, NOTHING, refused, sending } from './own';
+import type { Own, Seen } from './own';
 import { Table } from './Table';
 
 export interface Drawn {
@@ -27,6 +29,25 @@ let box: HTMLElement;
 export const onLeave = vi.fn<() => void>();
 export const onRules = vi.fn<() => void>();
 export const send = vi.fn<CastleClient['send']>();
+
+/** What the connection knows of your moves, as client.ts keeps it, and the view it last had. */
+let own: Own;
+let seen: Seen | null;
+const sends: CastleClient['send'] = (move) => {
+  const at = seen && momentOf(seen.view);
+  if (seen && ['castle.key', 'castle.take', 'castle.choose'].includes(move.t)) own = sending(own, seen.view);
+  again();
+  const answer = send(move);
+  void answer.then((said) => {
+    if (said.ok || !at) return;
+    own = (said.code === 'OFFLINE' ? cutOff : refused)(own, at);
+    again();
+  });
+  return answer;
+};
+const again = (): void => {
+  if (seen) put(<Table {...seen} send={sends} own={own} onLeave={onLeave} onRules={onRules} />);
+};
 
 /** To call once at the head of a test file: each test gets an empty page. */
 export function atTable(): void {
@@ -47,6 +68,8 @@ export function atTable(): void {
     onLeave.mockReset();
     onRules.mockReset();
     send.mockReset().mockResolvedValue({ ok: true });
+    own = NOTHING;
+    seen = null;
     prefs.muted = false;
   });
   afterEach(() => {
@@ -59,7 +82,9 @@ export function atTable(): void {
 /** Put something else on the page. */
 export const put = (node: ReactNode): void => root.render(node);
 export function draw({ view, table }: Drawn): void {
-  act(() => put(<Table view={view} table={table} send={send} onLeave={onLeave} onRules={onRules} />));
+  if (seen?.view !== view) own = following(own, seen, { view, table });
+  seen = { view, table };
+  act(again);
 }
 /** Only the window changes its size. */
 export function resize([width, height]: Size): void {

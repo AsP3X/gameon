@@ -1,5 +1,5 @@
 /* A move in words, from what the server says it did (docs/castle-protocol.md, "What happened"). */
-import type { CardId, Happening, View } from '../protocol/generated/castle';
+import type { CardId, Happening, TableInfo, View } from '../protocol/generated/castle';
 import { theCard } from './countWhy';
 import { MESSENGER } from './names';
 import { DECK_NAME } from './sentences';
@@ -11,6 +11,8 @@ export interface Move {
   /** When the move took a card: the gold paid, and which it was, if it lies face up. */
   paid?: number;
   card?: CardId | null;
+  /** It is yours, and the server made it for you. */
+  forYou?: boolean;
 }
 
 /** The move of a view. None when no move was behind it, or only the decision that finished one. */
@@ -31,6 +33,10 @@ export function lastMove(happened: Happening[]): Move | null {
   }
   return move;
 }
+
+/** Who made a move, at the head of its sentence. `forYou`: yours was the server's. */
+export const moverOf = (seat: number, { you }: View, { players }: TableInfo, forYou: boolean): string =>
+  seat !== you ? (players[seat]?.name ?? '') : forYou ? 'The table' : 'You';
 
 /** Words at the head of a sentence: "The Monk". */
 export const capital = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;

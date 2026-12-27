@@ -31,6 +31,19 @@ const gain = (seat: number, gold: number, keys: number): Happening => ({
 });
 
 describe('what is said aloud', () => {
+  it('is the table’s move, and not yours, when the server made it for you', () => {
+    const says = (happened: Happening[], table_ = true): string[] =>
+      spoken({ ...sample('turn-4').view, turn: 13, active: 1, happened }, table, -1, table_);
+    expect(says([{ t: 'key', seat: 0, use: 'move' }])).toEqual([`The table moved the ${MESSENGER}.`]);
+    expect(says([take(0), gain(0, 7, 0)])).toEqual([
+      `The table took the ${cardName(knight)} for 5 gold.`,
+      '7 gold for you.',
+    ]);
+    // Of others the page can't tell, and needs not.
+    expect(says([take(1)])).toEqual([`Calico took the ${cardName(knight)} for 5 gold.`]);
+    expect(says([take(0)], false)).toEqual([`You took the ${cardName(knight)} for 5 gold.`]);
+  });
+
   it('is whose card went where, what it brought you, and your turn', () => {
     expect(at(12, [])).toEqual(['Your turn, 4 of 9.']);
     expect(at(10, [take(1)])).toEqual([`Calico took the ${cardName(knight)} for 5 gold.`]);

@@ -152,7 +152,7 @@ describe('one of two gains', () => {
     expect(says(one('.ct-foot [role=alert]'))).toBe('Not connected. Trying again…');
     // The decision had not arrived: the server asks again, and what you chose is still chosen.
     draw(sample('choice-banker'));
-    expect(all('.ct-foot [role=alert]')).toEqual([]);
+    expect(all('.ct-foot [role=alert]').map(says)).toEqual(['Your move didn’t arrive. Please make it again.']);
     expect(chosen()).toEqual([1]);
     expect(main().disabled).toBe(false);
   });

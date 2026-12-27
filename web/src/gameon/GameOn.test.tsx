@@ -1804,7 +1804,7 @@ describe('three games on the shelf', () => {
     const dialog = await openGames([anneOcho]);
     await castleSays(...noSeat, { t: 'castle.superseded' });
     expect(texts('dialog .go-tables [role="alert"]')).toEqual([
-      `You are playing ${GAME.name} in another tab or on another device. Only one can play at a time.`,
+      `${GAME.name} is open in another tab or on another device. Only one can be used at a time.`,
     ]);
     expect(texts('dialog .go-tables-note button')).toEqual(['Play here']);
     expect(rowsOf(dialog)).toEqual([ANNE_OCHO]);

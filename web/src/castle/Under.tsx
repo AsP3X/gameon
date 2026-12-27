@@ -25,12 +25,13 @@ export function Keys({ uses, onUse }: { uses: KeyUse[]; onUse: (use: KeyUse) => 
   );
 }
 
-export function LastMove({ move, name, you }: { move: Move; name: string; you: boolean }) {
+/** `who` made it, in the sentence; `name` is the seat's, for its picture. */
+export function LastMove({ move, name, who }: { move: Move; name: string; who: string }) {
   return (
     <p className="ct-last">
       <Avatar name={name} color={seatColor(move.seat)} size={26} />
       <span>
-        {you ? 'You' : name} {move.did}
+        {who} {move.did}
       </span>
     </p>
   );
