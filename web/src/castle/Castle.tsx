@@ -45,7 +45,7 @@ export interface CastleProps {
 /** "9 → 5", or only "9" where nothing changes or it is not known yet. Read aloud, it is "9 to 5". */
 export const Change = ({ from, to, always = false }: { from?: number; to?: number; always?: boolean }) =>
   to === undefined || (to === from && !always) ? (
-    <b>{from}</b>
+    <b data-n={from}>{from}</b>
   ) : (
     <>
       <span className="ct-was">{from}</span>
@@ -182,7 +182,10 @@ export function Castle(p: CastleProps) {
           {after?.points === undefined && ' so far'}
         </span>
       </p>
-      <p className="ct-why">{p.why ?? 'What you would score if the game ended now'}</p>
+      {/* The longest of these sentences needs all of the line. */}
+      <p className={choosing?.most && !choosing.chosen ? 'ct-why ct-why-most' : 'ct-why'}>
+        {p.why ?? 'What you would score if the game ended now'}
+      </p>
       <div
         className="ct-grid"
         role={choosing && 'grid'}
@@ -194,7 +197,12 @@ export function Castle(p: CastleProps) {
         {rows.map((row) => (
           <div key={row} className="ct-across" role={choosing && 'row'}>
             {cols.map((col) => (
-              <div key={col} className="ct-cell" role={choosing && 'gridcell'}>
+              <div
+                key={col}
+                className="ct-cell"
+                role={choosing && 'gridcell'}
+                data-at={cards.findIndex((c) => c.row === row && c.col === col)}
+              >
                 {place(row, col)}
               </div>
             ))}

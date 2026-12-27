@@ -34,10 +34,11 @@ describe("a player's round picture", () => {
     expect([0, 1, 2, 3, 4].map(seatColor)).toEqual(['green', 'orange', 'blue', 'purple', 'pink']);
   });
 
-  it('draws the clock as a ring around it, as full as it is told', () => {
-    const host = drawn(<Avatar name="Anne" color="orange" size={20} ring={0.75} />);
+  it('has the clock as a ring around it, as full as the time that is left', () => {
+    const clock = { at: 46_000, now: 1000, lengthMs: 60_000 },
+      host = drawn(<Avatar name="Anne" color="orange" size={20} clock={clock} />);
     expect(host.querySelector('.ct-ring .avatar')?.textContent).toBe('A');
-    expect(host.querySelector('.ct-ring-left')?.getAttribute('stroke-dasharray')).toBe('0.75 1');
+    expect(host.querySelector<SVGElement>('.ct-ring .ct-clock')?.style.getPropertyValue('--gone')).toBe('25');
     expect(drawn(<Avatar name="Anne" color="orange" size={20} />).querySelector('.ct-ring')).toBeNull();
   });
 });

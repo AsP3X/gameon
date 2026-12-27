@@ -13,11 +13,13 @@ import type { CardId, Offer, Outcome, TableInfo, View } from '../protocol/genera
 import { CardSheet } from './CardSheet';
 import { Castle } from './Castle';
 import { Choice, useDecision } from './Choice';
+import { TableAloud } from './Aloud';
 import type { CastleClient } from './client';
-import { Foot, WhoseTurn } from './Foot';
+import { Away, Foot, useForced, WhoseTurn } from './Foot';
 import { useOnePress } from './Hold';
 import { Leave } from './Leave';
 import { useSizes } from './measures';
+import { useMotion } from './motion';
 import { lastMove } from './moves';
 import type { Move } from './moves';
 import { Rivals } from './Rivals';
@@ -38,10 +40,12 @@ export interface TableProps {
   onLeave: () => void;
   /** Open the rules and all the cards. */
   onRules: () => void;
+  /** Something lies over the table (States.tsx): it stays, takes no input, and closes what is open. */
+  covered?: boolean;
 }
 
 /** Every move changes one of these. */
-const stand = ({ turn, phase, seats }: View): string => [turn, phase, ...seats.map((s) => s.keys)].join(' ');
+const mark = ({ turn, phase, seats }: View): string => [turn, phase, ...seats.map((s) => s.keys)].join(' ');
 
 /**
  * The last move anybody made. Later views may tell of none: then it is still the last one. But if the
@@ -52,7 +56,7 @@ function useLastMove(view: View): Move | null {
   const [seen, setSeen] = useState<View | null>(null),
     [last, setLast] = useState<Move | null>(null);
   if (view === seen) return last;
-  const missed = seen !== null && !view.happened.length && stand(view) !== stand(seen),
+  const missed = seen !== null && !view.happened.length && mark(view) !== mark(seen),
     move = lastMove(view.happened) ?? (missed ? null : last);
   setSeen(view);
   setLast(move);
@@ -81,18 +85,22 @@ function Sum({ of, limit, most }: { of: Outcome; limit: number; most: boolean })
   );
 }
 
+/** The turn was over before you had moved, and the server moved for you. */
+const FORCED = { seat: null, did: 'Time ran out. The table played for you.' };
+
 /** What is open above the table: a card explained, or another player's castle. */
 type Sheet = { card: CardId } | { seat: number } | null;
 
-export function Table({ view, table, send, onLeave, onRules }: TableProps) {
+export function Table({ view, table, send, onLeave, onRules, covered = false }: TableProps) {
   const sizes = useSizes(view.seats.length),
     last = useLastMove(view),
     hand = useTaking(view, send),
     decision = useDecision(view, hand.busy),
+    forced = useForced(view, table, hand.busy),
     [asking, setAsking] = useState(false),
     [sheet, setSheet] = useState<Sheet>(null),
     asked = useRef(false),
-    box = useRef<HTMLDivElement>(null),
+    { page: box, layer, stand, end } = useMotion(view),
     leave = useRef<HTMLButtonElement>(null);
   useOnePress();
   // Back from the question, the keyboard is where it was.
@@ -102,6 +110,9 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
   }, [asking]);
   // A card that has left the rows is not explained any more.
   if (sheet && 'card' in sheet && !inRows(view, sheet.card)) setSheet(null);
+  // A sheet is above everything the page draws, also above what covers the table.
+  if (covered && sheet) setSheet(null);
+  if (covered && asking) setAsking(false);
 
   const { picked, busy } = hand,
     turn = yourTurn(view),
@@ -121,7 +132,7 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
 
   // Escape puts the card back, wherever the keyboard is, unless something open above it takes the key.
   const { back } = hand,
-    lifted = picked !== null && !asking && !sheet;
+    lifted = picked !== null && !asking && !sheet && !covered;
   useEffect(() => {
     if (!lifted) return;
     const onKey = (e: KeyboardEvent): void => {
@@ -149,12 +160,18 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
     });
   }, [picked, busy, asking, sheet]);
 
-  const onCard = (id: CardId, near: boolean): void => {
+  // Whoever does something at the table while a move is still to be seen sees what is so now.
+  const onCard = (id: CardId): void => {
+    end();
+    const near = view.rows[view.messenger].cards.includes(id);
     // The lifted card once more, one that can only be read about, or none that you need any more.
     if (id === picked?.card || (taking && !near) || !offerOf(view, id)) setSheet({ card: id });
     else hand.pick(id);
   };
-  const explain = (id: CardId): void => setSheet({ card: id });
+  const explain = (id: CardId): void => {
+    end();
+    setSheet({ card: id });
+  };
   /** From a card explained on to its spots. Null where there is none to choose, or one is chosen. */
   const goOn = (id: CardId): (() => void) | null => {
     const of = offerOf(view, id);
@@ -168,9 +185,10 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
   ) : (
     <Rows
       key="rows"
-      view={view}
+      view={stand ? { ...view, ...stand } : view}
+      gone={stand?.gone}
       sizes={sizes}
-      taking={taking}
+      taking={taking && !stand}
       onCard={onCard}
       onHold={explain}
       picked={picked?.card}
@@ -207,10 +225,14 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
     />
   );
 
-  const whose = <WhoseTurn view={view} table={table} sizes={sizes} picked={picked} last={last} said={hand.said} />,
+  const news = hand.said ?? (forced && !picked && !decision ? FORCED : null),
+    whose = <WhoseTurn view={view} table={table} sizes={sizes} picked={picked} last={last} said={news} />,
+    away = table.players[view.you]?.away === true,
     foot = (
-      <Foot className={card ? 'ct-placing' : ''}>
-        {card && picked && offer ? (
+      <Foot className={card && !away ? 'ct-placing' : ''} clock={yours ? table.deadline : null}>
+        {away ? (
+          <Away send={send} />
+        ) : card && picked && offer ? (
           <Bar card={card} busy={busy} onBack={hand.back}>
             {taking && within ? (
               <PlaceButton
@@ -263,7 +285,7 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
           there ? (
             <Sum of={there} limit={sizes.line} most={asks !== undefined} />
           ) : (
-            picked && 'Each number is what your whole score gains there'
+            picked && `Each number is ${asks ? 'the most' : 'what'} your whole score gains there`
           )
         }
         foot={sizes.wide && foot}
@@ -291,7 +313,7 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
           } as CSSProperties & Record<`--${string}`, string | number>
         }
       >
-        <div className="ct-in" inert={asking}>
+        <div className="ct-in" inert={asking || covered}>
           <Top
             wide={sizes.wide}
             turn={turn}
@@ -305,6 +327,8 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
             {!sizes.wide && foot}
           </main>
         </div>
+        <div className="ct-moves" ref={layer} aria-hidden="true" inert />
+        <TableAloud view={view} table={table} />
         {asking && <Leave send={send} onLeave={onLeave} onStay={() => setAsking(false)} />}
       </div>
       {sheet && 'card' in sheet && (

@@ -141,7 +141,12 @@ const lobby = (change: Partial<Lobby> = {}): { t: 'castle.lobby'; lobby: Lobby }
     ...change,
   },
 });
-const table = (name: string) => ({ t: 'castle.view', ...sample(name) });
+/** A sample as a frame. `id` makes it another table: the page remembers how far a game's count has got. */
+const table = (name: string, id = `${name}-${tables}`) => {
+  const { view, table } = sample(name);
+  return { t: 'castle.view', view, table: { ...table, id } };
+};
+let tables = 0;
 /** The same turn at a solo game: everybody but you is a bot. */
 function soloTable(): object {
   const frame = table('turn-4');
@@ -169,6 +174,7 @@ beforeEach(() => {
   page = server.browser();
   castle = fakeCastle();
   myId = '';
+  tables++;
 });
 afterEach(() => {
   if (root) act(() => root?.unmount());
@@ -326,7 +332,8 @@ describe("the castle game's home", () => {
   it('offers the way back into a game that runs, and into a waiting room', async () => {
     const line = (): string | null | undefined => $('.go-jump .go-jump-text > span')?.textContent;
     await openAt(HOME);
-    await greet();
+    // Before the server has said where the player sits, its `castle.home` is what is known.
+    await pushed({ t: 'ok', re: idOf('hello') }, { t: 'castle.home', home: NEW });
     expect($('.go-jump')).toBeNull();
     await pushed({ t: 'castle.home', home: SOLO });
     expect($('.go-jump h2')?.textContent).toBe('Jump back in');
@@ -347,6 +354,13 @@ describe("the castle game's home", () => {
     // A game that is over is nothing to jump back into.
     await act(async () => places.back());
     await pushed(table('over'), { t: 'castle.home', home: NEW });
+    expect($('.go-jump')).toBeNull();
+  });
+
+  it('offers no way back once there is no seat, whatever the last home said', async () => {
+    await openAt(HOME);
+    await greet(SOLO);
+    expect($('.ch-play')).not.toBeNull();
     expect($('.go-jump')).toBeNull();
   });
 
@@ -618,11 +632,75 @@ describe("the castle game's table address", () => {
     expect($('.ct-turn')?.textContent).toBe('Turn 1 of 9');
     await pushed(table('over'));
     expect($('h1')?.textContent).toBe('Counting Anne’s castle');
+    await press('Skip the count');
     // Playing again is the waiting room, and a seat that is gone is the home.
     await pushed(lobby());
     expect($('.ch-waiting')).not.toBeNull();
     await pushed({ t: 'castle.lobby', lobby: null });
     expect(places.path()).toBe(HOME);
+  });
+
+  it('lets a count run to its end when somebody else plays again, and then leads to the waiting room', async () => {
+    await openAt(TABLE);
+    await greet(NEW, table('turn-4'));
+    await pushed(table('over', 'again'));
+    await settle(1000);
+    await pushed(lobby());
+    // The next word about the waiting room changes nothing about it.
+    await pushed(lobby({ seats: 3 }));
+    expect($('h1')?.textContent).toBe('Counting Anne’s castle');
+    await settle(32_000);
+    expect($('h1')?.textContent).toBe('You win by 9');
+    expect(has('Play again')).toBe(false);
+    await settle(60_000);
+    expect($('.cc-result')).not.toBeNull();
+    await press('To the waiting room');
+    expect($('.ch-waiting')).not.toBeNull();
+    expect($('.oc-wait-head p')?.textContent).toBe('3 players · Open table');
+    expect(sent()).toEqual([]);
+  });
+
+  it('has the way to the waiting room also after a count that is skipped, and gives the seat up on Leave', async () => {
+    await openAt(TABLE);
+    await greet(NEW, table('turn-4'));
+    await pushed(table('over', 'skipped'));
+    await pushed(lobby());
+    await press('Skip the count');
+    expect(has('To the waiting room')).toBe(true);
+    await press('Leave');
+    expect(sent()).toEqual([{ t: 'castle.leave' }]);
+    expect(places.path()).toBe(HOME);
+  });
+
+  it('goes to the next game or to the waiting room when the player looks elsewhere at the count', async () => {
+    await openAt(HOME);
+    await greet(NEW, table('turn-4'));
+    await press('Continue');
+    await pushed(table('over', 'elsewhere'));
+    await pushed(lobby());
+    await act(async () => places.back());
+    expect($('.go-jump-text > span')?.textContent).toBe('Waiting to start · 1 of 4 seats');
+    await press('Continue');
+    expect($('.ch-waiting')).not.toBeNull();
+    // A game that starts is the table, whatever was to be seen of the last one.
+    await pushed(table('over', 'once more'));
+    await pushed(lobby());
+    await pushed(table('first'));
+    expect($('.ct-turn')?.textContent).toBe('Turn 1 of 9');
+  });
+
+  it('goes on with a count that the player left for the rules, also when another view comes meanwhile', async () => {
+    await openAt(TABLE);
+    await greet(NEW, table('turn-4'));
+    await press('Rules and all the cards');
+    await pushed(table('over', 'rules'));
+    await settle(9000);
+    const later = table('over', 'rules');
+    later.view.happened = [];
+    await pushed(later);
+    await act(async () => places.back());
+    await settle(20);
+    expect($('h1')?.textContent).toBe('Counting Morgan’s castle');
   });
 
   it('leaves the table and keeps the seat, and gives the seat up at the finish', async () => {
@@ -655,7 +733,9 @@ describe("the castle game's table address", () => {
     await openAt(TABLE);
     await greet(NEW, table('first'));
     await pushed({ t: 'castle.superseded' });
-    expect($('h1')?.textContent).toBe('Playing in another tab');
+    // Over the table, which stays.
+    expect($('[role=alertdialog] h2')?.textContent).toBe('Playing in another tab');
+    expect($('.ct-turn')?.closest('[inert]')).not.toBeNull();
     await settle(60_000);
     expect(castle.opened).toBe(1);
     await press('Play here');

@@ -20,6 +20,8 @@ export type OnCard = (card: CardId, near: boolean) => void;
 export interface RowsProps {
   view: View;
   sizes: Sizes;
+  /** A card that has just been taken out of these rows, while they still stand as before (motion.ts). */
+  gone?: CardId | null;
   /** It is on you to take a card. */
   taking: boolean;
   onCard: OnCard;
@@ -40,15 +42,15 @@ export interface RowsProps {
 const EMBLEM = { castle: 'castle', village: 'house' } as const;
 
 const Title = ({ deck, note }: { deck: Deck; note: ReactNode }) => (
-  <div className="ct-head">
+  <div className="ct-head" data-head={deck}>
     <Icon name={EMBLEM[deck]} />
     <h2>{DECK_NAME[deck]} row</h2> <span className="ct-note">{note}</span>
   </div>
 );
 
 /** A draw pile: up to three backs, for as many cards as it has, and how many are left. */
-const Pile = ({ row, width }: { row: Row; width: number }) => (
-  <div className="ct-pile">
+const Pile = ({ row, deck, width }: { row: Row; deck: Deck; width: number }) => (
+  <div className="ct-pile" data-pile={deck}>
     <span className="ct-backs">
       {Array.from({ length: Math.min(3, row.deck) }, (_, i) => (
         <CardBack key={i} width={width} />
@@ -61,27 +63,28 @@ const Pile = ({ row, width }: { row: Row; width: number }) => (
   </div>
 );
 
-/** The three places of a row, each with `card` for the card that lies there. */
-function Places({ row, card }: { row: Row; card: (id: CardId) => ReactNode }) {
+/** The three places of a row, each with `card` for the card that lies there; `gone` has just left its own. */
+function Places({ row, card, gone }: { row: Row; card: (id: CardId) => ReactNode; gone: CardId | null }) {
   if (row.closed) return <p className="ct-closed">No cards left here</p>;
   return (
     <div className="ct-cards">
       {[0, 1, 2].map((place) => {
         const id = row.cards[place];
-        return id === undefined ? <span key={place} className="ct-gone" /> : card(id);
+        return id === undefined || id === gone ? <span key={`gap-${place}`} className="ct-gone" /> : card(id);
       })}
     </div>
   );
 }
 
 /** The row out of reach on a small phone: price, shields and name of each card in one line. */
-function Line({ row, deck, button }: { row: Row; deck: Deck; button: CardButton }) {
+function Line({ row, deck, button, gone }: { row: Row; deck: Deck; button: CardButton; gone: CardId | null }) {
   return (
     <div className="ct-far ct-far-line">
       <Icon name={EMBLEM[deck]} />
       <h2 className="go-sr">{DECK_NAME[deck]} row</h2>
       <Places
         row={row}
+        gone={gone}
         card={(id) =>
           button(id, false, 'ct-chip', (card, of) => (
             <span>
@@ -109,7 +112,7 @@ type CardButton = (
 ) => ReactNode;
 
 export function Rows(p: RowsProps) {
-  const { view, sizes, picked = null, words } = p,
+  const { view, sizes, picked = null, words, gone = null } = p,
     near = view.messenger,
     far: Deck = near === 'castle' ? 'village' : 'castle',
     you = view.seats[view.you],
@@ -151,7 +154,7 @@ export function Rows(p: RowsProps) {
       {strip && !sizes.wide ? (
         strip
       ) : sizes.tight ? (
-        <Line row={view.rows[far]} deck={far} button={button} />
+        <Line row={view.rows[far]} deck={far} button={button} gone={gone} />
       ) : (
         <div className="ct-far">
           <Title
@@ -166,8 +169,8 @@ export function Rows(p: RowsProps) {
             }
           />
           <div className="ct-line">
-            <Pile row={view.rows[far]} width={sizes.pile} />
-            <Places row={view.rows[far]} card={front(false)} />
+            <Pile row={view.rows[far]} deck={far} width={sizes.pile} />
+            <Places row={view.rows[far]} card={front(false)} gone={gone} />
           </div>
         </div>
       )}
@@ -176,9 +179,9 @@ export function Rows(p: RowsProps) {
         <div className="ct-line">
           <div className="ct-side">
             <img className="ct-messenger" src="/cards/castle/messenger-head.jpg" alt="" draggable={false} />
-            <Pile row={view.rows[near]} width={sizes.pile} />
+            <Pile row={view.rows[near]} deck={near} width={sizes.pile} />
           </div>
-          <Places row={view.rows[near]} card={front(true)} />
+          <Places row={view.rows[near]} card={front(true)} gone={gone} />
         </div>
       </div>
       <div className="ct-under">{p.under}</div>

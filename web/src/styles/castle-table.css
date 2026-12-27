@@ -34,21 +34,49 @@
 .ct-ring .ct-avatar {
   scale: 0.95;
 }
-.ct-ring svg {
+.ct-ring .ct-clock {
   position: absolute;
   inset: -17.5%;
   width: 135%;
   height: 135%;
+}
+/* It starts where the clock is (`--gone`, in hundredths of the ring) and runs for what is left (`--left`).
+   For its last part, after `--calm`, it is orange. */
+.ct-clock {
+  display: block;
   rotate: -90deg;
 }
-.ct-ring :is(.ct-ring-all, .ct-ring-left) {
+.ct-clock :is(.ct-ring-all, .ct-ring-left) {
   fill: none;
   stroke: var(--night-chip);
   stroke-width: 9;
 }
-.ct-ring .ct-ring-left {
+.ct-clock .ct-ring-left {
   stroke: var(--lime);
   stroke-linecap: round;
+  stroke-dasharray: 100 200;
+  stroke-dashoffset: var(--gone);
+  animation:
+    ct-run-out var(--left) linear forwards,
+    ct-hurry 1ms linear var(--calm) forwards;
+}
+@keyframes ct-run-out {
+  to {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes ct-hurry {
+  to {
+    stroke: var(--orange);
+  }
+}
+/* A clock is no decoration: with reduced motion it still runs, one step a second. */
+@media (prefers-reduced-motion: reduce) {
+  .ct-clock .ct-ring-left {
+    animation:
+      ct-run-out var(--left) steps(var(--ticks), end) forwards,
+      ct-hurry 1ms linear var(--calm) forwards !important;
+  }
 }
 
 /* ---------- the table ----------
@@ -715,6 +743,7 @@ body .ct-table .ct-put:focus-visible {
   color: var(--table-muted);
   font-weight: 700;
   text-align: center;
+  text-wrap: balance;
 }
 .ct-whose {
   min-width: 0;
@@ -727,12 +756,79 @@ body .ct-table .ct-put:focus-visible {
   align-content: center;
   justify-content: center;
 }
+/* Your clock at the end of the foot. The lines beside it stay in the middle of the foot, and take two lines
+   sooner; the button is shorter for it. */
+.ct-foot:has(.ct-mine) .ct-whose {
+  margin-inline: calc(var(--foot-end, 12px) + 46px);
+}
+.ct-table .ct-placing:has(.ct-mine) {
+  padding-right: calc(var(--foot-end, 12px) + 52px);
+}
+/* A name for which that is too short goes on in a second line. */
+.ct-table .ct-placing:has(.ct-mine) .ct-main {
+  line-height: 1.12;
+  text-wrap: balance;
+  white-space: normal;
+}
+.ct-foot.ct-placing:has(.ct-mine) .ct-whose {
+  margin-inline: 0;
+}
+.ct-table .ct-foot:has(.ct-mine) .ct-next {
+  display: block;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+.ct-mine {
+  position: absolute;
+  top: calc(50% + var(--foot-lower, 0px));
+  right: var(--foot-end, 12px);
+  width: 40px;
+  height: 40px;
+  translate: 0 -50%;
+}
+.ct-mine .ct-clock {
+  width: 100%;
+  height: 100%;
+}
+.ct-seconds {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--white);
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+/* Your seat is away: a line, and the way back. */
+.ct-return {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding-inline: 14px;
+}
+.ct-return p {
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.ct-table .ct-return .ct-main {
+  flex: none;
+  min-height: min(48px, 100%);
+  margin: 0;
+  padding-inline: 26px;
+}
+
 /* ✕ to put the card back, and beside it the button that places it. */
 .ct-placing {
   display: flex;
   align-items: center;
 }
-.ct-placing > :last-child {
+.ct-placing > :not(.ct-back, .ct-mine) {
   flex: 1;
 }
 .ct-table .ct-back {
@@ -1039,6 +1135,10 @@ body .ct-table .ct-put:focus-visible {
   margin-top: 4px;
   font-size: 14px;
 }
+.ct-phone .ct-placing:has(.ct-mine) .ct-next {
+  margin-top: 0;
+  font-size: 13px;
+}
 
 /* ---------- on a small phone: closer, and the row out of reach in one line ---------- */
 .ct-tight .ct-top {
@@ -1141,7 +1241,15 @@ body .ct-table .ct-put:focus-visible {
 .ct-tight .ct-grid {
   --lower: 2.6px;
 }
+.ct-phone .ct-foot {
+  --foot-lower: 2px;
+}
+.ct-tight .ct-why-most {
+  padding-left: 6px;
+}
 .ct-tight .ct-foot {
+  --foot-end: 8px;
+  --foot-lower: 1.5px;
   height: 49px;
   padding-top: 3px;
 }
@@ -1179,6 +1287,19 @@ body .ct-table .ct-put:focus-visible {
   font-family: inherit;
   font-size: 17px;
   font-weight: 900;
+}
+/* Between a cross and your clock what to do takes two lines of its own. */
+.ct-tight .ct-placing:has(.ct-mine) .ct-main:not(.ct-long-name) {
+  padding-inline: 10px;
+  font-size: 16.5px;
+}
+.ct-tight .ct-placing:has(.ct-mine) .ct-now {
+  font-size: 16px;
+  line-height: 1.05;
+}
+.ct-tight .ct-placing:has(.ct-mine) .ct-next {
+  font-size: 12.5px;
+  line-height: 1.05;
 }
 
 /* ---------- on a wide window: rows, castle and players side by side ---------- */
@@ -1433,6 +1554,9 @@ body .ct-table .ct-put:focus-visible {
   align-self: start;
   font-size: calc(13px + 2px * var(--broad));
 }
+.ct-wide .ct-why-most {
+  font-size: calc(12.4px + 2px * var(--broad));
+}
 .ct-wide .ct-held {
   grid-area: 3 / 1 / auto / -1;
   align-self: stretch;
@@ -1478,6 +1602,7 @@ body .ct-table .ct-put:focus-visible {
   height: 24px;
 }
 .ct-wide .ct-foot {
+  --foot-end: 0px;
   position: sticky;
   bottom: 0;
   grid-column: 1 / -1;
@@ -1584,7 +1709,7 @@ body .ct-table .ct-put:focus-visible {
   color: var(--white);
 }
 .ct-table .ct-give,
-:is(.ct-table, .ct-sheet-foot) .ct-main {
+:is(.ct-table, .ct-sheet-foot, .ct-cover) .ct-main {
   min-height: 52px;
   border: 0;
   border-radius: 26px;
@@ -1592,7 +1717,7 @@ body .ct-table .ct-put:focus-visible {
   font-weight: 900;
   text-align: center;
 }
-:is(.ct-table, .ct-sheet-foot) .ct-main {
+:is(.ct-table, .ct-sheet-foot, .ct-cover) .ct-main {
   background: var(--green);
   box-shadow: inset 0 -4px 0 var(--green-d);
   color: var(--ink);
@@ -1607,6 +1732,41 @@ body .ct-table .ct-put:focus-visible {
   background: var(--night-chip);
   box-shadow: none;
   color: var(--table-muted);
+}
+
+/* ---------- no connection ----------
+   The same box over the table. A connection that is back within the moment is not worth a word: the table
+   takes no input from the start, and what it is waiting for is said a little later. */
+.ct-cover {
+  color: var(--white);
+  animation: ct-appear 160ms linear 600ms backwards;
+}
+.ct-cover .ct-ask-box h2 {
+  padding-right: 0;
+}
+@keyframes ct-appear {
+  from {
+    opacity: 0;
+  }
+}
+.ct-behind {
+  display: contents;
+}
+.ct-spin {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.5em;
+  border: 3px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  vertical-align: -0.1em;
+  animation: ct-turn 800ms linear infinite;
+}
+@keyframes ct-turn {
+  to {
+    rotate: 1turn;
+  }
 }
 
 /* ---------- a card asks for a decision ----------
@@ -1944,4 +2104,29 @@ body .ct-table .ct-put:focus-visible {
   .ct-tight .ct-rival .ct-small {
     display: none;
   }
+}
+
+/* ---------- what moves (src/castle/motion.ts) ----------
+   The copies fly in a box over the table that takes no room and no presses. */
+.ct-table {
+  position: relative;
+}
+.ct-moves {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ct-flight,
+.ct-flight > * {
+  position: absolute;
+}
+.ct-flight {
+  will-change: transform, opacity;
+}
+.ct-flight > * {
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }

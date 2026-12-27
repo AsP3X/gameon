@@ -2,10 +2,11 @@
    socket, and the two frames after which the page stays quiet. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { Home, Lobby } from '../protocol/generated/castle';
-import { BACKOFF_BASE_MS, BACKOFF_MAX_MS, CastleClient } from './client';
+import { ANSWER_MS, BACKOFF_BASE_MS, BACKOFF_MAX_MS, CastleClient } from './client';
 import type { CastleResult } from './client';
 import { fakeCastle, sample } from './fake';
 import type { FakeCastle } from './fake';
+import { GAME } from './names';
 
 const tick = (ms = 0): Promise<void> => vi.advanceTimersByTimeAsync(ms).then(() => {});
 
@@ -25,8 +26,13 @@ async function online(): Promise<{ fake: FakeCastle; castle: CastleClient }> {
   const fake = fakeCastle();
   const castle = new CastleClient(fake.transport);
   castle.open();
-  await tick();
+  await up(fake);
   return { fake, castle };
+}
+/** The socket opens, and the server answers `hello`. */
+async function up(fake: FakeCastle): Promise<void> {
+  await tick();
+  fake.ok();
 }
 
 beforeEach(() => {
@@ -44,6 +50,8 @@ describe('the Castle Combo connection', () => {
     expect(fake.opened).toBe(0);
     expect(castle.getState()).toEqual({
       link: 'idle',
+      failed: 0,
+      freed: false,
       seated: null,
       home: null,
       lobby: null,
@@ -56,8 +64,11 @@ describe('the Castle Combo connection', () => {
     castle.open();
     await tick();
     expect(fake.opened).toBe(1);
-    expect(castle.getState().link).toBe('online');
+    // An open socket is not a connection yet.
+    expect(castle.getState().link).toBe('connecting');
     expect(fake.sent).toEqual([{ t: 'hello', id: 1, protocol: 1 }]);
+    fake.ok();
+    expect(castle.getState().link).toBe('online');
   });
 
   it('settles each send once, with what the server answered', async () => {
@@ -160,6 +171,7 @@ describe('the Castle Combo connection', () => {
     expect([BACKOFF_BASE_MS, BACKOFF_MAX_MS]).toEqual([500, 15_000]);
     fake.refuse = false;
     await tick(BACKOFF_MAX_MS);
+    fake.ok();
     expect(castle.getState().link).toBe('online');
     // A connection that worked starts the waiting over.
     fake.drop();
@@ -172,7 +184,7 @@ describe('the Castle Combo connection', () => {
     const { fake, castle } = await online();
     fake.drop();
     castle.retry();
-    await tick();
+    await up(fake);
     expect(fake.opened).toBe(2);
     expect(castle.getState().link).toBe('online');
     // The timer it was waiting on is gone, and retry does nothing to a socket that is up.
@@ -187,7 +199,7 @@ describe('the Castle Combo connection', () => {
     castle.retry();
     // Before the new socket is up, and after.
     fake.push({ t: 'castle.lobby', lobby }, 0);
-    await tick();
+    await up(fake);
     fake.push({ t: 'castle.home', home }, 0);
     fake.push({ t: 'castle.superseded' }, 0);
     expect(castle.getState()).toMatchObject({ link: 'online', home: null, lobby: null });
@@ -195,7 +207,7 @@ describe('the Castle Combo connection', () => {
     castle.close();
     fake.push({ t: 'castle.lobby', lobby }, 1);
     castle.open();
-    await tick();
+    await up(fake);
     fake.push({ t: 'castle.home', home }, 1);
     fake.push({ t: 'err', re: 2, code: 'PROTOCOL_UNSUPPORTED', message: 'Reload to update' }, 1);
     expect(castle.getState()).toMatchObject({ link: 'online', home: null, lobby: null });
@@ -253,7 +265,7 @@ describe('the Castle Combo connection', () => {
     expect(await castle.send({ t: 'castle.back' })).toMatchObject({ ok: false, code: 'OFFLINE' });
     castle.retry();
     expect(castle.getState().link).toBe('connecting');
-    await tick();
+    await up(fake);
     expect(fake.opened).toBe(2);
     expect(castle.getState().link).toBe('online');
     expect(fake.sent.filter((frame) => frame.t === 'hello')).toHaveLength(2);
@@ -339,7 +351,17 @@ describe('the Castle Combo connection', () => {
     fake.push(view());
     const waiting = castle.send({ t: 'castle.tables' });
     castle.reset();
-    const empty = { link: 'idle', seated: null, home: null, lobby: null, view: null, table: null, tables: null };
+    const empty = {
+      link: 'idle',
+      failed: 0,
+      freed: false,
+      seated: null,
+      home: null,
+      lobby: null,
+      view: null,
+      table: null,
+      tables: null,
+    };
     expect(castle.getState()).toEqual(empty);
     expect(await waiting).toMatchObject({ ok: false, code: 'OFFLINE' });
     expect(fake.closed).toBe(1);
@@ -349,7 +371,7 @@ describe('the Castle Combo connection', () => {
     expect(castle.getState()).toEqual(empty);
     expect(fake.opened).toBe(1);
     castle.open();
-    await tick();
+    await up(fake);
     expect(castle.getState()).toEqual({ ...empty, link: 'online' });
     expect(fake.sent.at(-1)).toMatchObject({ t: 'hello' });
   });
@@ -370,10 +392,94 @@ describe('the Castle Combo connection', () => {
       await tick(BACKOFF_MAX_MS);
       expect(fake.opened).toBe(1);
       castle.open();
-      await tick();
+      await up(fake);
       expect(castle.getState().link).toBe('online');
       expect(fake.opened).toBe(2);
     }
+  });
+
+  it('waits longer each time a server lets it in and then fails, and is not a connection meanwhile', async () => {
+    const { fake, castle } = await online();
+    fake.push(view());
+    fake.drop();
+    const links: string[] = [];
+    castle.subscribe(() => links.push(castle.getState().link));
+    let opened = 1;
+    for (const wait of [BACKOFF_BASE_MS, 1000, 2000, 4000]) {
+      await tick(wait - 1);
+      expect(fake.opened, `${wait}`).toBe(opened);
+      await tick(1);
+      expect(fake.opened, `${wait}`).toBe(++opened);
+      // The database is down: `hello` is refused, and the socket closed with 1011.
+      fake.err('INTERNAL', 'Something went wrong.');
+      fake.drop();
+    }
+    expect(new Set(links)).toEqual(new Set(['offline']));
+    expect(castle.getState().failed).toBe(5);
+    await tick(8000);
+    fake.ok();
+    expect(castle.getState()).toMatchObject({ link: 'online', failed: 0 });
+  });
+
+  it('gives up a socket that is silent when the server owes an answer, to hello or to a move', async () => {
+    const { fake, castle } = await online();
+    fake.push(view());
+    const move = castle.send({ t: 'castle.back' });
+    await tick(ANSWER_MS - 1);
+    expect(castle.getState().link).toBe('online');
+    await tick(1);
+    expect(await move).toMatchObject({ ok: false, code: 'OFFLINE' });
+    expect(castle.getState().link).toBe('offline');
+    expect(fake.closed).toBe(1);
+    // The next one opens, and nothing comes over it either.
+    await tick(BACKOFF_BASE_MS + ANSWER_MS);
+    expect(castle.getState()).toMatchObject({ link: 'offline', failed: 2 });
+    expect(fake.closed).toBe(2);
+    await tick(1000);
+    fake.ok();
+    // Nothing is owed: silence is only silence.
+    await tick(10 * ANSWER_MS);
+    expect(castle.getState().link).toBe('online');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('is superseded by the close code alone, and answers without a promise to try again', async () => {
+    const { fake, castle } = await online();
+    fake.drop(4001);
+    expect(castle.getState().link).toBe('superseded');
+    await tick(BACKOFF_MAX_MS);
+    expect(fake.opened).toBe(1);
+    expect(await castle.send({ t: 'castle.back' })).toEqual({
+      ok: false,
+      code: 'OFFLINE',
+      message: `${GAME.name} is open in another tab or on another device.`,
+    });
+  });
+
+  it('knows that a seat in the waiting room went by itself, and forgets it when it is heard', async () => {
+    const { fake, castle } = await online();
+    const freed = (): boolean => castle.getState().freed;
+    fake.push({ t: 'castle.lobby', lobby });
+    fake.drop();
+    await tick(BACKOFF_BASE_MS);
+    fake.ok();
+    fake.push({ t: 'castle.lobby', lobby: null });
+    expect(freed()).toBe(true);
+    castle.heard();
+    expect(freed()).toBe(false);
+    // Said while there is a connection, it is the answer to something the player did.
+    fake.push({ t: 'castle.lobby', lobby });
+    fake.push({ t: 'castle.lobby', lobby: null });
+    expect(freed()).toBe(false);
+    // Lost twice before the server answers.
+    fake.push({ t: 'castle.lobby', lobby });
+    fake.drop();
+    await tick(BACKOFF_BASE_MS);
+    fake.drop();
+    await tick(1000);
+    fake.ok();
+    fake.push({ t: 'castle.lobby', lobby: null });
+    expect(freed()).toBe(true);
   });
 
   it('gives each caller of sample() a copy of its own', () => {

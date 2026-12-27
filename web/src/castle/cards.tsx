@@ -219,7 +219,11 @@ export function SmallCastle({ castle, width }: { castle: Placed[]; width: number
     if (!placed) return <span key={i} className="ca-square ca-open" />;
     const card = placed.card === null ? undefined : CARDS[placed.card];
     return (
-      <span key={i} className={classes('ca-square', card ? `ca-${card.deck}` : 'ca-down')}>
+      <span
+        key={i}
+        className={classes('ca-square', card ? `ca-${card.deck}` : 'ca-down')}
+        data-at={castle.indexOf(placed)}
+      >
         {pictured && <Picture key={card?.slug ?? 'back'} name={card?.slug ?? 'back'} />}
       </span>
     );

@@ -390,6 +390,7 @@ describe('a card that leaves you a decision', () => {
     const { view } = show('asking'),
       spots = view.mine.offers.find((o) => o.card === idOf(slug))?.spots ?? [];
     await pick(slug);
+    expect(says(one('.ct-why'))).toBe('Each number is the most your whole score gains there');
     // The numbers to look at stay as short as they are.
     expect(numbers()).toEqual(spots.map((s) => `+${s.adds}`));
     for (const label of labels()) expect(label).toMatch(/, adds up to \d+ points?$/);

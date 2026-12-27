@@ -209,7 +209,7 @@ describe("another player's turn", () => {
     const [active, ...more] = all('.ct-rival.ct-active');
     expect(more).toEqual([]);
     expect(says(active ?? document.body)).toContain('Anne');
-    expect(one('.ct-ring-left', active).getAttribute('stroke-dasharray')).toBe(`${47 / 60} 1`);
+    expect(one('.ct-clock', active).style.getPropertyValue('--left')).toBe('47000ms');
     show('turn-4');
     expect(all('.ct-active')).toEqual([]);
     expect(all('.ct-rival .ct-ring')).toEqual([]);

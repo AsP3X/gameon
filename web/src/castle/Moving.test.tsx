@@ -1,0 +1,315 @@
+// @vitest-environment jsdom
+/* The table while something moves: what stands as it was until the motion has come to it, and that a
+   press, another view, a hidden tab or leaving ends all of it at once. How it looks is for the eye. */
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import type { Happening, View } from '../protocol/generated/castle';
+import { sample } from './fake';
+import { cardName } from './names';
+import { all, atTable, draw, fronts, one, PHONE, press, put, resize, says } from './onTable';
+import type { Drawn } from './onTable';
+
+/** What the browser was told to animate. */
+interface Told {
+  el: Element;
+  frames: Record<string, unknown>[];
+  timing: KeyframeAnimationOptions;
+  cancelled: boolean;
+}
+let told: Told[];
+let still: boolean;
+let hidden: boolean;
+
+atTable();
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'],
+  });
+  told = [];
+  still = false;
+  hidden = false;
+  vi.stubGlobal('matchMedia', (media: string) => ({ media, matches: media.includes('reduce') && still }));
+  vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+  // jsdom lays nothing out and animates nothing: every element has a box, and its place in the page is its position.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const n = [...document.querySelectorAll('*')].indexOf(this);
+    return new DOMRect(n, 2 * n, 100, 140);
+  });
+  Object.defineProperty(Element.prototype, 'animate', {
+    configurable: true,
+    value(this: Element, frames: Record<string, unknown>[], timing: KeyframeAnimationOptions) {
+      const one: Told = { el: this, frames, timing, cancelled: false };
+      told.push(one);
+      return { cancel: () => (one.cancelled = true) };
+    },
+  });
+});
+afterEach(() => {
+  Reflect.deleteProperty(Element.prototype, 'animate');
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+const pass = (ms: number): void => act(() => void vi.advanceTimersByTime(ms));
+
+/** What is under way: copies that fly, and animations that run. */
+const flying = (): number => all('.ct-moves > *').length;
+const running = (): number => told.filter((one) => !one.cancelled).length;
+
+/** A card that comes from the pile. */
+const NEW = 68;
+/** Your fourth turn, and the view after somebody took the middle card of the Village row. */
+function turn(seat: number, more: Happening[] = [], change?: (next: View) => void): [Drawn, Drawn] {
+  const before = sample('turn-4'),
+    after = sample('turn-4'),
+    next = after.view,
+    spot = seat ? { row: 1, col: 0 } : { row: 0, col: 1 };
+  before.view.active = seat;
+  before.view.turn = 8 + seat;
+  next.turn = 9 + seat;
+  next.active = (seat + 1) % 4;
+  next.seats[seat]?.castle.push({ ...spot, card: null, purse: null });
+  next.rows.village.cards.splice(1, 1);
+  next.rows.village.cards.push(NEW);
+  next.happened = [
+    { t: 'take', seat, deck: 'village', slot: 1, up: false, card: null, ...spot, paid: 0 },
+    ...more,
+    { t: 'fill', deck: 'village', slot: 2, card: NEW },
+  ];
+  change?.(next);
+  return [before, after];
+}
+const inRow = (side: 'near' | 'far'): string[] => fronts(one(`.ct-${side}`));
+const names = (drawn: Drawn, deck: 'castle' | 'village' = 'village'): string[] =>
+  drawn.view.rows[deck].cards.map(cardName);
+const goldOf = (seat: number): string => says(one(`[data-seat="${seat}"] .ct-gold b`));
+
+describe('a move on the table', () => {
+  it('leaves the rows as they were, with a gap, until the card has landed and the gains are in', () => {
+    const [before, after] = turn(1, [{ t: 'gain', seat: 1, gold: 6, keys: 2, whose: 1, from: [] }]);
+    resize(PHONE);
+    draw(before);
+    expect(told).toEqual([]);
+    const [left, , right] = names(before);
+    draw(after);
+    expect(inRow('near')).toEqual([left, right]);
+    expect(all('.ct-near .ct-cards > *').map((el) => el.classList.contains('ct-gone'))).toEqual([false, true, false]);
+    // Everything else is the new view's already.
+    expect(says(one('.ct-now'))).toContain('Morgan');
+    expect(flying()).toBeGreaterThan(0);
+    pass(719);
+    expect(inRow('near')).toEqual([left, right]);
+    pass(1);
+    expect(inRow('near')).toEqual(names(after));
+    pass(400);
+    expect(flying()).toBe(0);
+    expect(running()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('does not take the gap for a card, whatever its number', () => {
+    const wrong = vi.spyOn(console, 'error').mockImplementation(() => undefined),
+      [before, after] = turn(1);
+    // The first cards of all have the numbers of the three places.
+    for (const drawn of [before, after]) {
+      const { cards } = drawn.view.rows.village;
+      cards.splice(0, cards.length, ...(drawn === before ? [1, 0, 2] : [1, 2, NEW]));
+    }
+    resize(PHONE);
+    draw(before);
+    draw(after);
+    expect(inRow('near')).toHaveLength(2);
+    pass(2000);
+    expect(inRow('near')).toEqual(names(after));
+    expect(wrong).not.toHaveBeenCalled();
+  });
+
+  it('counts gold, keys and points once the rows move, and not before', () => {
+    const [before, after] = turn(1, [{ t: 'gain', seat: 0, gold: 4, keys: 0, whose: 1, from: [0] }], (next) => {
+      const you = next.seats[0];
+      if (you) you.gold += 4;
+      next.mine.points += 3;
+      const calico = next.seats[1];
+      if (calico) calico.gold -= 5;
+    });
+    resize(PHONE);
+    draw(before);
+    const mine = (): number[] => [Number(says(one('.ct-held .ct-gold b'))), Number(says(one('.ct-points b')))],
+      [gold = 0, points = 0] = mine(),
+      theirs = Number(goldOf(1));
+    draw(after);
+    pass(700);
+    expect(mine()).toEqual([gold, points]);
+    expect(Number(goldOf(1))).toBe(theirs);
+    pass(100);
+    expect(mine()[0]).toBeGreaterThan(gold);
+    pass(400);
+    expect(mine()).toEqual([gold + 4, points + 3]);
+    expect(Number(goldOf(1))).toBe(theirs - 5);
+  });
+
+  it('walks to the other row before that comes to the front', () => {
+    const [before, after] = turn(1, [{ t: 'messenger', to: 'castle' }], (next) => (next.messenger = 'castle'));
+    resize(PHONE);
+    draw(before);
+    draw(after);
+    const walk = told.find((one) => one.el.classList.contains('ct-messenger'));
+    expect(walk?.timing).toMatchObject({ delay: 420, duration: 400 });
+    pass(819);
+    expect(inRow('near')).toHaveLength(2);
+    expect(says(one('.ct-near h2'))).toBe('Village row');
+    pass(1);
+    expect(says(one('.ct-near h2'))).toBe('Castle row');
+    expect(inRow('near')).toEqual(names(after, 'castle'));
+  });
+
+  it('moves with transforms and opacity only', () => {
+    const [before, after] = turn(
+      1,
+      [
+        { t: 'gain', seat: 1, gold: 6, keys: 2, whose: 1, from: [] },
+        { t: 'messenger', to: 'castle' },
+      ],
+      (next) => (next.messenger = 'castle'),
+    );
+    resize(PHONE);
+    draw(before);
+    draw(after);
+    pass(1120);
+    pass(500);
+    expect(told.length).toBeGreaterThan(8);
+    const animated = new Set(told.flatMap((one) => one.frames.flatMap((frame) => Object.keys(frame))));
+    animated.delete('offset');
+    expect([...animated].sort()).toEqual(['opacity', 'transform']);
+  });
+
+  it('leaves the keyboard on its card when that comes to the other row, moving or not', () => {
+    for (const quiet of [false, true]) {
+      const [before, after] = turn(1, [{ t: 'messenger', to: 'castle' }], (next) => (next.messenger = 'castle'));
+      act(() => put(null));
+      still = quiet;
+      resize(PHONE);
+      draw(before);
+      const card = one('.ct-near [data-card]'),
+        id = card.dataset.card;
+      act(() => card.focus());
+      draw(after);
+      pass(2000);
+      expect(one('.ct-far [data-card]').dataset.card).toBe(id);
+      expect(document.activeElement).toBe(one('.ct-far [data-card]'));
+    }
+  });
+
+  it('leaves the keyboard on what comes next once your card is placed, and not on what flies', async () => {
+    const [before, after] = turn(0, [], (next) => {
+      next.mine.offers = next.mine.offers.filter((o) => next.rows.village.cards.includes(o.card));
+    });
+    resize(PHONE);
+    draw(before);
+    await press(all('.ct-near [data-card]')[1] ?? one('body'));
+    await press(all('.ct-put')[1] ?? one('body'));
+    one('.ct-foot .ct-main').focus();
+    await press(one('.ct-foot .ct-main'));
+    draw(after);
+    expect(flying()).toBe(1);
+    expect(document.activeElement).toBe(one('.ct-foot'));
+    pass(2000);
+    expect(document.activeElement).toBe(one('.ct-foot'));
+  });
+
+  it('is over at once when a card is pressed, and the card you press is the one you get', async () => {
+    const [before, after] = turn(3);
+    resize(PHONE);
+    draw(before);
+    const [left = '', , right = ''] = names(before);
+    draw(after);
+    const cards = all('.ct-near [data-card]');
+    expect(fronts(one('.ct-near'))).toEqual([left, right]);
+    await press(cards[1] ?? one('body'));
+    expect(says(one('.ct-words h3'))).toBe(right);
+    expect(inRow('near')).toEqual(names(after));
+    expect(flying()).toBe(0);
+    expect(running()).toBe(0);
+    pass(3000);
+    expect(running()).toBe(0);
+  });
+
+  it('is over at once when another view comes, which then moves by itself', () => {
+    const [before, after] = turn(1),
+      third = structuredClone(after);
+    third.view.happened = [];
+    resize(PHONE);
+    draw(before);
+    draw(after);
+    pass(200);
+    draw(third);
+    expect(inRow('near')).toEqual(names(after));
+    expect(flying()).toBe(0);
+    expect(running()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('does not move at all with reduced motion, in a hidden tab, or after a view that was missed', () => {
+    const quiet = (set: () => void, change?: (after: Drawn) => void): void => {
+      const [before, after] = turn(1);
+      change?.(after);
+      act(() => put(null));
+      draw(before);
+      set();
+      draw(after);
+      expect(inRow('near')).toEqual(names(after));
+      expect(told).toEqual([]);
+      still = hidden = false;
+    };
+    resize(PHONE);
+    quiet(() => (still = true));
+    quiet(() => (hidden = true));
+    quiet(
+      () => undefined,
+      ({ view }) => (view.rows.village.cards = [70, 71, 72]),
+    );
+  });
+
+  it('is over when the tab is hidden, and when the table goes', () => {
+    const [before, after] = turn(1);
+    resize(PHONE);
+    draw(before);
+    draw(after);
+    pass(100);
+    hidden = true;
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(running()).toBe(0);
+    expect(flying()).toBe(0);
+    expect(inRow('near')).toEqual(names(after));
+    hidden = false;
+    pass(2000);
+    expect(running()).toBe(0);
+
+    act(() => put(null));
+    draw(before);
+    pass(200);
+    draw(after);
+    expect(running()).toBeGreaterThan(0);
+    act(() => put(null));
+    expect(running()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('flies your card to its spot also when it asks you something and the rows make room for that', () => {
+    const [before, after] = turn(0, [], (next) => {
+      const asking = sample('choice-banker').view;
+      next.turn = 8;
+      next.active = 0;
+      next.phase = 'choice';
+      next.rows.village.cards.pop();
+      next.happened = [{ t: 'take', seat: 0, deck: 'village', slot: 1, up: true, card: 34, row: 0, col: 1, paid: 2 }];
+      next.choice = asking.choice;
+    });
+    resize(PHONE);
+    draw(before);
+    draw(after);
+    expect(all('.ct-choice')).toHaveLength(1);
+    expect(flying()).toBe(1);
+    pass(2000);
+    expect(flying()).toBe(0);
+  });
+});

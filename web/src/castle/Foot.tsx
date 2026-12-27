@@ -1,12 +1,17 @@
 /* The foot of the table while it has no button: whose turn it is and what comes next, or, for as
    long as it matters, the one line that says what became of the card you had picked. */
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import type { TableInfo, View } from '../protocol/generated/castle';
+import { Sound } from '../sound/sound';
+import type { CastleClient } from './client';
+import type { Deadline } from './clock';
 import { capital } from './moves';
 import type { Gone, Move } from './moves';
 import { theCard } from './countWhy';
 import type { Sizes } from './measures';
 import { MESSENGER } from './names';
+import { OwnClock } from './Ring';
 import { DECK_NAME } from './sentences';
 import type { Picked } from './sums';
 import { yourTurn } from './turns';
@@ -86,17 +91,77 @@ export function WhoseTurn({ view, table, sizes, picked, last, said }: TurnProps)
   );
 }
 
-/** The foot itself. The keyboard waits on it where the thing it was on is gone. */
+/** Your seat is away, and the server moves for you until you say that you are there. */
+export function Away({ send }: { send: CastleClient['send'] }) {
+  const [sending, setSending] = useState(false),
+    [refused, setRefused] = useState<string | null>(null),
+    here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
+  const back = async (): Promise<void> => {
+    if (sending) return;
+    Sound.play('tap');
+    setSending(true);
+    setRefused(null);
+    const answer = await send({ t: 'castle.back' });
+    // Accepted, the next view says that you are not away any more.
+    if (!here.current || answer.ok) return;
+    setSending(false);
+    setRefused(answer.message);
+  };
+  return (
+    <div className="ct-return">
+      {refused === null ? <p role="status">You are away. The table plays for you.</p> : <p role="alert">{refused}</p>}{' '}
+      <button type="button" className="ct-main" aria-disabled={sending} onClick={() => void back()}>
+        I’m back
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Whether your last move was the server's, because your time was out. The view doesn't say so, but this
+ * page can tell: it holds the one connection you have, it had a clock of yours running and sent no move
+ * since the last view, and this one says that a move was made. A view that was missed tells of none, and then nothing is said.
+ */
+export function useForced(view: View, table: TableInfo, busy: boolean): boolean {
+  const [kept, setKept] = useState({ view, table, busy, forced: false });
+  let now = kept;
+  if (kept.view !== view) {
+    const { view: before, forced } = kept,
+      moved =
+        view.happened.some((h) => h.t === 'take' && h.seat === view.you) ||
+        (view.happened.length > 0 && before.choice?.seat === view.you && !view.choice);
+    now = {
+      view,
+      table,
+      busy,
+      forced: moved
+        ? (before.active === view.you && kept.table.deadline !== null && !kept.busy) || (forced && !kept.busy)
+        : // Until it is your turn again.
+          forced && !(view.active === view.you && view.turn !== before.turn),
+    };
+  } else if (busy && !kept.busy) now = { ...kept, busy };
+  if (now !== kept) setKept(now);
+  return now.forced;
+}
+
+/** The foot itself. The keyboard waits on it where the thing it was on is gone. Your clock is at its end. */
 export const Foot = ({
   children,
   className = '',
+  clock = null,
   ref,
 }: {
   children: ReactNode;
   className?: string;
+  clock?: Deadline | null;
   ref?: Ref<HTMLDivElement>;
 }) => (
   <div className={`ct-foot ${className}`} tabIndex={-1} data-rest ref={ref}>
     {children}
+    {clock && <OwnClock deadline={clock} />}
   </div>
 );

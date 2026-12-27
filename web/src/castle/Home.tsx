@@ -22,6 +22,8 @@ import { Sound } from '../sound/sound';
 import { prefs } from '../tableview/state';
 import type { CastleClient, CastleState } from './client';
 import { GAME, MESSENGER } from './names';
+import { HomeNote } from './States';
+import type { Note } from './States';
 import type { Intent } from './wire';
 
 const TURNS = 9;
@@ -79,8 +81,10 @@ const turnLine = (solo: boolean, turn: number, bots: number, people: number): st
  * The way back to that seat. The view the page holds is newer than the server's last `castle.home`,
  * which is not sent again when a game starts. A game that is over is nothing to come back to.
  */
-function resumeOf({ home, lobby, view, table }: CastleState): Resume | null {
+function resumeOf({ seated, home, lobby, view, table }: CastleState): Resume | null {
   const to = AT.castleTable;
+  // Newer than the last `castle.home`, which may still speak of a game that ran.
+  if (seated === false) return null;
   if (view && table) {
     if (view.phase === 'over') return null;
     const bots = table.players.filter((player) => player.bot).length,
@@ -335,11 +339,13 @@ export interface HomeProps {
   invite: string | null;
   /** The server cannot be reached: try now. */
   onAgain: () => void;
+  /** Why the player is here and not at a table. */
+  note?: Note | null;
 }
 
 type Way = 'solo' | 'online';
 
-export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
+export function Home({ castle, who, go, invite, onAgain, note = null }: HomeProps) {
   const title = useTitle(`GameOn · ${GAME.name}`);
   const wide = useWide();
   const state = useSyncExternalStore(castle.subscribe, castle.getState);
@@ -421,6 +427,7 @@ export function Home({ castle, who, go, invite, onAgain }: HomeProps) {
               </h1>
               <p>{GAME.line}</p>
             </div>
+            {note && <HomeNote note={note} />}
             {resume && <Jump resume={resume} game={GAME.name} home />}
             {record && (
               <section className="ch-record" aria-labelledby="ch-record-title">

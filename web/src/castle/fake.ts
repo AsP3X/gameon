@@ -16,8 +16,8 @@ export interface FakeCastle {
   /** Answer the last frame the page sent with `ok`, or with `err`. */
   ok(): void;
   err(code: string, message: string): void;
-  /** Drop the socket, as a lost network would. */
-  drop(): void;
+  /** Drop the socket, as a lost network would, or with the code of a server that closed it. */
+  drop(code?: number): void;
   /** How many sockets were asked for, and how many of them the page shut itself. */
   opened: number;
   closed: number;
@@ -52,10 +52,10 @@ export function fakeCastle(): FakeCastle {
     push: (frame, socket) => (socket === undefined ? wire : wires[socket])?.onmessage?.(JSON.stringify(frame)),
     ok: () => fake.push({ t: 'ok', re: fake.sent[fake.sent.length - 1]?.id }),
     err: (code, message) => fake.push({ t: 'err', re: fake.sent[fake.sent.length - 1]?.id, code, message }),
-    drop: () => {
+    drop: (code = 1006) => {
       const gone = wire;
       wire = null;
-      gone?.onclose?.(1006);
+      gone?.onclose?.(code);
     },
   };
   return fake;

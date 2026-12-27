@@ -447,6 +447,22 @@ div.ch-tables-note {
 }
 
 /* ---------- the way back in, the rules, the record ---------- */
+/* Why the player is here and not at a table. */
+.ch-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 12px 18px;
+  border-radius: 20px;
+  background: var(--gold-bg);
+  color: var(--fg);
+  font-weight: 800;
+}
+#gameon .ch-note .btn.ghost {
+  flex: none;
+  width: auto;
+}
 #gameon .ch-jump.go-jump {
   position: relative;
   display: flex;
@@ -641,6 +657,9 @@ div.ch-tables-note {
   }
   .ch-jump-go::after {
     border-radius: 22px;
+  }
+  .ch-note {
+    margin-top: 28px;
   }
   #gameon .ch-jump > .go-icon {
     width: 28px;
@@ -921,8 +940,9 @@ div.ch-tables-note {
 }
 
 /* ---------- the waiting room ---------- */
-.ch-waiting h1 {
+.ch-waiting .oc-panel h1 {
   font-size: 40px;
+  font-weight: 400;
   line-height: 1;
 }
 .ch-waiting .oc-row .avatar {

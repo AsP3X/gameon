@@ -15,10 +15,6 @@ export interface RivalsProps {
   onOpen: (seat: number) => void;
 }
 
-/** The part of the running clock that is left, for the ring; none without a clock. */
-const left = ({ deadline }: TableInfo): number | undefined =>
-  deadline ? (deadline.at - deadline.now) / deadline.lengthMs : undefined;
-
 export function Rivals({ view, table, sizes, onOpen }: RivalsProps) {
   const others = othersOf(view),
     // Four of them are too narrow on a phone for a picture and a castle: a dot in their colour.
@@ -35,14 +31,14 @@ export function Rivals({ view, table, sizes, onOpen }: RivalsProps) {
           const active = seat === view.active,
             color = seatColor(seat);
           return (
-            <li key={seat}>
+            <li key={seat} data-seat={seat}>
               <button
                 type="button"
                 className={`ct-rival${active ? ' ct-active' : ''}${few ? '' : ' ct-narrow'}`}
                 onClick={() => onOpen(seat)}
               >
                 {few ? (
-                  <Avatar name={player.name} color={color} size={size} ring={active ? left(table) : undefined} />
+                  <Avatar name={player.name} color={color} size={size} clock={active ? table.deadline : null} />
                 ) : (
                   <span className={`ct-dot ct-is-${color}`} />
                 )}
@@ -50,11 +46,11 @@ export function Rivals({ view, table, sizes, onOpen }: RivalsProps) {
                 {player.away && <span className="ct-away">Away</span>}
                 {active && <span className="go-sr"> is choosing </span>}
                 <span className="ct-gold">
-                  <CoinSign /> <b>{holds.gold}</b>
+                  <CoinSign /> <b data-n={holds.gold}>{holds.gold}</b>
                   <span className="go-sr"> gold </span>
                 </span>
                 <span className="ct-keys">
-                  <KeySign light /> <b>{holds.keys}</b>
+                  <KeySign light /> <b data-n={holds.keys}>{holds.keys}</b>
                   <span className="go-sr"> keys </span>
                 </span>
                 {few && (

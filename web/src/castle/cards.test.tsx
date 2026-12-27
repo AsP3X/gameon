@@ -199,8 +199,8 @@ describe('a small castle', () => {
   it('shows the pictures at their places, and the back for a card face down', () => {
     draw(<SmallCastle castle={[at(0, 0, by('monk').id), at(0, 1, null), at(-1, 0, by('judge').id)]} width={46} />);
     expect(squares()).toEqual([null, 'judge', null, null, 'monk', 'back', null, null, null]);
-    // No square holds a card's number, and the one face down gives nothing away.
-    for (const square of $$('.ca-square')) expect(square.outerHTML).not.toMatch(/\d/);
+    // No square holds a card's number, only the place it was laid at, and the one face down gives nothing away.
+    for (const square of $$('.ca-square')) expect(square.outerHTML.replace(/ data-at="\d"/, '')).not.toMatch(/\d/);
     expect($$('.ca-square')[5]?.textContent).toBe('');
   });
 
