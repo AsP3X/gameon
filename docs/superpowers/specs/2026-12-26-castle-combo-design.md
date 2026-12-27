@@ -116,7 +116,7 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Choice-Discard`, `Castle-Phone-Choice-Discard`, `Castle-Small-Choice-Discard` | 1440 × 900, 390 × 844, 360 × 664 | The Gravedigger: one of three cards to throw away, one chosen |
 | `Castle-Choice-Purses`, `Castle-Phone-Choice-Purses` | 1440 × 900, 390 × 844 | The Steward: two purses to fill, tapped in your castle. Both chosen on the wide one, one of two on the phone |
 | `Castle-Out-of-reach`, `Castle-Phone-Out-of-reach` | 1440 × 900, 390 × 844 | Your turn with a card picked in the row the Messenger isn't at |
-| `Castle-Notices`, `Castle-Phone-Notices` | 1602 × 640, 1266 × 520 | The foot five times: the picked card was taken, a move was refused, no connection, and a move didn't arrive, on your turn and under a choice |
+| `Castle-Notices`, `Castle-Phone-Notices` | 1602 × 640, 1266 × 520 | The foot five times: the picked card was taken, a move was refused, no connection, and a move got lost, on your turn and under a choice |
 | `Castle-Clock`, `Castle-Phone-Clock` | 2436 × 332, 2094 × 272 | Your own clock at the right end of the foot: on your turn, beside the button, in the last 15 seconds with the number, under a choice. And another player's last 15 seconds, round their picture |
 | `Castle-Small-Clock` | 360 × 664 | Your clock on a small phone, beside a picked card that still asks: each number is the most your score gains there |
 | `Castle-Table-plays`, `Castle-Phone-Table-plays` | 1774 × 332, 1266 × 272 | The foot after your time ran out, and while you are away, with "I’m back". And the line of the last move when the table made it for you |
