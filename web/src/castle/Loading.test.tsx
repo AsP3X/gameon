@@ -25,7 +25,7 @@ import { memoryPlaces } from '../router/places';
 import type { MemoryPlaces } from '../router/places';
 import { createRouter } from '../router/router';
 import { CastleClient } from './client';
-import { GameCode } from './code';
+import { GameCode, PATIENCE_MS } from './code';
 import { fakeCastle, sample } from './fake';
 import type { FakeCastle } from './fake';
 import { GAME } from './names';
@@ -39,13 +39,19 @@ const RETRY_MS = 5000;
 const HOME = '/games/castle';
 const TABLE = '/games/castle/table';
 const CANT = `${GAME.name} can’t be reached right now.`;
+/** What the tab says once it is known that there is such a game. */
+const NAMED = `GameOn · ${GAME.name}`;
 
 type Ask = () => Promise<typeof pages>;
 const here: Ask = () => Promise.resolve(pages);
 const gone: Ask = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module'));
 
 describe('the loader of the code', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
   afterEach(() => {
+    vi.useRealTimers();
     document.head.innerHTML = '';
   });
 
@@ -72,49 +78,157 @@ describe('the loader of the code', () => {
     expect(ask).toHaveBeenCalledTimes(2);
   });
 
+  const link = (href: string): HTMLLinkElement => {
+    const el = document.createElement('link');
+    el.rel = 'stylesheet';
+    el.href = href;
+    return el;
+  };
+  const inPage = (): HTMLLinkElement[] => Array.from(document.head.querySelectorAll('link'));
+  const tell = (el: HTMLLinkElement | undefined, what: 'load' | 'error'): boolean | undefined =>
+    el?.dispatchEvent(new Event(what));
+  /** As the build's loader does it: the stylesheets go into the page the first time, and the code waits for them. */
+  function built(...hrefs: string[]) {
+    let first = true;
+    return vi.fn<Ask>(async () => {
+      if (first) {
+        first = false;
+        const links = hrefs.map(link);
+        document.head.append(...links);
+        await Promise.all(
+          links.map(
+            (el) =>
+              new Promise((resolve, reject) => {
+                el.addEventListener('load', resolve);
+                el.addEventListener('error', () => reject(new Error(`Unable to preload CSS for ${el.href}`)));
+              }),
+          ),
+        );
+      }
+      return pages;
+    });
+  }
+
   it('asks for a stylesheet that did not come once more, before the code, and for no other', async () => {
-    const link = (href: string): HTMLLinkElement => {
-      const el = document.createElement('link');
-      el.rel = 'stylesheet';
-      el.href = href;
-      return el;
-    };
-    const good = link('/assets/good.css'),
-      lost = link('/assets/lost.css'),
-      empty = link('/assets/empty.css');
-    const sheetOf = (el: HTMLLinkElement, rules: number | null): void => {
-      Object.defineProperty(el, 'sheet', { value: rules === null ? null : { cssRules: { length: rules } } });
-    };
-    sheetOf(good, 3);
-    sheetOf(lost, null);
-    // What Chromium leaves of a stylesheet that was not found.
-    sheetOf(empty, 0);
-    document.head.append(good, lost, empty);
-    const ask = vi.fn(here),
-      done = new GameCode(ask).load();
-    const links = Array.from(document.head.querySelectorAll('link'));
-    expect(links.map((el) => el.getAttribute('href'))).toEqual([
-      '/assets/good.css',
-      '/assets/lost.css',
-      '/assets/empty.css',
-    ]);
-    expect(links.map((el) => [good, lost, empty].includes(el))).toEqual([true, false, false]);
-    expect(ask).not.toHaveBeenCalled();
-    for (const el of links.slice(1)) el.dispatchEvent(new Event('load'));
-    expect(await done).toBe(true);
+    const ask = built('/assets/good.css', '/assets/lost.css'),
+      code = new GameCode(ask);
+    const first = code.load();
+    await vi.advanceTimersByTimeAsync(0);
+    const [good, lost] = inPage();
+    tell(good, 'load');
+    tell(lost, 'error');
+    expect(await first).toBe(false);
+
+    const second = code.load();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(inPage().map((el) => el.getAttribute('href'))).toEqual(['/assets/good.css', '/assets/lost.css']);
+    expect(inPage()[0]).toBe(good);
+    expect(inPage()[1]).not.toBe(lost);
+    // The page would stand there without its looks.
     expect(ask).toHaveBeenCalledOnce();
+    tell(inPage()[1], 'error');
+    expect(await second).toBe(false);
+    expect(ask).toHaveBeenCalledOnce();
+
+    const third = code.load();
+    await vi.advanceTimersByTimeAsync(0);
+    tell(inPage()[1], 'load');
+    expect(await third).toBe(true);
+    expect(ask).toHaveBeenCalledTimes(2);
   });
 
-  it('has not come while a stylesheet of it is missing: the page would stand there without its looks', async () => {
-    const lost = document.createElement('link');
-    lost.rel = 'stylesheet';
-    lost.href = '/assets/lost.css';
-    document.head.append(lost);
-    const ask = vi.fn(here),
-      done = new GameCode(ask).load();
-    document.head.querySelector('link')?.dispatchEvent(new Event('error'));
-    expect(await done).toBe(false);
-    expect(ask).not.toHaveBeenCalled();
+  it('leaves every stylesheet alone that is not of the code, whatever became of it', async () => {
+    // An extension's or a translator's: a page may not read it, and may not ask for it either.
+    const foreign = link('https://translate.example/styles.css');
+    Object.defineProperty(foreign, 'sheet', {
+      value: {
+        get cssRules() {
+          throw new DOMException('Cannot access rules', 'SecurityError');
+        },
+      },
+    });
+    // The page's own, switched off by somebody.
+    const own = link('/assets/main.css');
+    document.head.append(foreign, own);
+    const ask = vi.fn(gone),
+      code = new GameCode(ask);
+    expect(await code.load()).toBe(false);
+    ask.mockImplementation(here);
+    expect(await code.load()).toBe(true);
+    expect(inPage()).toEqual([foreign, own]);
+  });
+
+  it('gives up after a while, and takes the code all the same when it comes later', async () => {
+    let come: (code: typeof pages) => void = () => {};
+    const ask = vi.fn<Ask>(() => new Promise((resolve) => (come = resolve))),
+      code = new GameCode(ask),
+      told = vi.fn(),
+      said = vi.fn();
+    code.subscribe(told);
+    void code.load().then(said);
+    await vi.advanceTimersByTimeAsync(PATIENCE_MS - 1);
+    expect(said).not.toHaveBeenCalled();
+    expect(code.hangs()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(said).toHaveBeenCalledExactlyOnceWith(false);
+    expect(code.hangs()).toBe(true);
+    expect(told).not.toHaveBeenCalled();
+    come(pages);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(code.getPages()).toBe(pages);
+    expect(code.hangs()).toBe(false);
+    expect(told).toHaveBeenCalledOnce();
+    expect(await code.load()).toBe(true);
+    expect(ask).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('asks anew after it gave up, and has the code once, whichever try brings it', async () => {
+    let come: (code: typeof pages) => void = () => {};
+    const ask = vi.fn<Ask>(() => new Promise((resolve) => (come = resolve))),
+      code = new GameCode(ask),
+      told = vi.fn();
+    code.subscribe(told);
+    void code.load();
+    await vi.advanceTimersByTimeAsync(PATIENCE_MS);
+    ask.mockImplementation(here);
+    expect(await code.load()).toBe(true);
+    expect(ask).toHaveBeenCalledTimes(2);
+    come({ ...pages });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(code.getPages()).toBe(pages);
+    expect(told).toHaveBeenCalledOnce();
+  });
+
+  it('goes on waiting for a stylesheet that is only slow, instead of beginning it again', async () => {
+    const ask = built('/assets/slow.css'),
+      code = new GameCode(ask);
+    void code.load();
+    await vi.advanceTimersByTimeAsync(PATIENCE_MS);
+    const [slow] = inPage(),
+      second = code.load();
+    await vi.advanceTimersByTimeAsync(PATIENCE_MS / 2);
+    expect(inPage()).toEqual([slow]);
+    expect(ask).toHaveBeenCalledOnce();
+    tell(slow, 'load');
+    expect(await second).toBe(true);
+  });
+
+  it('puts a stylesheet in once when several tries were waiting for it', async () => {
+    const code = new GameCode(built('/assets/late.css'));
+    for (let i = 0; i < 3; i++) {
+      void code.load();
+      await vi.advanceTimersByTimeAsync(PATIENCE_MS);
+    }
+    const [late] = inPage();
+    tell(late, 'error');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(inPage()).toHaveLength(1);
+    expect(inPage()[0]).not.toBe(late);
+    tell(inPage()[0], 'load');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(code.getPages()).toBe(pages);
+    expect(code.hangs()).toBe(false);
   });
 });
 
@@ -130,6 +244,8 @@ describe('the page and the code of the castle game', () => {
   /** Whether the account server has the game switched on, and whether it answers at all. */
   let on: boolean;
   let up: boolean;
+  /** What its answers wait for. */
+  let answers: Promise<void> | null;
 
   const $ = (selector: string): HTMLElement | null => document.querySelector<HTMLElement>(selector);
   const settle = (ms = 0): Promise<void> => act(() => vi.advanceTimersByTimeAsync(ms).then(() => {}));
@@ -188,7 +304,9 @@ describe('the page and the code of the castle game', () => {
     const online = new Online(
       new SocketClient({ transport: () => new Promise(() => {}), build: 'test' }),
       new Api((method, path, body): Promise<RestResponse> =>
-        up ? server.rest(method, path, body) : Promise.reject(new TypeError('Failed to fetch')),
+        up
+          ? Promise.resolve(answers).then(() => server.rest(method, path, body))
+          : Promise.reject(new TypeError('Failed to fetch')),
       ),
     );
     const ocho = new OchoClient(ochoServer.transport);
@@ -202,7 +320,8 @@ describe('the page and the code of the castle game', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     await act(async () => {
-      await online.identify(false);
+      const asked = online.identify(false);
+      if (!answers) await asked;
     });
     await settle();
   }
@@ -234,6 +353,8 @@ describe('the page and the code of the castle game', () => {
     code = new GameCode(ask);
     on = true;
     up = true;
+    answers = null;
+    document.title = 'Skull King Tavern';
     reload.mockClear();
   });
   afterEach(() => {
@@ -242,6 +363,28 @@ describe('the page and the code of the castle game', () => {
     castle.close();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('is not named in the tab before it is known that there is such a game', async () => {
+    let answer: () => void = () => {};
+    answers = new Promise<void>((resolve) => (answer = resolve));
+    // Its outline for a moment, then the notice that names nothing.
+    await openAt(HOME);
+    expect($('.cl-shapes')).not.toBeNull();
+    expect(document.title).toBe('GameOn · Loading');
+    await settle(60_000);
+    expect($('.cl-notice h1')?.textContent).toBe('This page can’t be reached right now.');
+    expect(document.title).toBe('GameOn · Not connected');
+    ask.mockImplementation(gone);
+    await act(async () => answer());
+    await settle();
+    expect($('.cl-notice h1')?.textContent).toBe(CANT);
+    expect(document.title).toBe(NAMED);
+    ask.mockImplementation(here);
+    await settle(RETRY_MS);
+    expect(document.title).toBe(NAMED);
+    await press('Games');
+    expect(document.title).toBe('GameOn · Games');
   });
 
   it.each(['/', '/games', HOME, TABLE, '/games/castle/cards'])(
@@ -277,9 +420,10 @@ describe('the page and the code of the castle game', () => {
     let come: (code: typeof pages) => void = () => {};
     ask.mockImplementation(() => new Promise((resolve) => (come = resolve)));
     await openAt(at);
-    await settle(60_000);
+    await settle(PATIENCE_MS - 1);
     expect(ask).toHaveBeenCalledOnce();
     expect($(`.cl-shapes${shapes}[role=status]`)?.textContent).toBe('Loading');
+    expect(document.title).toBe(NAMED);
     // Nothing in them is anything to a reader but that word.
     expect($(`${shapes} > .cl-in`)?.getAttribute('aria-hidden')).toBe('true');
     // Nobody is seated or connected before there is a page to show it.
@@ -319,6 +463,68 @@ describe('the page and the code of the castle game', () => {
     expect($('.cl-notice')).toBeNull();
     expect($(at === HOME ? '.ch-play' : '.cl-shapes')).not.toBeNull();
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  describe('when it hangs', () => {
+    let come: (code: typeof pages) => void;
+    beforeEach(async () => {
+      ask.mockImplementation(() => new Promise((resolve) => (come = resolve)));
+      await openAt(HOME);
+      await settle(PATIENCE_MS);
+    });
+
+    it('the page says so, and shows the game when it comes after all', async () => {
+      expect($('.cl-shapes')).toBeNull();
+      expect($('.cl-notice h1')?.textContent).toBe(CANT);
+      expect(document.title).toBe(NAMED);
+      expect(document.activeElement).toBe(control('Try again'));
+      await settle(RETRY_MS * 7);
+      expect($('.cl-notice')).not.toBeNull();
+      await act(async () => come(pages));
+      expect($('.ch-play')).not.toBeNull();
+      expect(document.activeElement).toBe($('h1'));
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('a press asks anew at once', async () => {
+      ask.mockImplementation(here);
+      await press('Try again');
+      expect(ask).toHaveBeenCalledTimes(2);
+      expect($('.ch-play')).not.toBeNull();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('a press reloads the page at once when the server answers: a browser asks for such a file only once', async () => {
+      await press('Try again');
+      await settle();
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('a press reloads nothing while the server does not answer', async () => {
+      up = false;
+      await press('Try again');
+      await settle(60_000);
+      expect($('.cl-notice')).not.toBeNull();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it.each(['the game', 'the player'])('a press takes no page away when %s was faster', async (who) => {
+      let answer: () => void = () => {};
+      answers = new Promise<void>((resolve) => (answer = resolve));
+      await press('Try again');
+      if (who === 'the game') await act(async () => come(pages));
+      else await press('Games');
+      await act(async () => answer());
+      await settle();
+      expect($(who === 'the game' ? '.ch-play' : '.go-games')).not.toBeNull();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('it is not waited for that long once more by whoever comes back', async () => {
+      await press('Games');
+      await press(`Play ${GAME.name}`);
+      expect($('.cl-notice h1')?.textContent).toBe(CANT);
+    });
   });
 
   it('comes at a press too, before the page would have asked', async () => {
@@ -407,16 +613,33 @@ describe('the page and the code of the castle game', () => {
       expect(places.path()).toBe(TABLE);
     });
 
-    it('says when it does not come, and seats nobody', async () => {
+    it('leads to the game’s page when it does not come, which says so and can be reloaded, and seats nobody', async () => {
       ask.mockImplementation(gone);
       await openGames();
       await press('Join');
-      expect($('.go-tables-refused')?.textContent).toBe(CANT);
-      expect(control('Join').getAttribute('aria-disabled')).toBeNull();
+      await settle();
+      expect(places.path()).toBe(HOME);
+      expect($('.cl-notice h1')?.textContent).toBe(CANT);
       expect(joins()).toEqual([]);
-      ask.mockImplementation(here);
+      expect(reload).not.toHaveBeenCalled();
+      await press('Try again');
+      await settle();
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('leads there as well when it hangs, without another wait', async () => {
+      let come: (code: typeof pages) => void = () => {};
+      ask.mockImplementation(() => new Promise((resolve) => (come = resolve)));
+      await openGames();
       await press('Join');
-      expect(joins()).toHaveLength(1);
+      await settle(PATIENCE_MS);
+      expect(places.path()).toBe(HOME);
+      expect($('.cl-notice h1')?.textContent).toBe(CANT);
+      // What comes now shows the game. The seat was asked for long ago, and nobody is put on it.
+      await act(async () => come(pages));
+      await settle();
+      expect($('.ch-play')).not.toBeNull();
+      expect(joins()).toEqual([]);
     });
 
     it('seats nobody who closed them meanwhile', async () => {

@@ -17,7 +17,6 @@ import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } 
 import type { CSSProperties, MouseEvent, ReactNode, RefObject } from 'react';
 import type { CastleClient } from '../castle/client';
 import type { GameCode } from '../castle/code';
-import { UNREACHED } from '../castle/Loading';
 import { GAME } from '../castle/names';
 import { useSitting } from '../castle/sitting';
 import { plain } from '../castle/words';
@@ -842,7 +841,8 @@ export function Games({ online, ocho, castle, code, who, seated, season, config,
 
   /**
    * Nobody is seated at a table their page cannot show: the game's code comes first. The question about a
-   * seat the player has needs its styles as well.
+   * seat the player has needs its styles as well. When it does not come, the game's page says so, and goes
+   * on asking for it or is reloaded.
    */
   const joinCastle = (id: string): void => {
     setRefused(null);
@@ -860,12 +860,12 @@ export function Games({ online, ocho, castle, code, who, seated, season, config,
       if (stale) return;
       setWish(null);
       if (here) taken.current({ t: 'castle.joinOpen', table: wish });
-      else setRefused(UNREACHED.title);
+      else go(AT.castle);
     });
     return () => {
       stale = true;
     };
-  }, [code, wish]);
+  }, [code, go, wish]);
 
   const joinOcho = async (id: string): Promise<void> => {
     setBusy(true);

@@ -24,8 +24,11 @@ const e2e = process.env.SKT_E2E === '1';
 /**
  * Tells the built service worker (src/sw.ts) which files the build wrote. It runs when everything
  * is on disk, lists the output and writes the list, and a name made from it, over the two markers
- * in sw.js. The worker is left out: it is not its own file to keep. So is what only a part of the page
- * needs that is loaded when somebody opens it: a visitor should not download it by opening GameOn.
+ * in sw.js. The worker is left out: it is not its own file to keep. So is everything that the page loads
+ * only when somebody opens a part of it: a visitor should not download that by opening GameOn, and with no
+ * network it is not there. That is right for Castle Combo, which needs its server anyway. It would be wrong
+ * for Skull King, whose offline modes have to open without one: whoever comes to load a part of that game on
+ * demand, or of another that is played offline, has to put its files back into this list.
  */
 function precache(): Plugin {
   let out = 'dist';

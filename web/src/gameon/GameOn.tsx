@@ -9,7 +9,7 @@
    ladder and on another player's page, and gets a guest at Games, where they are on their way to
    a table. Nothing here decides anything about a
    game, a rating or a seat. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CastleClient } from '../castle/client';
 import { castleCode, usePages } from '../castle/code';
 import type { GameCode } from '../castle/code';
@@ -125,13 +125,23 @@ export function GameOn({
 
   // Its code is asked for when one of its pages is, and not before the server says there is such a game.
   const { pages, failed: codeFailed } = usePages(code, atCastle && castleOn === true);
+  /** Whether the page says that it did not come. */
+  const without = useRef(false);
+  useEffect(() => {
+    without.current = atCastle && !pages && codeFailed;
+  }, [atCastle, pages, codeFailed]);
   /**
    * The player asks again for code that did not come. When the server answers and the file still does
    * not come, it is gone: the site was updated since this page was loaded, and only a new page knows
-   * the new files. The page never reloads by itself, so it cannot go round in a circle.
+   * the new files. A new page is also the only one that asks anew for a file that hangs, since a browser
+   * hands its first request back. The page never reloads by itself, so it cannot go round in a circle,
+   * and not when the game or another page is up by then.
    */
   const againCode = async (): Promise<void> => {
-    if (!(await code.load()) && (await online.identify(false)) !== 'failed') reloadPage();
+    const hung = code.hangs(),
+      here = code.load();
+    if (!hung && (await here)) return;
+    if ((await online.identify(false)) !== 'failed' && !code.getPages() && without.current) reloadPage();
   };
   /** The player is on the way to the castle game: its code comes ahead of them. */
   const nearCastle = (): void => void code.load();
@@ -177,13 +187,14 @@ export function GameOn({
           ) : missing && configFailed ? (
             // It names no game: there may be none here.
             <Notice
+              known={false}
               title="This page can’t be reached right now."
               text="It keeps trying."
               action="Try again"
               onAct={() => void online.identify(false)}
             />
           ) : (
-            <Shapes page={route.page} />
+            <Shapes page={route.page} known={castleOn === true} />
           )
         ) : route.page === 'games' ? (
           <Games
