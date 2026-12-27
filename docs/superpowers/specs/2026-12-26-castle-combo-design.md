@@ -2,7 +2,7 @@
 
 2026-12-26. Status: approved by the owner on 2026-12-26. Nothing is built yet.
 
-Screens: the fifty-eight `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
+Screens: the sixty-seven `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
 Card pictures: `design/card-art/castle-combo/`.
 "My call" marks a choice the designer made that the owner has not been asked about.
 
@@ -110,7 +110,11 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Small-Too-expensive` | 360 × 664 | A card you can't pay in the row out of reach: a red coin in its line |
 | `Castle-Small-Four-rows` | 360 × 664 | A castle two by two with a card picked: four rows and four columns of spots, cards 37 px wide |
 | `Castle-Phone-Card` | 390 × 844 | One card explained in words |
-| `Castle-Phone-Choice` | 390 × 844 | An effect that asks you to choose |
+| `Castle-Choice`, `Castle-Phone-Choice` | 1440 × 900, 390 × 844 | An effect that asks you to choose: gold on your purse, or keys, with the reasons and the points under each |
+| `Castle-Choice-Discard`, `Castle-Phone-Choice-Discard`, `Castle-Small-Choice-Discard` | 1440 × 900, 390 × 844, 360 × 664 | The Gravedigger: one of three cards to throw away, one chosen |
+| `Castle-Choice-Purses`, `Castle-Phone-Choice-Purses` | 1440 × 900, 390 × 844 | The Steward: two purses to fill, tapped in your castle. Both chosen on the wide one, one of two on the phone |
+| `Castle-Out-of-reach`, `Castle-Phone-Out-of-reach` | 1440 × 900, 390 × 844 | Your turn with a card picked in the row the Messenger isn't at |
+| `Castle-Phone-Notices` | 1266 × 272 | The foot of the phone three times: the picked card was taken, a move was refused, no connection |
 | `Castle-Phone-Rival` | 390 × 844 | Another player's castle |
 | `Castle-Count` | 1440 × 900 | The count, halfway through your castle |
 | `Castle-Phone-Counting` | 390 × 844 | The same moment on a phone |
