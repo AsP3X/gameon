@@ -37,7 +37,7 @@ function IconButton(p: { icon: IconName; says: string; on: () => void; ref?: Ref
 
 const RULES = 'Rules and all the cards';
 
-/** The phone's menu. It closes with Escape, and when something beside it is pressed. */
+/** The phone's menu. It closes with Escape, and when something beside it is pressed or gets the keyboard. */
 function Menu({ onRules }: { onRules: () => void }) {
   const [open, setOpen] = useState(false),
     [on, turn] = useSound(),
@@ -49,21 +49,25 @@ function Menu({ onRules }: { onRules: () => void }) {
     const beside = (e: Event): void => {
       if (e.target instanceof Node && !menu.current?.contains(e.target)) setOpen(false);
     };
+    // Wherever the keyboard is: a press on nothing in the menu leaves it on the page.
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      // The table puts a picked card back with the same key: this one is used up, and comes here first.
+      e.preventDefault();
+      setOpen(false);
+      opener.current?.focus();
+    };
     document.addEventListener('pointerdown', beside);
-    return () => document.removeEventListener('pointerdown', beside);
+    document.addEventListener('focusin', beside);
+    document.addEventListener('keydown', onKey, { capture: true });
+    return () => {
+      document.removeEventListener('pointerdown', beside);
+      document.removeEventListener('focusin', beside);
+      document.removeEventListener('keydown', onKey, { capture: true });
+    };
   }, [open]);
   return (
-    <div
-      className="ct-menu"
-      ref={menu}
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape' || !open) return;
-        // The table puts a picked card back with the same key: this one is used up.
-        e.preventDefault();
-        setOpen(false);
-        opener.current?.focus();
-      }}
-    >
+    <div className="ct-menu" ref={menu}>
       <button
         type="button"
         className="ct-icon"

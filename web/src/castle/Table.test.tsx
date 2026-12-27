@@ -399,6 +399,28 @@ describe('the rules, the sound and the way out', () => {
     expect(menu.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('closes when the keyboard leaves it, and with Escape wherever that is', async () => {
+    show('turn-4');
+    const menu = button('Menu'),
+      list = (): string | null => menu.getAttribute('aria-expanded');
+    await press(menu);
+    act(() => button('Rules').focus());
+    expect(list()).toBe('true');
+    act(() => one('.ct-rival').focus());
+    expect(list()).toBe('false');
+    expect(document.activeElement).toBe(one('.ct-rival'));
+    // A press on nothing takes the keyboard off every button. The card stays picked: the key is used up.
+    await press(one('.ct-near [data-card]'));
+    await press(menu);
+    act(() => (document.activeElement as HTMLElement).blur());
+    escape(document.body);
+    expect(list()).toBe('false');
+    expect(document.activeElement).toBe(menu);
+    expect(all('.ct-picked')).toHaveLength(1);
+    escape(document.body);
+    expect(all('.ct-picked')).toEqual([]);
+  });
+
   it('a solo game is left without a question, and is kept', async () => {
     show('first');
     await press(button('Leave the table'));
