@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import type { Gain, KeyUse } from '../protocol/generated/castle';
 import { Avatar, seatColor } from './Avatar';
+import { useLines } from './fit';
 import { atItsPrice, isGain, yourself } from './moves';
 import type { Move } from './moves';
 import { Name } from './Name';
@@ -29,7 +30,7 @@ export function Keys({ uses, onUse }: { uses: KeyUse[]; onUse: (use: KeyUse) => 
   );
 }
 
-/** Who did what, and behind it what that brought you. Where both don't fit into a line they take one each. */
+/** Who did what, and behind it what that brought you. What the line does where it is short: fit.ts. */
 export function Told({ who, did, got }: { who: ReactNode; did: string; got: Gain | undefined }) {
   return (
     <>
@@ -50,10 +51,11 @@ export function Told({ who, did, got }: { who: ReactNode; did: string; got: Gain
 
 /** The last move, with what was paid. `name` is that of its seat. */
 export function LastMove({ move, name, yours }: { move: Move; name: string; yours: boolean }) {
+  const [line] = useLines<HTMLSpanElement>();
   return (
     <p className="ct-last">
       <Avatar name={name} color={seatColor(move.seat)} size={26} />{' '}
-      <span className="ct-told">
+      <span className="ct-told" ref={line}>
         <Told
           who={yours ? yourself(move.forYou) : <Name hugs>{name}</Name>}
           // A full stop only where another sentence follows.

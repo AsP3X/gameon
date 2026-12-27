@@ -3,7 +3,7 @@ import { CARDS } from '../protocol/generated/castle';
 import type { Happening, View } from '../protocol/generated/castle';
 import { cardName } from './cardNames';
 import { sample } from './fake';
-import { atItsPrice, gainOf, lastMove, whereTo } from './moves';
+import { atItsPrice, briefly, gainOf, lastMove, whereTo } from './moves';
 import type { Gone } from './moves';
 import { MESSENGER } from './names';
 import { capital } from './words';
@@ -46,6 +46,14 @@ describe('the last move in words', () => {
     expect(lastMove([take(null)])).toEqual({ seat: 1, ...down });
     expect(atItsPrice({ seat: 1, ...down })).toBe(down.did);
     expect(lastMove(sample('closed-row').view.happened)).toEqual({ seat: 4, ...down });
+  });
+
+  it('has fewer words for a card face down, and none for a card with its name or a key', () => {
+    expect(briefly({ seat: 1, did: 'placed a card face down', paid: 0, card: null })).toBe('played face down');
+    for (const happened of [take(3), { t: 'key', seat: 2, use: 'cards' }] satisfies Happening[]) {
+      const move = lastMove([happened]);
+      expect(move && briefly(move)).toBeUndefined();
+    }
   });
 
   it('says what a key was spent on', () => {

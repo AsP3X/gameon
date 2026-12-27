@@ -20,6 +20,9 @@ export interface Move {
 export const atItsPrice = ({ did, card, paid }: Move): string =>
   card === null || card === undefined ? did : `${did} for ${paid ? `${paid} gold` : 'free'}`;
 
+/** The same in fewer words, where there is little room. A card has one name only. */
+export const briefly = ({ card }: Move): string | undefined => (card === null ? 'played face down' : undefined);
+
 /** The move of a view. None when no move was behind it, or only the decision that finished one. */
 export function lastMove(happened: Happening[]): Move | null {
   let move: Move | null = null;

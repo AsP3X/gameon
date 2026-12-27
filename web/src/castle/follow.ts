@@ -29,7 +29,8 @@ export function useFollow(
     if (busy) return;
     const low = end(table),
       box = whole.getBoundingClientRect(),
-      // Both rows do not fit: then the one you take from.
+      // Both rows do not fit: then the place of the one you take from. While the Messenger still walks,
+      // the other row stands there, and yours comes into the same place.
       near = to === 'rows' && box.height > low ? table.querySelector('.ct-near') : null,
       { top, bottom } = near?.getBoundingClientRect() ?? box;
     if (top < 0 || bottom > low) (near ?? whole).scrollIntoView({ block: 'start' });

@@ -179,8 +179,8 @@ body .ct-table .ct-card:focus-visible {
   overflow: hidden;
   clip-path: inset(50%);
 }
-/* A move, and what it brought you: in one line, or in a line each. Neither of them breaks, and only the
-   name in it gives way. */
+/* A move, and what it brought you: in one line, or in a line each. Neither of them breaks by itself, and the
+   name in it gives way, but no further than fit.ts lets it. */
 .ct-told {
   min-width: 0;
   display: flex;
@@ -194,7 +194,22 @@ body .ct-table .ct-card:focus-visible {
   white-space: pre;
 }
 .ct-got {
+  max-width: 100%;
   color: var(--lime);
+}
+/* The sentence runs on into the next line. */
+:is(.ct-last .ct-told, .ct-told.ct-wrap) {
+  display: block;
+  white-space: normal;
+}
+:is(.ct-last, .ct-wrap) .ct-did {
+  display: inline;
+  white-space: normal;
+}
+:is(.ct-last, .ct-wrap, .ct-news) .ct-name {
+  display: inline-block;
+  max-width: 60%;
+  vertical-align: bottom;
 }
 
 /* ---------- the line across the top ---------- */
@@ -503,6 +518,11 @@ body .ct-table .ct-card:focus-visible {
 .ct-last .ct-told {
   flex: 1;
   width: 0;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.ct-last .ct-got {
+  display: inline-block;
 }
 /* The words of a picked card (`words` of Rows.tsx). On a phone they take the place of the row out of
    reach and of the title below it, on a small one of the other players too. */
@@ -757,7 +777,6 @@ body .ct-table .ct-put:focus-visible {
 /* On your turn the last move stands under it, never beside it. */
 .ct-whose > .ct-told {
   width: 100%;
-  display: flex;
   justify-content: center;
 }
 .ct-next .ct-did {
@@ -767,6 +786,10 @@ body .ct-table .ct-put:focus-visible {
   flex-direction: column;
   align-items: center;
   line-height: 1.04;
+}
+.ct-whose > .ct-wrap {
+  text-align: center;
+  text-wrap: balance;
 }
 /* A sentence of any length, as large as the line it stands in for: it takes a second line. */
 .ct-table .ct-whose > .ct-news {
@@ -790,14 +813,9 @@ body .ct-table .ct-put:focus-visible {
 }
 /* A name is cut at its box, and the tails of its letters hang below such a line. */
 .ct-whose:has(.ct-news) .ct-now .ct-name,
-.ct-two .ct-did .ct-name {
+.ct-two .ct-name {
   margin-bottom: -0.25em;
   padding-bottom: 0.25em;
-}
-.ct-news .ct-name {
-  display: inline-block;
-  max-width: 45%;
-  vertical-align: bottom;
 }
 .ct-paid {
   color: var(--table-muted);
@@ -832,6 +850,13 @@ body .ct-table .ct-put:focus-visible {
 }
 .ct-foot.ct-placing:has(.ct-mine) .ct-whose {
   margin-inline: 0;
+}
+/* A line that needs it has the room on the other side too: it ends where it did, and begins further out. */
+.ct-foot:has(.ct-mine) .ct-whose > .ct-aside {
+  --aside: calc(var(--foot-end, 12px) + 46px);
+  width: calc(100% + var(--aside));
+  margin-left: calc(-1 * var(--aside));
+  justify-content: flex-end;
 }
 .ct-table .ct-foot:has(.ct-mine) .ct-next:not(.ct-told) {
   display: block;

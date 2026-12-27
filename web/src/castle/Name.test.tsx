@@ -66,6 +66,13 @@ describe("a player's name", () => {
     expect(wide()).toBeCloseTo(7.23);
   });
 
+  it('is cut between two letters, never within one, however many signs that is made of', () => {
+    // A family of five signs, eight places long: 80 px each here.
+    room = 200;
+    draw(<Name hugs>{'\u{1f468}\u200d\u{1f469}\u200d\u{1f467}'.repeat(4)}</Name>);
+    expect(wide()).toBeCloseTo(17.23);
+  });
+
   it('has the width it needs where there is room, also when there was none before', () => {
     room = 87;
     draw(<Name hugs>Maximiliane</Name>);

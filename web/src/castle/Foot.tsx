@@ -1,14 +1,15 @@
 /* The foot of the table while it has no button: whose turn it is and what comes next, or, for as
    long as it matters, the one line that says what became of the card you had picked. */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import type { Deck, TableInfo, View } from '../protocol/generated/castle';
 import { Sound } from '../sound/sound';
 import { theCard } from './cardNames';
 import type { CastleClient } from './client';
 import type { Deadline } from './clock';
+import { useLine, useLines } from './fit';
 import type { Sizes } from './measures';
-import { isGain } from './moves';
+import { briefly, isGain } from './moves';
 import type { Gone, Move } from './moves';
 import { Name } from './Name';
 import { DECK_NAME, MESSENGER } from './names';
@@ -18,24 +19,18 @@ import { yourTurn } from './turns';
 import { Told } from './Under';
 import { capital } from './words';
 
-/** A line that can need two: then it has the class `ct-two`, and can have to be smaller. */
-function useLines(): Ref<HTMLParagraphElement> {
-  const line = useRef<HTMLParagraphElement>(null);
-  // Only the browser knows whether it fits: names are cut, and your clock is there or not.
-  useLayoutEffect(() => {
-    const el = line.current;
-    if (!el) return;
-    el.classList.remove('ct-two');
-    const { lineHeight, paddingTop } = getComputedStyle(el);
-    el.classList.toggle('ct-two', el.offsetHeight - parseFloat(paddingTop) > 1.5 * parseFloat(lineHeight));
-  });
-  return line;
-}
+/** Whose turn it is, or what comes next. */
+const Line = ({ className, children }: { className: string; children: ReactNode }) => (
+  <p className={className} ref={useLine()}>
+    {children}
+  </p>
+);
 
 /** What became of your move, as large as the line it stands in for. */
 function News({ children }: { children: ReactNode }) {
+  const [line] = useLines<HTMLParagraphElement>();
   return (
-    <p className="ct-next ct-news" role="alert" ref={useLines()}>
+    <p className="ct-next ct-news" role="alert" ref={line}>
       {children}
     </p>
   );
@@ -43,9 +38,11 @@ function News({ children }: { children: ReactNode }) {
 
 /** What the player before you did, while the turn is yours. It is said aloud where all moves are (Aloud.tsx). */
 function Before({ move, name }: { move: Move; name: string }) {
+  const brief = briefly(move),
+    [line, did] = useLines<HTMLParagraphElement>(`${move.did}.`, brief && `${brief}.`);
   return (
-    <p className={`ct-next ct-told${move.got && isGain(move.got) ? ' ct-more' : ''}`} ref={useLines()}>
-      <Told who={<Name hugs>{name}</Name>} did={`${move.did}.`} got={move.got} />
+    <p className={`ct-next ct-told${move.got && isGain(move.got) ? ' ct-more' : ''}`} ref={line}>
+      <Told who={<Name hugs>{name}</Name>} did={did} got={move.got} />
     </p>
   );
 }
@@ -112,7 +109,7 @@ export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }:
   const before = yours && !picked && turn.number > 1 && last && last.seat !== view.you ? last : null;
   return (
     <div className="ct-whose">
-      <p className="ct-now">
+      <Line className="ct-now">
         {yours ? (
           'Your turn'
         ) : (
@@ -120,12 +117,12 @@ export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }:
             <Name hugs>{nameOf(view.active)}</Name> is choosing
           </>
         )}
-      </p>{' '}
+      </Line>{' '}
       {news ??
         (before ? (
           <Before key={view.turn} move={before} name={nameOf(before.seat)} />
         ) : (
-          <p className="ct-next">{yours ? own() : others()}</p>
+          <Line className="ct-next">{yours ? own() : others()}</Line>
         ))}
     </div>
   );

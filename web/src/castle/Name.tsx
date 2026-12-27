@@ -5,47 +5,9 @@
    What is read aloud and not shown has no element around a name: there `plain` (words.ts) is all there is. */
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
+import { hug } from './fit';
 import { plain } from './words';
 
-/** How wide "…" is where `el` would show it, in px. */
-function dots(el: HTMLElement): number {
-  const { fontWeight, fontSize, fontFamily } = getComputedStyle(el),
-    pen = document.createElement('canvas').getContext('2d');
-  if (!pen) return 0;
-  pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
-  return pen.measureText('…').width;
-}
-/**
- * The browser cuts a name before the letter that finds no room, and leaves the rest of that letter's room
- * empty: a gap before the words that follow. Here the box ends where "…" does.
- */
-function hug(el: HTMLElement): void {
-  const text = el.firstChild;
-  if (el.scrollWidth <= el.clientWidth || !(text instanceof Text)) return;
-  const more = dots(el),
-    room = el.getBoundingClientRect().width - more,
-    letters = text.data,
-    range = document.createRange();
-  const upTo = (n: number): number => {
-    range.setStart(text, 0);
-    range.setEnd(text, n);
-    return range.getBoundingClientRect().width;
-  };
-  let fits = 0,
-    over = letters.length;
-  while (over - fits > 1) {
-    const half = (fits + over) >> 1;
-    if (upTo(half) <= room) fits = half;
-    else over = half;
-  }
-  // No space before the dots either.
-  fits = letters.slice(0, fits).trimEnd().length;
-  if (!fits) return;
-  // In sizes of its own letters, because the line can still be made smaller (Foot.tsx). A hair more than it
-  // takes, or rounding would cost the last letter.
-  el.style.width = `${(upTo(fits) + more + 0.3) / parseFloat(getComputedStyle(el).fontSize)}em`;
-  el.style.flexShrink = '0';
-}
 /** All the names of the line `el` stands in: what one of them takes, another has not. */
 function hugLine(el: HTMLElement): void {
   const names = el.parentElement?.querySelectorAll<HTMLElement>(':scope > [data-hugs]') ?? [];
