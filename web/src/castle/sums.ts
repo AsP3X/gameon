@@ -98,6 +98,10 @@ export function downGives({ mine, seats, you }: View): Gain {
   return then && now ? { gold: then.gold - now.gold, keys: then.keys - now.keys, purses: 0 } : NOTHING;
 }
 
+/** Whether it depends on a later decision how much gold, or how many keys, this card leaves you with. */
+export const leavesOpen = ({ now, upTo }: Pick<Offer, 'now' | 'upTo'>, of: 'gold' | 'keys'): boolean =>
+  (upTo?.[of] ?? 0) > 0 || now.some((gain) => gain[of] !== now[0]?.[of]);
+
 /** The cards of your castle that lose points on this spot, as `Offer.loses` has them for every spot. */
 export const losesOn = ({ parts }: Outcome, { mine, seats, you }: View): Offer['loses'] =>
   parts.flatMap(({ kind, card, points }) => {

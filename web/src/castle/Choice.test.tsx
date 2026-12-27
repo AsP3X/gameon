@@ -60,8 +60,26 @@ describe('one of two gains', () => {
     if (second) Object.assign(second, { gold: 4, keys: 0, have: { gold: 7, keys: 2 }, points: 27 });
     second?.changes.push({ at: 2, before: 6, after: 10 });
     show(drawn);
-    expect(seen(1)).toEqual(['You would have 7', 'What is left at the end goes onto your purses', VICAR]);
-    expect(heard(1)).toBe(`4 gold. You would have 7. What is left at the end goes onto your purses. ${VICAR}.`);
+    expect(seen(1)).toEqual(['You would have 7', 'What is left at the end goes onto your purse', VICAR]);
+    expect(heard(1)).toBe(`4 gold. You would have 7. What is left at the end goes onto your purse. ${VICAR}.`);
+  });
+
+  it.each<[string, Record<number, [string, number | null]>, string]>([
+    ['no purse', { 2: ['monk', null] }, 'Gold left at the end needs a purse with room'],
+    ['only a full one', { 2: ['vicar', 5] }, 'Gold left at the end needs a purse with room'],
+    ['only full ones', { 1: ['farmhand', 5], 2: ['vicar', 5] }, 'Gold left at the end needs a purse with room'],
+    ['one with room', { 2: ['vicar', 4] }, 'What is left at the end goes onto your purse'],
+    ['two with room', { 1: ['farmhand', 0], 2: ['vicar', 4] }, 'What is left at the end goes onto your purses'],
+    ['two, one of them full', { 1: ['farmhand', 5], 2: ['vicar', 4] }, 'What is left at the end goes onto your purses'],
+  ])('says what becomes of gold at the end with %s', (_, cards, says) => {
+    const drawn = sample('choice-banker'),
+      [, second] = drawn.view.choice?.options ?? [];
+    if (second) Object.assign(second, { gold: 4, keys: 0, have: { gold: 7, keys: 2 }, points: 21, changes: [] });
+    for (const [at, [slug, purse]] of Object.entries(cards))
+      Object.assign(drawn.view.seats[0]?.castle[Number(at)] ?? {}, { card: idOf(slug), purse });
+    show(drawn);
+    expect(seen(1)).toEqual(['You would have 7', says]);
+    expect(heard(1)).toBe(`4 gold. You would have 7. ${says}.`);
   });
 
   it('says so when a gain is nothing', () => {
@@ -219,6 +237,19 @@ describe('two purses to fill', () => {
     // Any other time the purse says what its card's points are made of.
     show('choice-banker');
     expect(says(one('.ct-castle'))).toContain('3 of 5');
+  });
+
+  it('has the reason for those points beside them, while you hold gold', () => {
+    const drawn = show('choice-steward'),
+      line = 'The gold you hold already counts on your purses.';
+    expect(says(one('.ct-fill'))).toContain(line);
+    Object.assign(drawn.view.seats[0] ?? {}, { gold: 0 });
+    draw(structuredClone(drawn));
+    expect(says(one('.ct-fill'))).not.toContain(line);
+    for (const other of ['choice-banker', 'choice-gravedigger']) {
+      show(other);
+      expect(says(one('.ct-choice'))).not.toContain(line);
+    }
   });
 
   it('a purse that is not offered cannot be tapped', () => {

@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { CARDS } from '../protocol/generated/castle';
-import type { CardId, Outcome, TableInfo, View } from '../protocol/generated/castle';
+import type { CardId, Offer, Outcome, TableInfo, View } from '../protocol/generated/castle';
 import { CardSheet } from './CardSheet';
 import { Castle } from './Castle';
 import { Choice, useDecision } from './Choice';
@@ -23,7 +23,7 @@ import type { Move } from './moves';
 import { Rivals } from './Rivals';
 import { RivalSheet } from './RivalSheet';
 import { Rows } from './Rows';
-import { downGives, losesOn, samePlace, signed, sumLine } from './sums';
+import { downGives, leavesOpen, losesOn, samePlace, signed, sumLine } from './sums';
 import { inRows, offerOf, useTaking } from './taking';
 import { Top } from './Top';
 import { Bar, Faces, PlaceButton, Words } from './Turn';
@@ -40,20 +40,31 @@ export interface TableProps {
   onRules: () => void;
 }
 
-/** The last move anybody made. Later views may tell of none: then it is still the last one. */
+/** Every move changes one of these. */
+const stand = ({ turn, phase, seats }: View): string => [turn, phase, ...seats.map((s) => s.keys)].join(' ');
+
+/**
+ * The last move anybody made. Later views may tell of none: then it is still the last one. But if the
+ * game has gone on in such a view, moves were missed while there was no connection, and nobody can be
+ * named until the next one.
+ */
 function useLastMove(view: View): Move | null {
   const [seen, setSeen] = useState<View | null>(null),
     [last, setLast] = useState<Move | null>(null);
   if (view === seen) return last;
-  const move = lastMove(view.happened) ?? last;
+  const missed = seen !== null && !view.happened.length && stand(view) !== stand(seen),
+    move = lastMove(view.happened) ?? (missed ? null : last);
   setSeen(view);
   setLast(move);
   return move;
 }
 
-/** Gold or keys after the move, when that is the same on every spot. */
-const agreed = (spots: Outcome[], of: 'gold' | 'keys'): number | undefined =>
-  spots.every((s) => s[of] === spots[0]?.[of]) ? spots[0]?.[of] : undefined;
+/**
+ * Gold or keys after the move, when that is the same on every spot. None where the card asks you first:
+ * the outcomes have only the way with the most points, and you can decide otherwise.
+ */
+const agreed = (spots: Outcome[], of: 'gold' | 'keys', asks: Offer | undefined): number | undefined =>
+  !(asks && leavesOpen(asks, of)) && spots.every((s) => s[of] === spots[0]?.[of]) ? spots[0]?.[of] : undefined;
 
 /** A sum, its result in the colour of points. */
 function Sum({ of, limit }: { of: Outcome; limit: number }) {
@@ -101,7 +112,9 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
     // On your turn a card in the other row can stay picked from before. It has to come within reach.
     within = !taking || offer?.reach === true,
     spots = picked && offer ? (picked.up ? offer.spots : view.mine.down) : [],
-    there = spots.find((s) => samePlace(s, picked?.spot ?? null));
+    there = spots.find((s) => samePlace(s, picked?.spot ?? null)),
+    // Face down no card asks anything.
+    asks = picked?.up ? offer : undefined;
 
   // Escape puts the card back, wherever the keyboard is, unless something open above it takes the key.
   const { back } = hand,
@@ -118,16 +131,17 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
   // A pick or a move is over, and what the keyboard was on is gone with it (a spot, the button): it
   // goes to the card that was put back or, without one, to the line that says what comes next. On a
   // phone the words of a card that is picked stand in the place of the row out of reach, and of the
-  // card itself if it lay there: then it goes to them.
+  // card itself if it lay there: then it goes to them. A picked card that is still there keeps it, and
+  // where a tap gives no focus (Safari) nothing had it.
   const before = useRef({ card: picked?.card, busy });
   useEffect(() => {
     const was = before.current,
-      now = picked && picked.card !== was.card,
+      find = (selector: string) => box.current?.querySelector<HTMLElement>(selector),
+      gone = picked && picked.card !== was.card && !find(`.ct-rows [data-card="${picked.card}"]`),
       over = (was.card !== undefined && !picked) || (was.busy && !busy);
     before.current = { card: picked?.card, busy };
-    if (!(over || now) || busy || asking || sheet || document.activeElement !== document.body) return;
-    const find = (selector: string) => box.current?.querySelector<HTMLElement>(selector);
-    (find(now ? '.ct-words [data-rest]' : `[data-card="${was.card}"]`) ?? find('[data-rest]'))?.focus({
+    if (!(over || gone) || busy || asking || sheet || document.activeElement !== document.body) return;
+    (find(gone ? '.ct-words [data-rest]' : `[data-card="${was.card}"]`) ?? find('[data-rest]'))?.focus({
       preventScroll: true,
     });
   }, [picked, busy, asking, sheet]);
@@ -233,7 +247,11 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
               }
             : undefined
         }
-        after={there ?? { gold: agreed(spots, 'gold'), keys: agreed(spots, 'keys') }}
+        after={{
+          points: there?.points,
+          gold: agreed(there ? [there] : spots, 'gold', asks),
+          keys: agreed(there ? [there] : spots, 'keys', asks),
+        }}
         falls={there ? losesOn(there, view) : picked?.up ? offer?.loses : undefined}
         asks={decision?.asks}
         purses={decision?.purses}

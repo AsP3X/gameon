@@ -13,13 +13,14 @@ use ts_rs::TS;
 use crate::rng::{index_below, shuffle};
 use crate::sums::{changes, losses};
 use crate::testing::{
-    Dice, Habits, any_move, before_turn_four, choose, down, holding, id, key, newcomers, play,
-    play_out, setup, staged, start, up, with_card_in_reach,
+    Dice, Habits, any_move, before_turn_four, choose, down, holding, id, ids, info, key, newcomers,
+    play, play_out, setup, staged, start, up, with_card_in_reach,
 };
 use crate::{
-    Award, AwardGiven, CardId, CastleCount, Change, Choice, ChoiceOption, Count, Deck, Effect,
-    Gain, Game, Happening, Held, Intent, KeyUse, Mine, Offer, Outcome, Part, PartKind, Phase,
-    PlacedView, Player, Row, Score, Seat, Spot, View, card, cards, points_so_far, price, stage,
+    Award, AwardGiven, CardId, CardInfo, CastleCount, Change, Choice, ChoiceOption, Count, Deck,
+    Effect, Gain, Game, Happening, Held, Intent, KeyUse, Mine, Offer, Outcome, Part, PartKind,
+    Phase, Placed, PlacedView, Player, Row, Score, Seat, Spot, View, card, cards, points_so_far,
+    price, stage,
 };
 
 /// Random games of a test. The plan's 300 are played in a release build. A debug build is much
@@ -593,16 +594,37 @@ fn check_points(mine: &Mine, player: &Player) {
 
 /// Every card that can ask, put in reach of the player to move before every turn of random games,
 /// and paid for. Whoever is asked can read off the whole reason for each option's points. Three
-/// purses with room are rare, so that kind comes up less often.
+/// purses with room are rare there, so the Steward is also placed in castles made for him.
 #[test]
 fn every_option_gives_the_whole_reason_for_its_points() {
     let asking = |effect: &Effect| matches!(effect, Effect::FillTwo | Effect::Discard { .. });
     let (mut gains, mut purses, mut discards) = (0, 0, 0);
+    let mut spots = Dice(0);
+    let mut ask = |mut game: Game, info: &CardInfo| {
+        let seat = game.active();
+        game.players[usize::from(seat)].gold += info.cost;
+        let open = you(&game, seat).castle.open_spots();
+        let take = Intent::Take {
+            card: info.id,
+            spot: open[index_below(&mut spots, open.len())],
+            up: true,
+        };
+        game.apply(seat, take, &mut Dice(1)).expect("allowed");
+        if game.phase() != Phase::Choice {
+            return;
+        }
+        check_options(&game, seat, &view(&game, seat).mine);
+        if info.either {
+            gains += 1;
+        } else if info.effects.contains(&Effect::FillTwo) {
+            purses += 1;
+        } else {
+            discards += 1;
+        }
+    };
     for number in 0..GAMES / 2 {
         let mut dice = Dice(30_000 + number);
-        let mut spots = Dice(number);
         play_out(seats(number), Habits::ANY, &mut dice, |before, _, _| {
-            let seat = before.active();
             if before.phase() != Phase::Turn {
                 return;
             }
@@ -610,36 +632,52 @@ fn every_option_gives_the_whole_reason_for_its_points() {
                 if !info.either && !info.effects.iter().any(asking) {
                     continue;
                 }
-                let Some(mut game) = put_in_reach(before, info.id) else {
-                    continue;
-                };
-                game.players[usize::from(seat)].gold += info.cost;
-                let open = you(&game, seat).castle.open_spots();
-                let spot = open[index_below(&mut spots, open.len())];
-                let take = Intent::Take {
-                    card: info.id,
-                    spot,
-                    up: true,
-                };
-                game.apply(seat, take, &mut Dice(1)).expect("allowed");
-                if game.phase() != Phase::Choice {
-                    continue;
-                }
-                check_options(&game, seat, &view(&game, seat).mine);
-                if info.either {
-                    gains += 1;
-                } else if info.effects.contains(&Effect::FillTwo) {
-                    purses += 1;
-                } else {
-                    discards += 1;
+                if let Some(game) = put_in_reach(before, info.id) {
+                    ask(game, info);
                 }
             }
         });
     }
+    for number in 0..1_200 {
+        let players = vec![with_purses(&mut Dice(40_000 + number)), holding("", 15, 2)];
+        ask(with_card_in_reach(players, 0, "steward"), info("steward"));
+    }
     assert!(
-        gains > 1000 && purses > 10 && discards > 1000,
+        gains > 1000 && purses > 1000 && discards > 1000,
         "{gains} times one of two gains, {purses} times two purses, {discards} times a discard"
     );
+}
+
+/// Somebody with two to five purses, filled at random, among other cards in any order and shape.
+fn with_purses(dice: &mut Dice) -> Player {
+    // The Steward, and what `with_card_in_reach` lays into the rows beside him.
+    let taken = ids("steward astronomer lookout potter armorer spy");
+    let free = cards().iter().filter(|card| !taken.contains(&card.id));
+    let (mut purses, mut others): (Vec<&CardInfo>, Vec<&CardInfo>) =
+        free.partition(|card| card.purse.is_some());
+    shuffle(dice, &mut purses);
+    shuffle(dice, &mut others);
+    let many = 2 + index_below(dice, 4);
+    purses.truncate(many);
+    others.truncate(index_below(dice, 9 - many));
+    purses.append(&mut others);
+    shuffle(dice, &mut purses);
+    let mut player = holding("", 0, 0);
+    let mut placed = Vec::new();
+    for card in purses {
+        let open = stage::castle(placed.clone()).open_spots();
+        let limit = usize::from(card.purse.unwrap_or(0));
+        placed.push(Placed {
+            spot: open[index_below(dice, open.len())],
+            card: card.id,
+            up: true,
+            purse: u8::try_from(index_below(dice, limit + 1)).expect("small"),
+        });
+    }
+    player.castle = stage::castle(placed);
+    player.gold = u8::try_from(index_below(dice, 16)).expect("small");
+    player.keys = u8::try_from(index_below(dice, 6)).expect("small");
+    player
 }
 
 /// The same game with `wanted` open in its row and the Messenger beside it. `None` when a castle

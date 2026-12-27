@@ -345,6 +345,44 @@ describe('putting the card back', () => {
   });
 });
 
+describe('what you would hold', () => {
+  const held = (): string[] => ['.ct-gold', '.ct-keys'].map((of) => says(one(`.ct-castle ${of}`)));
+
+  it.each<[string, string[]]>([
+    // What it throws away is open: 0, 5 or 7 gold.
+    ['executioner', ['9 gold', '3 keys']],
+    // 2 gold or 2 keys.
+    ['barbarian', ['9 gold', '3 keys']],
+    ['monk', ['9 to 5 gold', '3 to 5 keys']],
+  ])('has only what is certain: %s', async (slug, after) => {
+    const drawn = sample('asking'),
+      offer = drawn.view.mine.offers.find((o) => o.card === idOf('executioner'));
+    // The way with the most points gives 5 gold here.
+    for (const spot of offer?.spots ?? []) spot.gold = 9 + 5;
+    show(drawn);
+    await pick(slug);
+    expect(held()).toEqual(after);
+    const [first] = all('.ct-castle .ct-put');
+    await press(first ?? document.body);
+    expect(all('.ct-castle .ct-put[aria-pressed="true"]')).toHaveLength(1);
+    expect(held()).toEqual(after);
+    // Face down no card asks.
+    await press(button('Face down'));
+    expect(held()).toEqual(['9 to 15 gold', '3 to 5 keys']);
+  });
+
+  it('is certain where you decide about something else', async () => {
+    // Which purses are filled changes neither your gold nor your keys.
+    const drawn = sample('asking'),
+      offer = drawn.view.mine.offers.find((o) => o.card === idOf('monk'));
+    Object.assign(offer ?? {}, { now: [{ gold: 0, keys: 0, purses: 5 }], upTo: { gold: 0, keys: 0, purses: 8 } });
+    show(drawn);
+    await pick('monk');
+    await press(one('.ct-castle .ct-put'));
+    expect(held()).toEqual(['9 to 5 gold', '3 to 5 keys']);
+  });
+});
+
 describe('cards that lose points', () => {
   it('say so on their badge as soon as it is certain, and only for the side it is true for', async () => {
     show('turn-5');
@@ -765,6 +803,17 @@ describe('the spots with the keyboard', () => {
     card('monk').focus();
     await pick('monk');
     expect(document.activeElement).toBe(card('monk'));
+  });
+
+  it('stays where it is while the picked card is still there', async () => {
+    // Safari takes the focus from the title at a tap, and gives none to the button: nothing had it, so
+    // nothing lost it.
+    show('planning');
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    await pick('monk');
+    expect(document.activeElement).toBe(document.body);
+    await pick('philosopher');
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('is not lost when the card is placed', async () => {

@@ -3,6 +3,7 @@
    What only a real window can tell (sizes, scrolling, contrast) is not here. */
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vite-plus/test';
+import type { View } from '../protocol/generated/castle';
 import { AT } from '../router/addresses';
 import { prefs } from '../tableview/state';
 import { CastlePage } from './CastlePage';
@@ -176,6 +177,23 @@ describe("another player's turn", () => {
     const { view, table } = show('planning');
     draw({ view: { ...view, happened: [] }, table });
     expect(says(one('.ct-last'))).toContain('Morgan took');
+  });
+
+  it.each<[string, (view: View) => void]>([
+    ['the turn', (view) => Object.assign(view, { turn: 15 })],
+    ['a key', (view) => Object.assign(view.seats[2] ?? {}, { keys: 0 })],
+    ['a card that asks', (view) => Object.assign(view, { phase: 'choice' })],
+  ])('names no older move as the last one after a view was missed: %s', (_, went) => {
+    const { view, table } = show('planning'),
+      back = structuredClone({ ...view, happened: [] });
+    went(back);
+    draw({ view: back, table });
+    expect(all('.ct-last')).toEqual([]);
+    // Nor when somebody goes away then.
+    draw({ view: structuredClone(back), table });
+    expect(all('.ct-last')).toEqual([]);
+    draw({ view: { ...back, turn: back.turn + 1, happened: [{ t: 'key', seat: 3, use: 'move' }] }, table });
+    expect(says(one('.ct-last'))).toContain(`Anne moved the ${MESSENGER}`);
   });
 
   it.each(SIZES)('says nothing under the row when no move is known yet, as after a reload (%i by %i)', (...size) => {

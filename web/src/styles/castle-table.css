@@ -1382,6 +1382,9 @@ body .ct-table .ct-put:focus-visible {
   padding-block: 32px 26px;
   font-size: 17px;
 }
+.ct-table.ct-wide .ct-counted {
+  font-size: 15px;
+}
 .ct-table.ct-wide .ct-stays {
   font-size: 15px;
   line-height: 22px;
@@ -1745,6 +1748,12 @@ body .ct-table .ct-put:focus-visible {
   line-height: 1.35;
   text-align: center;
   text-wrap: balance;
+}
+/* Why a purse that is empty has points beside it. */
+.ct-counted {
+  margin: -8px -10px 0;
+  color: var(--table-muted);
+  font-size: 13px;
 }
 .ct-filled {
   display: flex;
