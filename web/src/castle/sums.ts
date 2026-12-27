@@ -1,7 +1,7 @@
 /* A number and the reason for it, in one line, and the words for a spot and for what it adds. Every
    number is the server's (`Outcome` and `Option` in docs/castle-protocol.md): here is only how it is
    said. */
-import type { Option, Outcome, Part, Placed } from '../protocol/generated/castle';
+import type { Gain, Offer, Option, Outcome, Part, Placed, View } from '../protocol/generated/castle';
 import { theCard } from './countWhy';
 import { cardName } from './names';
 
@@ -89,6 +89,24 @@ export function few(words: string[], most: number, letters = Infinity): string[]
     rest = words.length - named.length;
   return [...named, named.length ? `and ${many(rest, 'more card')}` : `${rest} cards change`];
 }
+
+const NOTHING: Gain = { gold: 0, keys: 0, purses: 0 };
+/** What any card brings when it goes face down: what you would hold then, less what you hold now. */
+export function downGives({ mine, seats, you }: View): Gain {
+  const [then] = mine.down,
+    now = seats[you];
+  return then && now ? { gold: then.gold - now.gold, keys: then.keys - now.keys, purses: 0 } : NOTHING;
+}
+
+/** The cards of your castle that lose points on this spot, as `Offer.loses` has them for every spot. */
+export const losesOn = ({ parts }: Outcome, { mine, seats, you }: View): Offer['loses'] =>
+  parts.flatMap(({ kind, card, points }) => {
+    const at = seats[you]?.castle.findIndex((c) => c.card === card) ?? -1,
+      before = mine.cards.find((c) => c.at === at)?.points;
+    return kind === 'other' && card !== null && points < 0 && before !== undefined
+      ? [{ at, before, after: before + points }]
+      : [];
+  });
 
 const ROWS: Record<number, string[]> = { 3: ['Top', 'Middle', 'Bottom'], 4: ['Top', 'Upper', 'Lower', 'Bottom'] };
 const COLS: Record<number, string[]> = {

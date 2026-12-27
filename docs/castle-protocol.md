@@ -254,7 +254,7 @@ interface Mine {
 }
 interface Offer {
   card: number; price: number; reach: boolean; payable: boolean;
-  now: Gain[];
+  now: Gain[]; upTo: Gain | null;
   least: number; most: number;
   loses: { at: number; before: number; after: number }[];
   spots: Outcome[];
@@ -290,6 +290,7 @@ change of points so far: what it would be afterwards minus what it is now.
 | `Offer.reach` | True when the card is in the Messenger's row |
 | `Offer.payable` | True when you have the gold for `price` |
 | `Offer.now` | What the card's effect would give you if placed face up now. Two entries only when the card says "or". A card that asks which purses to fill or which card to discard has one: the best option, the same one the numbers in `spots` use |
+| `Offer.upTo` | Only of a card that asks which purses to fill or which card to discard: the most gold, the most keys and the most gold on purses that any one of its options gives. It can be more than `now`, because gold that finds no room on a purse gives no points, and of options with equal points `now` is the first. `null` when there is nothing to choose, and for an "or" card, whose options are both in `now` |
 | `Offer.least`, `most` | The lowest and highest points the card itself would score over your open spots. When the card asks for a decision, each spot counts with the option that gives the most points so far |
 | `Offer.loses` | Your cards that lose points whatever you do with this card: at every open spot and, when it asks for a decision, with every option. Each entry has the card's place, its points now (`before`) and `after`. A card that keeps its points at one spot or with one option is not listed. When the amount differs, `after` is the highest result over all spots and options, because that much is certain |
 | `Offer.spots` | One outcome per open spot for placing the card face up; empty when the card isn't payable |

@@ -15,6 +15,7 @@ import { Castle } from './Castle';
 import { Choice, useDecision } from './Choice';
 import type { CastleClient } from './client';
 import { Foot, WhoseTurn } from './Foot';
+import { useOnePress } from './Hold';
 import { Leave } from './Leave';
 import { useSizes } from './measures';
 import { lastMove } from './moves';
@@ -22,7 +23,7 @@ import type { Move } from './moves';
 import { Rivals } from './Rivals';
 import { RivalSheet } from './RivalSheet';
 import { Rows } from './Rows';
-import { samePlace, signed, sumLine } from './sums';
+import { downGives, losesOn, samePlace, signed, sumLine } from './sums';
 import { inRows, offerOf, useTaking } from './taking';
 import { Top } from './Top';
 import { Bar, Faces, PlaceButton, Words } from './Turn';
@@ -79,6 +80,7 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
     asked = useRef(false),
     box = useRef<HTMLDivElement>(null),
     leave = useRef<HTMLButtonElement>(null);
+  useOnePress();
   // Back from the question, the keyboard is where it was.
   useEffect(() => {
     if (asked.current && !asking) leave.current?.focus();
@@ -114,15 +116,20 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
   }, [lifted, back]);
 
   // A pick or a move is over, and what the keyboard was on is gone with it (a spot, the button): it
-  // goes to the card that was put back or, without one, to the line that says what comes next.
+  // goes to the card that was put back or, without one, to the line that says what comes next. On a
+  // phone the words of a card that is picked stand in the place of the row out of reach, and of the
+  // card itself if it lay there: then it goes to them.
   const before = useRef({ card: picked?.card, busy });
   useEffect(() => {
     const was = before.current,
+      now = picked && picked.card !== was.card,
       over = (was.card !== undefined && !picked) || (was.busy && !busy);
     before.current = { card: picked?.card, busy };
-    if (!over || busy || asking || sheet || document.activeElement !== document.body) return;
+    if (!(over || now) || busy || asking || sheet || document.activeElement !== document.body) return;
     const find = (selector: string) => box.current?.querySelector<HTMLElement>(selector);
-    (find(`[data-card="${was.card}"]`) ?? find('[data-rest]'))?.focus({ preventScroll: true });
+    (find(now ? '.ct-words [data-rest]' : `[data-card="${was.card}"]`) ?? find('[data-rest]'))?.focus({
+      preventScroll: true,
+    });
   }, [picked, busy, asking, sheet]);
 
   const onCard = (id: CardId, near: boolean): void => {
@@ -154,12 +161,19 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
         card &&
         picked &&
         offer && (
-          <Words card={card} up={picked.up} now={offer.now} letters={sizes.words} onExplain={() => explain(card.id)} />
+          <Words
+            card={card}
+            up={picked.up}
+            gives={offer}
+            down={downGives(view)}
+            letters={sizes.words}
+            onExplain={() => explain(card.id)}
+          />
         )
       }
       under={
         picked && offer && within ? (
-          <Faces up={picked.up} price={offer.price} payable={offer.payable} onTurn={hand.turn} />
+          <Faces up={picked.up} price={offer.price} payable={offer.payable} down={downGives(view)} onTurn={hand.turn} />
         ) : yours ? (
           <Keys uses={busy ? [] : view.keyUses} onUse={hand.spend} />
         ) : (
@@ -220,7 +234,7 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
             : undefined
         }
         after={there ?? { gold: agreed(spots, 'gold'), keys: agreed(spots, 'keys') }}
-        falls={picked?.up ? offer?.loses : undefined}
+        falls={there ? losesOn(there, view) : picked?.up ? offer?.loses : undefined}
         asks={decision?.asks}
         purses={decision?.purses}
         why={
@@ -272,6 +286,7 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
       )}
       {sheet && 'seat' in sheet && rival && (
         <RivalSheet
+          full={turn.of}
           name={table.players[sheet.seat]?.name ?? ''}
           seat={sheet.seat}
           holds={rival}

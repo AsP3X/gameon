@@ -11,13 +11,16 @@ import type { Picked, Place } from './sums';
 
 /** One line that tells you what became of your pick, or why the server refused a move. */
 interface Said extends Gone {
-  /** The last turn it is shown in. */
+  /** The last turn it is shown in. `NEXT_VIEW`: it is gone as soon as there is another view. */
   until: number;
 }
+const NEXT_VIEW = -1;
 interface Hand {
   /** The view it fits. */
   view: View;
   picked: Picked;
+  /** The card you sent to its place this turn, unless the server refused it: you know where it went. */
+  sent: CardId | null;
   said: Said | null;
 }
 
@@ -36,13 +39,19 @@ function settle({ card, up, spot }: NonNullable<Picked>, offer: Offer, { mine }:
 }
 
 /** Another view came: what is left of the pick. */
-function follow({ view: before, picked, said }: Hand, view: View): Hand {
-  const kept: Hand = { view, picked: null, said: said && view.turn <= said.until ? said : null };
+function follow({ view: before, picked, sent, said }: Hand, view: View): Hand {
+  const kept: Hand = {
+    view,
+    picked: null,
+    sent: view.turn === before.turn ? sent : null,
+    said: said && view.turn <= said.until ? said : null,
+  };
   if (!picked) return kept;
   const offer = offerOf(view, picked.card),
     deciding = view.choice?.seat === view.you;
   if (offer && !deciding) return { ...kept, picked: settle(picked, offer, view) };
-  const yours = view.seats[view.you]?.castle.some((c) => c.card === picked.card);
+  // Face down it has no name in your castle, and the view that told of the move can have been missed.
+  const yours = picked.card === sent || view.seats[view.you]?.castle.some((c) => c.card === picked.card);
   if (yours || deciding || inRows(view, picked.card)) return kept;
   const gone = whereTo(picked.card, before.rows, view);
   if (gone.seat === view.you) return kept;
@@ -67,7 +76,7 @@ export interface Taking {
 type Move = Parameters<CastleClient['send']>[0];
 
 export function useTaking(view: View, send: CastleClient['send']): Taking {
-  const [kept, setHand] = useState<Hand>({ view, picked: null, said: null }),
+  const [kept, setHand] = useState<Hand>({ view, picked: null, sent: null, said: null }),
     hand = kept.view === view ? kept : follow(kept, view);
   // Before anything is drawn, so that no number of an older view is ever seen.
   if (hand !== kept) setHand(hand);
@@ -85,7 +94,7 @@ export function useTaking(view: View, send: CastleClient['send']): Taking {
     if (sending.current === at) return;
     sending.current = at;
     setSent(at);
-    setHand((h) => ({ ...h, said: null }));
+    setHand((h) => ({ ...h, sent: move.t === 'castle.take' ? move.card : null, said: null }));
     const answer = await send(move);
     if (answer.ok) return;
     if (sending.current === at) sending.current = null;
@@ -94,7 +103,10 @@ export function useTaking(view: View, send: CastleClient['send']): Taking {
       ...h,
       // Only the card that was refused goes back, not another that was picked since.
       picked: move.t === 'castle.take' && h.picked?.card === move.card ? null : h.picked,
-      said: { seat: null, did: answer.message, until: h.view.turn },
+      // Without a connection nobody knows yet whether it arrived.
+      sent: answer.code === 'OFFLINE' ? h.sent : null,
+      // That there is no connection is over when the server sends a view again.
+      said: { seat: null, did: answer.message, until: answer.code === 'OFFLINE' ? NEXT_VIEW : h.view.turn },
     }));
   };
   const change = (to: Picked): void => {

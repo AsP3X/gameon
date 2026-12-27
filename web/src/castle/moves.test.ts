@@ -22,16 +22,22 @@ const take = (card: number | null, paid = 0): Happening => ({
 describe('the last move in words', () => {
   it('names the card and what was paid', () => {
     const knight = idOf('knight');
-    expect(lastMove([take(knight, 5)])).toEqual({ seat: 1, did: `took the ${cardName(knight)} for 5 gold`, paid: 5 });
-    expect(lastMove([take(knight)])).toEqual({ seat: 1, did: `took the ${cardName(knight)} for free`, paid: 0 });
+    expect(lastMove([take(knight, 5)])).toEqual({
+      seat: 1,
+      did: `took the ${cardName(knight)} for 5 gold`,
+      paid: 5,
+      card: knight,
+    });
+    expect(lastMove([take(knight)])?.did).toBe(`took the ${cardName(knight)} for free`);
     // A title stands without "the".
     const majesty = idOf('his-majesty');
     expect(lastMove([take(majesty, 2)])?.did).toBe(`took ${cardName(majesty)} for 2 gold`);
   });
 
   it('tells no more of a card face down than everybody may know', () => {
-    expect(lastMove([take(null)])).toEqual({ seat: 1, did: 'placed a card face down', paid: 0 });
-    expect(lastMove(sample('closed-row').view.happened)).toEqual({ seat: 4, did: 'placed a card face down', paid: 0 });
+    const down = { did: 'placed a card face down', paid: 0, card: null };
+    expect(lastMove([take(null)])).toEqual({ seat: 1, ...down });
+    expect(lastMove(sample('closed-row').view.happened)).toEqual({ seat: 4, ...down });
   });
 
   it('says what a key was spent on', () => {

@@ -1,11 +1,26 @@
 /* A button that can also be held: half a second of a finger or a mouse button on it does the second
-   thing instead of the first. */
+   thing instead of the first. A key that is held is one press, on every button. */
 import { useEffect, useRef } from 'react';
 import type { ComponentProps } from 'react';
 
 const HOLD_MS = 500;
 /** So far a finger may slip, in px, before it is not a press any more but a swipe. */
 const SLIP = 10;
+
+/**
+ * Held down, Enter presses the button it is on again and again, and also the next one the keyboard goes
+ * to. A card would be explained and put away over and over, and a spot chosen and the card placed in
+ * one. As long as this is used, only the first press counts, in the sheets above the table too.
+ */
+export function useOnePress(): void {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Enter' && e.repeat && e.target instanceof HTMLButtonElement) e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+}
 
 type HoldProps = Omit<ComponentProps<'button'>, 'onClick' | 'type'> & { onPress: () => void; onHold: () => void };
 

@@ -361,6 +361,7 @@
               "purses": 0
             }
           ],
+          "upTo": null,
           "least": 0,
           "most": 0,
           "loses": [],
@@ -395,6 +396,7 @@
               "purses": 0
             }
           ],
+          "upTo": null,
           "least": 0,
           "most": 0,
           "loses": [],
@@ -429,6 +431,7 @@
               "purses": 0
             }
           ],
+          "upTo": null,
           "least": 4,
           "most": 4,
           "loses": [],

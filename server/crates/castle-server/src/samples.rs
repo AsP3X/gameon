@@ -249,6 +249,7 @@ fn views() -> Result<Vec<(&'static str, ServerFrame)>, ExportError> {
         ("view-first", first()?),
         ("view-turn-4", turn_four()?),
         ("view-turn-5", turn_five()?),
+        ("view-asking", asking()?),
         ("view-planning", planning()?),
         ("view-choice-banker", banker()?),
         ("view-choice-steward", steward()?),
@@ -272,7 +273,23 @@ fn turn_four() -> Result<ServerFrame, ExportError> {
     frame(&game, &[], TURN)
 }
 
-/// The same rows while you wait: Morgan has just taken a card, and Anne is to move.
+/// Your fourth turn with two cards in the rows that would ask. The Vicar is full at the end anyway, so
+/// the Executioner gives as many points with the free card as with the one that costs 7.
+fn asking() -> Result<ServerFrame, ExportError> {
+    let castle = "steward knight patron";
+    let village = "executioner barbarian monk";
+    let mut layout = before_turn_four(Deck::Village)?;
+    let used = names(&[castle, village, "farmer princess vicar"]);
+    let mut pool = Pool::without(&used)?;
+    for player in layout.players.iter_mut().skip(1) {
+        *player = pool.player(3)?;
+    }
+    layout.castle = castle;
+    layout.village = village;
+    frame(&layout.staged()?, &[], TURN)
+}
+
+/// The rows of `view-turn-4` while you wait: Morgan has just taken a card, and Anne is to move.
 fn planning() -> Result<ServerFrame, ExportError> {
     let mut layout = before_turn_four(Deck::Village)?;
     // Morgan and Anne have not had their third turn.

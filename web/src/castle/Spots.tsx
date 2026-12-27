@@ -42,8 +42,6 @@ export function useStops(choosing: Choosing | undefined): (spot: Place) => Stop 
     },
     onFocus: () => setSeen(spot),
     onKeyDown: (e) => {
-      // Held down, Enter presses again and again: that would choose the spot and place the card in one.
-      if (e.key === 'Enter' && e.repeat) e.preventDefault();
       if (!e.key.startsWith('Arrow')) return;
       e.preventDefault();
       const next = beside(spots, spot, e.key);

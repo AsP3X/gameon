@@ -198,6 +198,21 @@ describe('placing the card', () => {
     expect(place().disabled).toBe(false);
   });
 
+  it.each([
+    ['had not arrived', () => sample('turn-4')],
+    ['had arrived', () => placed()],
+    ['had arrived, and its card asks', () => sample('choice-banker')],
+  ])('says that there is no connection only until it is back, when the move %s', async (_, then) => {
+    send.mockResolvedValueOnce({ ok: false, code: 'OFFLINE', message: 'Not connected. Trying again…' });
+    show('turn-4');
+    await pick('monk');
+    await press(spot('Bottom left'));
+    await press(place());
+    expect(says(one('.ct-foot [role=alert]'))).toBe('Not connected. Trying again…');
+    draw(then());
+    expect(all('.ct-foot [role=alert]')).toEqual([]);
+  });
+
   it('a refusal that comes late leaves alone what you picked since', async () => {
     const answer = answerLater();
     show('turn-4');
@@ -234,6 +249,16 @@ describe('placing the card', () => {
     await press(button('Face down'));
     await press(place());
     expect(send.mock.calls).toEqual([[{ ...TAKE, up: false }]]);
+  });
+
+  it('face down gives what the server says it gives', async () => {
+    const other = sample('turn-4');
+    for (const down of other.view.mine.down) Object.assign(down, { gold: 9 + 7, keys: 3 + 1 });
+    show(other);
+    await pick('monk');
+    expect(says(button('Face down'))).toBe('Face down Free, +7 gold +1 key, scores 0');
+    await press(button('Face down'));
+    expect(says(one('.ct-words'))).toContain('Now 7 gold and 1 key. It costs nothing');
   });
 
   it('a card you cannot pay goes face down', async () => {
@@ -336,6 +361,25 @@ describe('cards that lose points', () => {
     expect(says(one('.ct-why'))).toMatch(/^\+6 = .* 10 − 4 from /);
     await press(button('Face down'));
     expect(falls()).toEqual([]);
+  });
+
+  it('on a chosen spot say what the sum says', async () => {
+    // Certain is only that the Vicar falls to 6. On this spot he falls further, and the Princess too.
+    const drawn = sample('turn-5'),
+      offer = drawn.view.mine.offers.find((o) => o.card === idOf('philosopher')),
+      there = offer?.spots.find((s) => s.row === 0 && s.col === -2),
+      other = (slug: string, points: number) => ({ kind: 'other', card: idOf(slug), points, spent: null }) as const;
+    if (!there?.parts[0]) throw new Error('No spot');
+    Object.assign(there, { adds: 1, parts: [there.parts[0], other('vicar', -8), other('princess', -1)] });
+    show(drawn, DESK);
+    await pick('philosopher');
+    const falls = (): string[] => all('.ct-castle [data-falls]').map((f) => f.dataset.falls ?? '');
+    expect(falls()).toEqual(['10 to 6']);
+    await press(spot('Bottom far left'));
+    expect(says(one('.ct-why'))).toMatch(/^\+1 = .* 10 − 8 from .* − 1 from /);
+    expect(falls().sort()).toEqual(['10 to 2', '3 to 2']);
+    await press(spot('Bottom far right'));
+    expect(falls()).toEqual(['10 to 6']);
   });
 
   it('and a spot that costs you points has its minus', async () => {
@@ -496,6 +540,51 @@ describe('a card that is gone', () => {
     expect(all('.ct-foot [role=alert]')).toEqual([]);
   });
 
+  /** The view of your own move was missed, and the next one tells of Calico's. */
+  const missed = (): Drawn => {
+    const next = placed();
+    next.view.turn += 1;
+    next.view.active = 2;
+    Object.assign(next.view.seats[0]?.castle.at(-1) ?? {}, { card: null });
+    next.view.happened = [{ t: 'key', seat: 1, use: 'move' }];
+    return next;
+  };
+
+  it('is not said of a card that you placed face down yourself', async () => {
+    show('turn-4');
+    await pick('monk');
+    await press(button('Face down'));
+    await press(spot('Bottom left'));
+    await press(place());
+    draw(missed());
+    nothingPicked();
+    expect(all('.ct-foot [role=alert]')).toEqual([]);
+  });
+
+  it('nor when the connection was gone in between and you picked it again meanwhile', async () => {
+    send.mockResolvedValueOnce({ ok: false, code: 'OFFLINE', message: 'Not connected. Trying again…' });
+    show('turn-4');
+    await pick('monk');
+    await press(button('Face down'));
+    await press(spot('Bottom left'));
+    await press(place());
+    await pick('monk');
+    draw(missed());
+    nothingPicked();
+    expect(all('.ct-foot [role=alert]')).toEqual([]);
+  });
+
+  it('is said of one that was refused and that you picked again', async () => {
+    send.mockResolvedValueOnce({ ok: false, code: 'ILLEGAL_MOVE', message: "That card can't go there." });
+    show('turn-4');
+    await pick('monk');
+    await press(spot('Bottom left'));
+    await press(place());
+    await pick('monk');
+    draw(missed());
+    expect(says(one('.ct-foot [role=alert]'))).toBe(`The ${NAME('monk')} is gone from the row.`);
+  });
+
   it('a name in that line stays text', async () => {
     show('planning');
     await pick('knight');
@@ -644,6 +733,38 @@ describe('the spots with the keyboard', () => {
     const first = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
     act(() => void spot('Bottom left').dispatchEvent(first));
     expect(first.defaultPrevented).toBe(false);
+  });
+
+  it('a key held down on a card picks it, and does not open and close what explains it', async () => {
+    const press = (on: Element, repeat: boolean): boolean => {
+      const down = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true });
+      act(() => void on.dispatchEvent(down));
+      return down.defaultPrevented;
+    };
+    show('turn-4');
+    // Enter presses the button for every repeat that nobody stops.
+    expect(press(card('monk'), false)).toBe(false);
+    expect(press(card('monk'), true)).toBe(true);
+    await pick('monk');
+    await pick('monk');
+    expect(press(one('dialog .ct-main'), true)).toBe(true);
+    expect(press(one('dialog .ct-main'), false)).toBe(false);
+  });
+
+  it.each([
+    ['a phone', PHONE],
+    ['a small phone', SMALL],
+  ])('goes to the words of a card whose row they take the place of, on %s', async (_, size) => {
+    show('planning', size);
+    // The Castle row is the far one: its card is gone from the page once it is picked.
+    card('knight').focus();
+    await pick('knight');
+    expect(document.activeElement).toBe(one('.ct-words h3'));
+    expect(says(one('.ct-words h3'))).toBe(NAME('knight'));
+    // In the near row it stays where it is.
+    card('monk').focus();
+    await pick('monk');
+    expect(document.activeElement).toBe(card('monk'));
   });
 
   it('is not lost when the card is placed', async () => {

@@ -53,6 +53,17 @@ describe('a card explained', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('with the most that a card can bring which asks what to throw away', async () => {
+    // The free card is as good as any for your points, because the Vicar's purse is full anyway.
+    const { view } = show('asking'),
+      offer = view.mine.offers.find((o) => o.card === idOf('executioner'));
+    expect([offer?.now[0]?.gold, offer?.upTo?.gold]).toEqual([0, 7]);
+    await press(card('executioner'));
+    expect(says(one('.ct-words'))).toContain('gain its price in gold: up to 7 gold');
+    await press(card('executioner'));
+    expect(says(one('dialog'))).toContain('That is up to 7 gold.');
+  });
+
   it('from a tap on the lifted card', async () => {
     show('turn-4');
     await press(card('monk'));
@@ -157,6 +168,16 @@ describe("another player's castle", () => {
     expect(all('[aria-label]', sheet).filter((c) => /points? now/.test(c.getAttribute('aria-label') ?? ''))).toEqual(
       [],
     );
+  });
+
+  it('counts the cards to go by the turns the game has', async () => {
+    const drawn = sample('turn-4');
+    drawn.view.turns = 7 * drawn.view.seats.length;
+    show(drawn);
+    await press(rival('Anne'));
+    const placed = drawn.view.seats[3]?.castle.length ?? 0;
+    expect(says(one('dialog'))).toContain(`${placed} cards placed, ${7 - placed} to go`);
+    expect(says(one('dialog'))).toContain('when all seven cards are down');
   });
 
   it('shows what is on their purses, not what they will count as', async () => {

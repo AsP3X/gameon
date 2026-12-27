@@ -23,7 +23,7 @@ export function CardSheet({ view, id, onSpot, onClose }: CardSheetProps) {
       <Explained
         card={card}
         price={offer?.price}
-        now={offer && thatIs(card, offer.now)}
+        now={offer && thatIs(card, offer)}
         end={offer && onSpots(offer, view.mine.down.length)}
         onClose={onClose}
         night

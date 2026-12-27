@@ -47,6 +47,15 @@ impl Gain {
             purses: self.purses.saturating_add(other.purses),
         }
     }
+
+    /// The higher number of each.
+    pub(crate) fn most(self, other: Self) -> Self {
+        Self {
+            gold: self.gold.max(other.gold),
+            keys: self.keys.max(other.keys),
+            purses: self.purses.max(other.purses),
+        }
+    }
 }
 
 /// What `player` pays for `card` face up: the printed price less the discounts of the face-up

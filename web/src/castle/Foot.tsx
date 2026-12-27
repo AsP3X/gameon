@@ -61,12 +61,15 @@ export function WhoseTurn({ view, table, sizes, picked, last, said }: TurnProps)
       {said.did}
     </p>
   );
-  if (view.choice?.seat === view.you)
+  if (view.choice?.seat === view.you) {
+    // After a lost connection the last move seen can be another player's, or yours of a turn ago.
+    const paid = last?.seat === view.you && last.card === view.choice.card ? last.paid : 0;
     return (
       <div className="ct-whose">
-        {news ?? <p className="ct-paid">{last?.paid ? `You paid ${last.paid} gold. ` : ''}This finishes your turn.</p>}
+        {news ?? <p className="ct-paid">{paid ? `You paid ${paid} gold. ` : ''}This finishes your turn.</p>}
       </div>
     );
+  }
   return (
     <div className="ct-whose">
       <p className="ct-now">

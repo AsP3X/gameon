@@ -452,9 +452,11 @@ fn an_offer_with_purses_or_a_discard_to_choose_has_one_gain_the_best() {
             (Some("judge"), 4, 8)
         ]
     );
-    // Of equals the first: 5 gold and 7 fill the Vicar alike.
-    let equal = game("steward knight patron");
-    assert_eq!(offer(&view(&equal, 0), "executioner").now, [gain(5, 0, 0)]);
+    // Of equals the first: 5 gold and 7 fill the Vicar alike. The most he can bring is 7 all the same.
+    let equal = view(&game("steward knight patron"), 0);
+    let executioner = offer(&equal, "executioner");
+    assert_eq!(executioner.now, [gain(5, 0, 0)]);
+    assert_eq!(executioner.up_to, Some(gain(7, 0, 0)));
     // The Barbarian: 2 gold for the Sch next door, or 2 keys. On the Vicar the gold is 4 points;
     // with a full Vicar it is nothing, and the keys are 2.
     for (vicar, best) in [("vicar", (2, 0)), ("vicar:5", (0, 2))] {
@@ -482,6 +484,42 @@ fn the_biggest_change_comes_first_up_or_down_then_the_lower_place() {
             change(3, 1, 3),
         ]
     );
+}
+
+#[test]
+fn the_most_a_card_can_bring_is_said_only_when_you_choose() {
+    let up_to = |yours: &str, castle: &str, village: &str, taken: &str| {
+        let players = vec![holding(yours, 9, 0), holding("", 15, 2)];
+        let game = staged(setup(players, castle, village, Deck::Castle));
+        let view = view(&game, 0);
+        let offer = offer(&view, taken);
+        (offer.now.clone(), offer.up_to)
+    };
+    // Without a purse no gold is a point, so the first card is as good as any, and it is free.
+    let (castle, village) = ("steward knight patron", "executioner barbarian philosopher");
+    assert_eq!(
+        up_to("", castle, village, "executioner"),
+        (vec![gain(0, 0, 0)], Some(gain(7, 0, 0)))
+    );
+    // Keys are points, so there the best is the most: the Philosopher's 2.
+    let own = "guildmaster knight patron";
+    assert_eq!(
+        up_to("", own, "executioner woodcutter philosopher", "guildmaster"),
+        (vec![gain(0, 2, 0)], Some(gain(0, 2, 0)))
+    );
+    // Purses with room for 4, 1 and the Steward's own 3. The 9 loose gold fill what he does not, so
+    // any two are as good as the first. With one purse besides his, nothing is asked.
+    assert_eq!(
+        up_to("farmhand:1 vicar:4", castle, village, "steward"),
+        (vec![gain(0, 0, 5)], Some(gain(0, 0, 7)))
+    );
+    assert_eq!(
+        up_to("farmhand:1", castle, village, "steward"),
+        (vec![gain(0, 0, 7)], None)
+    );
+    // An "or" card has both ways in `now`, and any other card gives what it gives.
+    assert_eq!(up_to("vicar", castle, village, "barbarian").1, None);
+    assert_eq!(up_to("vicar", castle, village, "patron").1, None);
 }
 
 #[test]
@@ -711,8 +749,16 @@ fn check_offers(game: &Game, seat: u8, mine: &Mine) {
             let gains: Vec<Gain> = results.iter().map(|one| between(&paid, one)).collect();
             if info.either {
                 assert_eq!(offer.now, gains, "{name}");
+                assert_eq!(offer.up_to, None, "{name}");
             } else {
                 assert_eq!(offer.now, [between(&paid, best)], "{name}");
+                let most = |of: fn(&Gain) -> u8| gains.iter().map(of).max().expect("a way");
+                let up_to = gain(
+                    most(|gain| gain.gold),
+                    most(|gain| gain.keys),
+                    most(|gain| gain.purses),
+                );
+                assert_eq!(offer.up_to, (gains.len() > 1).then_some(up_to), "{name}");
             }
         }
         let own = || scores.iter().map(|cards| cards[before.cards.len()]);
@@ -1312,7 +1358,8 @@ fn the_view_reads_as_the_contract_says() {
         monk,
         json!({
             "card": id("monk"), "price": 4, "reach": true, "payable": true,
-            "now": [{ "gold": 0, "keys": 2, "purses": 0 }], "least": 2, "most": 6, "loses": [],
+            "now": [{ "gold": 0, "keys": 2, "purses": 0 }], "upTo": null,
+            "least": 2, "most": 6, "loses": [],
             "spots": {
                 "row": 0, "col": -1, "gold": 5, "keys": 5, "points": 31, "adds": 8,
                 "parts": [

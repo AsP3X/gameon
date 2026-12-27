@@ -62,6 +62,9 @@ pub struct Offer {
     /// What its effect gives: two entries for an "or" card, otherwise one. Of a card that asks
     /// which purses or which card, it is the option the numbers in `spots` use.
     pub now: Vec<Gain>,
+    /// The most gold, keys and gold on purses that any one option gives, when the card asks which
+    /// purses or which card. `None` for every other card.
+    pub up_to: Option<Gain>,
     /// The fewest points the card itself scores on an open spot.
     pub least: i32,
     /// The most points the card itself scores on an open spot.
@@ -272,6 +275,7 @@ impl Game {
         let price = price(&now.player, info);
         let payable = price <= now.player.gold;
         let mut gains = Vec::new();
+        let mut up_to = None;
         // What your cards would score: with the best way at each spot, and with every way there.
         let mut scores = Vec::new();
         let mut any = Vec::new();
@@ -284,6 +288,9 @@ impl Game {
             } else {
                 vec![best.gain]
             };
+            if ways.len() > 1 && !info.either {
+                up_to = ways.iter().map(|way| way.gain).reduce(Gain::most);
+            }
             scores.push(best.then.points.cards.clone());
             any.extend(ways.iter().map(|way| way.then.points.cards.clone()));
             if payable {
@@ -297,6 +304,7 @@ impl Game {
             reach: deck == self.messenger,
             payable,
             now: gains,
+            up_to,
             least: own().min().ok_or(StepError::Broken)?,
             most: own().max().ok_or(StepError::Broken)?,
             loses: losses(&now.points.cards, &any),

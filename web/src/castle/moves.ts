@@ -8,8 +8,9 @@ export interface Move {
   seat: number;
   /** What follows the player's name, or "You": "took the Knight for 5 gold". */
   did: string;
-  /** The gold paid, when the move took a card. */
+  /** When the move took a card: the gold paid, and which it was, if it lies face up. */
   paid?: number;
+  card?: CardId | null;
 }
 
 /** The move of a view. None when no move was behind it, or only the decision that finished one. */
@@ -25,6 +26,7 @@ export function lastMove(happened: Happening[]): Move | null {
             ? 'placed a card face down'
             : `took ${theCard(h.card)} for ${h.paid === 0 ? 'free' : `${h.paid} gold`}`,
         paid: h.paid,
+        card: h.card,
       };
   }
   return move;

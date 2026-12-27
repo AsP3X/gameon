@@ -20,18 +20,20 @@ export interface RivalSheetProps {
   name: string;
   seat: number;
   holds: Seat;
+  /** How many cards a castle has at the end: one for each of a player's turns. */
+  full: number;
   sizes: Sizes;
   onClose: () => void;
 }
 
-const FULL = 9;
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 
-export function RivalSheet({ name, seat, holds, sizes, onClose }: RivalSheetProps) {
+export function RivalSheet({ name, seat, holds, full, sizes, onClose }: RivalSheetProps) {
   const dialog = useRef<HTMLDialogElement>(null),
     title = useId(),
     { castle } = holds,
     lines = shape(castle, false),
-    left = FULL - castle.length;
+    left = full - castle.length;
   useEffect(() => {
     // Opened once. React's second mount in development finds it open already.
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -126,7 +128,7 @@ export function RivalSheet({ name, seat, holds, sizes, onClose }: RivalSheetProp
             )}
           </ul>
         </div>
-        <p>Everything on the table is open. Points are counted when all nine cards are down.</p>
+        <p>Everything on the table is open. Points are counted when all {WORDS[full] ?? full} cards are down.</p>
       </div>
     </dialog>
   );

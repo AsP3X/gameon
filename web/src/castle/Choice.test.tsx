@@ -101,6 +101,41 @@ describe('one of two gains', () => {
     expect(main().disabled).toBe(false);
   });
 
+  it('names what you paid only when it was you, and for this card', () => {
+    // The connection was gone while you took the card: this view tells of no move, and the last one
+    // anybody was seen to make was Calico's, for 5 gold.
+    const before = sample('planning'),
+      took = { t: 'take', seat: 1, deck: 'castle', slot: 0, up: true, row: 1, col: 0 } as const;
+    before.view.happened = [{ ...took, card: idOf('knight'), paid: 5 }];
+    const missed = sample('choice-banker');
+    missed.view.happened = [];
+    show(before);
+    draw(missed);
+    expect(says(one('.ct-foot'))).toBe('This finishes your turn.');
+    // Or it was yours, a turn ago.
+    before.view.happened = [{ ...took, seat: 0, card: idOf('vicar'), paid: 4 }];
+    draw(structuredClone(before));
+    draw(structuredClone(missed));
+    expect(says(one('.ct-foot'))).toBe('This finishes your turn.');
+    // Once seen, it stays while somebody goes away or comes back.
+    draw(sample('choice-banker'));
+    draw(structuredClone(missed));
+    expect(says(one('.ct-foot'))).toBe('You paid 6 gold. This finishes your turn.');
+  });
+
+  it('says that there is no connection only until it is back', async () => {
+    send.mockResolvedValueOnce({ ok: false, code: 'OFFLINE', message: 'Not connected. Trying again…' });
+    show('choice-banker');
+    await press(button('3 You would'));
+    await press(main());
+    expect(says(one('.ct-foot [role=alert]'))).toBe('Not connected. Trying again…');
+    // The decision had not arrived: the server asks again, and what you chose is still chosen.
+    draw(sample('choice-banker'));
+    expect(all('.ct-foot [role=alert]')).toEqual([]);
+    expect(chosen()).toEqual([1]);
+    expect(main().disabled).toBe(false);
+  });
+
   it('has no way back: the card lies there already', async () => {
     show('choice-banker');
     await press(button('3 You would'));

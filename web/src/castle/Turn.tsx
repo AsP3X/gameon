@@ -5,15 +5,12 @@ import type { ReactNode } from 'react';
 import { Icon } from '../gameon/icons';
 import type { CardInfo, Gain } from '../protocol/generated/castle';
 import { endLine, nowLine } from './cardWords';
+import type { Gives } from './cardWords';
 import { theCard } from './countWhy';
 import { cardName } from './names';
+import { gainWords } from './sentences';
 import { CoinSign, KeySign } from './signs';
 
-/** A card placed face down is the same for every card (docs/castle-protocol.md). */
-const DOWN = {
-  now: '6 gold and 2 keys. It costs nothing',
-  end: 'No points, and its shields don’t count',
-};
 /** There is room for the name and three lines. Words that need more are set a size smaller. */
 const LINES = 3;
 /** From this length on a name shares its button with little else: there it may take two lines. */
@@ -21,16 +18,25 @@ const LONG_NAME = 14;
 
 /**
  * What the picked card does now and scores at the end, and the way to the card explained in full.
- * `letters`: how many of them fit into a line.
+ * `down`: what any card gives face down. `letters`: how many of them fit into a line.
  */
-export function Words(p: { card: CardInfo; up: boolean; now: Gain[]; letters: number; onExplain: () => void }) {
+export function Words(p: {
+  card: CardInfo;
+  up: boolean;
+  gives: Gives;
+  down: Gain;
+  letters: number;
+  onExplain: () => void;
+}) {
   const { card, up } = p,
-    says = up ? { now: nowLine(card, p.now), end: endLine(card) } : DOWN,
+    says = up
+      ? { now: nowLine(card, p.gives), end: endLine(card) }
+      : { now: `${gainWords([p.down])}. It costs nothing`, end: 'No points, and its shields don’t count' },
     lines = Math.ceil(says.now.length / p.letters) + Math.ceil(says.end.length / p.letters),
     long = lines > LINES;
   return (
     <div className={long ? 'ct-said ct-long' : 'ct-said'}>
-      <h3>
+      <h3 tabIndex={-1} data-rest>
         {cardName(card.id)}
         {!up && ', face down'}
       </h3>{' '}
@@ -56,7 +62,14 @@ const Gold = () => (
 );
 
 /** Face up for its price, or face down for free. Without the gold for it there is only one way. */
-export function Faces(p: { up: boolean; price: number; payable: boolean; onTurn: (up: boolean) => void }) {
+export function Faces(p: {
+  up: boolean;
+  price: number;
+  payable: boolean;
+  /** What any card gives face down. */
+  down: Gain;
+  onTurn: (up: boolean) => void;
+}) {
   return (
     <div className="ct-faces" role="group" aria-label="How to place it">
       <button type="button" aria-pressed={p.up} disabled={!p.payable} onClick={() => p.onTurn(true)}>
@@ -75,8 +88,8 @@ export function Faces(p: { up: boolean; price: number; payable: boolean; onTurn:
       <button type="button" aria-pressed={!p.up} onClick={() => p.onTurn(false)}>
         <b>Face down</b>{' '}
         <span>
-          Free, <b>+6</b> <Gold /> <b>+2</b> <KeySign light />
-          <span className="go-sr"> keys,</span> scores 0
+          Free, <b>+{p.down.gold}</b> <Gold /> <b>+{p.down.keys}</b> <KeySign light />
+          <span className="go-sr"> {p.down.keys === 1 ? 'key' : 'keys'},</span> scores 0
         </span>
       </button>
     </div>

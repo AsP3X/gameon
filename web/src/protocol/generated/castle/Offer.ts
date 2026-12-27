@@ -29,6 +29,11 @@ export type Offer = {
    */
   now: Array<Gain>;
   /**
+   * The most gold, keys and gold on purses that any one option gives, when the card asks which
+   * purses or which card. `None` for every other card.
+   */
+  upTo: Gain | null;
+  /**
    * The fewest points the card itself scores on an open spot.
    */
   least: number;

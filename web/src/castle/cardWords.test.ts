@@ -10,9 +10,11 @@ const by = (slug: string): CardInfo => {
   return card;
 };
 const gain = (gold: number, keys = 0, purses = 0): Gain => ({ gold, keys, purses });
+/** What an offer says of a card's effect: what it gives, and for a card that asks the most it can. */
+const gives = (now: Gain[], upTo: Gain | null = null): Pick<Offer, 'now' | 'upTo'> => ({ now, upTo });
 
 describe('what a picked card does, in one line', () => {
-  it.each<[string, Gain[], string]>([
+  it.each<[string, Gain[], string, Gain?]>([
     ['monk', [gain(0, 2)], '1 key for each Faith shield: 2 keys'],
     // It has nothing to count: the sentence has the number already.
     ['judge', [gain(0, 2)], '2 keys'],
@@ -25,12 +27,16 @@ describe('what a picked card does, in one line', () => {
       '1 gold for each Scholarship shield of one neighbour, or 2 keys: nothing or 2 keys',
     ],
     ['banker', [gain(0, 0, 4), gain(0, 3)], '2 gold on each of your purses, or 3 keys: 4 gold or 3 keys'],
-    // The best of what it lets you decide.
-    ['steward', [gain(0, 0, 14)], 'Fill two of your purses to the top: up to 14 gold'],
-    ['gravedigger', [gain(4)], 'Discard a card from the Village row and gain its price in gold: up to 4 gold'],
+    // The most of what it lets you decide, which can be more than the option its points are for.
+    ['steward', [gain(0, 0, 5)], 'Fill two of your purses to the top: up to 14 gold', gain(0, 0, 14)],
+    ['gravedigger', [gain(0)], 'Discard a card from the Village row and gain its price in gold: up to 4 gold', gain(4)],
+    ['gravedigger', [gain(0)], 'Discard a card from the Village row and gain its price in gold: nothing', gain(0)],
+    // Nothing to decide: two purses have room, or one card is left there.
+    ['steward', [gain(0, 0, 7)], 'Fill two of your purses to the top: 7 gold'],
+    ['gravedigger', [gain(3)], 'Discard a card from the Village row and gain its price in gold: 3 gold'],
     ['innkeeper', [gain(0, 0, 4)], '2 gold on each of your purses, and the others gain 2 gold. For you: 4 gold'],
-  ])('%s', (slug, gains, says) => {
-    expect(nowLine(by(slug), gains)).toBe(says);
+  ])('%s', (slug, now, says, upTo) => {
+    expect(nowLine(by(slug), gives(now, upTo))).toBe(says);
   });
 
   it('and what it scores', () => {
@@ -42,7 +48,7 @@ describe('what a picked card does, in one line', () => {
 
   it('for every card, without a full stop at the end', () => {
     for (const card of CARDS) {
-      expect(nowLine(card, [gain(1)])).toMatch(/[^.]$/);
+      expect(nowLine(card, gives([gain(1)]))).toMatch(/[^.]$/);
       expect(endLine(card)).toMatch(/[^.]$/);
     }
   });
@@ -50,12 +56,14 @@ describe('what a picked card does, in one line', () => {
 
 describe('the numbers behind an explained card', () => {
   it('say what its effect comes to, where the sentence does not', () => {
-    expect(thatIs(by('monk'), [gain(0, 2)])).toBe('That is 2 keys.');
-    expect(thatIs(by('monk'), [gain(0)])).toBe('That is nothing right now.');
-    expect(thatIs(by('steward'), [gain(0, 0, 14)])).toBe('That is up to 14 gold on purses.');
-    expect(thatIs(by('innkeeper'), [gain(0, 0, 4)])).toBe('For you that is 4 gold on purses.');
-    expect(thatIs(by('judge'), [gain(0, 2)])).toBeUndefined();
-    expect(thatIs(by('philosopher'), [gain(0)])).toBeUndefined();
+    expect(thatIs(by('monk'), gives([gain(0, 2)]))).toBe('That is 2 keys.');
+    expect(thatIs(by('monk'), gives([gain(0)]))).toBe('That is nothing right now.');
+    expect(thatIs(by('steward'), gives([gain(0, 0, 5)], gain(0, 0, 14)))).toBe('That is up to 14 gold on purses.');
+    expect(thatIs(by('gravedigger'), gives([gain(0)], gain(4)))).toBe('That is up to 4 gold.');
+    expect(thatIs(by('gravedigger'), gives([gain(3)]))).toBe('That is 3 gold.');
+    expect(thatIs(by('innkeeper'), gives([gain(0, 0, 4)]))).toBe('For you that is 4 gold on purses.');
+    expect(thatIs(by('judge'), gives([gain(0, 2)]))).toBeUndefined();
+    expect(thatIs(by('philosopher'), gives([gain(0)]))).toBeUndefined();
   });
 
   it('give the range over the open spots, never the best one alone', () => {
