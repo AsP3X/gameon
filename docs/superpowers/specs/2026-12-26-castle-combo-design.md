@@ -2,7 +2,7 @@
 
 2026-12-26. Status: approved by the owner on 2026-12-26. Nothing is built yet.
 
-Screens: the eighty-two `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
+Screens: the eighty-three `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
 Card pictures: `design/card-art/castle-combo/`.
 "My call" marks a choice the designer made that the owner has not been asked about.
 
@@ -85,7 +85,7 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Games`, `Castle-Phone-Games` | 1440 × 964, 390 × 1034 | The shelf as it runs: the whole Games page with three games |
 | `Castle-Landing`, `Castle-Phone-Landing` | 1440 × 900, 390 × 844 | The first screen of the landing page with three games |
 | `Castle-Open-games` | 1440 × 900 | The open games while Castle Combo's server is gone: its table can't be joined |
-| `Castle-Phone-Open-games-Other-tab`, `Castle-Phone-Open-games-Out-of-date` | 390 × 844 | The two other notes in the open games: you play in another tab, and the page is too old |
+| `Castle-Phone-Open-games-Other-tab`, `Castle-Phone-Open-games-Out-of-date` | 390 × 844 | The two other notes in the open games: the game is open in another tab, and the page is too old |
 | `Castle-Home`, `Castle-Phone-Home` | 1440 × 900, 390 × 844 | The game's own page, light and dark |
 | `Castle-Home-Online`, `Castle-Phone-Home-Online` | 1440 × 1229, 390 × 1055 | The same page with Online open: open tables, a code, a table of your own |
 | `Castle-Home-Seat`, `Castle-Phone-Home-Seat` | 1440 × 900, 390 × 844 | The question before another game when you have a seat in a running online game. Two buttons under each other: the green one keeps the seat |
@@ -116,10 +116,10 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Choice-Discard`, `Castle-Phone-Choice-Discard`, `Castle-Small-Choice-Discard` | 1440 × 900, 390 × 844, 360 × 664 | The Gravedigger: one of three cards to throw away, one chosen |
 | `Castle-Choice-Purses`, `Castle-Phone-Choice-Purses` | 1440 × 900, 390 × 844 | The Steward: two purses to fill, tapped in your castle. Both chosen on the wide one, one of two on the phone |
 | `Castle-Out-of-reach`, `Castle-Phone-Out-of-reach` | 1440 × 900, 390 × 844 | Your turn with a card picked in the row the Messenger isn't at |
-| `Castle-Phone-Notices` | 1680 × 272 | The foot of the phone four times: the picked card was taken, a move was refused, no connection, a move didn't arrive |
+| `Castle-Notices`, `Castle-Phone-Notices` | 1602 × 640, 1266 × 520 | The foot five times: the picked card was taken, a move was refused, no connection, and a move didn't arrive, on your turn and under a choice |
 | `Castle-Clock`, `Castle-Phone-Clock` | 2436 × 332, 2094 × 272 | Your own clock at the right end of the foot: on your turn, beside the button, in the last 15 seconds with the number, under a choice. And another player's last 15 seconds, round their picture |
 | `Castle-Small-Clock` | 360 × 664 | Your clock on a small phone, beside a picked card that still asks: each number is the most your score gains there |
-| `Castle-Table-plays`, `Castle-Phone-Table-plays` | 1076 × 332, 852 × 272 | The foot after your time ran out, and while you are away, with "I’m back" |
+| `Castle-Table-plays`, `Castle-Phone-Table-plays` | 1774 × 332, 1266 × 272 | The foot after your time ran out, and while you are away, with "I’m back". And the line of the last move when the table made it for you |
 | `Castle-Connection-lost`, `Castle-Phone-Connection-lost` | 1440 × 900, 390 × 844 | The box over the darkened table when the connection is gone |
 | `Castle-Connection-boxes`, `Castle-Phone-Connection-boxes` | 1800 × 272, 1488 × 294 | The other four boxes in that place: trying again, a solo game, another tab plays, the page is too old |
 | `Castle-Phone-Rival` | 390 × 844 | Another player's castle |
