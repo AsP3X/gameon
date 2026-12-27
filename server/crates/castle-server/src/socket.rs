@@ -35,10 +35,12 @@ const GOODBYE: Duration = Duration::from_secs(1);
 const TOO_LONG: u16 = 1009;
 const NORMAL: u16 = 1000;
 
-/// How long the server puts up with a connection that says nothing. These are no waits of the game,
-/// so `CASTLE_FAST` leaves them as they are.
+/// How long the server puts up with a connection that says nothing, and with a database that doesn't
+/// say who is behind it. These are no waits of the game, so `CASTLE_FAST` leaves them as they are.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Limits {
+    /// Until the session of somebody who connects is found.
+    pub(crate) session: Duration,
     /// Until `hello`.
     pub(crate) hello: Duration,
     /// Between two pings. Every browser answers them by itself.
@@ -50,6 +52,7 @@ pub(crate) struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
+            session: Duration::from_secs(5),
             hello: Duration::from_secs(5),
             ping: Duration::from_secs(20),
             silence: Duration::from_secs(50),
@@ -257,7 +260,7 @@ async fn take(app: &Inner, visitor: &mut Visitor, text: &str) {
 }
 
 // Human: One frame is answered to the end before the next one is read. So the replies to a connection never mix, and whoever is told `ok` can count on it with their next frame.
-// Agent: CALLS Hall for the account of the session, never for one named in the frame; the table queues `ok` and what follows, a refusal is queued here; a table that is gone answers as NOT_FOUND to a join, and a `hello` looks for the game once more; a `hello` that ends in INTERNAL also closes the connection with 1011.
+// Agent: CALLS Hall for the account of the session, never for one named in the frame; the table queues `ok` and what follows, a refusal is queued here; a table that is gone answers as NOT_FOUND to a join, and a `hello` looks for the game once more; a `hello` that ends in INTERNAL and a refusal that says so also close the connection with 1011.
 /// Answers a frame. Everything that belongs to the answer is queued when this returns.
 pub(crate) async fn answer(hall: &Arc<Hall>, visitor: &mut Visitor, frame: ClientFrame) {
     let id = frame.id();
@@ -278,7 +281,7 @@ pub(crate) async fn answer(hall: &Arc<Hall>, visitor: &mut Visitor, frame: Clien
     if let Err(refusal) = result {
         line.refuse(id, refusal);
         // Without its `hello` a page can do nothing. When it connects again it says it again.
-        if says_hello && refusal.code() == ErrorCode::Internal {
+        if refusal.closes() || (says_hello && refusal.code() == ErrorCode::Internal) {
             line.close(FAILED);
         }
     }
@@ -339,7 +342,18 @@ async fn ask(hall: &Arc<Hall>, user: &User, line: &Line, frame: ClientFrame) -> 
             short_enough(&table.0)?;
             return settled(hall.join_open(user, line, id, table)?, ErrorCode::NotFound).await;
         }
-        ClientFrame::Leave { .. } => Order::Leave,
+        ClientFrame::Leave { .. } => {
+            settled(
+                hall.order(user, line, id, Order::Leave)?,
+                ErrorCode::Internal,
+            )
+            .await?;
+            // The seat is free, whatever comes of this. The next `hello` brings what is left out.
+            if let Ok(home) = hall.store().home(&user.id).await {
+                line.send(&ServerFrame::Home { home });
+            }
+            return Ok(());
+        }
         ClientFrame::Ready { ready, .. } => Order::Ready(ready),
         ClientFrame::Start { .. } => Order::Start,
         ClientFrame::AddBot { .. } => Order::AddBot,

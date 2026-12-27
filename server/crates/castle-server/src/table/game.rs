@@ -5,6 +5,7 @@ use castle_engine::Happening;
 use tokio::time::Instant;
 
 use super::{End, Ending, Table};
+use crate::hall::FAILED;
 use crate::line::Refusal;
 use crate::play::{Change, Play};
 use crate::record::{Entry, Outcome, StoreError};
@@ -12,8 +13,9 @@ use crate::wire::{ErrorCode, MessageId, ServerFrame, UserId};
 
 impl Table {
     // Human: A new game begins once its deal is stored.
-    // Agent: CALLS Play::new; DB write of the first step, and when that fails a look whether it is there after all; WRITES play when it is. Behind means that the record has a running game of this table already, which nobody could see at the time: the table ends as Broken and comes back with that game.
-    pub(super) async fn deal(&mut self) -> Result<(), Refusal> {
+    // Agent: CALLS Play::new; DB write of the first step, and when that fails a look whether it is there after all; WRITES play when it is. Behind means that the record has a running game of this table already, which nobody could see at the time: the table ends as Broken and comes back with that game. Seated means the same of another table, and CALLS lead_to_their_games.
+    /// Deals for everybody in the room, because `by` has asked for it.
+    pub(super) async fn deal(&mut self, by: &UserId) -> Result<(), Refusal> {
         let house = self.hall.house();
         let dealt = Play::new(&self.room, house.waits, &house.deal);
         let (mut play, first) = dealt.map_err(|error| {
@@ -23,8 +25,10 @@ impl Table {
         let entry = play.entry(&self.room, &first);
         if let Err(error) = self.hall.store().write(&entry).await {
             tracing::error!(table = %self.room.id().0, %error, "a deal was not stored");
-            if error == StoreError::Behind {
-                self.end = Some(End::Broken);
+            match error {
+                StoreError::Seated => return Err(self.lead_to_their_games(by).await),
+                StoreError::Behind => self.end = Some(End::Broken),
+                _ => {}
             }
             if !matches!(self.hall.store().load(play.id()).await, Ok(Some(_))) {
                 return Err(error.into());
@@ -33,6 +37,34 @@ impl Table {
         play.accept(first);
         self.play = Some(play);
         Ok(())
+    }
+
+    // Human: When the answer to a deal got lost, the record can have a game that no table here knows of. Whoever sits at it can't play another one, and only `hello` leads there. So they lose this seat and their connection, and their page says hello again by itself. The others stay, with a seat to fill.
+    // Agent: DB place() of everybody in the room; WRITES room, lines, the seats in the hall; SENDS the new lobby to those who stay; CLOSES the others with 1011, `by` only behind the refusal (socket::answer); RETURNS that refusal: ALREADY_SEATED for `by`, else NOT_READY, and INTERNAL when nobody is found.
+    /// Somebody in this room sits at another game.
+    async fn lead_to_their_games(&mut self, by: &UserId) -> Refusal {
+        let mut elsewhere = Vec::new();
+        for user in self.room.people() {
+            let place = self.hall.store().place(user).await;
+            if matches!(place, Ok(Some(place)) if place.table != *self.room.id()) {
+                elsewhere.push(user.clone());
+            }
+        }
+        for user in &elsewhere {
+            let line = self.lines.remove(user);
+            self.free_seat(user);
+            if let Some(line) = line.filter(|_| user != by) {
+                line.close(FAILED);
+            }
+        }
+        self.show(&[]);
+        if elsewhere.contains(by) {
+            StoreError::Seated.into()
+        } else if elsewhere.is_empty() {
+            ErrorCode::Internal.into()
+        } else {
+            ErrorCode::NotReady.into()
+        }
     }
 
     // Human: A missed deadline is played for you at once and to the end of your turn, so that nobody gets a second clock out of it. A bot and somebody who is away make one move at a time, with a pause before each. A move that can't be stored has not been made: nobody hears of it, and the clock rings again a little later.
@@ -60,15 +92,17 @@ impl Table {
         }
     }
 
-    // Human: This order is what makes a restart harmless: whatever anybody has seen is in the record.
-    // Agent: DB write; WRITES play only when it went well; on Behind the table takes over what the record says; the error is for the caller, who tells nobody but the one who asked.
-    /// Has a change of the running game written down, and only then makes it the game.
+    // Human: This order is what makes a restart harmless: whatever anybody has seen is in the record. The last move closes the game there. What changes on the finish screen, somebody who was away and is back, is only for those who still look at it.
+    // Agent: DB write while the game is played, none once it is over; WRITES play only when it went well; on Behind the table takes over what the record says; the error is for the caller, who tells nobody but the one who asked.
+    /// Has a change of the game written down, and only then makes it the game.
     pub(super) async fn store(
         &mut self,
         entry: Entry,
         change: Change,
     ) -> Result<Vec<Happening>, StoreError> {
-        if let Err(error) = self.hall.store().write(&entry).await {
+        if self.being_played().is_some()
+            && let Err(error) = self.hall.store().write(&entry).await
+        {
             tracing::error!(table = %self.room.id().0, %error, "a change of a game was not stored");
             if error == StoreError::Behind {
                 self.catch_up().await;

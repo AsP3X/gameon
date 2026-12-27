@@ -10,6 +10,10 @@
 -- A solo game that was put away is still running.
 -- `seats` is JSON, by seat: user, name, bot, level, missedInARow (2 or more: away), missedTurns (cards
 -- the server took), covered (the server plays the rest of this turn), gaveUp.
+-- For whoever builds deleting an account: `seats` keeps the account id and the name of everybody who sat
+-- here, and `host` an account id, for good and not only while the game runs. Blanking
+-- castle_results.user_id alone would not forget anybody; it takes these two as well, and the row in
+-- castle_seated. castle_log names no account.
 CREATE TABLE castle_games (
     id TEXT PRIMARY KEY,
     table_id TEXT NOT NULL,

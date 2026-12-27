@@ -122,11 +122,17 @@ impl Outbox {
 pub(crate) struct Refusal {
     code: ErrorCode,
     message: &'static str,
+    /// Only another `hello` can tell this page where it stands, so its connection is closed.
+    closes: bool,
 }
 
 impl Refusal {
     pub(crate) const fn code(self) -> ErrorCode {
         self.code
+    }
+
+    pub(crate) const fn closes(self) -> bool {
+        self.closes
     }
 }
 
@@ -135,6 +141,7 @@ impl From<ErrorCode> for Refusal {
         Self {
             code,
             message: code.message(),
+            closes: false,
         }
     }
 }
@@ -156,6 +163,7 @@ impl From<StepError> for Refusal {
                     | Rejection::BadOption => ErrorCode::IllegalMove,
                 },
                 message: rejection.message(),
+                closes: false,
             },
             StepError::Broken => ErrorCode::Internal.into(),
         }
@@ -163,10 +171,14 @@ impl From<StepError> for Refusal {
 }
 
 impl From<StoreError> for Refusal {
-    /// What went wrong with the record is for the log, and no business of a player.
+    /// What went wrong with the record is for the log, and no business of a player. A game that only
+    /// the record knows of is: `hello` leads to it.
     fn from(error: StoreError) -> Self {
         match error {
-            StoreError::Seated => ErrorCode::AlreadySeated.into(),
+            StoreError::Seated => Self {
+                closes: true,
+                ..ErrorCode::AlreadySeated.into()
+            },
             StoreError::Database(_)
             | StoreError::Slow
             | StoreError::Behind
@@ -209,7 +221,7 @@ mod tests {
     #[test]
     fn a_rejection_keeps_its_own_words() {
         let refusal = |rejection: Rejection| {
-            let Refusal { code, message } = StepError::from(rejection).into();
+            let Refusal { code, message, .. } = StepError::from(rejection).into();
             (code, message)
         };
         assert_eq!(

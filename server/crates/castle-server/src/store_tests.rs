@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use castle_engine::{Deck, Game, Intent, Phase, Step, View};
 use sqlx::{ConnectOptions as _, PgPool};
-use tokio::time::sleep;
+use tokio::time::{Instant, sleep};
 
 use crate::clock::Waits;
 use crate::door::App;
@@ -16,7 +16,7 @@ use crate::hall::{Hall, House, User};
 use crate::play::{Deal, Play};
 use crate::record::{Keeper as _, StoreError};
 use crate::room::{Plan, Room};
-use crate::store::Store;
+use crate::store::{MIGRATIONS, Store};
 use crate::testing::{
     ASKING, Guest, away, clear, clock, face_down, first_thing, kinds, laid_out, last_home,
     last_lobby, last_view, look, refusals, start, waiting, waiting_with,
@@ -407,11 +407,18 @@ async fn a_restart_during_a_choice_brings_the_same_options_back(pool: PgPool) {
     assert!(left <= 29_600, "{left}");
     let before = all_standing(&mut guests).await;
 
+    let restart = Instant::now();
     let hall = started(house(&pool, unhurried())).await;
     let mut guests = come_back(&hall, &names).await;
     let (left, length) = clock(&look(&mut guests[0]).await.1).expect("her clock");
     assert_eq!(length, 30_000);
-    assert!(left > 29_600, "the 30 seconds start again: {left}");
+    // However long that took, nothing else is gone of the 30 seconds, and above all not the 400
+    // milliseconds from before. A few may be lost in rounding.
+    let gone = u64::try_from(restart.elapsed().as_millis()).expect("small");
+    assert!(
+        left + gone > 29_900,
+        "{left} are left {gone} after the restart"
+    );
     assert_eq!(all_standing(&mut guests).await, before);
 
     let heard = guests[0].play(0, Intent::Choose { option: 1 }).await;
@@ -837,7 +844,11 @@ async fn whoever_plays_on_has_a_seat_in_the_record(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations/postgres")]
 async fn a_table_that_waits_for_the_database_holds_up_nobody_else(pool: PgPool) {
-    let hall = opened(&pool, &["Anna", "Ben"]).await;
+    sign_up(&pool, &["Anna", "Ben"]).await;
+    // Anna's move waits for as long as Ben's whole game takes, on a slow machine too.
+    let mut store = Store::new(pool.clone());
+    store.patience = Duration::from_secs(600);
+    let hall = started(House::new(unhurried(), Arc::new(store))).await;
     let (mut anna, _) = Guest::arrive(&hall, "Anna").await;
     let (mut ben, _) = Guest::arrive(&hall, "Ben").await;
     // One bot each, and whoever begins, it is Anna's turn in the end.
@@ -895,6 +906,9 @@ async fn hidden_cards_are_in_no_frame_no_error_and_no_log_line(pool: PgPool) {
         .with_ansi(false)
         .with_writer(move || writer.clone())
         .finish();
+    // As long as there is only one subscriber, the first thread that comes to a log statement decides
+    // for good whether anybody listens to it, and the other tests have none. With two, both are asked.
+    let _second = tracing::Dispatch::new(tracing_subscriber::fmt().finish());
     let _guard = tracing::subscriber::set_default(subscriber);
 
     let names = ["Anna", "Ben"];
@@ -1010,7 +1024,8 @@ async fn it_migrates_an_empty_database_when_it_starts(pool: PgPool) {
     other.expect("the second server");
     assert_eq!(count(&pool, "SELECT count(*) FROM castle_games").await, 0);
     let version = "SELECT max(version) FROM _sqlx_migrations";
-    assert_eq!(count(&pool, version).await, 7);
+    let newest = MIGRATIONS.iter().last().expect("a migration").version;
+    assert_eq!(count(&pool, version).await, newest);
 }
 
 #[sqlx::test(migrations = "../../migrations/postgres")]

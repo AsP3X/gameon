@@ -31,6 +31,8 @@ const MAX_FAILURES: i32 = 2;
 #[derive(Debug, Clone)]
 pub struct Store {
     database: PgPool,
+    /// How long the database may take for one thing.
+    pub(crate) patience: Duration,
 }
 
 impl From<sqlx::Error> for StoreError {
@@ -54,7 +56,10 @@ impl From<sqlx::Error> for StoreError {
 
 impl Store {
     pub(crate) const fn new(database: PgPool) -> Self {
-        Self { database }
+        Self {
+            database,
+            patience: PATIENCE,
+        }
     }
 
     // Human: One transaction holds the steps, the seats and the results, so no game is over without its result, and no result stands without its last move. Two games can't claim the same account either: the key of castle_seated is the account.
@@ -352,42 +357,43 @@ fn place(row: &sqlx::postgres::PgRow) -> Result<Place, StoreError> {
     })
 }
 
-// Human: A database that hangs must not hang the tables with it. Whatever takes too long counts as failed, though it may still be done later; the table finds that out with its next write.
-// Agent: RETURNS Slow after PATIENCE and drops the work, which rolls an open transaction back; LOGS each failure once with what was tried, never an account or a card.
-async fn within<T>(
+// Human: A database that hangs must not hang the tables with it, nor whoever connects. Whatever takes too long counts as failed, though it may still be done later; the table finds that out with its next write.
+// Agent: RETURNS Slow after `patience` and drops the work, which rolls an open transaction back; LOGS each failure once with what was tried, never an account or a card.
+pub(crate) async fn within<T>(
+    patience: Duration,
     what: &'static str,
     work: impl Future<Output = Result<T, StoreError>> + Send,
 ) -> Result<T, StoreError> {
-    let answer = timeout(PATIENCE, work).await;
+    let answer = timeout(patience, work).await;
     let answer = answer.unwrap_or(Err(StoreError::Slow));
     if let Err(error) = &answer {
-        tracing::error!(%error, what, "the record failed");
+        tracing::error!(%error, what, "the database failed");
     }
     answer
 }
 
 impl Keeper for Store {
     fn write<'a>(&'a self, entry: &'a Entry) -> Kept<'a, ()> {
-        within("write", Self::write(self, entry)).boxed()
+        within(self.patience, "write", Self::write(self, entry)).boxed()
     }
 
     fn home<'a>(&'a self, user: &'a UserId) -> Kept<'a, Home> {
-        within("home", Self::home(self, user)).boxed()
+        within(self.patience, "home", Self::home(self, user)).boxed()
     }
 
     fn place<'a>(&'a self, user: &'a UserId) -> Kept<'a, Option<Place>> {
-        within("place", Self::place(self, user)).boxed()
+        within(self.patience, "place", Self::place(self, user)).boxed()
     }
 
     fn online(&self) -> Kept<'_, Vec<Place>> {
-        within("online", Self::online(self)).boxed()
+        within(self.patience, "online", Self::online(self)).boxed()
     }
 
     fn load<'a>(&'a self, game: &'a GameId) -> Kept<'a, Option<SavedGame>> {
-        within("load", Self::load(self, game)).boxed()
+        within(self.patience, "load", Self::load(self, game)).boxed()
     }
 
     fn failed<'a>(&'a self, table: &'a TableId) -> Kept<'a, Option<Place>> {
-        within("failed", Self::failed(self, table)).boxed()
+        within(self.patience, "failed", Self::failed(self, table)).boxed()
     }
 }

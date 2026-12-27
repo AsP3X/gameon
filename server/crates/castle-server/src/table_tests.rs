@@ -10,16 +10,20 @@ use tokio::time::sleep;
 use crate::clock::Waits;
 use crate::hall::{Hall, House};
 use crate::line::QUEUE;
-use crate::memory::Memory;
+use crate::memory::{Memory, Trouble};
 use crate::play::Deal;
+use crate::record::{Keeper, Outcome};
 use crate::socket::Visitor;
 use crate::table::{Ending, Order};
 use crate::testing::{
     ASKING, Endings, Guest, MOMENT, NoDice, anna_goes_away, away, clear, clock, face_down,
-    first_thing, id, just_before, keep_endings, kinds, laid_out, last_home, last_lobby, last_view,
-    look, playing, refusals, secs, staged, start, views, waiting,
+    first_thing, frame, id, just_before, keep_endings, kinds, laid_out, last_home, last_lobby,
+    last_view, look, playing, refusals, secs, staged, start, views, waiting,
 };
-use crate::wire::{ClientFrame, ErrorCode, Level, MessageId, Running, ServerFrame};
+use crate::wire::{ClientFrame, ErrorCode, Level, MessageId, Running, ServerFrame, TableId};
+
+/// Village cards of which none asks for a decision.
+const QUIET: &str = "farmer shepherd monk";
 
 /// A house where every game is dealt like this, seat 0 first, with the endings it has seen.
 fn house(castle: &'static str, village: &'static str, messenger: Deck) -> (Arc<Hall>, Endings) {
@@ -31,8 +35,18 @@ fn house(castle: &'static str, village: &'static str, messenger: Deck) -> (Arc<H
 
 /// The rows of most tests. The Messenger's row has no card that asks for a decision.
 fn quiet_house() -> (Arc<Hall>, Endings) {
-    let village = "farmer shepherd monk";
-    house("princess judge professor", village, Deck::Village)
+    house("princess judge professor", QUIET, Deck::Village)
+}
+
+/// The same, with a record to look into.
+fn quiet_house_with(memory: &Arc<Memory>) -> Arc<Hall> {
+    let record: Arc<dyn Keeper> = Arc::<Memory>::clone(memory);
+    let mut house = House::new(Waits::default(), record);
+    house.deal = Box::new(|seats, _| {
+        let castle = "princess judge professor";
+        Ok(laid_out(seats, castle, QUIET, Deck::Village))
+    });
+    Hall::new(house)
 }
 
 /// The same, and the bots of this table are hard ones.
@@ -579,6 +593,207 @@ async fn a_finished_game_has_a_result_and_home_follows_the_last_view() {
         *endings.lock().expect("lock"),
         [Ending::Finished { counted }]
     );
+}
+
+/// Anna misses her last two turns and Ben makes the last move: the game is over, and she is away.
+async fn over_without_anna(guests: &mut [Guest]) {
+    let heard = play_out(guests, |turn, seat| seat == 0 && turn >= 14).await;
+    let (view, table) = last_view(&heard[0]);
+    assert_eq!((view.turn, view.phase), (18, Phase::Over));
+    assert_eq!(away(&table), [true, false]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn im_back_after_the_end_leaves_the_table_as_it_is() {
+    let (hall, _) = quiet_house();
+    let mut guests = playing(&hall, &["Anna", "Ben"]).await;
+    over_without_anna(&mut guests).await;
+    let heard = guests[0].say(|id| ClientFrame::Back { id }).await;
+    assert_eq!(kinds(&heard), ["ok", "view"]);
+    assert_eq!(away(&last_view(&heard).1), [false, false]);
+    assert_eq!(kinds(&guests[1].heard()), ["view"]);
+    for guest in &mut guests {
+        assert_eq!(kinds(&guest.hello().await), ["ok", "home", "view"]);
+        assert_eq!(guest.closed, None);
+    }
+}
+
+/// The number of a frame that nobody looks at.
+const SOME: MessageId = MessageId(7);
+
+/// Every frame that sits down at a table, this one among them.
+fn to_sit_down(table: &TableId, code: &str) -> Vec<ClientFrame> {
+    vec![
+        ClientFrame::Solo {
+            id: SOME,
+            bots: 1,
+            level: Level::Easy,
+        },
+        ClientFrame::Open {
+            id: SOME,
+            seats: 2,
+            open: true,
+        },
+        ClientFrame::Join {
+            id: SOME,
+            code: code.to_owned(),
+        },
+        ClientFrame::JoinOpen {
+            id: SOME,
+            table: table.clone(),
+        },
+    ]
+}
+
+/// Every frame that belongs into a waiting room.
+fn to_get_ready() -> Vec<ClientFrame> {
+    vec![
+        ClientFrame::Ready {
+            id: SOME,
+            ready: true,
+        },
+        ClientFrame::AddBot { id: SOME },
+        ClientFrame::RemoveBot { id: SOME, index: 0 },
+        ClientFrame::Bots {
+            id: SOME,
+            level: Level::Hard,
+        },
+        ClientFrame::Start { id: SOME },
+    ]
+}
+
+/// Every kind of move, in this turn.
+fn to_move(turn: u16) -> Vec<ClientFrame> {
+    let spot = castle_engine::Spot { row: 0, col: 0 };
+    let card = id("farmer");
+    let moves = [
+        Intent::Key { kind: KeyUse::Move },
+        Intent::Take {
+            card,
+            spot,
+            up: true,
+        },
+        Intent::Take {
+            card,
+            spot,
+            up: false,
+        },
+        Intent::Choose { option: 0 },
+    ];
+    let moves = moves.into_iter();
+    moves.map(|intent| frame(SOME, turn, intent)).collect()
+}
+
+/// Each of these frames is refused like this, and nothing else comes of it.
+async fn all_refused(guest: &mut Guest, frames: Vec<ClientFrame>, code: ErrorCode) {
+    for frame in frames {
+        let sent = format!("{frame:?}");
+        let heard = guest.say(|_| frame).await;
+        assert_eq!(kinds(&heard), ["err"], "{sent}");
+        assert_eq!(refusals(&heard), [code], "{sent}");
+    }
+    assert_eq!(guest.closed, None);
+}
+
+/// Another tab says hello, and the one before is told.
+async fn next_tab(guest: &mut Guest) -> Vec<ServerFrame> {
+    let name = guest.visitor.user.name.clone();
+    let (next, heard) = Guest::arrive(&guest.hall, &name).await;
+    let mut old = std::mem::replace(guest, next);
+    assert_eq!(kinds(&old.heard()), ["superseded"]);
+    assert_eq!(old.closed, Some(4001));
+    heard
+}
+
+#[tokio::test(start_paused = true)]
+async fn after_the_end_no_frame_writes_anything_or_takes_the_table_away() {
+    let memory = Memory::new();
+    let hall = quiet_house_with(&memory);
+    let mut guests = playing(&hall, &["Anna", "Ben"]).await;
+    over_without_anna(&mut guests).await;
+    // Whatever is written from here on brings the table down.
+    memory.writes(Trouble::Panics);
+    let written = memory.tried();
+    let (last, table) = look(&mut guests[0]).await;
+    let code = table.code.clone().expect("an online table");
+    let seen = |heard: &[ServerFrame]| last_view(heard).0 == last;
+
+    for guest in &mut guests {
+        all_refused(guest, to_move(18), ErrorCode::IllegalMove).await;
+        all_refused(guest, to_move(17), ErrorCode::Stale).await;
+        all_refused(guest, to_get_ready(), ErrorCode::GameRunning).await;
+        let sit = to_sit_down(&table.id, &code);
+        all_refused(guest, sit, ErrorCode::AlreadySeated).await;
+        let heard = guest.say(|id| ClientFrame::Tables { id }).await;
+        assert_eq!(kinds(&heard), ["tables", "ok"]);
+    }
+    clear(&mut guests);
+    // She was away, and says it twice. Ben never was.
+    for expected in [&["ok", "view"][..], &["ok"]] {
+        let heard = guests[0].say(|id| ClientFrame::Back { id }).await;
+        assert_eq!(kinds(&heard), expected);
+    }
+    assert_eq!(away(&last_view(&guests[1].heard()).1), [false, false]);
+    let heard = guests[1].say(|id| ClientFrame::Back { id }).await;
+    assert_eq!(kinds(&heard), ["ok"]);
+    let heard = next_tab(&mut guests[0]).await;
+    assert_eq!(kinds(&heard), ["ok", "home", "view"]);
+    assert!(seen(&heard));
+    // Nobody else gets in, and that changes nothing either.
+    let (mut cleo, _) = Guest::arrive(&hall, "Cleo").await;
+    let join = |id| ClientFrame::Join {
+        id,
+        code: code.clone(),
+    };
+    assert_eq!(refusals(&cleo.say(join).await), [ErrorCode::LobbyFull]);
+    assert!(seen(&guests[0].hello().await));
+
+    let heard = guests[1].say(|id| ClientFrame::Leave { id }).await;
+    assert_eq!(kinds(&heard), ["ok", "no lobby", "home"]);
+    all_refused(&mut guests[1], to_move(18), ErrorCode::NotSeated).await;
+    let (view, table) = last_view(&guests[0].heard());
+    assert_eq!((view == last, away(&table)), (true, vec![false, true]));
+    let heard = guests[0].say(|id| ClientFrame::Again { id }).await;
+    assert_eq!(kinds(&heard), ["ok", "lobby"]);
+    assert_eq!(memory.tried(), written);
+    assert_eq!(guests[0].closed, None);
+
+    // It is the same table as before, and the next game is written down like the first.
+    memory.heal();
+    assert_eq!(kinds(&guests[1].say(join).await), ["ok", "lobby"]);
+    start(&mut guests).await;
+    assert_eq!(memory.outcomes().last(), Some(&Outcome::Running));
+}
+
+#[tokio::test(start_paused = true)]
+async fn in_a_waiting_room_no_frame_writes_anything_or_takes_the_table_away() {
+    let memory = Memory::new();
+    let hall = quiet_house_with(&memory);
+    let mut guests = waiting(&hall, &["Anna", "Ben"]).await;
+    let lobby = last_lobby(&guests[0].hello().await);
+    memory.writes(Trouble::Panics);
+    for guest in &mut guests {
+        all_refused(guest, to_move(0), ErrorCode::NotStarted).await;
+        let sit = to_sit_down(&lobby.id, &lobby.code);
+        all_refused(guest, sit, ErrorCode::AlreadySeated).await;
+        let again = vec![ClientFrame::Again { id: SOME }];
+        all_refused(guest, again, ErrorCode::GameRunning).await;
+        let heard = guest.say(|id| ClientFrame::Back { id }).await;
+        assert_eq!(kinds(&heard), ["ok"]);
+        let heard = next_tab(guest).await;
+        assert_eq!(kinds(&heard), ["ok", "home", "lobby"]);
+        assert_eq!(last_lobby(&heard), lobby);
+    }
+    let bots = to_get_ready().into_iter();
+    let bots = bots.filter(|frame| !matches!(frame, ClientFrame::Ready { .. }));
+    all_refused(&mut guests[1], bots.collect(), ErrorCode::NotHost).await;
+    let start = vec![ClientFrame::Start { id: SOME }];
+    all_refused(&mut guests[0], start, ErrorCode::NotReady).await;
+    clear(&mut guests);
+    let heard = guests[0].say(|id| ClientFrame::Leave { id }).await;
+    assert_eq!(kinds(&heard), ["ok", "no lobby", "home"]);
+    assert_eq!(last_lobby(&guests[1].heard()).members.len(), 1);
+    assert_eq!(memory.tried(), 0);
 }
 
 #[tokio::test(start_paused = true)]

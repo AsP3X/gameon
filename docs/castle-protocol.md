@@ -26,7 +26,7 @@ draws what it is sent and sends what the player wants to do.
 | --- | --- |
 | 1000 | No `hello` in time, or silent for too long |
 | 1009 | A frame was too long |
-| 1011 | The server failed: the table has crashed, or a `hello` could not be answered. The page connects again and says `hello`. A game comes back as it was after its last move; one that has crashed for the second time has ended without a result, and then the page is told that it has no seat |
+| 1011 | The server failed: the table has crashed, a `hello` could not be answered, or this account has a game the server had lost sight of ([The record](#the-record)). The page connects again and says `hello`. A game comes back as it was after its last move; one that has crashed for the second time has ended without a result, and then the page is told that it has no seat |
 | 4001 | Another connection of this account took over, right after `castle.superseded` |
 
 A connection that doesn't read what it is sent is dropped without a close code. The seat is kept.
@@ -465,6 +465,18 @@ player who made it gets `INTERNAL`, nobody gets a view, and the table is as it w
 sent again. A move of the server's own, for a bot, an away seat or a missed deadline, is made again after
 5 seconds, and a missed deadline still counts once. In the rare case that the server can't tell whether a
 move was stored, a later view shows it if it was.
+
+**Leaving a running game** is stored in the same way. When that fails, the answer is `INTERNAL` and you keep
+the seat. A seat in a waiting room or at a finished game is not stored, so `castle.leave` always frees it.
+When the server can't read your home page after `castle.leave` or at the end of a game, it leaves
+`castle.home` out, and your next `hello` brings it. Until then the last one the page has may be old: after a
+`null` lobby there is no game to jump back into, whatever its `running` says.
+
+**A deal the server can't tell about** is refused with `INTERNAL`, and may be stored all the same. Then you
+have a game that no table knows of, and can't be dealt another one: `castle.solo` is answered with
+`ALREADY_SEATED`, and the connection is closed with 1011, because the next `hello` leads to that game. In a
+waiting room this shows when the host starts: whoever has such a game loses the seat, and their connection is
+closed with 1011. The others get the new `castle.lobby`, and a host who is still there gets `NOT_READY`.
 
 **After a restart of the server**, a running game is as it was: the same seats, names, bots and level, who
 is away and how many of their cards the server took, seats given up, the join code, and an open choice with

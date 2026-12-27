@@ -25,7 +25,7 @@ use crate::line::{Line, Refusal};
 use crate::play::Play;
 use crate::record::{GameId, Outcome, StoreError};
 use crate::room::Room;
-use crate::wire::{ErrorCode, Home, Level, MessageId, ServerFrame, TableId, UserId};
+use crate::wire::{ErrorCode, Level, MessageId, ServerFrame, TableId, UserId};
 
 /// `Ok` once the `ok` and everything after it are queued. A refusal is left to the caller to send.
 pub(crate) type Answer = Result<(), Refusal>;
@@ -296,7 +296,7 @@ impl Table {
         self.lines.insert(user.id.clone(), line);
         if self.room.solo() {
             self.room.fill_with_bots();
-            self.deal().await?;
+            self.deal(&user.id).await?;
         }
         self.accept(&user.id, id);
         self.show(&[]);
@@ -332,14 +332,10 @@ impl Table {
         self.gone.insert(user, Instant::now());
     }
 
-    // Human: A seat that is given up during a game is played by a bot to the end, because an empty one would change its neighbours' cards. A solo game, or one that loses its last person, ends here.
-    // Agent: DB home() first, because once the seat is given up nothing may fail; then the change of the seat, with the host of the room it leaves behind; WRITES room, play; the seat is free in the hall before the answer goes out, so the account can sit down again at once.
+    // Human: A seat that is given up during a game is played by a bot to the end, because an empty one would change its neighbours' cards. A solo game, or one that loses its last person, ends here. Only a running game is in the record, so nobody needs the database to get out of a waiting room or away from a result.
+    // Agent: DB write of the seat and the host of the room it leaves behind, only while the game is played; WRITES room, play; the seat is free in the hall before the answer goes out, so the account can sit down again at once; the home page is read and sent by socket::ask, which holds up nobody at the table.
     /// `castle.leave`.
     async fn leave(&mut self, user: &UserId, id: MessageId) -> Answer {
-        let home = Home {
-            running: None,
-            ..self.hall.store().home(user).await?
-        };
         if let Some(play) = self.being_played() {
             let mut room = self.room.clone();
             room.leave(user, |person| self.lines.contains_key(person));
@@ -355,7 +351,6 @@ impl Table {
         self.free_seat(user);
         self.accept(user, id);
         self.send(user, &ServerFrame::Lobby { lobby: None });
-        self.send(user, &ServerFrame::Home { home });
         self.lines.remove(user);
         self.show(&[]);
         Ok(())
@@ -420,14 +415,14 @@ impl Table {
                 self.moved(change, Some((user, id))).await?;
                 return Ok(());
             }
-            Order::Again => self.again().await?,
+            Order::Again => self.again(user).await?,
             Order::Ready(ready) => self.waiting_room()?.set_ready(user, ready),
             Order::AddBot => self.waiting_room()?.add_bot(user)?,
             Order::RemoveBot(index) => self.waiting_room()?.remove_bot(user, index)?,
             Order::Bots(level) => self.waiting_room()?.set_level(user, level)?,
             Order::Start => {
                 self.waiting_room()?.may_start(user)?;
-                self.deal().await?;
+                self.deal(user).await?;
             }
         }
         self.accept(user, id);
@@ -459,12 +454,12 @@ impl Table {
 
     // Human: "Everyone still there" are those who are connected. Somebody who closed the page after the result would otherwise hold a seat that is never ready, and nobody could remove them.
     // Agent: WRITES play=None (online) or a new game (solo); CALLS hall.unseat for people without a line; RETURNS GAME_RUNNING unless the game is over.
-    async fn again(&mut self) -> Result<(), Refusal> {
+    async fn again(&mut self, user: &UserId) -> Result<(), Refusal> {
         if !self.play.as_ref().is_some_and(Play::is_over) {
             return Err(ErrorCode::GameRunning.into());
         }
         if self.room.solo() {
-            return self.deal().await;
+            return self.deal(user).await;
         }
         self.play = None;
         let lines = &self.lines;

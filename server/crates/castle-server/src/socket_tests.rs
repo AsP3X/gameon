@@ -1038,6 +1038,58 @@ async fn a_player_whose_table_ended_while_they_were_away_is_told(pool: PgPool) {
     anna.open(2, true).await;
 }
 
+/// Nobody can read or write this table until the transaction is over.
+async fn locked(pool: &PgPool, table: &str) -> sqlx::Transaction<'static, sqlx::Postgres> {
+    let mut lock = pool.begin().await.expect("a transaction");
+    let query = format!("LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE");
+    sqlx::query(&query)
+        .execute(&mut *lock)
+        .await
+        .expect("the lock");
+    lock
+}
+
+#[sqlx::test(migrations = "../../migrations/postgres")]
+async fn whoever_connects_is_not_left_waiting_for_the_database(pool: PgPool) {
+    let limits = Limits {
+        session: Duration::from_millis(200),
+        ..Limits::default()
+    };
+    let server = Server::with(pool, Waits::default(), limits).await;
+    let cookie = server.cookie("Anna").await;
+    let lock = locked(&server.pool, "sessions").await;
+    let answer = knock(server.port, Some(HERE), Some(&cookie));
+    let answer = tokio::time::timeout(PATIENCE, answer).await;
+    let (status, body) = refused(answer.expect("an answer"));
+    assert_eq!(status, 500);
+    assert!(body.contains("\"INTERNAL\""), "{body}");
+    lock.rollback().await.expect("the lock is gone");
+}
+
+#[sqlx::test(migrations = "../../migrations/postgres")]
+async fn tables_that_wait_for_the_database_keep_nobody_from_connecting(pool: PgPool) {
+    let url = pool.connect_options().to_url_lossy();
+    let app = App::connect(url.as_str(), Waits::default(), None).await;
+    let app = app.expect("a server");
+    let port = listen(open_router(app.clone())).await;
+    let server = Server { port, pool, app };
+    let cookie = server.cookie("Anna").await;
+    let lock = locked(&server.pool, "castle_games").await;
+    // More than there are connections to the database, over and over.
+    let reads = (0..15).map(|_| {
+        let hall = Arc::clone(server.app.hall());
+        tokio::spawn(async move { while hall.store().online().await.is_err() {} })
+    });
+    let reads: Vec<_> = reads.collect();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let answer = knock(server.port, Some(HERE), Some(&cookie)).await;
+    assert!(answer.is_ok(), "{:?}", refused(answer));
+    lock.rollback().await.expect("the lock is gone");
+    for read in reads {
+        read.await.expect("a read");
+    }
+}
+
 #[sqlx::test(migrations = "../../migrations/postgres")]
 async fn it_starts_only_when_the_sessions_can_be_read(pool: PgPool) {
     let options = pool.connect_options();

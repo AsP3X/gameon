@@ -13,8 +13,8 @@ use crate::record::{Outcome, StoreError};
 use crate::table::Ending;
 use crate::testing::{
     ASKING, Endings, Guest, MOMENT, NoDice, anna_goes_away, away, clear, clock, face_down,
-    just_before, keep_endings, kinds, laid_out, last_home, last_view, look, playing, refusals,
-    secs, start, views, waiting,
+    just_before, keep_endings, kinds, laid_out, last_home, last_lobby, last_view, look, playing,
+    refusals, secs, start, views, waiting,
 };
 use crate::wire::{ClientFrame, ErrorCode, Level, MessageId};
 
@@ -275,14 +275,87 @@ async fn a_game_that_cannot_be_stored_does_not_begin() {
     assert_eq!(memory.outcomes(), running);
 }
 
+/// Anna wants to play alone. The deal is stored, but the database is gone before it can say so, and
+/// from then on only the record knows of her game.
+async fn anna_loses_sight_of_a_game(memory: &Memory, hall: &Arc<Hall>) -> Guest {
+    let (mut anna, _) = Guest::arrive(hall, "Anna").await;
+    memory.writes(Trouble::AnswerLost);
+    memory.reads(StoreError::Slow);
+    assert_eq!(refusals(&anna.say(solo).await), [ErrorCode::Internal]);
+    memory.heal();
+    assert_eq!(memory.outcomes(), [Outcome::Running]);
+    assert_eq!(anna.closed, None);
+    anna
+}
+
+/// The connection was closed, and the page makes another one and finds the game.
+async fn finds_the_game(mut guest: Guest) {
+    guest.heard();
+    assert_eq!(guest.closed, Some(1011));
+    guest.drop_line();
+    let (mut back, heard) = Guest::arrive(&guest.hall, &guest.visitor.user.name).await;
+    assert_eq!(kinds(&heard), ["ok", "home", "view"]);
+    let (view, table) = last_view(&heard);
+    assert!(table.solo);
+    let heard = back.play(view.turn, face_down(&view)).await;
+    assert_eq!(kinds(&heard), ["ok", "view"]);
+}
+
 #[tokio::test(start_paused = true)]
-async fn an_account_that_sits_elsewhere_in_the_record_cannot_sit_down() {
+async fn whoever_sits_at_a_game_that_only_the_record_knows_is_led_to_it() {
     let memory = Memory::new();
     let (hall, _) = server(&memory, QUIET);
-    let (mut anna, _) = Guest::arrive(&hall, "Anna").await;
-    memory.writes(Trouble::Fails(StoreError::Seated));
+    let mut anna = anna_loses_sight_of_a_game(&memory, &hall).await;
     let heard = anna.say(solo).await;
+    assert_eq!(kinds(&heard), ["err"]);
     assert_eq!(refusals(&heard), [ErrorCode::AlreadySeated]);
+    finds_the_game(anna).await;
+    assert_eq!(memory.outcomes(), [Outcome::Running]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_guest_with_a_game_that_only_the_record_knows_does_not_hold_up_the_others() {
+    for anna_hosts in [false, true] {
+        let memory = Memory::new();
+        let (hall, _) = server(&memory, QUIET);
+        let anna = anna_loses_sight_of_a_game(&memory, &hall).await;
+        let (ben, _) = Guest::arrive(&hall, "Ben").await;
+        let mut guests = if anna_hosts { [anna, ben] } else { [ben, anna] };
+        let open = |id| ClientFrame::Open {
+            id,
+            seats: 2,
+            open: true,
+        };
+        let code = last_lobby(&guests[0].say(open).await).code;
+        guests[1].say(|id| ClientFrame::Join { id, code }).await;
+        for guest in &mut guests {
+            guest.say(|id| ClientFrame::Ready { id, ready: true }).await;
+        }
+        clear(&mut guests);
+        let start = |id| ClientFrame::Start { id };
+        let mut heard = guests[0].say(start).await;
+        let refused = if anna_hosts {
+            ErrorCode::AlreadySeated
+        } else {
+            ErrorCode::NotReady
+        };
+        assert_eq!(refusals(&heard), [refused]);
+        let [host, guest] = guests;
+        let (anna, mut ben) = if anna_hosts {
+            (host, guest)
+        } else {
+            (guest, host)
+        };
+        heard.extend(ben.heard());
+        let lobby = last_lobby(&heard);
+        assert_eq!((lobby.members.len(), &lobby.host.0[..]), (1, "ben"));
+        assert_eq!(ben.closed, None);
+        finds_the_game(anna).await;
+        // A bot takes the seat, and Ben can play.
+        ben.say(|id| ClientFrame::AddBot { id }).await;
+        assert_eq!(kinds(&ben.say(start).await), ["ok", "view"]);
+        assert_eq!(memory.outcomes(), [Outcome::Running, Outcome::Running]);
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -312,6 +385,43 @@ async fn a_seat_is_kept_when_giving_it_up_cannot_be_stored() {
     guests[1].say(leave).await;
     assert_eq!(endings(&seen), [Ending::NoResult]);
     assert_eq!(memory.outcomes(), [Outcome::Ended]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_seat_with_nothing_to_store_is_free_without_the_database() {
+    let memory = Memory::new();
+    let (hall, _) = server(&memory, QUIET);
+    let mut guests = waiting(&hall, &["Anna", "Ben"]).await;
+    clear(&mut guests);
+    memory.reads(StoreError::Slow);
+    memory.writes(FAILS);
+    let heard = guests[0].say(leave).await;
+    assert_eq!(kinds(&heard), ["ok", "no lobby"]);
+    assert_eq!(last_lobby(&guests[1].heard()).members.len(), 1);
+    // She can sit down again at once, and gives up a result just as easily.
+    let open = |id| ClientFrame::Open {
+        id,
+        seats: 2,
+        open: false,
+    };
+    assert_eq!(kinds(&guests[0].say(open).await), ["ok", "lobby"]);
+    memory.heal();
+    guests[0].say(leave).await;
+    guests[1].say(leave).await;
+
+    let mut guests = playing(&hall, &["Cleo", "Dora"]).await;
+    while look(&mut guests[0]).await.0.phase != Phase::Over {
+        let active = usize::from(look(&mut guests[0]).await.0.active);
+        let (view, _) = look(&mut guests[active]).await;
+        guests[active].play(view.turn, face_down(&view)).await;
+    }
+    clear(&mut guests);
+    memory.reads(StoreError::Slow);
+    memory.writes(FAILS);
+    let heard = guests[0].say(leave).await;
+    assert_eq!(kinds(&heard), ["ok", "no lobby"]);
+    assert_eq!(away(&last_view(&guests[1].heard()).1), [true, false]);
+    assert_eq!(guests[0].closed, None);
 }
 
 #[tokio::test(start_paused = true)]

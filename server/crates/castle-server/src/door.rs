@@ -20,7 +20,7 @@ use crate::clock::Waits;
 use crate::hall::{Hall, House, User};
 use crate::record::StoreError;
 use crate::socket::{Limits, Rate, drive};
-use crate::store::{MIGRATIONS, Store};
+use crate::store::{MIGRATIONS, Store, within};
 use crate::wire::{ErrorCode, UserId};
 
 /// The longest message a page may send, in bytes. A longer one is never read into memory.
@@ -39,7 +39,8 @@ pub struct App(pub(crate) Arc<Inner>);
 
 pub(crate) struct Inner {
     pub(crate) hall: Arc<Hall>,
-    database: PgPool,
+    /// The shared database, for nothing but the sessions.
+    sessions: PgPool,
     pub(crate) rate: Rate,
     pub(crate) limits: Limits,
     /// The site's own origin, besides local pages.
@@ -49,9 +50,12 @@ pub(crate) struct Inner {
 /// Why the server can't start.
 #[derive(Debug, Error)]
 pub enum StartError {
-    /// The database can't be reached, or it has no sessions to read.
+    /// The database can't be reached.
+    #[error("the database can't be reached: {0}")]
+    Database(#[from] sqlx::Error),
+    /// The database has no sessions to read.
     #[error("the sessions can't be read: {0}")]
-    Sessions(#[from] sqlx::Error),
+    Sessions(#[source] StoreError),
     /// The shared migrations don't fit the database.
     #[error("the database can't be migrated: {0}")]
     Migrations(#[from] sqlx::migrate::MigrateError),
@@ -61,8 +65,8 @@ pub enum StartError {
 }
 
 impl App {
-    // Human: Every server applies the shared migrations when it starts, whichever is first. sqlx holds a lock while it does, so they don't get in each other's way.
-    // Agent: DB connect, migrate, one read of sessions, then the running games come back; RETURNS before anybody can connect.
+    // Human: Every server applies the shared migrations when it starts, whichever is first. sqlx holds a lock while it does, so they don't get in each other's way. The sessions have connections of their own: when every table waits for the database, whoever connects doesn't have to queue behind them.
+    // Agent: DB connect twice (5 for the games, 2 for the sessions), migrate, one read of sessions, then the running games come back; RETURNS before anybody can connect.
     /// Connects to the shared database and brings the running games back. `origin` is the site's
     /// own, such as `https://tavern.example`; local pages are always let in.
     ///
@@ -74,25 +78,26 @@ impl App {
         waits: Waits,
         origin: Option<String>,
     ) -> Result<Self, StartError> {
-        let options = PgPoolOptions::new().max_connections(5);
-        let database = options.connect(database).await?;
-        MIGRATIONS.run(&database).await?;
-        let house = House::new(waits, Arc::new(Store::new(database.clone())));
-        let app = Self::new(database, house, Limits::default(), origin);
-        app.0.user("").await?;
+        let pool = |most| PgPoolOptions::new().max_connections(most).connect(database);
+        let games = pool(5).await?;
+        MIGRATIONS.run(&games).await?;
+        let sessions = pool(2).await?;
+        let house = House::new(waits, Arc::new(Store::new(games)));
+        let app = Self::new(sessions, house, Limits::default(), origin);
+        app.0.user("").await.map_err(StartError::Sessions)?;
         app.0.hall.reopen().await?;
         Ok(app)
     }
 
     pub(crate) fn new(
-        database: PgPool,
+        sessions: PgPool,
         house: House,
         limits: Limits,
         origin: Option<String>,
     ) -> Self {
         Self(Arc::new(Inner {
             hall: Hall::new(house),
-            database,
+            sessions,
             rate: Rate::default(),
             limits,
             origin,
@@ -160,10 +165,7 @@ async fn socket(
         return Err(ErrorCode::Forbidden.into());
     }
     let token = session_cookie(&headers).ok_or(ErrorCode::Unauthenticated)?;
-    let user = app.0.user(token).await.map_err(|error| {
-        tracing::error!(%error, "a session could not be looked up");
-        ErrorCode::Internal
-    })?;
+    let user = app.0.user(token).await.map_err(|_| ErrorCode::Internal)?;
     let user = user.ok_or(ErrorCode::Unauthenticated)?;
     let upgrade = upgrade.map_err(|_| ErrorCode::Validation)?;
     let upgrade = upgrade.max_message_size(LONGEST).max_frame_size(LONGEST);
@@ -189,20 +191,26 @@ fn session_cookie(headers: &HeaderMap) -> Option<&str> {
 }
 
 impl Inner {
-    /// The account behind this session token. The database only knows the hash of it.
-    async fn user(&self, token: &str) -> Result<Option<User>, sqlx::Error> {
+    // Human: The database only knows the hash of a token. Whoever connects waits for this answer, so it has to come soon or not at all.
+    // Agent: DB sessions, users (read only) over the sessions' own pool; RETURNS Slow after Limits::session; LOGS a failure in store::within, never the token.
+    /// The account behind this session token.
+    async fn user(&self, token: &str) -> Result<Option<User>, StoreError> {
         let hash = Sha256::digest(token.as_bytes()).to_vec();
-        let found: Option<(String, String)> = sqlx::query_as(
-            "SELECT users.id, users.name FROM sessions JOIN users ON users.id = sessions.user_id \
-             WHERE sessions.token_hash = $1 AND sessions.expires_at > now()",
-        )
-        .bind(hash)
-        .fetch_optional(&self.database)
-        .await?;
-        Ok(found.map(|(id, name)| User {
-            id: UserId(id),
-            name,
-        }))
+        within(self.limits.session, "session", async {
+            let found: Option<(String, String)> = sqlx::query_as(
+                "SELECT users.id, users.name FROM sessions \
+                 JOIN users ON users.id = sessions.user_id \
+                 WHERE sessions.token_hash = $1 AND sessions.expires_at > now()",
+            )
+            .bind(hash)
+            .fetch_optional(&self.sessions)
+            .await?;
+            Ok(found.map(|(id, name)| User {
+                id: UserId(id),
+                name,
+            }))
+        })
+        .await
     }
 }
 
