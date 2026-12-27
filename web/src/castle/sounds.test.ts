@@ -144,6 +144,30 @@ describe('the sounds of the table', () => {
     expect(heard.map(([name]) => name)).toEqual(['yourTurn']);
   });
 
+  it('ring for the first turn of a new game also when the last one was left on its first', () => {
+    const table = sounds(),
+      first = sample('first').view,
+      next = structuredClone(first);
+    next.rows.village.cards = [70, 71, 72];
+    table.view(first);
+    pass();
+    expect(heard.map(([name]) => name)).toEqual(['yourTurn']);
+    // The same game once more, as after a lost connection: also with a key that was spent meanwhile.
+    table.view(structuredClone(first));
+    const spent = structuredClone(first),
+      you = spent.seats[spent.you];
+    if (you) you.keys--;
+    spent.rows.village.cards = [60, 61, 62];
+    table.view(spent);
+    pass();
+    expect(heard).toHaveLength(1);
+    table.reset();
+    table.view(first);
+    table.view(next);
+    pass();
+    expect(heard).toHaveLength(3);
+  });
+
   it('are only the bell in a hidden tab, and nothing is made up for afterwards', () => {
     const table = sounds();
     table.view(at(11));

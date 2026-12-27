@@ -9,8 +9,20 @@ import type { View } from '../protocol/generated/castle';
 import { Sound } from '../sound/sound';
 import type { SoundName } from '../sound/sound';
 import { CARD_MS, timeline } from './motion';
+import { same } from './moves';
 
 export type Play = (name: SoundName, arg?: number) => void;
+
+/**
+ * Whether `next` is of another game than `last`; a view does not say which it is of. The turns of a game
+ * only go up, and as long as one of yours lasts, only your key changes the rows.
+ */
+function another(last: View, next: View): boolean {
+  if (next.turn !== last.turn) return next.turn < last.turn;
+  const keys = ({ seats, you }: View): number | undefined => seats[you]?.keys,
+    rows = (['castle', 'village'] as const).every((deck) => same(last.rows[deck].cards, next.rows[deck].cards));
+  return !next.happened.length && !rows && keys(next) === keys(last);
+}
 
 export class CastleSounds {
   private last: View | null = null;
@@ -39,8 +51,7 @@ export class CastleSounds {
   view(next: View): void {
     if (next === this.last) return;
     this.silence();
-    // The turns of a game only go up: this is another one.
-    if (this.last && next.turn < this.last.turn) this.rung = -1;
+    if (this.last && another(this.last, next)) this.rung = -1;
     this.last = next;
     // The end is the count's to play.
     if (next.phase === 'over') return;
