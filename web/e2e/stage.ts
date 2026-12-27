@@ -8,6 +8,9 @@
      - the Rust server on 127.0.0.1:8080, when one is listening there (or SKT_E2E_TARGET names one);
      - otherwise the mock host of this folder, on a port of its own.
 
+   Castle Combo has a server of its own beside that one, and no mock: a run that plays it asks for
+   both with `openStage({ castle: true })`.
+
    So the same script runs against either. A missing Rust server is not a failure: the script says
    which target it used. */
 import { spawn } from 'node:child_process';
@@ -48,6 +51,9 @@ export async function stopChild(child: ChildProcess): Promise<void> {
 /** Where the Rust server listens in development: the default target of the dev proxy (vite.config.ts). */
 export const RUST_SERVER = 'http://127.0.0.1:8080';
 
+/** Where Castle Combo's server listens in development, unless SKT_CASTLE_TARGET names another one. */
+export const CASTLE_SERVER = 'http://127.0.0.1:8093';
+
 export interface Stage {
   /** The page's address. */
   url: string;
@@ -57,9 +63,9 @@ export interface Stage {
   close(): Promise<void>;
 }
 
-async function healthy(base: string): Promise<boolean> {
+async function healthy(base: string, path = '/api/v1/health'): Promise<boolean> {
   try {
-    const res = await fetch(`${base}/api/v1/health`, { signal: AbortSignal.timeout(1500) });
+    const res = await fetch(base + path, { signal: AbortSignal.timeout(1500) });
     return res.ok;
   } catch {
     return false;
@@ -77,14 +83,43 @@ export function freePort(): Promise<number> {
   });
 }
 
-/** The dev server on a port of its own, with `/api` sent to `api`. Resolves when it serves the page. */
-async function startDevServer(api: string, target: Stage['target']): Promise<{ url: string; stop(): Promise<void> }> {
+/** The game's server, once it answers and the account server says that the game is switched on. */
+async function castleServer(api: string, target: Stage['target']): Promise<string> {
+  if (target === 'mock')
+    throw new Error(
+      'Castle Combo needs the real servers: there is no account server to play it against (e2e/README.md)',
+    );
+  const castle = process.env.SKT_CASTLE_TARGET ?? CASTLE_SERVER;
+  if (!(await healthy(castle, '/castle/v1/health')))
+    throw new Error(
+      `${castle} does not answer GET /castle/v1/health: start castle-server, or name it in SKT_CASTLE_TARGET`,
+    );
+  const config = (await (await fetch(`${api}/api/v1/config`)).json()) as { castle?: boolean };
+  if (config.castle !== true) throw new Error(`${api} has Castle Combo switched off: start it with CASTLE_ENABLED=1`);
+  return castle;
+}
+
+/**
+ * The dev server on a port of its own, with `/api` sent to `api` and `/castle` to `castle`. Resolves
+ * when it serves the page.
+ */
+async function startDevServer(
+  api: string,
+  target: Stage['target'],
+  castle: string | null,
+): Promise<{ url: string; stop(): Promise<void> }> {
   // A free port, unless one is asked for: a server that checks `Origin` may know only the usual one.
   const port = Number(process.env.SKT_E2E_PORT) || (await freePort()),
     url = `http://localhost:${port}`;
   const child: ChildProcess = spawn(...viteCommand(['dev', '--port', String(port), '--strictPort']), {
     cwd: WEB,
-    env: { ...process.env, SKT_API_TARGET: api, ...(target === 'mock' ? { SKT_GAME_TARGET: api } : {}), SKT_E2E: '' },
+    env: {
+      ...process.env,
+      SKT_API_TARGET: api,
+      ...(target === 'mock' ? { SKT_GAME_TARGET: api } : {}),
+      ...(castle === null ? {} : { SKT_CASTLE_TARGET: castle }),
+      SKT_E2E: '',
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let output = '';
@@ -127,9 +162,10 @@ export async function launch(): Promise<Browser> {
 
 /**
  * Set the stage. SKT_E2E_TARGET picks the server: a URL, `mock`, or nothing, which means the Rust
- * server if it answers on 127.0.0.1:8080 and the mock host if it does not.
+ * server if it answers on 127.0.0.1:8080 and the mock host if it does not. With `castle` there has to
+ * be Castle Combo's server too.
  */
-export async function openStage(): Promise<Stage> {
+export async function openStage({ castle = false }: { castle?: boolean } = {}): Promise<Stage> {
   const wanted = process.env.SKT_E2E_TARGET ?? '';
   const closers: (() => Promise<void> | void)[] = [];
   const close = async (): Promise<void> => {
@@ -147,7 +183,7 @@ export async function openStage(): Promise<Stage> {
       closers.push(() => host.close());
       [api, target] = [host.url, 'mock'];
     }
-    const dev = await startDevServer(api, target);
+    const dev = await startDevServer(api, target, castle ? await castleServer(api, target) : null);
     closers.push(() => dev.stop());
     const browser = await launch();
     closers.push(() => browser.close());

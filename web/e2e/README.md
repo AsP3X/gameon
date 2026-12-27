@@ -25,6 +25,31 @@ absence of that server is not a failure. The first line the run prints says whic
 `SKT_E2E_HEADED=1` shows the browsers. `SKT_E2E_PORT=5173` pins the page's port, which is otherwise
 a free one: a server that checks the `Origin` of the upgrade has to allow the page's origin.
 
+### Castle Combo
+
+`castle.e2e.ts` plays against `castle-server`, which has no mock. It needs both real servers on one
+database, with the game switched on, and the game's server at its fast pace:
+
+| Server          | Start it with                       | The run looks for it at                                   |
+| --------------- | ----------------------------------- | --------------------------------------------------------- |
+| `skt-server`    | `CASTLE_ENABLED=1`                  | `http://127.0.0.1:8080`, or what `SKT_E2E_TARGET` says    |
+| `castle-server` | `CASTLE_ENABLED=1`, `CASTLE_FAST=1` | `http://127.0.0.1:8093`, or what `SKT_CASTLE_TARGET` says |
+
+Start `skt-server` first. Use a database for tests only: every run leaves new guests and games in it.
+Then, from `web/`:
+
+```bash
+SKT_E2E=1 vp test e2e/castle.e2e.ts
+```
+
+`npm run e2e` runs it too, with every other script. Without its servers it fails and says which one is
+missing. `CASTLE_FAST=1` gives a player 3 seconds for a turn and 1.5 for a choice. At the end the run
+says how much of them the slowest hands used, from the server's view to its `ok`. If the table takes a
+turn that nobody let go, or a card needs more than 2.5 of the 3 seconds, the run fails and says whose turn
+it was: the page is at fault, or the machine is too busy. It also fails when no card of the game of five
+asked anything. That can be the deal: run it once more.
+`SKT_E2E_SHOTS=<folder>` writes pictures, and one of every page when a test fails.
+
 ## The browser
 
 Playwright drives the Chrome or Edge installed on the machine. Where there is none (CI), install
@@ -47,4 +72,10 @@ Playwright's own once: `npx playwright-core install chromium`.
   told the same `fillsAt`, the late page opens on what is left of the wait, the first page's rings
   run on, and when the time has come both show the bots sitting down and then the table.
 - `pwa.e2e.ts`: the built page as an installed app. It builds the page, serves it with `vp preview`
-  in front of the mock host, and takes both away: the page must still open and deal a game.
+  in front of the mock host, and takes both away: the page must still open and deal a game. Castle
+  Combo's pictures must not be among what the browser keeps.
+- `castle.e2e.ts`: Castle Combo. A solo game on the smallest phone by tapping only, with its count,
+  its result and the record on the home; and five browsers at one table, where one cheats, one loses
+  the network and one opens a second tab, up to the same points on all five and a second game.
+- `castlePlayer.ts`: one player of that script: the page, every frame it exchanged, the hands that
+  tap, and what stands on screen.

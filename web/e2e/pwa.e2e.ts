@@ -29,7 +29,14 @@ const stopPreview = async (): Promise<void> => {
 beforeAll(async () => {
   host = await startMockHost({});
   // The test runner's own NODE_ENV would make this a development build, which has no worker.
-  const env = { ...process.env, NODE_ENV: 'production', SKT_API_TARGET: host.url, SKT_E2E: '' };
+  // Skull King's socket has a server of its own in development: here the mock host is both.
+  const env = {
+    ...process.env,
+    NODE_ENV: 'production',
+    SKT_API_TARGET: host.url,
+    SKT_GAME_TARGET: host.url,
+    SKT_E2E: '',
+  };
   const built = spawnSync(...viteCommand(['build']), { cwd: WEB, env, encoding: 'utf8' });
   if (built.status !== 0) throw new Error(`The build failed:\n${built.stdout}\n${built.stderr}`);
   const port = await freePort();
@@ -67,6 +74,15 @@ afterAll(async () => {
   await host?.close();
 });
 
+/** The paths of everything the browser keeps for the worker. */
+const kept = (): Promise<string[]> =>
+  page.evaluate(async () => {
+    const paths: string[] = [];
+    for (const name of await caches.keys())
+      for (const request of await (await caches.open(name)).keys()) paths.push(new URL(request.url).pathname);
+    return paths;
+  });
+
 /** A page that opens on the home screen greets first. "Come in" closes that sheet, as a person would. */
 const comeIn = async (): Promise<void> => {
   const greeting = page.getByRole('button', { name: 'Come in' });
@@ -102,17 +118,24 @@ describe('the built page as an app', () => {
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.reload();
     expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(`${url}/sw.js`);
-    const kept = await page.evaluate(async () => {
-      const paths: string[] = [];
-      for (const name of await caches.keys())
-        for (const request of await (await caches.open(name)).keys()) paths.push(new URL(request.url).pathname);
-      return paths;
+    const paths = await kept();
+    expect(paths).toContain('/index.html');
+    expect(paths).toContain('/manifest.json');
+    expect(paths.some((path) => /^\/assets\/main-.+\.js$/.test(path))).toBe(true);
+    expect(paths.filter((path) => path.startsWith('/api'))).toEqual([]);
+    expect(paths.filter((path) => path === '/sw.js')).toEqual([]);
+  });
+
+  it("keeps none of Castle Combo's pictures: that game needs its server anyway", async () => {
+    // The build has them, and the page gets them through the worker. A path that is not there would be answered with the page.
+    const picture = await page.evaluate(async () => {
+      const res = await fetch('/cards/castle/back.jpg');
+      return `${res.status} ${res.headers.get('content-type')}`;
     });
-    expect(kept).toContain('/index.html');
-    expect(kept).toContain('/manifest.json');
-    expect(kept.some((path) => /^\/assets\/main-.+\.js$/.test(path))).toBe(true);
-    expect(kept.filter((path) => path.startsWith('/api'))).toEqual([]);
-    expect(kept.filter((path) => path === '/sw.js')).toEqual([]);
+    expect(picture).toBe('200 image/jpeg');
+    expect((await kept()).filter((path) => path.startsWith('/cards/castle/'))).toEqual([]);
+    // Skull King's are kept: its solo game plays with no server.
+    expect((await kept()).some((path) => path.startsWith('/cards/'))).toBe(true);
   });
 
   it('talks to the server itself: nothing under /api comes from the worker', async () => {
@@ -120,7 +143,8 @@ describe('the built page as an app', () => {
     await comeIn();
     await page.locator('.sk-way[aria-controls="sk-online-ways"]').click();
     await page.locator('.sk-opt[href="/skull-king/online"]').click();
-    await page.getByText('Connected').waitFor();
+    // The word by itself: "wait until you are connected" stands there before, and with no connection at all.
+    await page.getByText('Connected', { exact: true }).waitFor();
     // The page is told of an answer before this script is: wait for the script to have heard of one.
     await expect.poll(() => api.length).toBeGreaterThan(0);
     expect(api.filter((answer) => answer.worker)).toEqual([]);
@@ -164,6 +188,10 @@ describe('the built page as an app', () => {
     await page.getByRole('heading', { name: 'Games', exact: true }).waitFor();
     await page.getByText('Not connected. Trying again…').waitFor();
     expect(new URL(page.url()).pathname).toBe('/games');
+    // Castle Combo is there only when the server says so, and nobody does: its address names no game.
+    await page.goto(`${url}/games/castle`);
+    await page.getByRole('heading', { name: 'This page can’t be reached right now.' }).waitFor();
+    expect(new URL(page.url()).pathname).toBe('/games/castle');
     await page.goto(url);
     await page.getByRole('heading', { name: 'Game night, switched on.' }).waitFor();
     // The ranked page has an address of its own, and the kept page opens there.
