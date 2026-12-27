@@ -203,7 +203,7 @@
   color: var(--fg);
 }
 /* What is picked is green in both themes, here and in the waiting room. */
-#gameon .ch-numbers button[aria-pressed="true"],
+#gameon .ch-numbers button[aria-pressed='true'],
 #gameon .ch-part .oc-choice.oc-on,
 #gameon .ch-waiting .oc-choice.oc-on {
   background: var(--green);
@@ -213,7 +213,7 @@
   background: var(--white);
   color: var(--ink);
 }
-#gameon .ch-solo .ch-numbers button[aria-pressed="true"] {
+#gameon .ch-solo .ch-numbers button[aria-pressed='true'] {
   background: var(--ink);
   color: var(--white);
 }
@@ -267,16 +267,16 @@
   font-size: 18px;
   color: var(--white);
 }
-#gameon .ch-solo .btn.ch-start:is(:disabled, [aria-disabled="true"]) {
+#gameon .ch-solo .btn.ch-start:is(:disabled, [aria-disabled='true']) {
   background: color-mix(in srgb, var(--ink) 55%, var(--green));
   color: var(--white);
 }
 /* The server is being asked: the button keeps the keyboard, and looks as if it had been switched off. */
-#gameon .ch-ways .ch-part .btn[aria-disabled="true"] {
+#gameon .ch-ways .ch-part .btn[aria-disabled='true'] {
   background: var(--line);
   color: var(--muted);
 }
-#gameon .ch-ways .btn[aria-disabled="true"] {
+#gameon .ch-ways .btn[aria-disabled='true'] {
   filter: none;
   transform: none;
 }
@@ -507,7 +507,7 @@ div.ch-tables-note {
 }
 /* The link is the whole card. */
 .ch-jump-go::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   border-radius: 20px;
@@ -861,7 +861,7 @@ div.ch-tables-note {
   .ch-tables-wait > span {
     background: light-dark(var(--soft), var(--night));
   }
-  #gameon .ch-part :is(.oc-choice.oc-on, .ch-numbers button[aria-pressed="true"]) {
+  #gameon .ch-part :is(.oc-choice.oc-on, .ch-numbers button[aria-pressed='true']) {
     background: var(--green);
     color: var(--ink);
   }
