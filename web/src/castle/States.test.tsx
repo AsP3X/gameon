@@ -316,6 +316,34 @@ describe('a seat of yours that is away', () => {
   });
 });
 
+describe('a line in the foot that says what became of your move', () => {
+  it('is smaller only when it does not fit into one line', async () => {
+    // jsdom lays nothing out: these are the heights of one line and of two, at 14 px a line.
+    let high = 14;
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => high);
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      lineHeight: '14px',
+      paddingTop: '2px',
+    } as CSSStyleDeclaration);
+    resize(PHONE);
+    draw(timed(3000));
+    await pass(3000);
+    const next = timed(60_000, 1);
+    next.view.happened = [
+      { t: 'take', seat: 0, deck: 'village', slot: 0, up: false, card: null, row: 0, col: 1, paid: 0 },
+    ];
+    draw(next);
+    const line = one('.ct-foot [role="alert"]');
+    expect(line.classList.contains('ct-two')).toBe(false);
+    // The window is narrower: the same words take two lines.
+    high = 30;
+    resize(SMALL);
+    draw(structuredClone(next));
+    expect(one('.ct-foot [role="alert"]')).toBe(line);
+    expect(line.classList.contains('ct-two')).toBe(true);
+  });
+});
+
 /* ---------- the connection ---------- */
 
 let server: FakeCastle, castle: CastleClient;
@@ -660,7 +688,7 @@ describe('a seat in the waiting room that was freed', () => {
 /* ---------- a move on its way ---------- */
 
 describe('a move that is on its way', () => {
-  const LOST = 'Your move didn’t arrive. Please make it again.',
+  const LOST = 'Your move got lost. Try again.',
     LINE = 'Time ran out. The table played for you.';
   const said = (): string[] => all('.ct-foot [role="alert"]').map(says);
   /** Your first card in reach, on the first free spot. */
@@ -759,6 +787,136 @@ describe('a move that is on its way', () => {
     expect(said()).toEqual([]);
   });
 
+  /** The answers to the last move, as the server gives them: `ok` comes before the view the move made. */
+  const taken = (): Promise<void> => say({ t: 'ok', re: moveId() });
+  const passed = (): Promise<void> => say({ t: 'err', re: moveId(), code: 'STALE', message: 'That turn has passed.' });
+  const moveId = (): unknown => server.sent.findLast(({ t }) => /key|take|choose/.test(String(t)))?.id;
+  const DOWN = {
+    t: 'take',
+    seat: 0,
+    deck: 'village',
+    slot: 0,
+    up: false,
+    card: null,
+    row: 0,
+    col: 1,
+    paid: 0,
+  } as const;
+
+  it('and came too late is told as what it was: the time ran out, and the table played', async () => {
+    resize(PHONE);
+    await open(table(timed(2000)));
+    await place();
+    await say(table(later([DOWN])));
+    // The truth at once, and it is still there when the answer has come.
+    expect(said()).toEqual([LINE]);
+    expect(says(one('.ct-last'))).toMatch(/The table placed a card face down$/);
+    await passed();
+    expect(said()).toEqual([LINE]);
+    await pass(100);
+    expect(says(one('.ct-aloud'))).toContain('The table placed a card face down.');
+    expect(says(one('.ct-aloud'))).not.toContain('You placed');
+
+    // Accepted in the last moment, it is yours.
+    act(() => put(null));
+    await open(table(timed(2000)));
+    await place();
+    await taken();
+    const yours = later([DOWN, { t: 'fill', deck: 'village', slot: 2, card: 68 }]);
+    const [gone, ...left] = yours.view.rows.village.cards;
+    yours.view.rows.village.cards = [...left, 68];
+    yours.view.mine.offers = yours.view.mine.offers.filter(({ card }) => card !== gone);
+    await say(table(yours));
+    expect(said()).toEqual([]);
+    expect(says(one('.ct-last'))).toMatch(/You placed a card face down$/);
+  });
+
+  it('and came too late is told the same way when it was a key or a decision', async () => {
+    resize(PHONE);
+    await open(table(timed(2000)));
+    await press(button('New cards'));
+    await say(table(later([DOWN])));
+    await passed();
+    expect(said()).toEqual([LINE]);
+
+    act(() => put(null));
+    const asks = sample('choice-banker');
+    asks.table = { ...asks.table, solo: false, deadline: clock(2000, 30_000) };
+    await open(table(asks));
+    await press(one('.ct-option'));
+    await press(one('.ct-choice .ct-main'));
+    const decided = later([{ t: 'gain', seat: 0, gold: 0, keys: 3, whose: 0, from: [] }]);
+    decided.view.turn = asks.view.turn + 1;
+    await say(table(decided));
+    await passed();
+    expect(said()).toEqual([LINE]);
+  });
+
+  it('is still the only one on its way when a key is spent for you meanwhile, and counts if it is taken', async () => {
+    resize(PHONE);
+    await open(table(timed(2000)));
+    await place();
+    const key = timed(0);
+    key.table.deadline = null;
+    key.view.keyUses = [];
+    key.view.happened = [{ t: 'key', seat: 0, use: 'cards' }];
+    await say(table(key));
+    expect(said()).toEqual([LINE]);
+    await press(one('.ct-near [data-card]'));
+    expect(all('.ct-picked')).toHaveLength(0);
+    await taken();
+    await say(table(later([DOWN])));
+    expect(said()).toEqual([]);
+    expect(says(one('.ct-last'))).toMatch(/You placed a card face down$/);
+    expect(server.sent.filter(({ t }) => t === 'castle.take')).toHaveLength(1);
+  });
+
+  it('and got lost is still said when you come back from the rules, whatever came meanwhile', async () => {
+    resize(PHONE);
+    await open(table(timed(60_000)));
+    await place();
+    page('castleRules');
+    await returns(table(timed(50_000)));
+    // Somebody goes away, and comes back.
+    await say(table(timed(48_000)));
+    await say(table(timed(46_000)));
+    page();
+    expect(said()).toEqual([LOST]);
+    // Whoever starts again knows it, and is not told again by the next view.
+    await press(one('.ct-near [data-card]'));
+    await press(button('Put the'));
+    expect(said()).toEqual([]);
+    await say(table(timed(44_000)));
+    expect(said()).toEqual([]);
+    // The next one that gets lost is another one.
+    await place();
+    await returns(table(timed(40_000)));
+    expect(said()).toEqual([LOST]);
+  });
+
+  it('is nothing to another game, at the same turn too', async () => {
+    resize(PHONE);
+    await open(table(timed(60_000)));
+    await place();
+    await say({ t: 'castle.superseded' });
+    await press(button('Play here'));
+    // In the other tab you left, and began another one.
+    const other = timed(60_000);
+    other.table.id = 'another';
+    await greet(table(other));
+    expect(said()).toEqual([]);
+
+    act(() => put(null));
+    await open(table(timed(2000)));
+    await pass(2000);
+    await say(table(later([DOWN])));
+    expect(said()).toEqual([LINE]);
+    const next = later();
+    next.table.id = 'another';
+    await returns(table(next));
+    expect(said()).toEqual([]);
+  });
+
   it('is not forgotten when you look at the rules meanwhile', async () => {
     resize(PHONE);
     await open(table(timed(2000)));
@@ -769,6 +927,7 @@ describe('a move that is on its way', () => {
     // It is still on its way: nothing else can be sent.
     expect(button('New cards').disabled).toBe(true);
     expect(server.sent.filter((frame) => frame.t === 'castle.take')).toHaveLength(1);
+    await taken();
     await pass(3000);
     const take = { t: 'take', seat: 0, deck: 'village', slot: 0, up: true, card: 51, row: 0, col: 1, paid: 0 } as const;
     await say(table(later([take])));

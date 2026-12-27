@@ -199,7 +199,7 @@ describe('placing the card', () => {
   });
 
   it.each([
-    ['had not arrived', () => sample('turn-4'), ['Your move didn’t arrive. Please make it again.']],
+    ['had not arrived', () => sample('turn-4'), ['Your move got lost. Try again.']],
     ['had arrived', () => placed(), []],
     ['had arrived, and its card asks', () => sample('choice-banker'), []],
   ])('says that there is no connection only until it is back, when the move %s', async (_, then, news) => {

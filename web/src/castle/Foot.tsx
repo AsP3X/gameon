@@ -1,6 +1,6 @@
 /* The foot of the table while it has no button: whose turn it is and what comes next, or, for as
    long as it matters, the one line that says what became of the card you had picked. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import type { TableInfo, View } from '../protocol/generated/castle';
 import { Sound } from '../sound/sound';
@@ -19,8 +19,23 @@ import { yourTurn } from './turns';
 /** A name inside a sentence. It is cut off where the line is too short, the words around it are not. */
 const Name = ({ children }: { children: string }) => <span className="ct-name">{children}</span>;
 
-/** From this many letters on, a line takes three lines beside your clock, unless it is a little smaller. */
-const LONG = 62;
+/** What became of your move. As large as the line it stands in for; two lines of it can have to be smaller. */
+function News({ children }: { children: ReactNode }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  // Only the browser knows whether it fits: names are cut, and your clock is there or not.
+  useLayoutEffect(() => {
+    const el = line.current;
+    if (!el) return;
+    el.classList.remove('ct-two');
+    const { lineHeight, paddingTop } = getComputedStyle(el);
+    el.classList.toggle('ct-two', el.offsetHeight - parseFloat(paddingTop) > 1.5 * parseFloat(lineHeight));
+  });
+  return (
+    <p className="ct-next ct-news" role="alert" ref={line}>
+      {children}
+    </p>
+  );
+}
 
 export interface TurnProps {
   view: View;
@@ -64,11 +79,11 @@ export function WhoseTurn({ view, table, sizes, picked, last, said }: TurnProps)
 
   const by = said && said.seat !== null ? nameOf(said.seat) : '';
   const news = said && (
-    <p className={by.length + said.did.length > LONG ? 'ct-next ct-news ct-long-news' : 'ct-next ct-news'} role="alert">
+    <News>
       {by && <Name>{by}</Name>}
       {by && ' '}
       {said.did}
-    </p>
+    </News>
   );
   if (view.choice?.seat === view.you) {
     // After a lost connection the last move seen can be another player's, or yours of a turn ago.

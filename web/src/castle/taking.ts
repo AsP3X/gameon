@@ -6,7 +6,7 @@ import type { CardId, KeyUse, Offer, View } from '../protocol/generated/castle';
 import type { CastleClient } from './client';
 import { whereTo } from './moves';
 import type { Gone } from './moves';
-import { momentOf } from './own';
+import { momentOf, onItsWay } from './own';
 import type { Own } from './own';
 import { samePlace } from './sums';
 import type { Picked, Place } from './sums';
@@ -17,6 +17,8 @@ interface Said extends Gone {
   until: number;
   /** The moment of the game (own.ts) it is about, if it is no longer true after that. */
   of?: string;
+  /** It answers a move that came when that moment had passed. */
+  late?: boolean;
 }
 const NEXT_VIEW = -1;
 interface Hand {
@@ -26,6 +28,8 @@ interface Hand {
   /** The card you sent to its place this turn, unless the server refused it: you know where it went. */
   sent: CardId | null;
   said: Said | null;
+  /** The line of a lost move has been put up: it is not put up again for the same one. */
+  told: boolean;
 }
 
 export const offerOf = (view: View, card: CardId): Offer | undefined => view.mine.offers.find((o) => o.card === card);
@@ -44,22 +48,22 @@ function settle({ card, up, spot }: NonNullable<Picked>, offer: Offer, { mine }:
 
 /** A move of yours went with the connection, and the table still waits for it. */
 const lostMove = ({ lost }: Own, view: View): Said | null =>
-  lost
-    ? { seat: null, did: 'Your move didn’t arrive. Please make it again.', until: view.turn, of: momentOf(view) }
-    : null;
+  lost ? { seat: null, did: 'Your move got lost. Try again.', until: view.turn, of: momentOf(view) } : null;
 /** Whether a line still holds in another view. */
 const holds = ({ until, of }: Said, view: View): boolean =>
   view.turn <= until && (of ?? momentOf(view)) === momentOf(view);
 
 /** Another view came: what is left of the pick. */
-function follow({ view: before, picked, sent, said }: Hand, view: View, own: Own): Hand {
+function follow({ view: before, picked, sent, said, told }: Hand, view: View, own: Own): Hand {
   const kept: Hand = {
     view,
     picked: null,
     sent: view.turn === before.turn ? sent : null,
-    said: lostMove(own, view) ?? (said && holds(said, view) ? said : null),
+    said: (told ? null : lostMove(own, view)) ?? (said && holds(said, view) ? said : null),
+    told: own.lost,
   };
-  if (!picked) return kept;
+  // The server was first: what you sent is no plan for your next turn.
+  if (!picked || (own.forced && picked.card === sent)) return kept;
   const offer = offerOf(view, picked.card),
     deciding = view.choice?.seat === view.you;
   if (offer && !deciding) return { ...kept, picked: settle(picked, offer, view) };
@@ -90,21 +94,29 @@ type Move = Parameters<CastleClient['send']>[0];
 
 /** `own` is what the connection knows of your moves: it is there also when the table was not, in between. */
 export function useTaking(view: View, send: CastleClient['send'], own: Own): Taking {
-  const [kept, setHand] = useState<Hand>({ view, picked: null, sent: null, said: lostMove(own, view) }),
+  const [kept, setHand] = useState<Hand>({
+      view,
+      picked: null,
+      sent: null,
+      said: lostMove(own, view),
+      told: own.lost,
+    }),
     hand = kept.view === view ? kept : follow(kept, view, own);
   // Before anything is drawn, so that no number of an older view is ever seen.
   if (hand !== kept) setHand(hand);
 
   const at = momentOf(view),
-    busy = own.sent === at,
+    busy = onItsWay(own, view),
     // The same for two presses within one moment, before the page is drawn again.
     sending = useRef<string | null>(null);
 
-  const { picked, said } = hand;
+  const { picked } = hand,
+    // That your time ran out says more than that a move was too late for it.
+    said = own.forced && hand.said?.late ? null : hand.said;
   const submit = async (move: Move): Promise<void> => {
     if (busy || sending.current === at) return;
     sending.current = at;
-    setHand((h) => ({ ...h, sent: move.t === 'castle.take' ? move.card : null, said: null }));
+    setHand((h) => ({ ...h, sent: move.t === 'castle.take' ? move.card : null, said: null, told: false }));
     const answer = await send(move);
     if (answer.ok) return;
     if (sending.current === at) sending.current = null;
@@ -115,7 +127,12 @@ export function useTaking(view: View, send: CastleClient['send'], own: Own): Tak
       // Without a connection nobody knows yet whether it arrived.
       sent: answer.code === 'OFFLINE' ? h.sent : null,
       // That there is no connection is over when the server sends a view again.
-      said: { seat: null, did: answer.message, until: answer.code === 'OFFLINE' ? NEXT_VIEW : h.view.turn },
+      said: {
+        seat: null,
+        did: answer.message,
+        until: answer.code === 'OFFLINE' ? NEXT_VIEW : h.view.turn,
+        late: answer.code !== 'OFFLINE' && momentOf(h.view) !== at,
+      },
     }));
   };
   const change = (to: Picked): void => {

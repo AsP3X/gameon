@@ -7,16 +7,18 @@ import type { TableInfo, View } from '../protocol/generated/castle';
 import { leftOf } from './clock';
 
 export interface Own {
-  /** The moment your move was sent from, until the server refuses it or the game has gone on. */
+  /** The moment your move was sent from, until the server refuses it or the view with it is there. */
   sent: string | null;
+  /** The server has said `ok` to it. That comes before the view with your move, always. */
+  accepted: boolean;
   /** The same of a move the server had not answered when the connection went: nobody knows if it arrived. */
   unsure: string | null;
-  /** It did not: this view, the first one since, still waits for it. */
+  /** It did not: the table still waits for it. Until you make another one, or the moment has passed. */
   lost: boolean;
   /** The server made your last move: your time was out. Until your next turn. */
   forced: boolean;
 }
-export const NOTHING: Own = { sent: null, unsure: null, lost: false, forced: false };
+export const NOTHING: Own = { sent: null, accepted: false, unsure: null, lost: false, forced: false };
 
 export interface Seen {
   view: View;
@@ -30,16 +32,33 @@ const SLACK_MS = 5000;
 export const momentOf = ({ turn, phase, keyUses }: View): string => `${turn} ${phase} ${keyUses.length}`;
 
 /** You make a move. */
-export const sending = (own: Own, view: View): Own => ({ ...own, sent: momentOf(view), unsure: null, lost: false });
+export const sending = (own: Own, view: View): Own => ({
+  ...own,
+  sent: momentOf(view),
+  accepted: false,
+  unsure: null,
+  lost: false,
+});
+/** The server has taken it. */
+export const accepted = (own: Own, sent: string): Own => (own.sent === sent ? { ...own, accepted: true } : own);
 /** The server refuses it: nothing has changed. */
 export const refused = (own: Own, sent: string): Own => (own.sent === sent ? { ...own, sent: null } : own);
 /** The connection went before there was an answer. */
 export const cutOff = (own: Own, sent: string): Own => (own.sent === sent ? { ...own, sent: null, unsure: sent } : own);
 
+const unanswered = ({ sent, accepted: taken }: Own): boolean => sent !== null && !taken;
+/**
+ * Whether nothing more can be sent now: a move of yours has no answer yet, or none of the view it made.
+ * The server can have gone on in the same turn meanwhile. Once the turn is over, no answer is waited for.
+ */
+export const onItsWay = (own: Own, view: View): boolean =>
+  own.sent === momentOf(view) || (unanswered(own) && own.sent?.split(' ')[0] === String(view.turn));
+
 /**
  * Another view has come. The server doesn't say when it has moved for somebody, but here it is certain:
- * this page holds your one connection, your clock had run out, no move of yours was on its way, and the
- * view says that a move of yours was made. When views were missed it says of none, and then nothing is known.
+ * this page holds your one connection, your clock had run out, the server had accepted no move of yours,
+ * and the view says that a move of yours was made. When views were missed it says of none, and then
+ * nothing is known.
  */
 export function following(own: Own, was: Seen | null, { view, table }: Seen): Own {
   const { you, happened } = view;
@@ -51,14 +70,22 @@ export function following(own: Own, was: Seen | null, { view, table }: Seen): Ow
     moved =
       happened.some((h) => (h.t === 'take' || h.t === 'key') && h.seat === you) ||
       (happened.length > 0 && was.view.choice?.seat === you && !view.choice),
-    // Somebody who goes away makes a view too, and changes nothing about a move that is on its way.
-    sent = own.sent === moment ? moment : null;
+    // Somebody who goes away makes a view too, and changes nothing about a move that is on its way. Nor
+    // does a move of the server's: yours has still to be answered.
+    sent = unanswered(own) || own.sent === moment ? own.sent : null;
   const { deadline } = was.table,
-    out = was.view.active === you && deadline !== null && leftOf(deadline) < SLACK_MS;
+    // Whoever pressed in time and was not heard first has missed the deadline, whatever this page's clock says.
+    out = was.view.active === you && deadline !== null && (unanswered(own) || leftOf(deadline) < SLACK_MS);
   let forced = own.forced;
   // After a key the server finishes the turn without a clock, and that is still for the same deadline.
-  if (moved) forced = own.sent === null && own.unsure === null && (forced || out);
+  if (moved) forced = !own.accepted && own.unsure === null && (forced || out);
   // Your next turn; or moves were missed, and yours may have been among them, made in another tab.
   else if (next && (yours || !happened.length)) forced = false;
-  return { sent, unsure: null, lost: yours && own.unsure === moment, forced };
+  return {
+    sent,
+    accepted: own.accepted && sent !== null,
+    unsure: null,
+    lost: yours && (own.unsure === moment || (own.lost && momentOf(was.view) === moment)),
+    forced,
+  };
 }

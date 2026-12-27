@@ -9,7 +9,7 @@ import type { Transport, Wire } from '../net/socket';
 import type { Home, Lobby, OpenTable, TableInfo, View } from '../protocol/generated/castle';
 import { arrived, leftOf } from './clock';
 import { GAME } from './names';
-import { cutOff, following, NOTHING, refused, sending } from './own';
+import { accepted, cutOff, following, NOTHING, refused, sending } from './own';
 import type { Own, Seen } from './own';
 import { parseFrame, PROTOCOL } from './wire';
 import type { Intent } from './wire';
@@ -338,7 +338,7 @@ export class CastleClient {
     this.owe();
     // Known before the caller hears of it: the page goes to the table's address next.
     if (result.ok && waiting.sits) this.set({ seated: true });
-    if (!result.ok && waiting.move !== null) this.set({ own: refused(this.state.own, waiting.move) });
+    if (waiting.move !== null) this.set({ own: (result.ok ? accepted : refused)(this.state.own, waiting.move) });
     waiting.resolve(result);
   }
 

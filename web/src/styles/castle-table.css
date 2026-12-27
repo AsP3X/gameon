@@ -736,6 +736,11 @@ body .ct-table .ct-put:focus-visible {
 :is(.ct-tight, .ct-wide) .ct-whose:has(.ct-news) .ct-now {
   line-height: 1;
 }
+/* A name is cut at its box, and the tails of its letters hang below such a line. */
+.ct-whose:has(.ct-news) .ct-now .ct-name {
+  margin-bottom: -0.25em;
+  padding-bottom: 0.25em;
+}
 .ct-news .ct-name {
   display: inline-block;
   max-width: 45%;
@@ -1143,6 +1148,9 @@ body .ct-table .ct-put:focus-visible {
 .ct-phone:not(.ct-tight) .ct-now + .ct-news {
   padding-top: 2px;
 }
+.ct-phone:not(.ct-tight) .ct-now:has(+ .ct-two) {
+  height: 20px;
+}
 /* Under a choice it stands alone. */
 .ct-phone:not(.ct-tight) .ct-news:first-child {
   padding-top: 17px;
@@ -1266,16 +1274,24 @@ body .ct-table .ct-put:focus-visible {
   padding-top: 3px;
 }
 /* A notice of two lines under the title needs all of it. */
-.ct-tight .ct-foot:has(.ct-news) {
+.ct-tight .ct-foot:has(.ct-two) {
   padding-top: 0;
-}
-/* The longest ones would take a third line beside your clock. */
-.ct-tight .ct-foot:has(.ct-mine) .ct-long-news {
-  font-size: 12.5px;
 }
 .ct-tight .ct-whose {
   height: 100%;
   column-gap: 10px;
+}
+/* Two lines under the title: nothing touches, and the window ends 8 px below them. */
+.ct-tight .ct-whose:has(.ct-now + .ct-two) {
+  align-content: start;
+  row-gap: 1px;
+}
+.ct-tight .ct-now:has(+ .ct-two) {
+  font-size: 15px;
+}
+.ct-tight .ct-whose > .ct-now + .ct-two {
+  font-size: 12px;
+  line-height: 1;
 }
 .ct-tight .ct-placing {
   --high-button: 44px;
@@ -1650,8 +1666,8 @@ body .ct-table .ct-put:focus-visible {
 .ct-wide .ct-whose:has(.ct-news) .ct-now {
   font-size: calc(17px + 3px * var(--broad));
 }
-.ct-wide .ct-foot:has(.ct-mine) .ct-long-news {
-  font-size: calc(12.5px + 2.5px * var(--broad));
+.ct-wide .ct-now + .ct-two {
+  font-size: calc(13px + 2.5px * var(--broad));
 }
 .ct-wide .ct-others ul {
   --places: max(3, var(--seats) - 1);

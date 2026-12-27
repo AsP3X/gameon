@@ -10,7 +10,7 @@ import type { TableInfo, View } from '../protocol/generated/castle';
 import { prefs } from '../tableview/state';
 import type { CastleClient } from './client';
 import { sample } from './fake';
-import { cutOff, following, momentOf, NOTHING, refused, sending } from './own';
+import { accepted, cutOff, following, momentOf, NOTHING, refused, sending } from './own';
 import type { Own, Seen } from './own';
 import { Table } from './Table';
 
@@ -39,8 +39,8 @@ const sends: CastleClient['send'] = (move) => {
   again();
   const answer = send(move);
   void answer.then((said) => {
-    if (said.ok || !at) return;
-    own = (said.code === 'OFFLINE' ? cutOff : refused)(own, at);
+    if (!at) return;
+    own = (said.ok ? accepted : said.code === 'OFFLINE' ? cutOff : refused)(own, at);
     again();
   });
   return answer;
