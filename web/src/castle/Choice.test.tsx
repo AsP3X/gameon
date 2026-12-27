@@ -54,32 +54,35 @@ describe('one of two gains', () => {
     );
   });
 
-  it('says what you would hold with gold, and why cards of yours gain by it', () => {
+  // 4 gold with the Farmer 7, the Princess 3 and 2 keys in each: only what still finds room is points.
+  it.each<[string, { vicar: [string, number | null, number]; gold: number; points: [number, number]; why: string[] }]>([
+    ['no purse', { vicar: ['monk', null, 6], gold: 3, points: [18, 18], why: [] }],
+    ['only a full one', { vicar: ['vicar', 5, 10], gold: 3, points: [27, 27], why: [] }],
+    [
+      'an empty one that the gold in your hand fills already',
+      { vicar: ['vicar', 0, 10], gold: 9, points: [27, 27], why: [] },
+    ],
+    ['one with room', { vicar: ['vicar', 0, 6], gold: 3, points: [21, 27], why: [VICAR, BANKER] }],
+  ])('says what gold is good for, and that agrees with the points: %s', (_, { vicar, gold, points, why }) => {
     const drawn = sample('choice-banker'),
-      [, second] = drawn.view.choice?.options ?? [];
-    if (second) Object.assign(second, { gold: 4, keys: 0, have: { gold: 7, keys: 2 }, points: 27 });
-    second?.changes.push({ at: 2, before: 6, after: 10 });
+      { seats, mine, choice } = drawn.view,
+      [first, second] = choice?.options ?? [],
+      [slug, purse, worth] = vicar,
+      you = seats[0];
+    if (!you || !first || !second) throw new Error('No choice');
+    you.gold = gold;
+    Object.assign(you.castle[2] ?? {}, { card: idOf(slug), purse });
+    Object.assign(mine.cards[2] ?? {}, { points: worth });
+    mine.points = points[0];
+    const changes = why.length ? first.changes : [],
+      have = { gold: gold + 4, keys: 2 };
+    Object.assign(second, { gold: 4, keys: 0, have, points: points[1], adds: points[1] - points[0], changes });
     show(drawn);
-    expect(seen(1)).toEqual(['You would have 7', 'What is left at the end goes onto your purse', VICAR]);
-    expect(heard(1)).toBe(`4 gold. You would have 7. What is left at the end goes onto your purse. ${VICAR}.`);
-  });
-
-  it.each<[string, Record<number, [string, number | null]>, string]>([
-    ['no purse', { 2: ['monk', null] }, 'Gold left at the end needs a purse with room'],
-    ['only a full one', { 2: ['vicar', 5] }, 'Gold left at the end needs a purse with room'],
-    ['only full ones', { 1: ['farmhand', 5], 2: ['vicar', 5] }, 'Gold left at the end needs a purse with room'],
-    ['one with room', { 2: ['vicar', 4] }, 'What is left at the end goes onto your purse'],
-    ['two with room', { 1: ['farmhand', 0], 2: ['vicar', 4] }, 'What is left at the end goes onto your purses'],
-    ['two, one of them full', { 1: ['farmhand', 5], 2: ['vicar', 4] }, 'What is left at the end goes onto your purses'],
-  ])('says what becomes of gold at the end with %s', (_, cards, says) => {
-    const drawn = sample('choice-banker'),
-      [, second] = drawn.view.choice?.options ?? [];
-    if (second) Object.assign(second, { gold: 4, keys: 0, have: { gold: 7, keys: 2 }, points: 21, changes: [] });
-    for (const [at, [slug, purse]] of Object.entries(cards))
-      Object.assign(drawn.view.seats[0]?.castle[Number(at)] ?? {}, { card: idOf(slug), purse });
-    show(drawn);
-    expect(seen(1)).toEqual(['You would have 7', says]);
-    expect(heard(1)).toBe(`4 gold. You would have 7. ${says}.`);
+    const hold = `You would have ${gold + 4}`,
+      end = 'At the end, gold counts only on a purse with room';
+    expect(seen(1)).toEqual([hold, end, ...why]);
+    expect(heard(1)).toBe(`${['4 gold', hold, end, ...(why.length ? [why.join(', ')] : [])].join('. ')}.`);
+    expect(says(one('.ct-leads', options()[1]))).toBe(`${points[0]} to ${points[1]} points`);
   });
 
   it('says so when a gain is nothing', () => {

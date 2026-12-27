@@ -3,6 +3,7 @@ import { CARDS } from '../protocol/generated/castle';
 import type { Outcome, Part } from '../protocol/generated/castle';
 import { theCard } from './countWhy';
 import { sample } from './fake';
+import { measure } from './measures';
 import { cardName } from './names';
 import { addsWords, beside, changeWords, few, signed, spotName, sumLine } from './sums';
 
@@ -84,6 +85,16 @@ describe('what a number is made of', () => {
     );
   });
 
+  it('is the most that a card can bring which leaves you a decision', () => {
+    const barbarian = sum(up('barbarian', 10), keys(2));
+    expect(sumLine(barbarian, 60, true)).toBe(`Up to +12 = ${name('barbarian')} 10 + 2 keys`);
+    expect(sumLine(sum(up('executioner', 0)), 60, true)).toBe(`Up to 0 = ${name('executioner')} 0`);
+    // The two words take their room from the reasons.
+    const long = sum(up('steward', 4), other('vicar', 4, -2));
+    expect(sumLine(long, 52)).toContain('(2 gold gained)');
+    expect(sumLine(long, 52, true)).toBe(`Up to +8 = ${name('steward')} 4 + 4 from ${the('vicar')}`);
+  });
+
   it('tells of a card face down that it scores nothing', () => {
     expect(sumLine(sum(down, keys(2)))).toBe('+2 = 2 keys. Face down, the card scores 0');
     expect(sumLine(sum(down))).toBe('0 = Face down, the card scores 0');
@@ -116,6 +127,33 @@ describe('what a number is made of', () => {
   });
 });
 
+describe('the longest line there can be', () => {
+  const asks = CARDS.filter((c) => c.either || c.effects.some((e) => e.kind === 'discard' || e.kind === 'fillTwo'));
+
+  it.each([
+    [360, 664],
+    [390, 844],
+    [1024, 768],
+    [1440, 900],
+  ])('has room with "Up to" before it, whichever card changes (%i by %i)', (w, h) => {
+    const { line } = measure(w, h, 4);
+    expect(asks).toHaveLength(9);
+    for (const { slug } of asks)
+      for (const changed of CARDS) {
+        if (changed.slug === slug) continue;
+        const most = sum(up(slug, 10), keys(3), other(changed.slug, 14, -4), other('princess', -2)),
+          said = sumLine(most, line, true);
+        expect(said.length, said).toBeLessThanOrEqual(line);
+        expect(total(said), said).toBe(25);
+      }
+  });
+
+  it('names the card you place where another has too long a name', () => {
+    const long = sum(up('barbarian', 10), keys(2), other('her-majesty-the-queen', 12));
+    expect(sumLine(long, 49, true)).toBe(`Up to +24 = ${name('barbarian')} 10 + 14 from the rest`);
+  });
+});
+
 /** What the numbers in a line come to, right of the "=". */
 function total(line: string): number {
   const said = line
@@ -143,6 +181,9 @@ describe.each([...SAMPLES, 'choice-gravedigger'])('every number the server sends
       expect(line.length, line).toBeLessThanOrEqual(limit);
       expect(line.startsWith(`${signed(one.adds)} = `), line).toBe(true);
       expect(total(line), line).toBe(one.adds);
+      const most = sumLine(one, limit + 6, true);
+      expect(most.length, most).toBeLessThanOrEqual(limit + 6);
+      expect(most.startsWith(`Up to ${signed(one.adds)} = `), most).toBe(true);
     }
   });
 });
@@ -152,12 +193,20 @@ describe('a change of points', () => {
     expect([8, 0, -4].map(signed)).toEqual(['+8', '0', '−4']);
   });
   it('is said in words', () => {
-    expect([8, 1, 0, -1, -4].map(addsWords)).toEqual([
+    expect([8, 1, 0, -1, -4].map((n) => addsWords(n))).toEqual([
       'adds 8 points',
       'adds 1 point',
       'adds nothing',
       'takes 1 point away',
       'takes 4 points away',
+    ]);
+    // Where you decide later: other ways can only bring less.
+    expect([8, 1, 0, -1, -4].map((n) => addsWords(n, true))).toEqual([
+      'adds up to 8 points',
+      'adds up to 1 point',
+      'adds up to 0 points',
+      'takes at least 1 point away',
+      'takes at least 4 points away',
     ]);
   });
 });

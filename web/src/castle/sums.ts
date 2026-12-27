@@ -20,9 +20,12 @@ export const samePlace = (a: Place | null, b: Place | null): boolean =>
 export const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 const many = (n: number, one: string): string => `${n} ${n === 1 ? one : `${one}s`}`;
-/** The same for a spot that is read aloud. */
-export const addsWords = (n: number): string =>
-  n > 0 ? `adds ${many(n, 'point')}` : n < 0 ? `takes ${many(-n, 'point')} away` : 'adds nothing';
+/** The same for a spot that is read aloud. `most`: as in `sumLine`. */
+export function addsWords(n: number, most = false): string {
+  if (n < 0) return `takes ${most ? 'at least ' : ''}${many(-n, 'point')} away`;
+  if (most) return `adds up to ${many(n, 'point')}`;
+  return n > 0 ? `adds ${many(n, 'point')}` : 'adds nothing';
+}
 
 /** One part of a sum: what it adds, what stands for it, and why another card changes. */
 interface Term {
@@ -43,24 +46,31 @@ const once = (terms: Term[]): Term[] => terms.map((t, i) => (terms[i + 1]?.why =
 const join = (terms: Term[]): string =>
   terms.map((t, i) => `${t.points < 0 ? (i ? ' − ' : '−') : i ? ' + ' : ''}${t.says}${t.why}`).join('');
 
-/** The `n` biggest parts, in their order, and all others as one. */
-function biggest(terms: Term[], n: number): Term[] {
-  const named = new Set([...terms].sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, n)),
-    rest = terms.reduce((sum, t) => (named.has(t) ? sum : sum + t.points), 0);
-  return [...terms.filter((t) => named.has(t)), { points: rest, says: `${Math.abs(rest)} from the rest`, why: '' }];
+/** Some of the parts, in their order, and all others as one. */
+function only(terms: Term[], named: Term[]): Term[] {
+  const rest = terms.reduce((sum, t) => (named.includes(t) ? sum : sum + t.points), 0);
+  return [
+    ...terms.filter((t) => named.includes(t)),
+    { points: rest, says: `${Math.abs(rest)} from the rest`, why: '' },
+  ];
 }
+/** The `n` biggest of them. */
+const biggest = (terms: Term[], n: number): Term[] =>
+  only(terms, [...terms].sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, n));
 
 const DOWN = 'Face down, the card scores 0';
 
 /**
  * What a spot's number is made of: "+8 = Monk 6 + 2 keys". A line longer than `limit` letters first
- * goes without its reasons, then names the two biggest parts and the rest.
+ * goes without its reasons, then names the two biggest parts and the rest, then one, and at last the
+ * card itself, whose name is shorter than "from" another. `most`: the card leaves you a decision, and this
+ * is the way with the most points: "Up to +12 = Barbarian 10 + 2 keys".
  */
-export function sumLine({ adds, parts }: Pick<Outcome, 'adds' | 'parts'>, limit = 60): string {
+export function sumLine({ adds, parts }: Pick<Outcome, 'adds' | 'parts'>, limit = 60, most = false): string {
   const down = parts.some((p) => p.kind === 'down'),
     all = parts.filter((p) => p.kind !== 'down').map(term),
     bare = all.map((t) => ({ ...t, why: '' })),
-    head = `${signed(adds)} = `;
+    head = `${most ? 'Up to ' : ''}${signed(adds)} = `;
   if (!all.length) return `${head}${DOWN}`;
   const full = join(once(all)),
     lines = [
@@ -69,6 +79,7 @@ export function sumLine({ adds, parts }: Pick<Outcome, 'adds' | 'parts'>, limit 
       join(bare),
       ...(all.length > 2 ? [join(biggest(bare, 2))] : []),
       join(biggest(bare, 1)),
+      join(only(bare, bare.slice(0, 1))),
     ].map((line) => head + line);
   return lines.find((line) => line.length <= limit) ?? lines[lines.length - 1] ?? head;
 }
@@ -98,8 +109,10 @@ export function downGives({ mine, seats, you }: View): Gain {
   return then && now ? { gold: then.gold - now.gold, keys: then.keys - now.keys, purses: 0 } : NOTHING;
 }
 
-/** Whether it depends on a later decision how much gold, or how many keys, this card leaves you with. */
-export const leavesOpen = ({ now, upTo }: Pick<Offer, 'now' | 'upTo'>, of: 'gold' | 'keys'): boolean =>
+/** Whether the card leaves you something to decide once it is placed: its outcomes are those of the best way. */
+export const decides = ({ now, upTo }: Offer): boolean => upTo !== null || now.length > 1;
+/** Whether it depends on that how much gold, or how many keys, you will have. */
+export const leavesOpen = ({ now, upTo }: Offer, of: 'gold' | 'keys'): boolean =>
   (upTo?.[of] ?? 0) > 0 || now.some((gain) => gain[of] !== now[0]?.[of]);
 
 /** The cards of your castle that lose points on this spot, as `Offer.loses` has them for every spot. */

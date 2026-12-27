@@ -23,7 +23,7 @@ import type { Move } from './moves';
 import { Rivals } from './Rivals';
 import { RivalSheet } from './RivalSheet';
 import { Rows } from './Rows';
-import { downGives, leavesOpen, losesOn, samePlace, signed, sumLine } from './sums';
+import { decides, downGives, leavesOpen, losesOn, samePlace, signed, sumLine } from './sums';
 import { inRows, offerOf, useTaking } from './taking';
 import { Top } from './Top';
 import { Bar, Faces, PlaceButton, Words } from './Turn';
@@ -66,14 +66,17 @@ function useLastMove(view: View): Move | null {
 const agreed = (spots: Outcome[], of: 'gold' | 'keys', asks: Offer | undefined): number | undefined =>
   !(asks && leavesOpen(asks, of)) && spots.every((s) => s[of] === spots[0]?.[of]) ? spots[0]?.[of] : undefined;
 
-/** A sum, its result in the colour of points. */
-function Sum({ of, limit }: { of: Outcome; limit: number }) {
-  const line = sumLine(of, limit),
-    head = signed(of.adds);
+/** A sum, its result in the colour of points. `most`: it is only the most there can be. */
+function Sum({ of, limit, most }: { of: Outcome; limit: number; most: boolean }) {
+  // Measured in the browser: the widest of the longer lines take a few px more than their letters tell.
+  const line = sumLine(of, most ? limit - 1 : limit, most),
+    result = signed(of.adds),
+    at = line.indexOf(result);
   return (
     <>
-      <b>{head}</b>
-      {line.slice(head.length)}
+      {line.slice(0, at)}
+      <b>{result}</b>
+      {line.slice(at + result.length)}
     </>
   );
 }
@@ -113,8 +116,8 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
     within = !taking || offer?.reach === true,
     spots = picked && offer ? (picked.up ? offer.spots : view.mine.down) : [],
     there = spots.find((s) => samePlace(s, picked?.spot ?? null)),
-    // Face down no card asks anything.
-    asks = picked?.up ? offer : undefined;
+    // The card, if it will ask you for a decision. Face down none does.
+    asks = picked?.up && offer && decides(offer) ? offer : undefined;
 
   // Escape puts the card back, wherever the keyboard is, unless something open above it takes the key.
   const { back } = hand,
@@ -239,6 +242,7 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
                 spots,
                 chosen: picked.spot,
                 card: picked.up ? card : null,
+                most: asks !== undefined,
                 onChoose: (spot) => {
                   // The same spot once more places the card, on your turn.
                   if (!samePlace(spot, picked.spot)) hand.choose(spot);
@@ -256,7 +260,11 @@ export function Table({ view, table, send, onLeave, onRules }: TableProps) {
         asks={decision?.asks}
         purses={decision?.purses}
         why={
-          there ? <Sum of={there} limit={sizes.line} /> : picked && 'Each number is what your whole score gains there'
+          there ? (
+            <Sum of={there} limit={sizes.line} most={asks !== undefined} />
+          ) : (
+            picked && 'Each number is what your whole score gains there'
+          )
         }
         foot={sizes.wide && foot}
       />

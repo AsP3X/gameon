@@ -14,6 +14,8 @@ export interface Choosing {
   chosen: Place | null;
   /** The card that goes there; null when it goes face down. */
   card: CardInfo | null;
+  /** It leaves you a decision: the numbers are the most it can bring. */
+  most: boolean;
   onChoose: (spot: Place) => void;
 }
 
@@ -60,7 +62,7 @@ export function Spot(p: { of: Outcome; name: string; width: number; choosing: Ch
     <button
       type="button"
       className="ct-put"
-      aria-label={`${p.name}, ${addsWords(of.adds)}`}
+      aria-label={`${p.name}, ${addsWords(of.adds, choosing.most)}`}
       aria-pressed={here}
       onClick={() => choosing.onChoose({ row: of.row, col: of.col })}
       {...p.stop}

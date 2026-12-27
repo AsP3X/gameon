@@ -5,7 +5,7 @@
 import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
 import { CARDS } from '../protocol/generated/castle';
-import type { Option, Placed, View } from '../protocol/generated/castle';
+import type { Option, View } from '../protocol/generated/castle';
 import { CardFront } from './cards';
 import { Change } from './Castle';
 import type { Purses } from './Castle';
@@ -96,30 +96,15 @@ const Leads = ({ from, to }: { from: number; to: number }) => (
   </span>
 );
 
-/** Yours, to be named: "purse" or "purses", and whether one of them has room. */
-interface Own {
-  called: string;
-  room: boolean;
-}
-/** Taken from your castle: which purses there are and what lies on each is on the table for all to see. */
-function own(castle: Placed[]): Own {
-  const purses = castle.filter((c) => c.purse !== null);
-  return {
-    called: purses.length === 1 ? 'purse' : 'purses',
-    room: purses.some((c) => (c.purse ?? 0) < (CARDS[c.card ?? -1]?.purse ?? 0)),
-  };
-}
-
-/** What a gain leaves you with, and what that is good for. */
-function stays({ gold, keys, purses, have }: Option, { called, room }: Own): string[] {
-  if (purses) return [`It stays on your ${called}`];
+/**
+ * What a gain leaves you with, and what that is good for. The sentence about gold is true of every castle:
+ * whether a purse still has room is in the points and in the cards that change, which the server sends.
+ */
+function stays({ gold, keys, purses, have }: Option, one: boolean): string[] {
+  if (purses) return [`It stays on your ${one ? 'purse' : 'purses'}`];
   if (keys) return [`You would have ${have.keys}`, 'Each is worth 1\u00a0point at the end'];
   if (!gold) return ['You gain nothing'];
-  // Without room for it, gold is worth nothing at the end.
-  const end = room
-    ? `What is left at the end goes onto your ${called}`
-    : 'Gold left at the end needs a purse with room';
-  return [`You would have ${have.gold}`, end];
+  return [`You would have ${have.gold}`, 'At the end, gold counts only on a purse with room'];
 }
 
 export function Choice(p: {
@@ -133,7 +118,8 @@ export function Choice(p: {
     { options, chosen, choose, purses } = decision,
     from = view.mine.points,
     castle = view.seats[view.you]?.castle ?? [],
-    yours = own(castle),
+    // Taken out of the count: how many purses there are is on the table for all to see.
+    one = castle.filter((c) => c.purse !== null).length === 1,
     discards = options.some((o) => o.discard !== null),
     // What a card gives stands under it: on a phone in the height that a row's cards have alone.
     shown = Math.round(sizes.row * (sizes.wide ? 0.86 : sizes.tight ? 0.57 : 0.6));
@@ -155,7 +141,7 @@ export function Choice(p: {
     );
   };
   const gain = (option: Option, i: number): ReactNode => {
-    const holds = stays(option, yours),
+    const holds = stays(option, one),
       nothing = option.gold + option.keys + option.purses === 0;
     return (
       <button
@@ -179,7 +165,7 @@ export function Choice(p: {
   const short = (option: Option): string[] => {
     const words = few(changeWords(option.changes, castle), 2, sizes.thrown),
       holds = option.gold + option.keys > 0 && (sizes.wide || !words.length);
-    return [...(holds ? stays(option, yours).slice(0, 1) : []), ...words];
+    return [...(holds ? stays(option, one).slice(0, 1) : []), ...words];
   };
   const discard = (option: Option, i: number): ReactNode => {
     const card = CARDS[option.discard ?? -1];
@@ -199,7 +185,7 @@ export function Choice(p: {
           <Signs {...option} />{' '}
           {why(option, short(option), [
             `Discard ${theCard(card.id)}: ${gainWords([option])}`,
-            ...stays(option, yours).slice(0, 1),
+            ...stays(option, one).slice(0, 1),
           ])}
           <Leads from={from} to={option.points} />
         </button>
@@ -212,7 +198,7 @@ export function Choice(p: {
     if (purses) return chosen ? 'Fill both purses' : left > 1 ? 'Choose two purses' : 'Choose one more';
     if (!chosen) return 'Choose one';
     if (chosen.discard !== null) return `Discard ${theCard(chosen.discard)}`;
-    if (chosen.purses) return `Put ${chosen.purses} gold on your ${yours.called}`;
+    if (chosen.purses) return `Put ${chosen.purses} gold on your ${one ? 'purse' : 'purses'}`;
     return `Take ${gainWords([chosen])}`;
   };
 

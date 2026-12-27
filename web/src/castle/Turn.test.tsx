@@ -383,6 +383,39 @@ describe('what you would hold', () => {
   });
 });
 
+describe('a card that leaves you a decision', () => {
+  const labels = (): (string | null)[] => all('.ct-castle .ct-put').map((s) => s.getAttribute('aria-label'));
+
+  it.each(['executioner', 'barbarian'])('has the most it can bring on each spot, and says so: %s', async (slug) => {
+    const { view } = show('asking'),
+      spots = view.mine.offers.find((o) => o.card === idOf(slug))?.spots ?? [];
+    await pick(slug);
+    // The numbers to look at stay as short as they are.
+    expect(numbers()).toEqual(spots.map((s) => `+${s.adds}`));
+    for (const label of labels()) expect(label).toMatch(/, adds up to \d+ points?$/);
+    await press(spot('Bottom left'));
+    expect(says(one('.ct-why'))).toMatch(new RegExp(`^Up to \\+\\d+ = ${NAME(slug)} \\d+`));
+    // The number has its colour, the words before it have not.
+    expect(says(one('.ct-why b'))).toMatch(/^\+\d+$/);
+    // Face down there is nothing to decide.
+    await press(button('Face down'));
+    expect(says(one('.ct-why'))).toMatch(/^\+\d+ = /);
+    for (const label of labels()) expect(label).toMatch(/, adds \d+ points?$/);
+  });
+
+  it('has nothing of it where only one way is left', async () => {
+    const drawn = sample('asking');
+    Object.assign(drawn.view.mine.offers.find((o) => o.card === idOf('executioner')) ?? {}, { upTo: null });
+    show(drawn);
+    for (const slug of ['executioner', 'monk']) {
+      await pick(slug);
+      for (const label of labels()) expect(label).toMatch(/, adds \d+ points?$/);
+      await press(spot('Bottom left'));
+      expect(says(one('.ct-why'))).toMatch(/^\+\d+ = /);
+    }
+  });
+});
+
 describe('cards that lose points', () => {
   it('say so on their badge as soon as it is certain, and only for the side it is true for', async () => {
     show('turn-5');
