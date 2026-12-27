@@ -26,7 +26,9 @@ export interface Sizes {
   /** A card in a rival's small castle; one in the sheet that shows it in full. */
   rival: number;
   sheet: number;
-  /** How many letters fit into the line under your points. */
+  /** The line under your points, in px: how wide it is, and how large its letters are. */
+  under: { width: number; letters: number };
+  /** And how many letters of a sum fit into it. */
   line: number;
   /** And into one that says what a picked card does. */
   words: number;
@@ -80,6 +82,7 @@ function phone(vw: number, vh: number): Sizes {
       four: Math.floor((4.2 * stood + 1) / 5.6),
       rival: 8,
       sheet: sheet(vw, vh, 84),
+      under: { width: width - 42, letters: 13 },
       line: letters(width - 42, 13, SUM),
       words: letters(width - 126, 15, WORDS),
       gain: options(width - 40, 2, 9, 16, 13),
@@ -102,6 +105,8 @@ function phone(vw: number, vh: number): Sizes {
     four: Math.floor((4.2 * stood - 1.4) / 5.6),
     rival: 8,
     sheet: sheet(vw, vh, 84),
+    under: { width: small - 31, letters: 13 },
+    // A sum leaves some of it free: the widest take a few px more than their letters tell.
     line: letters(small - 38, 13, SUM),
     words: letters(small - 118, 15, WORDS),
     gain: options(small - 36, 2, 9, 16, 13),
@@ -128,7 +133,8 @@ function wide(vw: number, vh: number, seats: number): Sizes {
     stood = Math.max(80, Math.floor(stoodMost * share + 0.01)),
     height = Math.max(room, rowsHigh + 2.8 * row, castleHigh + 4.2 * stood),
     others = Math.max(3, seats - 1),
-    each = (height - 12 * (others - 1)) / others;
+    each = (height - 12 * (others - 1)) / others,
+    under = { width: 3 * stood + 12 + mix(0, 6, broad), letters: mix(13, 15, broad) };
   return {
     wide: true,
     tight: false,
@@ -143,7 +149,8 @@ function wide(vw: number, vh: number, seats: number): Sizes {
     four: Math.floor((3 * stood - 6) / 4),
     rival: Math.floor(Math.min((each - 29.4) / 4.2, (rivals - mix(90, 114, broad)) / 3 + 0.01)),
     sheet: sheet(vw, vh, 118),
-    line: letters(3 * stood + 12 + mix(0, 6, broad), mix(13, 15, broad), SUM),
+    under,
+    line: letters(under.width, under.letters, SUM),
     words: letters((3 + pile) * row + mix(42, 66, broad) - mix(149, 163, broad), mix(14, 16, broad), WORDS),
     // The field has 16 to 40 px on either side.
     gain: options((3 + pile) * row + mix(10, -14, broad), 2, 16, 16, 15),

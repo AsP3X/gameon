@@ -59,6 +59,8 @@ describe.each([
     expect(says(one('.ct-gold', castle))).toBe('9 gold');
     expect(says(one('.ct-keys', castle))).toBe('3 keys');
     expect(says(one('.ct-points', castle))).toBe('23 points so far');
+    // Beside wide numbers "so far" goes first, and only then the word they count.
+    expect(all('.ct-points > span', castle).map(says)).toEqual(['23', 'points', 'so far']);
     expect(says(one('.ct-why', castle))).toBe('What you would score if the game ended now');
   });
 

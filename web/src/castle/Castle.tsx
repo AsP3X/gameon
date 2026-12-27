@@ -59,6 +59,43 @@ export const Change = ({ from, to, always = false }: { from?: number; to?: numbe
     </>
   );
 
+/** A sentence for the line under your points: `[words, width]`, all of it and fewer words for the same.
+    The width is in sizes of its letters, as the browser draws them. */
+type Sentence = Record<'whole' | 'brief', readonly [string, number]>;
+const NOW: Sentence = {
+  whole: ['What you would score if the game ended now', 21.5],
+  brief: ['If the game ended now', 10.8],
+};
+/** What the numbers on the spots are: `most` for a card that leaves you a decision. */
+export const EACH: Record<'what' | 'most', Sentence> = {
+  what: {
+    whole: ['Each number is what your whole score gains there', 23.4],
+    brief: ['What your whole score gains there', 16.4],
+  },
+  most: {
+    whole: ['Each number is the most your whole score gains there', 25.2],
+    brief: ['The most your whole score gains there', 18.1],
+  },
+};
+/** The smallest letters of such a sentence, in px. */
+const SMALLEST = 13;
+
+/** It is never cut. Its letters get smaller first, then it has fewer words. Read aloud, it is always whole. */
+export function Says({ of: { whole, brief }, sizes }: { of: Sentence; sizes: Sizes }) {
+  const { width, letters } = sizes.under,
+    size = ([, wide]: Sentence['whole']): number => Math.min(letters, Math.floor((width / wide) * 10) / 10),
+    fits = size(whole) >= SMALLEST,
+    shown = fits ? whole : brief;
+  return (
+    <>
+      {!fits && <span className="go-sr">{whole[0]}</span>}
+      <span aria-hidden={!fits || undefined} style={size(shown) < letters ? { fontSize: size(shown) } : undefined}>
+        {shown[0]}
+      </span>
+    </>
+  );
+}
+
 export function Castle(p: CastleProps) {
   const { view, sizes, choosing, after, purses } = p,
     you = view.seats[view.you],
@@ -178,16 +215,16 @@ export function Castle(p: CastleProps) {
         <span>
           <Change from={view.mine.points} to={after?.points} always />
         </span>{' '}
-        {/* Beside the widest numbers there is no room for the word (castle-table.css). */}
-        <span>
-          {noun(after?.points ?? view.mine.points, 'point')}
-          {after?.points === undefined && ' so far'}
-        </span>
+        {/* Beside wide numbers there is no room for the last words (castle-table.css). */}
+        <span>{noun(after?.points ?? view.mine.points, 'point')}</span>
+        {after?.points === undefined && (
+          <>
+            {' '}
+            <span>so far</span>
+          </>
+        )}
       </p>
-      {/* The longest of these sentences needs all of the line. */}
-      <p className={choosing?.most && !choosing.chosen ? 'ct-why ct-why-most' : 'ct-why'}>
-        {p.why ?? 'What you would score if the game ended now'}
-      </p>
+      <p className="ct-why">{p.why ?? <Says of={NOW} sizes={sizes} />}</p>
       <div
         className="ct-grid"
         role={choosing && 'grid'}

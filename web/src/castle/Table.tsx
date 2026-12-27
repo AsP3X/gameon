@@ -11,7 +11,7 @@ import type { CSSProperties } from 'react';
 import { CARDS } from '../protocol/generated/castle';
 import type { CardId, Offer, Outcome, TableInfo, View } from '../protocol/generated/castle';
 import { CardSheet } from './CardSheet';
-import { Castle } from './Castle';
+import { Castle, EACH, Says } from './Castle';
 import { Choice, useDecision } from './Choice';
 import { TableAloud } from './Aloud';
 import type { CastleClient } from './client';
@@ -309,7 +309,7 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
           there ? (
             <Sum of={there} limit={sizes.line} most={asks !== undefined} />
           ) : (
-            picked && `Each number is ${asks ? 'the most' : 'what'} your whole score gains there`
+            picked && <Says of={asks ? EACH.most : EACH.what} sizes={sizes} />
           )
         }
         foot={sizes.wide && foot}

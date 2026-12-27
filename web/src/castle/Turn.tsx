@@ -14,7 +14,7 @@ import { noun } from './words';
 /** There is room for the name and three lines. Words that need more are set a size smaller. */
 const LINES = 3;
 /** From this length on a name shares its button with little else: there it may take two lines. */
-const LONG_NAME = 14;
+const LONG_NAME = 12;
 
 /**
  * What the picked card does now and scores at the end, and the way to the card explained in full.

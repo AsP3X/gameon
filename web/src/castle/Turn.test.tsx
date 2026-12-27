@@ -384,6 +384,68 @@ describe('what you would hold', () => {
   });
 });
 
+describe('the sentence under your points', () => {
+  const now = 'What you would score if the game ended now',
+    what = 'Each number is what your whole score gains there',
+    most = 'Each number is the most your whole score gains there';
+  /** What is seen of it, how large its letters are where they are smaller than usual, and what is read aloud. */
+  const sentence = () => {
+    const heard = says(one('.ct-why > :not([aria-hidden])')),
+      seen = one('.ct-why > :last-child');
+    return { heard, seen: says(seen), size: parseFloat(seen.style.fontSize) || null };
+  };
+
+  it('is seen in full, in the letters of the design, where there is room', () => {
+    for (const size of [...SIZES, [1366, 768] as const]) {
+      show('turn-4', [...size]);
+      expect(sentence()).toEqual({ heard: now, seen: now, size: null });
+    }
+  });
+
+  it('gets smaller letters in a low window, but none below 13 px', () => {
+    show('turn-4', [1366, 641]);
+    const { size, ...words } = sentence();
+    expect(words).toEqual({ heard: now, seen: now });
+    expect(size).toBeGreaterThanOrEqual(13);
+    expect(size).toBeLessThan(14.6);
+  });
+
+  it('is seen in fewer words where that is not enough, and still read aloud in full', async () => {
+    for (const size of [
+      [1024, 600],
+      [1280, 585],
+    ] as const) {
+      show('turn-4', [...size]);
+      expect(sentence()).toMatchObject({ heard: now, seen: 'If the game ended now' });
+      await pick('monk');
+      expect(sentence()).toMatchObject({ heard: what, seen: 'What your whole score gains there' });
+      show('asking', [...size]);
+      await pick('executioner');
+      expect(sentence()).toMatchObject({ heard: most, seen: 'The most your whole score gains there' });
+      expect(sentence().size ?? 13).toBeGreaterThanOrEqual(13);
+    }
+  });
+});
+
+describe('the button that places a card', () => {
+  it.each([
+    ['woodcutter', false],
+    ['queen-mother', true],
+    ['her-majesty-the-queen', true],
+  ])('may take two lines for a long name: %s', async (slug, long) => {
+    const drawn = sample('turn-4'),
+      { rows, mine } = drawn.view,
+      old = idOf('woodcutter');
+    rows.village.cards = rows.village.cards.map((c) => (c === old ? idOf(slug) : c));
+    for (const offer of mine.offers) if (offer.card === old) offer.card = idOf(slug);
+    show(drawn);
+    await pick(slug);
+    await press(one('.ct-castle .ct-put'));
+    expect(says(place())).toBe(`Place ${NAME(slug)} for free`);
+    expect(place().classList.contains('ct-long-name')).toBe(long);
+  });
+});
+
 describe('a card that leaves you a decision', () => {
   const labels = (): (string | null)[] => all('.ct-castle .ct-put').map((s) => s.getAttribute('aria-label'));
 

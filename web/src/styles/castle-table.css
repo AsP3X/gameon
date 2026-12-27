@@ -318,6 +318,8 @@ body .ct-table .ct-card:focus-visible {
 }
 .ct-head h2 {
   font-weight: 900;
+  /* Every other title of the page may break (tavern.css). */
+  text-wrap: nowrap;
 }
 .ct-note {
   display: flex;
@@ -646,7 +648,7 @@ body .ct-table .ct-card:focus-visible {
   display: flex;
   align-items: center;
 }
-/* One line high: where the word doesn't fit beside the numbers, it wraps out of sight. */
+/* One line high: words that don't fit beside the numbers wrap out of sight, "so far" before "points". */
 .ct-points {
   display: flex;
   flex-wrap: wrap;
@@ -1351,7 +1353,7 @@ body .ct-table .ct-put:focus-visible {
 .ct-phone .ct-foot {
   --foot-lower: 2px;
 }
-.ct-tight .ct-why-most {
+.ct-tight .ct-why {
   padding-left: 6px;
 }
 .ct-tight .ct-foot {
@@ -1485,7 +1487,10 @@ body .ct-table .ct-put:focus-visible {
   height: calc(40px + 16.4px * var(--high));
 }
 .ct-wide .ct-head h2 {
-  font-size: 19px;
+  font-size: min(19px, calc(var(--row) * 0.18));
+}
+.ct-wide .ct-note {
+  font-size: min(1em, calc(var(--row) * 0.145));
 }
 .ct-wide .ct-head > .go-icon {
   width: 24px;
@@ -1532,7 +1537,7 @@ body .ct-table .ct-put:focus-visible {
   gap: 8px;
   height: calc(48px + 8px * var(--high));
   border-radius: 28px;
-  font-size: calc(16px + 2px * var(--broad));
+  font-size: min(calc(16px + 2px * var(--broad)), calc(var(--row) * 0.15));
 }
 .ct-table.ct-wide .ct-keyed > :last-child {
   flex-grow: 274;
@@ -1658,7 +1663,7 @@ body .ct-table .ct-put:focus-visible {
 .ct-wide .ct-castle h2 {
   align-self: end;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: calc(21px + 4px * var(--broad));
+  font-size: min(calc(21px + 4px * var(--broad)), calc(var(--stood) * 0.265));
   font-weight: 700;
   white-space: nowrap;
 }
@@ -1666,7 +1671,8 @@ body .ct-table .ct-put:focus-visible {
   grid-column: 2;
   align-self: end;
   height: 28px;
-  font-size: 17px;
+  padding-inline-start: 10px;
+  font-size: min(17px, calc(var(--stood) * 0.19));
   line-height: 28px;
 }
 .ct-wide .ct-points b {
@@ -1676,9 +1682,6 @@ body .ct-table .ct-put:focus-visible {
   grid-column: 1 / -1;
   align-self: start;
   font-size: calc(13px + 2px * var(--broad));
-}
-.ct-wide .ct-why-most {
-  font-size: calc(12.4px + 2px * var(--broad));
 }
 .ct-wide .ct-held {
   grid-area: 3 / 1 / auto / -1;
@@ -1698,11 +1701,12 @@ body .ct-table .ct-put:focus-visible {
 }
 /* Two numbers and an arrow in the width of one card. */
 .ct-wide .ct-held > :has(.ct-was) {
-  gap: calc(3px + 3px * var(--broad));
-  font-size: calc(17px + 5px * var(--broad));
+  gap: min(calc(3px + 3px * var(--broad)), calc(var(--stood) * 0.055 - 1.4px));
+  font-size: min(calc(17px + 5px * var(--broad)), calc(var(--stood) * 0.2));
 }
 .ct-wide .ct-held .ct-offs {
   gap: 4px;
+  padding-inline: 6px;
   font-size: calc(14px + 2px * var(--broad));
 }
 .ct-wide .ct-offs > * {
@@ -1713,6 +1717,17 @@ body .ct-table .ct-put:focus-visible {
 }
 .ct-wide .ct-offs b {
   font-weight: inherit;
+}
+/* Two signs with their numbers in the width of one card. */
+.ct-wide .ct-offs:not(:has(> [aria-hidden])) {
+  padding-inline: 0;
+  font-size: min(calc(14px + 2px * var(--broad)), calc(var(--stood) * 0.16));
+}
+.ct-wide .ct-offs:not(:has(> [aria-hidden])) > * {
+  gap: min(7px, calc(var(--stood) * 0.07 - 2.5px));
+}
+.ct-wide .ct-offs:not(:has(> [aria-hidden])) > * > :first-child {
+  font-size: min(21px, calc(var(--stood) * 0.21));
 }
 .ct-wide .ct-grid {
   --gap: 6px;
@@ -1738,10 +1753,12 @@ body .ct-table .ct-put:focus-visible {
 }
 .ct-wide .ct-placing {
   --high-button: calc(52px + 4px * var(--high));
-  gap: 12px;
+  gap: calc(8px + 4px * var(--high));
 }
 .ct-wide .ct-placing .ct-main {
-  font-size: calc(17px + 3px * var(--broad));
+  padding-inline: calc(6px + 12px * var(--high));
+  /* ✕ and your clock stand beside it. "Place Revolutionary", one of its two lines, takes 9.75 of its letters' size. */
+  font-size: min(calc(17px + 3px * var(--broad)), calc((var(--stood) * 3 - 112px) / 9.75));
 }
 .ct-wide .ct-now {
   font-size: calc(19px + 3px * var(--broad));
