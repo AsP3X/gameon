@@ -551,6 +551,7 @@ main.cc-page button:focus-visible {
   order: 6;
   position: sticky;
   bottom: 0;
+  z-index: 4;
 }
 .cc-count .cc-chip {
   bottom: 12px;

@@ -16,6 +16,7 @@ import { Choice, useDecision } from './Choice';
 import { TableAloud } from './Aloud';
 import type { CastleClient } from './client';
 import { Away, Foot, WhoseTurn } from './Foot';
+import { useFollow } from './follow';
 import { useFinger, useOnePress } from './Hold';
 import { Leave } from './Leave';
 import { useSizes } from './measures';
@@ -140,6 +141,8 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
     there = spots.find((s) => samePlace(s, picked?.spot ?? null)),
     // The card, if it will ask you for a decision. Face down none does.
     asks = picked?.up && offer && decides(offer) ? offer : undefined;
+
+  useFollow(box, decision ? 'choice' : taking ? 'rows' : null, view.turn, !decision && picked !== null);
 
   // Escape puts the card back, wherever the keyboard is, unless something open above it takes the key.
   const { back } = hand,

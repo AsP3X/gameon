@@ -1,6 +1,17 @@
 /* The castle game's table and a turn at it (src/castle/Table.tsx and what it shows). Every selector has
    a class of its own, `ct-`; colours come from tokens.css only. */
 
+/* ---------- a window lower than the table ----------
+   The foot stays at the window's lower edge, over what is under it: what the keyboard goes to stops
+   above it. (`follow.ts` takes the page to the rows and to a question.) */
+.ct-table main > :not(.ct-foot) :is(button, [tabindex]):not(.ct-foot *) {
+  scroll-margin-block: 8px 72px;
+}
+.ct-table .ct-rows,
+.ct-table .ct-near {
+  scroll-margin-top: 8px;
+}
+
 /* ---------- a player's picture ---------- */
 .ct-avatar {
   width: var(--size);

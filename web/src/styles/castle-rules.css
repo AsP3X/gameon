@@ -290,6 +290,10 @@
   margin-inline: auto;
   padding: 0 12px 24px;
 }
+/* The bar stays at the window's upper edge: what the keyboard goes back to stops below it. */
+.cr-look button {
+  scroll-margin-block: calc(var(--cr-bar) + 8px) 8px;
+}
 .cr-heading {
   padding-inline: 4px;
   font-size: 24px;
