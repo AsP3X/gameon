@@ -9,11 +9,18 @@ type Heard = [name: string, at: number, arg?: number];
 let heard: Heard[];
 let began: number;
 let hidden: boolean;
-const sounds = (): CastleSounds =>
-  new CastleSounds(
+/** The sounds of a page. Its views are of one table, but where a test names another. */
+function sounds() {
+  const made = new CastleSounds(
     (name, arg) => heard.push(arg === undefined ? [name, Date.now() - began] : [name, Date.now() - began, arg]),
     () => hidden,
   );
+  return {
+    view: (view: View, table = 'one') => made.view(view, table),
+    known: (view: View, table = 'one') => made.known(view, table),
+    reset: () => made.reset(),
+  };
+}
 beforeEach(() => {
   vi.useFakeTimers();
   heard = [];
@@ -144,7 +151,36 @@ describe('the sounds of the table', () => {
     expect(heard.map(([name]) => name)).toEqual(['yourTurn']);
   });
 
-  it('ring for the first turn of a new game also when the last one was left on its first', () => {
+  it('ring at another table also when both games are in the same turn, and something happened in it already', () => {
+    const table = sounds(),
+      moved: Happening[] = [{ t: 'key', seat: 0, use: 'cards' }];
+    table.view(at(12, moved));
+    pass();
+    expect(heard.map(([name]) => name)).toEqual(['key', 'yourTurn']);
+    heard = [];
+    // Somebody goes away.
+    table.view(at(12));
+    pass();
+    expect(heard).toEqual([]);
+    table.view(at(12, moved), 'two');
+    pass();
+    expect(heard.map(([name]) => name)).toEqual(['key', 'yourTurn']);
+  });
+
+  it('do not ring for a turn the page has come back to, but at the next table', () => {
+    const table = sounds(),
+      view = at(12);
+    table.known(view);
+    table.view(view);
+    table.view(at(12));
+    pass();
+    expect(heard).toEqual([]);
+    table.view(at(12, [take(3)]), 'two');
+    pass();
+    expect(heard.map(([name]) => name)).toEqual(['cardPlay', 'yourTurn']);
+  });
+
+  it('ring when the same table plays again, also when the last game was left on its first turn', () => {
     const table = sounds(),
       first = sample('first').view,
       next = structuredClone(first);

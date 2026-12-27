@@ -11,7 +11,6 @@ import type { Go, Who } from '../gameon/Frame';
 import { reloadPage } from '../online/reload';
 import { AT } from '../router/addresses';
 import type { CastlePage as Page } from '../router/addresses';
-import type { View } from '../protocol/generated/castle';
 import type { CastleClient, CastleState } from './client';
 import { Finish, useEnding } from './Finish';
 import { Home } from './Home';
@@ -49,17 +48,18 @@ function useNote(castle: CastleClient, { freed, seated }: CastleState, who: Who)
 }
 
 /** The table's sounds. Where the table is not up, only the bell for your turn is heard. */
-function useSounds(view: View | null, up: boolean): void {
+function useSounds({ view, table }: CastleState, up: boolean): void {
   const [away] = useState({ up }),
     [before] = useState(view),
     [sounds] = useState(() => new CastleSounds(undefined, () => document.hidden || !away.up));
   useEffect(() => {
     away.up = up;
   }, [away, up]);
+  const at = table?.id ?? '';
   useEffect(() => {
-    if (view && view === before) sounds.known(view);
-    else if (view) sounds.view(view);
-  }, [sounds, before, view]);
+    if (view && view === before) sounds.known(view, at);
+    else if (view) sounds.view(view, at);
+  }, [sounds, before, view, at]);
   useEffect(() => () => sounds.reset(), [sounds]);
 }
 
@@ -101,7 +101,7 @@ export function CastlePage({ castle, who, page, go, up, back, invite = null, onA
   useAwake(castle);
   const note = useNote(castle, state, who);
   const ending = useEnding(state, page === 'castleTable');
-  useSounds(view, page === 'castleTable');
+  useSounds(state, page === 'castleTable');
 
   // The rules are the page's own words: they need nobody's answer.
   if (page === 'castleRules') return <Rules onBack={() => back(AT.castle)} me={who.is === 'player' ? who.me : null} />;

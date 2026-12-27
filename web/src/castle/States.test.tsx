@@ -409,6 +409,12 @@ const drop = (): Promise<void> =>
     server.drop();
     await vi.advanceTimersByTimeAsync(0);
   });
+/** The connection goes and comes back, and this is what the server says then. */
+const returns = async (seat: unknown): Promise<void> => {
+  await drop();
+  await pass(BACKOFF_BASE_MS);
+  await greet(seat);
+};
 
 describe('a lost connection', () => {
   it('lies over the table, which stays and takes no input, until the server has answered again', async () => {
@@ -725,12 +731,6 @@ describe('a move that is on its way', () => {
     await press(one('.ct-put'));
     await press(one('.ct-foot .ct-main'));
   };
-  /** The connection goes and comes back, and this is what the server says then. */
-  const returns = async (seat: unknown): Promise<void> => {
-    await drop();
-    await pass(BACKOFF_BASE_MS);
-    await greet(seat);
-  };
   /** After your turn, told by a view that no move is behind. */
   const later = (happened: Drawn['view']['happened'] = []): Drawn => {
     const next = timed(60_000, 1);
@@ -1008,6 +1008,25 @@ describe('the sounds of the page', () => {
     page();
     await pass(1000);
     expect(heard()).toHaveLength(3);
+  });
+
+  it('ring for another table that comes in the same turn as the last one', async () => {
+    resize(PHONE);
+    await open(table(timed(60_000, 3)));
+    const mine = timed(60_000);
+    mine.view.turn = 16;
+    mine.view.happened = [{ t: 'key', seat: 0, use: 'cards' }];
+    await say(table(mine));
+    page();
+    await pass(1000);
+    expect(heard()).toEqual(['key', 'yourTurn']);
+    // The connection was lost: the same table is no news, and another one is.
+    await returns(table(mine));
+    await pass(1000);
+    expect(heard()).toEqual(['key', 'yourTurn', 'key']);
+    await returns(table({ ...mine, table: { ...mine.table, id: 'another' } }));
+    await pass(1000);
+    expect(heard()).toEqual(['key', 'yourTurn', 'key', 'key', 'yourTurn']);
   });
 
   it('end with the page', async () => {

@@ -14,8 +14,8 @@ import { same } from './moves';
 export type Play = (name: SoundName, arg?: number) => void;
 
 /**
- * Whether `next` is of another game than `last`; a view does not say which it is of. The turns of a game
- * only go up, and as long as one of yours lasts, only your key changes the rows.
+ * Whether the table has begun another game between two of its views, which do not say so. The turns of a
+ * game only go up, and as long as one of yours lasts, only your key changes the rows.
  */
 function another(last: View, next: View): boolean {
   if (next.turn !== last.turn) return next.turn < last.turn;
@@ -26,6 +26,8 @@ function another(last: View, next: View): boolean {
 
 export class CastleSounds {
   private last: View | null = null;
+  /** The table that view is of. */
+  private table = '';
   /** The turn whose bell has rung. */
   private rung = -1;
   private timers = new Set<ReturnType<typeof setTimeout>>();
@@ -43,16 +45,18 @@ export class CastleSounds {
   }
 
   /** The table was there before its page was: nothing of it is new. */
-  known(view: View): void {
+  known(view: View, table: string): void {
     this.last = view;
+    this.table = table;
     if (view.active === view.you && view.phase === 'turn') this.rung = view.turn;
   }
 
-  view(next: View): void {
+  view(next: View, table: string): void {
     if (next === this.last) return;
     this.silence();
-    if (this.last && another(this.last, next)) this.rung = -1;
+    if (this.last && (table !== this.table || another(this.last, next))) this.rung = -1;
     this.last = next;
+    this.table = table;
     // The end is the count's to play.
     if (next.phase === 'over') return;
 
