@@ -124,7 +124,7 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Small-Clock` | 360 × 664 | Your clock on a small phone, beside a picked card that still asks: each number is the most your score gains there |
 | `Castle-Table-plays`, `Castle-Phone-Table-plays` | 1774 × 332, 1266 × 272 | The foot after your time ran out, and while you are away, with "I’m back". And the line of the last move when the table made it for you |
 | `Castle-Connection-lost`, `Castle-Phone-Connection-lost` | 1440 × 900, 390 × 844 | The box over the darkened table when the connection is gone |
-| `Castle-Connection-boxes`, `Castle-Phone-Connection-boxes` | 1800 × 272, 1488 × 294 | The other four boxes in that place: trying again, a solo game, another tab plays, the page is too old |
+| `Castle-Connection-boxes`, `Castle-Phone-Connection-boxes` | 1800 × 294, 1488 × 294 | The other four boxes in that place: trying again, a solo game, another tab plays, the page is too old |
 | `Castle-Phone-Rival` | 390 × 844 | Another player's castle |
 | `Castle-Count` | 1440 × 900 | The count, halfway through your castle |
 | `Castle-Phone-Counting` | 390 × 844 | The same moment on a phone |
