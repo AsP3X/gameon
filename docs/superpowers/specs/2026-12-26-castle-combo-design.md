@@ -2,7 +2,7 @@
 
 2026-12-26. Status: approved by the owner on 2026-12-26. Nothing is built yet.
 
-Screens: the eighty-three `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
+Screens: the eighty-nine `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
 Card pictures: `design/card-art/castle-combo/`.
 "My call" marks a choice the designer made that the owner has not been asked about.
 
@@ -100,12 +100,15 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Lobby-Guest`, `Castle-Phone-Lobby-Guest` | 1440 × 900, 390 × 921 | The waiting room of a guest |
 | `Castle-Lobby-Host-Dark` | 1440 × 900 | The host's waiting room in the dark theme |
 | `Castle-Table` | 1440 × 900 | The wide table with a card picked |
-| `Castle-Table-Five` | 1440 × 900 | The wide table with five players, nothing picked |
-| `Castle-Phone-Your-turn` | 390 × 844 | Your turn, nothing picked |
+| `Castle-Table-Five` | 1440 × 900 | The wide table with five players, nothing picked: the foot tells the last move |
+| `Castle-Phone-Your-turn` | 390 × 844 | Your turn, nothing picked: the foot tells the last move and what it gave you |
+| `Castle-Last-move`, `Castle-Phone-Last-move` | 1602 × 640, 1266 × 768 | The line of the last move: in the foot of your turn without a gain, with one, with a long name, and the instruction in its place; and in the row while others play. On the phone also 360 wide |
+| `Castle-Guests`, `Castle-Phone-Guests` | 1440 × 900, 390 × 844 | Four and three guests: their tiles show the number of the name |
+| `Castle-Loading`, `Castle-Phone-Loading` | 1440 × 900, 390 × 844 | The table before the first message: its own shapes, no words |
 | `Castle-Phone-Place` | 390 × 844 | A card picked, points on every open spot |
 | `Castle-Phone-Growing` | 390 × 844 | The same with a castle two wide: four columns to choose from, and a card that loses points |
 | `Castle-Phone-Face-down` | 390 × 844 | The same card placed face down |
-| `Castle-Phone-Waiting` | 390 × 844 | Another player's turn, their clock, the last move, the Castle row in reach |
+| `Castle-Phone-Waiting` | 390 × 844 | Another player's turn, their clock, the last move and what it gave you, the Castle row in reach |
 | `Castle-Away`, `Castle-Phone-Away` | 1440 × 900, 390 × 844 | Five players, two of them away, while another one decides: until then the row has two cards. Its pile is used up |
 | `Castle-Leave`, `Castle-Phone-Leave` | 1440 × 900, 390 × 844 | The question before you leave an online game. A solo game is left without one |
 | `Castle-Small-Your-turn`, `Castle-Small-Place` | 360 × 664 | The same table on a small phone, five players |
@@ -184,6 +187,8 @@ button. On a wide screen the rows, your castle and the rivals' castles stand sid
 - Rivals show gold, keys and a small castle, with a face-down card in the blue and gold of the back.
   Tap one to see it in full. Their points are never shown before the count, and the server doesn't
   send them (my call: it keeps the finish exciting).
+- A guest's name that doesn't fit into a tile is shortened to its number: "4877". The foot, the line of
+  the last move and spoken names stay "Guest 4877".
 - With four rivals, a phone shows four narrower seats: a coloured dot, name, gold and keys, without
   the small castle. On a wide screen the four castles shrink to fit the same column.
 - **Low screens.** Below 844 px of height the phone table gives way in this order: castle cards shrink
@@ -356,12 +361,13 @@ that sentence and rule can't differ, with the current value: "Now: 2 keys."
 
 | State | What the player sees |
 | --- | --- |
-| Loading a table | The table's shapes in place, no spinner before half a second |
+| Loading a table | `Castle-Loading`, `Castle-Phone-Loading`: the table's own shapes on its dark ground, in both themes: bar, rivals, two rows with cards, a castle of nine, foot. No spinner and no words; "Loading" is only spoken |
 | Connection lost | Skull King's "Connection lost" box with "Try now", over the table |
 | Can't reach the game | On its home: "Castle Combo can't be reached right now." and "Try again". The other games are not affected |
 | No open tables | "No open tables right now. Open one and others can sit down." |
 | Table gone or full | "That table is gone." and "That table is full." |
-| Not your turn | `Castle-Phone-Waiting`: the title names who plays ("Anne is choosing"), the line below who comes next, the row shows the last move. Any card can be picked to plan ahead, and any castle opened |
+| Your turn | `Castle-Phone-Your-turn`, `Castle-Table-Five`, `Castle-Last-move`: while no card is picked and you have used no key, the line under "Your turn" tells the last rival's move and what it gave you: "Calico took the Innkeeper. You got 2 gold." Without a gain only the first sentence. On your first turn of a game, and after your own key, it says "Tap a card in the Village row" (wide: "Pick a card in the Village row"). The move is in the muted colour, the gain in light green. If both don't fit into one line, the gain takes a second one; a sentence never breaks, a long name is cut with "…" instead. A notice takes the place of this line |
+| Not your turn | `Castle-Phone-Waiting`: the title names who plays ("Anne is choosing"), the line below who comes next, the row shows the last move with its price and what it gave you: "Anne took the Innkeeper for free. You got 2 gold." Any card can be picked to plan ahead, and any castle opened |
 | A move is refused | The card returns to the row, with one line saying why |
 | An old page | "Reload to update", as Skull King has it: the first message carries a version number |
 
