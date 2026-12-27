@@ -1,5 +1,9 @@
 /* The castle game's table and a turn at it (src/castle/Table.tsx and what it shows). Every selector has
-   a class of its own, `ct-`; colours come from tokens.css only. */
+   a class of its own, `ct-`; colours come from tokens.css only.
+
+   While the game loads, castle-loading.css (`.cl-table`) shows the table in outline, each part where it is
+   here: the bar, the rows, the castle, the others and the foot. It repeats the fixed sizes of these, so a
+   part that moves here has to move there. */
 
 /* ---------- a window lower than the table ----------
    The foot stays at the window's lower edge, over what is under it: what the keyboard goes to stops
@@ -168,7 +172,7 @@ body .ct-table .ct-card:focus-visible {
   white-space: nowrap;
 }
 /* A guest whose name finds no room is seen as a number, and still read as a whole. */
-.ct-cut > .ct-long {
+.ct-cut > .ct-guest {
   position: absolute;
   width: 1px;
   height: 1px;

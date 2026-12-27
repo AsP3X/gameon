@@ -8,10 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { MockInstance } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
 import type { AwardGiven, TableInfo, View } from '../protocol/generated/castle';
+import { cardName } from './cardNames';
 import type { CastleResult } from './client';
 import { sample } from './fake';
 import { Finish } from './Finish';
-import { cardName } from './names';
 import { Sound } from '../sound/sound';
 import type { Intent } from './wire';
 

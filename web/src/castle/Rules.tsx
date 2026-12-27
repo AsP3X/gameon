@@ -15,9 +15,10 @@ import { LegacyIcon, Player } from '../skullking/parts';
 import { Sound } from '../sound/sound';
 import { prefs } from '../tableview/state';
 import { AllCards, FOUR } from './AllCards';
+import { cardName } from './cardNames';
 import { CardBack, CardFront, CastleCard } from './cards';
 import { Legend } from './Legend';
-import { cardName, DECK_NAME, GAME, MESSENGER } from './names';
+import { DECK_NAME, GAME, MESSENGER } from './names';
 import { KeySign } from './signs';
 import { useSize } from './width';
 

@@ -1,7 +1,8 @@
 /* The two sentences each card says, now and at the end, and the words for what a gain brings. They
    are made from the card's data, so a sentence and the rule behind it cannot differ. */
 import type { Area, CardInfo, Effect, Gain, Place, Score, Shield, Tally, Unit } from '../protocol/generated/castle';
-import { cardName, DECK_NAME, MESSENGER, SHIELD_NAME, theCard } from './names';
+import { cardName, theCard } from './cardNames';
+import { DECK_NAME, MESSENGER, SHIELD_NAME } from './names';
 import { amount, capital, list } from './words';
 
 const HOME = ' in your castle';

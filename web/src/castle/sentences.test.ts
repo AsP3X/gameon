@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
 import type { CardInfo, Tally } from '../protocol/generated/castle';
-import { cardName, MESSENGER } from './names';
+import { cardName } from './cardNames';
+import { MESSENGER } from './names';
 import { endSentence, gainWords, inFull, nowSentence, spokenCard, spokenPlaced } from './sentences';
 
 const by = (slug: string): CardInfo => {

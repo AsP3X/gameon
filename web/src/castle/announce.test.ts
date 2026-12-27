@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
 import type { Happening, View } from '../protocol/generated/castle';
 import { spoken } from './announce';
+import { cardName } from './cardNames';
 import { sample } from './fake';
-import { cardName, MESSENGER } from './names';
+import { MESSENGER } from './names';
 
 const { table } = sample('turn-4');
 const at = (turn: number, happened: Happening[], change: Partial<View> = {}): string[] =>

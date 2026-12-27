@@ -14,10 +14,10 @@ import { AT } from '../router/addresses';
 import { Sound } from '../sound/sound';
 import { Avatar, seatColor } from './Avatar';
 import type { CastleClient, CastleLink } from './client';
-import { Bar } from './Home';
-import { Name, plain } from './Name';
+import { Bar } from './Loading';
+import { Name } from './Name';
 import { GAME } from './names';
-import { amount } from './words';
+import { amount, plain } from './words';
 import type { Intent } from './wire';
 
 /** The bot skills, as Skull King and Ocho word them. */

@@ -9,7 +9,7 @@ import { useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { CARDS } from '../protocol/generated/castle';
 import type { CardInfo, Placed } from '../protocol/generated/castle';
-import { cardName } from './names';
+import { cardName } from './cardNames';
 import { spokenCard, spokenPlaced } from './sentences';
 import { endSigns, HatSign, nowSigns, purseSigns, ShieldSign, SignLine } from './signs';
 

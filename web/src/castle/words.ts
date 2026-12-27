@@ -11,3 +11,8 @@ export const list = (items: string[]): string =>
 
 /** Words at the head of a sentence: "The Monk". */
 export const capital = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+
+/** Characters that turn the direction of a text, or end such a turn. None of them is to be seen. */
+const TURNS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+/** A name without them. Letters that run the other way do so by themselves. */
+export const plain = (name: string): string => name.replace(TURNS, '');

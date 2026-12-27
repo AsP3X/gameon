@@ -12,11 +12,12 @@ import { CARDS } from '../protocol/generated/castle';
 import type { CardInfo, Deck } from '../protocol/generated/castle';
 import { memoryPlaces } from '../router/places';
 import type { MemoryPlaces } from '../router/places';
+import { cardName } from './cardNames';
 import { CardFront } from './cards';
 import { fakeCastle, sample } from './fake';
 import type { FakeCastle } from './fake';
 import { Legend } from './Legend';
-import { cardName, MESSENGER } from './names';
+import { MESSENGER } from './names';
 import { Rules } from './Rules';
 import { spokenCard } from './sentences';
 

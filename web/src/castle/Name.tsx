@@ -2,14 +2,10 @@
    the other way, or hold characters that turn what comes after them. So it stands without those in a `bdi`,
    which keeps its direction inside, and where there is no room for it, it is cut at its own end.
 
-   What is read aloud and not shown has no element around a name: there `plain` is all there is. */
+   What is read aloud and not shown has no element around a name: there `plain` (words.ts) is all there is. */
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
-
-/** Characters that turn the direction of a text, or end such a turn. None of them is to be seen. */
-const TURNS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-/** A name without them. Letters that run the other way do so by themselves. */
-export const plain = (name: string): string => name.replace(TURNS, '');
+import { plain } from './words';
 
 /** How wide "…" is where `el` would show it, in px. */
 function dots(el: HTMLElement): number {
@@ -152,7 +148,7 @@ export function TileName({ children, among, className }: { children: string; amo
     <bdi className={className} dir="auto" ref={box}>
       {short ? (
         <>
-          <span className="ct-long">{guest}</span>
+          <span className="ct-guest">{guest}</span>
           {number}
         </>
       ) : (

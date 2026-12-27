@@ -4,7 +4,8 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { Name, Names, plain, TileName } from './Name';
+import { Name, Names, TileName } from './Name';
+import { plain } from './words';
 import type { ReactNode } from 'react';
 
 let host: HTMLElement;
@@ -100,7 +101,7 @@ describe("a guest's name in a tile", () => {
   /** What is seen of it; all of it is read aloud. */
   const seen = (): string => {
     const [name] = names(),
-      gone = name?.classList.contains('ct-cut') ? (name.querySelector('.ct-long')?.textContent ?? '') : '';
+      gone = name?.classList.contains('ct-cut') ? (name.querySelector('.ct-guest')?.textContent ?? '') : '';
     return (name?.textContent ?? '').slice(gone.length);
   };
 

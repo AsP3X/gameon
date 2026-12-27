@@ -1,11 +1,13 @@
 /* The names may change before the game goes public (its publisher has a say in that), so each is
-   written once: a change of names must touch names.ts and nothing else. What counts is what the page
-   can show, its strings and its JSX text; a comment may call the game by its working title. */
+   written once: a change of names must touch names.ts and nothing else, not even cardNames.ts beside it.
+   What counts is what the page can show, its strings and its JSX text; a comment may call the game by its
+   working title. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
 import { parseSync } from 'vite-plus';
 import { CARDS } from '../protocol/generated/castle';
-import { cardName, DECK_NAME, GAME, MESSENGER, theCard } from './names';
+import { cardName, theCard } from './cardNames';
+import { DECK_NAME, GAME, MESSENGER } from './names';
 
 const SRC = new URL('../', import.meta.url);
 const files = (readdirSync(SRC, { recursive: true }) as string[])

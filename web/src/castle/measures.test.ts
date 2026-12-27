@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { cardName } from './cardNames';
 import { measure } from './measures';
-import { cardName } from './names';
 import { sumLine } from './sums';
 
 describe('the sizes of the table', () => {

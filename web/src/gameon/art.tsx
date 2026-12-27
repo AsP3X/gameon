@@ -3,7 +3,7 @@
    artwork (src/tableview/art.ts), which is HTML in strings. Every string put on the page here is
    built from constants of this file: nothing a player typed and nothing the server sent. */
 import type { CSSProperties } from 'react';
-import { cardName } from '../castle/names';
+import { CARD_NAME } from '../castle/names';
 import { CardFace } from '../ocho/cards';
 import type { Card } from '../ocho/wire';
 import { mascot } from '../tableview/art';
@@ -107,7 +107,7 @@ export function CastleFan() {
   return (
     <div className="go-castle-fan" aria-hidden="true">
       {CASTLE_FAN.map(({ id, slug, deck }) => {
-        const name = cardName(id);
+        const name = CARD_NAME[slug] ?? '';
         return (
           <span key={id}>
             <span

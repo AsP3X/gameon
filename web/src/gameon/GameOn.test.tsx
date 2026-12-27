@@ -1729,6 +1729,13 @@ describe('three games on the shelf', () => {
     await type('dialog input[type="search"]', 'castle');
     expect(rowsOf(dialog)).toEqual([CALICO]);
 
+    // A name that would turn what stands after it keeps that to itself, and is found as it reads.
+    await castleLists([calico, { ...calico, id: 'c3', hostName: '\u202eAnn\u2066e' }]);
+    await type('dialog input[type="search"]', 'anne');
+    expect(rowsOf(dialog)).toEqual([[GAME.name, 'Anne’s table', '2 of 5 seats']]);
+    expect(texts('.go-tables b > bdi')).toEqual(['Anne']);
+    await type('dialog input[type="search"]', 'calico');
+
     await press('Join');
     expect(castleServer.sent.at(-1)).toMatchObject({ t: 'castle.joinOpen', table: 'c1' });
     await castleSays({ t: 'err', re: castleServer.sent.at(-1)?.id, code: 'LOBBY_FULL', message: 'No.' });

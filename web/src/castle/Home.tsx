@@ -7,25 +7,25 @@
    account has one seat: before it takes another, the page asks what becomes of the one it has. */
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { CastleFan } from '../gameon/art';
+import { CastleFan, IconKey } from '../gameon/art';
 import { Link, useTitle, useWide } from '../gameon/Frame';
 import type { Go, Who } from '../gameon/Frame';
 import { Icon } from '../gameon/icons';
 import { Jump } from '../gameon/Resume';
 import type { Resume } from '../gameon/Resume';
 import { ChoiceButton } from '../ocho/Ocho';
-import type { Level } from '../protocol/generated/castle';
+import type { Level, OpenTable } from '../protocol/generated/castle';
 import { AT } from '../router/addresses';
-import { Choice, Option } from '../skullking/parts';
+import { Choice } from '../skullking/parts';
+import { Sound } from '../sound/sound';
 import type { CastleClient, CastleState } from './client';
 import { Bar, UNREACHED } from './Loading';
 import { GAME, MESSENGER } from './names';
+import { Name } from './Name';
 import { useSitting } from './sitting';
 import { HomeNote } from './States';
 import type { Note } from './States';
-
-// The game's other pages have the same bar.
-export { Bar };
+import { amount } from './words';
 
 const TURNS = 9;
 const BOTS = [1, 2, 3, 4];
@@ -37,13 +37,12 @@ const LEVELS: [Level, string][] = [
 ];
 /** A code as it can be typed. Whether a table has it is the server's to say. */
 const CODE = /^[A-Z0-9]{6}$/;
-const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /* ---------- the seat the player has ---------- */
 
 const turnLine = (solo: boolean, turn: number, bots: number, people: number): string =>
   `${solo ? 'Solo' : 'Online'} · turn ${turn} of ${TURNS} · ${
-    solo ? count(bots, 'bot') : count(people, 'player') + (bots ? ` and ${count(bots, 'bot')}` : '')
+    solo ? amount(bots, 'bot') : amount(people, 'player') + (bots ? ` and ${amount(bots, 'bot')}` : '')
   }`;
 
 /**
@@ -83,6 +82,49 @@ function Numbers(props: { label: string; from: number[]; value: number; onPick: 
         ))}
       </span>
     </div>
+  );
+}
+
+/**
+ * An open table: a row as `Option` draws one (src/skullking/parts.tsx), whose name can only be a text. The
+ * host's runs its own way in it, and is cut before the words behind it. Without `onJoin` the row is there
+ * and cannot be followed.
+ */
+function OpenRow({ table, onJoin }: { table: OpenTable; onJoin: (() => void) | null }) {
+  const inside = (
+    <>
+      <IconKey icon="users" tone="purple" />
+      <span className="sk-way-text">
+        <b>
+          <Name className="ch-player" hugs>
+            {table.hostName}
+          </Name>
+          ’s table
+        </b>
+        <span>
+          {table.seated} of {table.seats} seats
+        </span>
+      </span>
+      <span className="pill green">Join</span>
+      <span className="sk-way-go">
+        <Icon name="chevronRight" />
+      </span>
+    </>
+  );
+  if (!onJoin)
+    return (
+      <li>
+        <div className="sk-opt" aria-disabled="true">
+          {inside}
+        </div>
+      </li>
+    );
+  return (
+    <li onClickCapture={() => Sound.play('tap')}>
+      <Link to={AT.castleTable} className="sk-opt" onFollow={onJoin}>
+        {inside}
+      </Link>
+    </li>
   );
 }
 
@@ -274,7 +316,7 @@ export function Home({ castle, who, go, invite, onAgain, note = null }: HomeProp
                     aria-disabled={busy || undefined}
                     onClick={() => take({ t: 'castle.solo', bots, level })}
                   >
-                    {wide ? 'Start' : `Start with ${count(bots, 'bot')}`}
+                    {wide ? 'Start' : `Start with ${amount(bots, 'bot')}`}
                   </button>
                 </li>
               </Choice>
@@ -298,15 +340,10 @@ export function Home({ castle, who, go, invite, onAgain, note = null }: HomeProp
                   {tables.length > 0 ? (
                     <ul className="ch-tables" aria-labelledby="ch-tables-title">
                       {tables.map((table) => (
-                        <Option
+                        <OpenRow
                           key={table.id}
-                          name={`${table.hostName}’s table`}
-                          icon="users"
-                          tone="purple"
-                          line={`${table.seated} of ${table.seats} seats`}
-                          to={ready ? AT.castleTable : undefined}
-                          onFollow={() => take({ t: 'castle.joinOpen', table: table.id })}
-                          pill={<span className="pill green">Join</span>}
+                          table={table}
+                          onJoin={ready ? () => take({ t: 'castle.joinOpen', table: table.id }) : null}
                         />
                       ))}
                     </ul>

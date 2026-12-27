@@ -295,6 +295,25 @@ describe("the castle game's home", () => {
     expect(places.path()).toBe(TABLE);
   });
 
+  it('keeps the direction of a host’s name to the name, whatever is in it', async () => {
+    await openAt(HOME);
+    await greet();
+    await way('Online');
+    await list([
+      { id: 't1', hostName: '\u202eoclaC', seats: 5, seated: 2 },
+      { id: 't2', hostName: '\u0623\u062d\u0645\u062f', seats: 2, seated: 1 },
+    ]);
+    expect(texts('.ch-tables .sk-way-text b')).toEqual(['oclaC’s table', '\u0623\u062d\u0645\u062f’s table']);
+    expect(texts('.ch-tables .sk-way-text b > bdi')).toEqual(['oclaC', '\u0623\u062d\u0645\u062f']);
+    // Back from another tab, they are there before the connection is, and cannot be followed.
+    castle.hang = true;
+    await pushed({ t: 'castle.superseded' });
+    await press('Play here');
+    await way('Online');
+    expect(all('.ch-tables a')).toHaveLength(0);
+    expect(texts('.ch-tables [aria-disabled=true] b')).toHaveLength(2);
+  });
+
   it('says when nothing is open, when a table is gone or full, and when the list does not come', async () => {
     await openAt(HOME);
     await greet();

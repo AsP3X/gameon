@@ -8,8 +8,9 @@ import { useEffect, useId, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '../gameon/icons';
 import type { CardInfo } from '../protocol/generated/castle';
+import { cardName } from './cardNames';
 import { CardFront } from './cards';
-import { cardName, DECK_NAME, MESSENGER, SHIELD_NAME } from './names';
+import { DECK_NAME, MESSENGER, SHIELD_NAME } from './names';
 import { inFull } from './sentences';
 import { CoinSign, DeckSign, ShieldSign } from './signs';
 

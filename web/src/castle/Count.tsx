@@ -5,11 +5,12 @@ import { useTitle } from '../gameon/Frame';
 import type { TableInfo, View } from '../protocol/generated/castle';
 import { Aloud } from './Aloud';
 import { Avatar, seatColor } from './Avatar';
+import { theCard } from './cardNames';
 import { CastleOf, CountedCastle, many, nameAt, useMedia, WIDE } from './Counted';
 import type { CountStep } from './countSteps';
-import { plain, TileName } from './Name';
-import { GAME, theCard } from './names';
-import { amount, capital, list } from './words';
+import { TileName } from './Name';
+import { GAME } from './names';
+import { amount, capital, list, plain } from './words';
 
 const NUMBERS = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 /** A bar is full at this many points, or at the most anybody has. */

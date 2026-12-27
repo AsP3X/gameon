@@ -3,10 +3,10 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
 import type { CastleCount, View } from '../protocol/generated/castle';
+import { cardName } from './cardNames';
 import { CASTLE_MS, countSteps, momentAt } from './countSteps';
 import type { CountStep } from './countSteps';
 import { sample } from './fake';
-import { cardName } from './names';
 
 const over = (): View => sample('over').view;
 const countOf = (view: View, seat: number): CastleCount => {

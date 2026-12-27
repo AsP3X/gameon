@@ -2,8 +2,9 @@
 /* What opens above the table: a card explained with its numbers, and another player's castle. */
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { cardName } from './cardNames';
 import { sample } from './fake';
-import { cardName, MESSENGER } from './names';
+import { MESSENGER } from './names';
 import {
   all,
   atTable,

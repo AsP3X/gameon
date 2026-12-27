@@ -7,10 +7,11 @@ import { useTitle } from '../gameon/Frame';
 import { Icon } from '../gameon/icons';
 import type { AwardGiven, CastleCount, Count, TableInfo, View } from '../protocol/generated/castle';
 import { Avatar, seatColor } from './Avatar';
+import { cardName } from './cardNames';
 import type { CastleClient } from './client';
 import { CastleOf, CountedCastle, Crown, many, nameAt, useMedia, WIDE } from './Counted';
 import { Name, Names, TileName } from './Name';
-import { cardName, GAME, SHIELD_NAME } from './names';
+import { GAME, SHIELD_NAME } from './names';
 import { CoinSign, KeySign } from './signs';
 import { amount, list, noun } from './words';
 

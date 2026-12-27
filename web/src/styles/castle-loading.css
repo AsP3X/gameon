@@ -140,7 +140,7 @@
 
 /* ---------- the home's ----------
    Its title, its cards and its two ways to play; on a wide window what is on the left, and the game. Each
-   where castle-home.css has it. */
+   where castle-home.css has it: a part that moves there has to move here. */
 .cl-home > .cl-in {
   flex: 1;
   max-width: 1440px;

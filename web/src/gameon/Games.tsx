@@ -20,6 +20,7 @@ import type { GameCode } from '../castle/code';
 import { UNREACHED } from '../castle/Loading';
 import { GAME } from '../castle/names';
 import { useSitting } from '../castle/sitting';
+import { plain } from '../castle/words';
 import type { Online } from '../net/online';
 import type { OchoClient, OchoLink } from '../ocho/client';
 import { ChoiceButton } from '../ocho/Ocho';
@@ -240,6 +241,8 @@ interface Row {
   /** What the table plays: a Skull King length of game, or the game. */
   pill: string;
   title: string;
+  /** The title as it is shown, where that is more than its text. */
+  shown?: ReactNode;
   /** The rounds or the kind of match, where there is a choice of it, then the seats. */
   lines: string[];
   /** The host's colour, as the server sent it. Null when it sent none: no colour is made up. */
@@ -280,12 +283,19 @@ function ochoRow(table: OpenTable, onJoin: (id: string) => void): Row {
 }
 
 function castleRow(table: CastleTable, onJoin: (id: string) => void): Row {
+  const host = plain(table.hostName);
   return {
     key: `castle-${table.id}`,
     game: 'castle',
-    host: table.hostName,
+    host,
     pill: GAME.name,
-    title: `${table.hostName}’s table`,
+    title: `${host}’s table`,
+    // The name can run the other way, and keeps that to itself.
+    shown: (
+      <>
+        <bdi>{host}</bdi>’s table
+      </>
+    ),
     lines: [`${table.seated} of ${table.seats} seats`],
     // It sends no colours either.
     color: null,
@@ -570,7 +580,7 @@ function Finder(props: FinderProps) {
                       <span className="pill format" id={format}>
                         {row.pill}
                       </span>
-                      <b id={title}>{row.title}</b>
+                      <b id={title}>{row.shown ?? row.title}</b>
                     </span>
                     <button
                       type="button"

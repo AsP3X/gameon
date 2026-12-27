@@ -4,8 +4,9 @@
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import type { Happening } from '../protocol/generated/castle';
+import { cardName } from './cardNames';
 import type { CastleResult } from './client';
-import { cardName, MESSENGER } from './names';
+import { MESSENGER } from './names';
 import {
   all,
   atTable,

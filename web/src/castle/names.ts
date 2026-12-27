@@ -1,8 +1,12 @@
 /* Every name of the game: its own, the Messenger's, the decks', the shields' and the 78 cards'. They stand here and nowhere
    else in the page, so a change of names is a change of this file (names.test.ts keeps it so).
    A card is found by its slug, which is part of the generated card data and of the pictures' file
-   names and stays as it is when a name changes. */
-import { CARDS } from '../protocol/generated/castle';
+   names and stays as it is when a name changes. A name that begins with "His" or "Her" is a title: a
+   sentence says it without "the".
+
+   Nothing has to be changed in cardNames.ts beside it: that finds a card's name here by the card's id. It
+   is a file of its own because it needs the cards' data. This one is read before anybody opens the game,
+   on the shelf and the landing, so it must not bring them along. */
 import type { Deck, Shield } from '../protocol/generated/castle';
 
 export const GAME = {
@@ -24,7 +28,8 @@ export const SHIELD_NAME: Record<Shield, string> = {
   peasantry: 'Peasantry',
 };
 
-const NAMES: Record<string, string> = {
+/** The cards', each under its slug. */
+export const CARD_NAME: Record<string, string> = {
   // Castle cards
   steward: 'Steward',
   chatelaine: 'Chatelaine',
@@ -106,13 +111,3 @@ const NAMES: Record<string, string> = {
   mercenary: 'Mercenary',
   brigand: 'Brigand',
 };
-
-/** The card with this id, as the page writes it: "Queen Mother". */
-export const cardName = (id: number): string => NAMES[CARDS[id]?.slug ?? ''] ?? '';
-
-/** A card in the middle of a sentence: "the Monk", but "His Majesty", who is a title already. */
-export function theCard(id: number | null): string {
-  if (id === null) return 'a face-down card';
-  const name = cardName(id);
-  return /^(His|Her) /.test(name) ? name : `the ${name}`;
-}

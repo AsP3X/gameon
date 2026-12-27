@@ -7,8 +7,9 @@ import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
 import type { CardInfo } from '../protocol/generated/castle';
+import { cardName } from './cardNames';
 import { Explained } from './Explained';
-import { cardName, MESSENGER } from './names';
+import { MESSENGER } from './names';
 import { inFull } from './sentences';
 
 let host: HTMLDivElement;

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
 import type { Happening, View } from '../protocol/generated/castle';
+import { cardName } from './cardNames';
 import { sample } from './fake';
 import { atItsPrice, gainOf, lastMove, whereTo } from './moves';
 import type { Gone } from './moves';
-import { cardName, MESSENGER } from './names';
+import { MESSENGER } from './names';
 import { capital } from './words';
 
 const idOf = (slug: string): number => CARDS.find((c) => c.slug === slug)?.id ?? -1;

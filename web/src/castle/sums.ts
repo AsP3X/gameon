@@ -2,7 +2,7 @@
    number is the server's (`Outcome` and `Option` in docs/castle-protocol.md): here is only how it is
    said. */
 import type { Gain, Offer, Option, Outcome, Part, Placed, View } from '../protocol/generated/castle';
-import { cardName, theCard } from './names';
+import { cardName, theCard } from './cardNames';
 import { amount } from './words';
 
 /** A place in a castle, counted from its first card. */

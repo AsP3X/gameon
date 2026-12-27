@@ -1,8 +1,8 @@
 /* A move in words, from what the server says it did (docs/castle-protocol.md, "What happened"). */
 import type { CardId, Gain, Happening, TableInfo, View } from '../protocol/generated/castle';
-import { plain } from './Name';
-import { DECK_NAME, MESSENGER, theCard } from './names';
-import { capital } from './words';
+import { theCard } from './cardNames';
+import { DECK_NAME, MESSENGER } from './names';
+import { capital, plain } from './words';
 
 export interface Move {
   seat: number;

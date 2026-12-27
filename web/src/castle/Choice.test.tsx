@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /* A card that asks for a decision: what each option leads to, and that nothing is chosen for you. */
 import { describe, expect, it } from 'vite-plus/test';
+import { cardName } from './cardNames';
 import { sample } from './fake';
-import { cardName } from './names';
 import { all, atTable, button, draw, escape, idOf, one, press, says, send, show, SIZES } from './onTable';
 
 atTable();

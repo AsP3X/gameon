@@ -6,11 +6,12 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import type { View } from '../protocol/generated/castle';
 import { AT } from '../router/addresses';
 import { prefs } from '../tableview/state';
+import { cardName } from './cardNames';
 import { CastlePage } from './CastlePage';
 import { CastleClient } from './client';
 import type { CastleResult } from './client';
 import { fakeCastle, sample } from './fake';
-import { cardName, GAME, MESSENGER } from './names';
+import { GAME, MESSENGER } from './names';
 import {
   all,
   atTable,

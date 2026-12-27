@@ -237,6 +237,15 @@ describe("the class names of the castle game's screens", () => {
   });
 });
 
+describe("the word before a guest's number at the castle game", () => {
+  it('has a class that only a name without room for it styles, so that both are of one size', () => {
+    const name = readFileSync(new URL('../castle/Name.tsx', import.meta.url), 'utf8'),
+      [, word = 'none'] = /<span className="([\w-]+)">\{guest\}/.exec(name) ?? [];
+    const rules = SCREENS.flatMap(({ file }) => selectors(sheet(file))).filter((one) => styles(one, word));
+    expect(rules).toEqual([`.ct-cut > .${word}`]);
+  });
+});
+
 describe("the picked half of the castle game's switches", () => {
   it('is green with a dark label in both themes, on the home and in the waiting room', () => {
     const css = sheet('castle-home.css');

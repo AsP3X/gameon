@@ -4,9 +4,10 @@ import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { CARDS } from '../protocol/generated/castle';
 import type { CardInfo, Deck } from '../protocol/generated/castle';
+import { cardName } from './cardNames';
 import { CardFront } from './cards';
 import { Explained } from './Explained';
-import { cardName, DECK_NAME } from './names';
+import { DECK_NAME } from './names';
 import { DeckSign } from './signs';
 import { useSize } from './width';
 

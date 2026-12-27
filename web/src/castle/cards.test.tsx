@@ -8,8 +8,8 @@ import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
 import type { CardInfo, Effect, Place, Placed, Score, Shield } from '../protocol/generated/castle';
+import { cardName } from './cardNames';
 import { CardBack, CardFront, CastleCard, SmallCastle } from './cards';
-import { cardName } from './names';
 import { spokenCard } from './sentences';
 import { PlaceSign, ShieldSign, WhereSign } from './signs';
 

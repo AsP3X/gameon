@@ -4,8 +4,9 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { Happening, View } from '../protocol/generated/castle';
+import { cardName } from './cardNames';
 import { sample } from './fake';
-import { cardName, MESSENGER } from './names';
+import { MESSENGER } from './names';
 import { all, atTable, button, draw, fronts, one, PHONE, press, put, resize, says, send } from './onTable';
 import type { Drawn } from './onTable';
 

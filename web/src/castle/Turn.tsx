@@ -4,9 +4,9 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../gameon/icons';
 import type { CardInfo, Gain } from '../protocol/generated/castle';
+import { cardName, theCard } from './cardNames';
 import { endLine, nowLine } from './cardWords';
 import type { Gives } from './cardWords';
-import { cardName, theCard } from './names';
 import { gainWords } from './sentences';
 import { CoinSign, KeySign } from './signs';
 import { noun } from './words';
