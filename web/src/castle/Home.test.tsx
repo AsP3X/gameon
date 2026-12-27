@@ -463,6 +463,45 @@ describe("the castle game's home", () => {
     for (const frame of sent()) expect(frame).toEqual({ t: 'castle.tables' });
   });
 
+  it('asks every time in the same box of its own: what loses nothing first, what gives up under it', async () => {
+    const question = (): unknown => {
+      const ask = $('[role=alertdialog]');
+      return {
+        box: ask?.className,
+        // Under each other in the box, and not in a row that was made for shorter words.
+        buttons: Array.from(ask?.querySelectorAll('.ch-ask-box > button') ?? [], (el) => [
+          el.className,
+          el.textContent,
+        ]),
+        borrowed: ask?.querySelectorAll('[class^=sk-], .btn').length,
+        keyboard: document.activeElement?.className,
+      };
+    };
+    const asks = (keep: string, give: string): unknown => ({
+      box: 'ch-ask',
+      buttons: [
+        ['ch-ask-keep', keep],
+        ['ch-ask-give', give],
+      ],
+      borrowed: 0,
+      keyboard: 'ch-ask-keep',
+    });
+    await openAt(HOME);
+    await greet(SOLO, soloTable());
+    await press('Start');
+    expect(question()).toEqual(asks('Keep it', 'End it'));
+    await press('Keep it', '[role=alertdialog]');
+    await pushed(table('five'));
+    await press('Start');
+    expect(question()).toEqual(asks('Keep my seat', 'Give up my seat'));
+    await pushed(table('over'));
+    expect(question()).toEqual(asks('Keep my seat', 'Give up my seat'));
+    await pushed(lobby());
+    expect(question()).toEqual(asks('Keep my seat', 'Give up my seat'));
+    await pushed({ t: 'castle.lobby', lobby: null });
+    expect(question()).toEqual(asks('Cancel', 'Go on'));
+  });
+
   it('promises no bot for a game that ended while the question was up', async () => {
     await openAt(HOME);
     await greet(ONLINE, table('five'));

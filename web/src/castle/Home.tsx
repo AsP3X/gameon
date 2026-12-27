@@ -94,7 +94,8 @@ function resumeOf({ home, lobby, view, table }: CastleState): Resume | null {
 
 /**
  * The question before a seat is given up. It takes the keyboard while it is up, on the answer that
- * loses nothing, and Escape is that answer. The page behind it has to be inert.
+ * loses nothing, and Escape is that answer. The page behind it has to be inert. It looks like the
+ * table's own question (Leave.tsx), in the colours of the page's theme.
  */
 export function SeatAsk(props: {
   title: string;
@@ -111,7 +112,7 @@ export function SeatAsk(props: {
   }, []);
   return (
     <div
-      className="table-overlay"
+      className="ch-ask"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby={`${ids}-title`}
@@ -124,32 +125,30 @@ export function SeatAsk(props: {
         props.onKeep();
       }}
     >
-      <div className="box">
+      <div className="ch-ask-box">
         <h2 id={`${ids}-title`}>{props.title}</h2>
         <p id={`${ids}-text`}>{props.text}</p>
-        <div className="sk-forget-actions">
-          <button
-            type="button"
-            ref={keep}
-            className="btn ghost"
-            onClick={() => {
-              Sound.play('tap');
-              props.onKeep();
-            }}
-          >
-            {props.keep}
-          </button>
-          <button
-            type="button"
-            className="btn red"
-            onClick={() => {
-              Sound.play('tap');
-              props.onGive();
-            }}
-          >
-            {props.give}
-          </button>
-        </div>
+        <button
+          type="button"
+          ref={keep}
+          className="ch-ask-keep"
+          onClick={() => {
+            Sound.play('tap');
+            props.onKeep();
+          }}
+        >
+          {props.keep}
+        </button>
+        <button
+          type="button"
+          className="ch-ask-give"
+          onClick={() => {
+            Sound.play('tap');
+            props.onGive();
+          }}
+        >
+          {props.give}
+        </button>
       </div>
     </div>
   );
