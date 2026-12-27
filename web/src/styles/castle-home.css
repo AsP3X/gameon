@@ -749,7 +749,7 @@ div.ch-tables-note {
     gap: 22px;
     padding: 8px 26px 14px;
   }
-  /* With their names the two choices are too long for one line of the panel, up to 1300 px. */
+  /* With their names the two choices are too long for one line of the panel, up to 1360 px. */
   .ch-solo {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -816,9 +816,10 @@ div.ch-tables-note {
     --s: 1;
   }
 }
-@media (min-width: 1300px) {
+/* "Normal", the longest skill, keeps 9 px to the arrow, also where a scroll bar takes some of the window. */
+@media (min-width: 1360px) {
   .ch-solo {
-    grid-template-columns: minmax(266px, 1fr) minmax(200px, 228px);
+    grid-template-columns: minmax(266px, 1fr) minmax(216px, 228px);
   }
 }
 @media (min-width: 1400px) {
