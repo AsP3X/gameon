@@ -2,7 +2,7 @@
 
 2026-12-26. Status: approved by the owner on 2026-12-26. Nothing is built yet.
 
-Screens: the twenty-nine `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
+Screens: the fifty-seven `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
 Card pictures: `design/card-art/castle-combo/`.
 "My call" marks a choice the designer made that the owner has not been asked about.
 
@@ -81,8 +81,21 @@ server can send each player exactly what every possible move would give, so the 
 
 | Frame | Size | Shows |
 | --- | --- | --- |
-| `Castle-Shelf` | 1440 × 900 | The shelf with three games |
+| `Castle-Shelf` | 1440 × 900 | The shelf with three games, as first planned |
+| `Castle-Games`, `Castle-Phone-Games` | 1440 × 964, 390 × 1034 | The shelf as it runs: the whole Games page with three games |
+| `Castle-Landing`, `Castle-Phone-Landing` | 1440 × 900, 390 × 844 | The first screen of the landing page with three games |
+| `Castle-Open-games` | 1440 × 900 | The open games while Castle Combo's server is gone: its table can't be joined |
+| `Castle-Phone-Open-games-Other-tab`, `Castle-Phone-Open-games-Out-of-date` | 390 × 844 | The two other notes in the open games: you play in another tab, and the page is too old |
 | `Castle-Home`, `Castle-Phone-Home` | 1440 × 900, 390 × 844 | The game's own page, light and dark |
+| `Castle-Home-Online`, `Castle-Phone-Home-Online` | 1440 × 1229, 390 × 1055 | The same page with Online open: open tables, a code, a table of your own |
+| `Castle-Home-Seat`, `Castle-Phone-Home-Seat` | 1440 × 900, 390 × 844 | The question before another game when you have a seat in a running online game |
+| `Castle-Home-Solo-running`, `Castle-Phone-Home-Solo-running` | 1440 × 900, 390 × 844 | The same question when you have a solo game running |
+| `Castle-Phone-Home-Seat-waiting`, `Castle-Phone-Home-Seat-over`, `Castle-Phone-Home-Seat-gone` | 390 × 844 | What the question says while your table waits to start, when the game ends under it, and when the seat is gone |
+| `Castle-Phone-Home-Unreachable` | 390 × 844 | The home while the server can't be reached |
+| `Castle-Phone-Unreachable`, `Castle-Phone-Out-of-date`, `Castle-Phone-No-answer` | 390 × 844 | The notices in place of the page: the server can't be reached, the page is too old, and not even GameOn answers |
+| `Castle-Lobby-Host`, `Castle-Phone-Lobby-Host` | 1440 × 900, 390 × 1198 | The waiting room of the host |
+| `Castle-Lobby-Guest`, `Castle-Phone-Lobby-Guest` | 1440 × 900, 390 × 921 | The waiting room of a guest |
+| `Castle-Lobby-Host-Dark` | 1440 × 900 | The host's waiting room in the dark theme |
 | `Castle-Table` | 1440 × 900 | The wide table with a card picked |
 | `Castle-Table-Five` | 1440 × 900 | The wide table with five players, nothing picked |
 | `Castle-Phone-Your-turn` | 390 × 844 | Your turn, nothing picked |
@@ -99,8 +112,10 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Phone-Choice` | 390 × 844 | An effect that asks you to choose |
 | `Castle-Phone-Rival` | 390 × 844 | Another player's castle |
 | `Castle-Count` | 1440 × 900 | The count, halfway through your castle |
+| `Castle-Phone-Counting` | 390 × 844 | The same moment on a phone |
 | `Castle-Result` | 1440 × 900 | The result on a wide screen |
 | `Castle-Phone-Count` | 390 × 844 | The result |
+| `Castle-Result-Shared`, `Castle-Phone-Result-Shared` | 1440 × 900, 390 × 844 | A shared first place: a small crown on each winner's picture |
 | `Castle-Cards` | 1440 × 1120 | How a card reads, every sign, the rarer ones in a group of their own, every state |
 | `Castle-Deck` | 1440 × 760 | The 27 finished fronts and the back |
 | `Castle-Rules`, `Castle-Phone-Rules` | 1440 × 1116, 390 × 894 | The rules in short, every sign, and all the cards under two tabs, light and dark |
