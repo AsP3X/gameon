@@ -1,6 +1,8 @@
 # TLS in front of the page. Put the certificate at deploy/certs/fullchain.pem and the key at
 # deploy/certs/privkey.pem, then:
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# With SKT_DATA_DIR or SKT_NETWORKS_ lines in .env the command needs more files, or the site starts
+# on an empty database: README.md, "The command for TLS in the stack".
 # Port 80 redirects to https. The API stays on the private network.
 
 services:

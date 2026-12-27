@@ -404,6 +404,7 @@ an exact match of `SKT_PUBLIC_ORIGIN` after a trailing slash is removed. A reque
 | Variable | Meaning |
 | -------- | ------- |
 | `SKT_API_TARGET` | Where the dev server proxies `/api`. Default `http://127.0.0.1:8080`. |
+| `SKT_CASTLE_TARGET` | Where the dev server proxies `/castle`. Default `http://127.0.0.1:8093`, a `castle-server` started from source. The Compose stack doesn't publish that port: use `http://127.0.0.1:8081` for it, with `CASTLE_ENABLED=1` in `.env`. |
 | `SKT_E2E=1` | Runs the browser scripts in `web/e2e/` instead of the unit tests. `npm run e2e` sets it. |
 | `SKT_E2E_TARGET` | `mock`, or the URL of a server. Unset: the Rust server on 8080 if it answers, else the mock host. |
 | `SKT_E2E_HEADED=1` | Shows the browsers. |
@@ -461,11 +462,40 @@ with all capabilities dropped.
 | ---- | --- | ------ |
 | **This machine** | `PROXY_MODE=local` (the default) | Host ports for the page, the API and Postgres. |
 | **Nginx Proxy Manager** | `PROXY_MODE=npm` | No host ports. Point a proxy host at `http://gameon-web:80`, turn websockets on, and set `SKT_PUBLIC_ORIGIN`. Set `SKT_SECURE_COOKIE=1` when that origin is https. |
-| **TLS in the stack** | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` | nginx on 80 and 443 with the certificate at `deploy/certs/fullchain.pem` and the key at `deploy/certs/privkey.pem`. Port 80 redirects to https. |
+| **TLS in the stack** | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` | nginx on 80 and 443 with the certificate at `deploy/certs/fullchain.pem` and the key at `deploy/certs/privkey.pem`. Port 80 redirects to https. Read [before you run it](#the-command-for-tls-in-the-stack). |
 
 Docker stop sends SIGTERM. The API finishes writing the open games and exits, and the next start
 replays them. `./deploy.sh` leaves a container it does not recreate running. Stop, restart, and a
 recreate send the signal.
+
+### The command for TLS in the stack
+
+This is only for TLS in the stack. Everybody else runs `./deploy.sh`.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+**Look in `.env` before you run it.** Add what fits, before `up`, in this order:
+
+| If `.env` has | Add |
+| ------------- | --- |
+| a line `SKT_DATA_DIR=…` with a folder | `-f docker-compose.data-dir.yml` |
+| a line that starts with `SKT_NETWORKS_` | `-f .deploy/networks.yml`, after all the others |
+
+With both, the command is:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.data-dir.yml -f .deploy/networks.yml up -d --build
+```
+
+- **Without the data folder line the site starts on an empty database.** All accounts seem to be
+  gone. They are still in the folder. Delete nothing, and run the command again with the line.
+- `./deploy.sh` writes `.deploy/networks.yml` from `.env`. After you change a `SKT_NETWORKS_` line,
+  run `./deploy.sh --status` first. It writes the file again and starts nothing.
+
+Don't use `./deploy.sh` to start TLS in the stack: it leaves out ports 80 and 443 and the
+certificates.
 
 ### Turning Castle Combo on or off
 
@@ -475,16 +505,47 @@ on, or `CASTLE_ENABLED=` to turn it off. Then run the command for your setup:
 | Your setup | Command |
 | ---------- | ------- |
 | This machine, or Nginx Proxy Manager | `./deploy.sh` |
-| TLS in the stack | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` |
-
-With TLS in the stack don't use `./deploy.sh`: it leaves out ports 80 and 443 and the certificates.
+| TLS in the stack | [the command for TLS in the stack](#the-command-for-tls-in-the-stack) |
 
 ### Updating
 
-After pulling, always build and start again with the command above; don't just restart the
-containers. `api`, `skt` and `castle` share the database migrations, so they are built and started
-together (an older image refuses a newer database). Never run a second `castle` server on the same
-database.
+**1. Make a backup, before you pull.**
+
+```bash
+./deploy.sh --backup
+```
+
+It writes `backups/skt-<date and time>.sql` in the project folder. With TLS in the stack, or if you
+changed the database user or name in `.env`, use this instead:
+
+```bash
+mkdir -p backups
+docker exec gameon-postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > backups/skt-before-update.sql
+```
+
+Check that the new file is not empty.
+
+**2. Pull the new version.**
+
+**3. Build and start it** with the command for your setup (above). Don't just restart the containers.
+
+If the command ends with an error and the page is down, run `docker start gameon-web`. Then read the
+error: the page is back, but the part that failed may still be down.
+
+#### If something is wrong after an update
+
+- **Something about Castle Combo is wrong:** [turn it off](#turning-castle-combo-on-or-off). That
+  takes nothing else away.
+- **Don't go back to an older version.** The new version updates the database when it starts. An
+  older version refuses that database and does not start. The page waits for it, so all games are
+  down. If you did go back, get the new version again and run your command.
+- **Anything else: ask before you touch the database.** No commands that delete tables or volumes
+  are given here, because one mistake loses every account and game for good. Putting a backup back
+  is not described here either. It replaces the database, and everything played since the backup is
+  lost.
+
+`api`, `skt` and `castle` share these database updates (the migrations), so they are always built
+and started together. Never run a second `castle` server on the same database.
 
 ## Tests and quality gates
 
