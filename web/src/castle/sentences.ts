@@ -244,12 +244,15 @@ function shieldWords(shields: Shield[]): string {
   return one === two ? `two ${two} shields` : `${one ?? ''} and ${two} shields`;
 }
 
-/** A card in a row as it is read aloud: name, deck, the price you would pay, shields, both sentences. */
-export function spokenCard(card: CardInfo, price: number): string {
+/**
+ * A card in a row as it is read aloud: name, deck, the price you would pay, shields, both sentences.
+ * A price you don't have the gold for (`payable` is false) is said to be one, as the red coin shows.
+ */
+export function spokenCard(card: CardInfo, price: number, payable = true): string {
   const facts = [
     cardName(card.id),
     `${DECK_NAME[card.deck]} card`,
-    `costs ${price ? pay(price, 'gold') : 'nothing'}`,
+    `costs ${price ? pay(price, 'gold') : 'nothing'}${payable ? '' : ', more than you have'}`,
     shieldWords(card.shields),
     ...(card.messenger ? [`moves the ${MESSENGER}`] : []),
   ];

@@ -7,9 +7,9 @@ import type { Move } from './moves';
 import { KeySign } from './signs';
 
 /** The two uses of a key. Off is whatever the server does not offer now. */
-export function Keys({ uses, onUse }: { uses: KeyUse[]; onUse?: (use: KeyUse) => void }) {
+export function Keys({ uses, onUse }: { uses: KeyUse[]; onUse: (use: KeyUse) => void }) {
   const key = (use: KeyUse, says: string) => (
-    <button type="button" disabled={!uses.includes(use)} onClick={() => onUse?.(use)}>
+    <button type="button" disabled={!uses.includes(use)} onClick={() => onUse(use)}>
       {says}
       <span className="ct-cost">
         −1 <KeySign light />

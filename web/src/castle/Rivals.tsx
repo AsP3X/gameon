@@ -12,7 +12,7 @@ export interface RivalsProps {
   table: TableInfo;
   sizes: Sizes;
   /** A player was pressed: their castle is to be seen in full. */
-  onOpen?: (seat: number) => void;
+  onOpen: (seat: number) => void;
 }
 
 /** The part of the running clock that is left, for the ring; none without a clock. */
@@ -39,7 +39,7 @@ export function Rivals({ view, table, sizes, onOpen }: RivalsProps) {
               <button
                 type="button"
                 className={`ct-rival${active ? ' ct-active' : ''}${few ? '' : ' ct-narrow'}`}
-                onClick={() => onOpen?.(seat)}
+                onClick={() => onOpen(seat)}
               >
                 {few ? (
                   <Avatar name={player.name} color={color} size={size} ring={active ? left(table) : undefined} />

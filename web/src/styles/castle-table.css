@@ -85,17 +85,29 @@ html:has(.ct-table) {
   color: inherit;
   text-align: start;
 }
-.ct-table button:disabled {
+.ct-table button {
+  touch-action: manipulation;
+}
+.ct-table button:is(:disabled, [aria-disabled='true']) {
   cursor: default;
 }
-/* With `body`, to come before the app's own ring (flows.css), which is too dark for the felt. */
-body .ct-table button:focus-visible {
+/* With `body`, to come before the app's own ring (flows.css), which is too dark for the felt. The
+   sheets lie beside the table: the one of a player, and the explained card with the table's button. */
+body :is(.ct-table, .ct-sheet, dialog:has(.ct-sheet-foot)) button:focus-visible {
   outline: 3px solid var(--ice);
   outline-offset: 2px;
 }
 body .ct-table .ct-card:focus-visible {
   z-index: 1;
   outline-offset: 0;
+}
+/* Where the keyboard rests when what it was on is gone: nothing to press, so the ring stays inside. */
+.ct-table [data-rest] {
+  outline: 0;
+}
+.ct-table [data-rest]:focus-visible {
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 2px var(--ice);
 }
 .ct-table h2 {
   font-size: inherit;
@@ -305,7 +317,10 @@ body .ct-table .ct-card:focus-visible {
   z-index: 1;
   translate: 0 -8px;
 }
+/* The place of a card that is gone, and no higher than one: a lit row is higher than its cards. */
 .ct-gone {
+  align-self: start;
+  height: calc(var(--row) * 1.4);
   border-radius: calc(var(--row) * 0.06);
   background: color-mix(in srgb, var(--night) 22%, transparent);
 }
@@ -333,6 +348,7 @@ body .ct-table .ct-card:focus-visible {
   min-width: 82px;
 }
 .ct-far-line .ct-gone {
+  align-self: center;
   height: 30px;
   border-radius: 10px;
 }
@@ -367,6 +383,12 @@ body .ct-table .ct-card:focus-visible {
   border-radius: 50%;
   background: var(--red);
   box-shadow: inset 0 0 0 0.096em var(--red-d);
+}
+
+/* A card can be held to have it explained: no menu of the browser's, and no text to select. */
+.ct-table [data-card] {
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* ---------- under the row in reach ---------- */
@@ -419,6 +441,107 @@ body .ct-table .ct-card:focus-visible {
 .ct-tight:has(.ct-worded) .ct-others {
   display: none;
 }
+.ct-said {
+  --gutter: 38px;
+  position: relative;
+  height: 100%;
+  padding: 7px 10px 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 18px;
+}
+/* The lines below the button have the whole width. */
+.ct-said::before {
+  content: '';
+  float: right;
+  width: 36px;
+  height: 40px;
+}
+.ct-said h3 {
+  overflow: hidden;
+  margin-bottom: 2px;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0;
+  line-height: 21px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-said p {
+  padding-left: var(--gutter);
+}
+.ct-said p + p {
+  margin-top: 3px;
+}
+.ct-said p > b {
+  float: left;
+  margin-left: calc(-1 * var(--gutter));
+  color: var(--lime);
+}
+.ct-long {
+  font-size: 13px;
+  line-height: 15px;
+}
+.ct-long h3 {
+  margin-bottom: 0;
+}
+.ct-table .ct-explain {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  color: var(--ice);
+}
+
+/* The switch: face up for its price, or face down for free. */
+.ct-faces {
+  display: flex;
+  height: 47px;
+  padding: 1px;
+  border-radius: 24px;
+  background: var(--night);
+}
+.ct-table .ct-faces button {
+  flex: 223 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 23px;
+  color: var(--table-muted);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.ct-table .ct-faces > :first-child {
+  flex-grow: 132;
+}
+.ct-faces button > b {
+  color: var(--white);
+  font-size: 15px;
+}
+.ct-faces button > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ct-faces span b {
+  color: var(--white);
+}
+.ct-faces [data-sign],
+.ct-faces .ct-red-coin {
+  font-size: 1.1em;
+}
+.ct-table .ct-faces [aria-pressed='true'] {
+  background: var(--green);
+}
+.ct-table .ct-faces [aria-pressed='true'],
+.ct-faces [aria-pressed='true'] b {
+  color: var(--ink);
+}
+.ct-faces [aria-pressed='true'] svg[data-sign] :is(path, circle) {
+  stroke: var(--ink);
+}
 
 /* ---------- your castle ---------- */
 .ct-castle {
@@ -431,10 +554,42 @@ body .ct-table .ct-card:focus-visible {
   display: flex;
   align-items: center;
 }
+/* One line high: where the word doesn't fit beside the numbers, it wraps out of sight. */
 .ct-points {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  column-gap: 0.28em;
+  overflow: hidden;
   color: var(--lime);
   font-weight: 800;
   white-space: nowrap;
+}
+/* A number before the move, an arrow, and the number after it. */
+.ct-was {
+  color: var(--table-muted);
+  font-size: 0.93em;
+  font-weight: 700;
+}
+.ct-onward {
+  flex: none;
+  width: 0.78em;
+  height: 0.78em;
+  fill: none;
+  stroke: var(--table-muted);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:is(.ct-points, .ct-leads) .ct-onward {
+  margin-inline: 5px;
+}
+.ct-table .ct-then {
+  color: var(--lime);
+}
+.ct-why b {
+  color: var(--lime);
 }
 .ct-why {
   overflow: hidden;
@@ -451,9 +606,35 @@ body .ct-table .ct-card:focus-visible {
   grid-auto-rows: calc(var(--card) * 1.4 + var(--lower));
   justify-content: center;
 }
+/* A row is one only for those who hear it: its cells lie in the grid. */
+.ct-across {
+  display: contents;
+}
 .ct-cell {
+  position: relative;
   display: grid;
-  justify-content: center;
+  grid-template-columns: 100%;
+  justify-items: center;
+}
+/* What is pressed is the whole cell: four rows make a card on a small phone narrower than a finger. */
+.ct-table .ct-put {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+}
+body .ct-table .ct-put:focus-visible {
+  outline: 0;
+}
+.ct-put:focus-visible > * {
+  outline: 3px solid var(--ice);
+  outline-offset: 0;
+}
+/* A purse that you may fill. The chosen ones have the card's own outline. */
+.ct-put[aria-pressed='false']:not(:focus-visible) > :not(.ct-spot) {
+  outline: 2px dashed var(--lime);
+  outline-offset: 1px;
 }
 .ct-spot {
   width: var(--card);
@@ -472,6 +653,18 @@ body .ct-table .ct-card:focus-visible {
   width: 20px;
   height: 20px;
 }
+/* What your score gains there. */
+.ct-put .ct-open {
+  font-size: calc(11.5px + var(--card) * 0.145);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+.ct-open.ct-gain {
+  color: var(--lime);
+}
+.ct-open.ct-loss {
+  color: var(--orange);
+}
 
 /* ---------- the foot: whose turn it is, or the main button ---------- */
 .ct-now,
@@ -489,14 +682,79 @@ body .ct-table .ct-card:focus-visible {
   color: var(--lime);
   font-weight: 800;
 }
-
+/* A sentence of any length: it takes a second line. */
+.ct-table .ct-whose > .ct-news {
+  display: block;
+  width: 100%;
+  margin-top: 0;
+  font-size: 13.5px;
+  line-height: 15px;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+:is(.ct-tight, .ct-wide) .ct-whose:has(.ct-news) .ct-now {
+  line-height: 1.05;
+}
+.ct-tight .ct-whose > .ct-news {
+  font-size: 13px;
+  line-height: 14px;
+}
+.ct-news .ct-name {
+  display: inline-block;
+  max-width: 45%;
+  vertical-align: bottom;
+}
+.ct-paid {
+  color: var(--table-muted);
+  font-weight: 700;
+  text-align: center;
+}
+.ct-whose {
+  min-width: 0;
+}
 /* In one line where there is room for it, otherwise in two. */
-:is(.ct-tight, .ct-wide) .ct-foot {
+:is(.ct-tight, .ct-wide) .ct-whose {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   align-content: center;
   justify-content: center;
+}
+/* ✕ to put the card back, and beside it the button that places it. */
+.ct-placing {
+  display: flex;
+  align-items: center;
+}
+.ct-placing > :last-child {
+  flex: 1;
+}
+.ct-table .ct-back {
+  width: var(--high-button);
+  height: var(--high-button);
+  background: var(--night-chip);
+  color: var(--white);
+}
+.ct-table .ct-placing .ct-main {
+  min-width: 0;
+  min-height: var(--high-button);
+  margin: 0;
+  overflow: hidden;
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-table .ct-placing .ct-long-name {
+  padding-inline: 18px;
+  font-size: 16px;
+  line-height: 1.12;
+  text-wrap: balance;
+  white-space: normal;
+}
+.ct-main [data-sign='gold'] {
+  margin-inline-start: 4px;
+  font-size: 1.1em;
+  vertical-align: -0.12em;
 }
 
 /* ---------- the other players ---------- */
@@ -731,9 +989,10 @@ body .ct-table .ct-card:focus-visible {
   gap: 4px;
 }
 .ct-phone .ct-points {
-  padding-right: 13px;
-  text-align: end;
+  height: 25px;
+  padding-inline: 8px 13px;
   font-size: 15px;
+  line-height: 25px;
 }
 .ct-phone .ct-points b {
   font-size: 19px;
@@ -755,6 +1014,15 @@ body .ct-table .ct-card:focus-visible {
   margin-top: auto;
   padding: 4px 8px 0;
   background: var(--night);
+}
+.ct-phone .ct-placing {
+  --high-button: 52px;
+  gap: 12px;
+  padding-inline: 14px;
+}
+.ct-phone .ct-paid {
+  padding-top: 18px;
+  font-size: 14px;
 }
 .ct-phone .ct-now {
   height: 28px;
@@ -803,8 +1071,17 @@ body .ct-table .ct-card:focus-visible {
 .ct-tight .ct-near .ct-head {
   height: 19px;
   gap: 5px;
-  padding-inline: 9px;
+  padding: 0 9px;
   font-size: 12.5px;
+}
+.ct-tight .ct-near .ct-head > .go-icon {
+  width: 15px;
+  height: 15px;
+  margin-bottom: 1px;
+}
+/* One line for both, so that the two sizes of letters stand on the same height. */
+.ct-tight .ct-near .ct-head > :is(h2, .ct-note) {
+  line-height: 18px;
 }
 .ct-tight .ct-near .ct-head h2 {
   font-size: 13px;
@@ -848,13 +1125,45 @@ body .ct-table .ct-card:focus-visible {
 .ct-tight .ct-held:has(.ct-offs > :nth-child(2)) {
   gap: 8px;
 }
+.ct-phone .ct-held:has(.ct-was):has(.ct-offs > :nth-child(2)) {
+  gap: 7px;
+  font-size: 16px;
+}
+.ct-phone .ct-held:has(.ct-was) > :is(.ct-gold, .ct-keys) {
+  gap: 3px;
+}
 .ct-tight .ct-grid {
   --lower: 2.6px;
 }
 .ct-tight .ct-foot {
   height: 49px;
-  column-gap: 10px;
   padding-top: 3px;
+}
+.ct-tight .ct-whose {
+  height: 100%;
+  column-gap: 10px;
+}
+.ct-tight .ct-placing {
+  --high-button: 44px;
+  gap: 8px;
+  padding-inline: 8px;
+}
+.ct-tight .ct-paid {
+  padding-top: 0;
+}
+.ct-tight .ct-said {
+  padding: 5px 12px 0 20px;
+}
+.ct-tight .ct-faces {
+  height: 44px;
+  padding: 0;
+}
+.ct-tight .ct-rows.ct-choice {
+  border-radius: 18px;
+}
+.ct-table.ct-tight .ct-choice {
+  gap: 8px;
+  padding: 6px 10px 10px;
 }
 .ct-tight .ct-next {
   margin-top: 0;
@@ -995,6 +1304,7 @@ body .ct-table .ct-card:focus-visible {
   padding: 0 10px calc(4px + 14px * var(--high));
   color: var(--table-muted);
   text-align: center;
+  text-wrap: balance;
 }
 .ct-wide .ct-worded .ct-under {
   padding-top: calc(8px + 8px * var(--high));
@@ -1002,6 +1312,67 @@ body .ct-table .ct-card:focus-visible {
 .ct-wide .ct-words {
   flex: 1;
   margin: calc(8px + 6px * var(--high)) 10px;
+}
+.ct-wide .ct-said {
+  --gutter: 47px;
+  display: grid;
+  align-content: center;
+  padding: 0 62px 0 calc(12px + 6px * var(--broad));
+  font-size: calc(14px + 2px * var(--broad));
+  line-height: 1.3;
+}
+.ct-wide .ct-said h3 {
+  font-size: calc(16px + 2px * var(--broad));
+  line-height: 1.4;
+}
+.ct-wide .ct-said::before {
+  content: none;
+}
+.ct-wide .ct-long {
+  font-size: calc(12.5px + 1px * var(--broad));
+  line-height: 1.25;
+}
+.ct-wide .ct-explain {
+  top: calc(50% - 22px);
+  right: 12px;
+}
+.ct-wide .ct-faces {
+  height: calc(48px + 11px * var(--high));
+  padding: calc(2px + 1px * var(--high));
+  border-radius: 30px;
+}
+.ct-table.ct-wide .ct-faces button {
+  border-radius: 28px;
+  font-size: calc(14px + 2px * var(--broad));
+  line-height: 1.35;
+}
+.ct-wide .ct-faces button > b {
+  font-size: calc(16px + 2px * var(--broad));
+}
+.ct-table.ct-wide .ct-choice {
+  justify-content: center;
+  gap: 20px;
+  padding: 24px calc(16px + 24px * var(--broad));
+}
+.ct-wide .ct-choice h2 {
+  font-size: calc(24px + 6px * var(--broad));
+}
+.ct-wide :is(.ct-options, .ct-fill) {
+  flex: 0 1 auto;
+}
+.ct-wide .ct-options {
+  gap: 16px;
+}
+.ct-wide .ct-options:not(:has(.ct-thrown)) {
+  height: 260px;
+}
+.ct-table.ct-wide .ct-thrown {
+  gap: 8px;
+  padding: 12px 0;
+}
+.ct-wide .ct-fill {
+  padding-block: 32px;
+  font-size: 17px;
 }
 .ct-wide .ct-castle {
   display: grid;
@@ -1025,8 +1396,9 @@ body .ct-table .ct-card:focus-visible {
 .ct-wide .ct-points {
   grid-column: 2;
   align-self: end;
-  text-align: end;
+  height: 28px;
   font-size: 17px;
+  line-height: 28px;
 }
 .ct-wide .ct-points b {
   font-size: 23px;
@@ -1051,6 +1423,11 @@ body .ct-table .ct-card:focus-visible {
   border-radius: 14px;
   background: var(--night);
   font-size: 22px;
+}
+/* Two numbers and an arrow in the width of one card. */
+.ct-wide .ct-held > :has(.ct-was) {
+  gap: calc(3px + 3px * var(--broad));
+  font-size: calc(17px + 5px * var(--broad));
 }
 .ct-wide .ct-held .ct-offs {
   gap: 4px;
@@ -1080,8 +1457,18 @@ body .ct-table .ct-card:focus-visible {
   bottom: 0;
   grid-column: 1 / -1;
   height: calc(52px + 4px * var(--high));
-  column-gap: 14px;
   background: var(--night-panel);
+}
+.ct-wide .ct-whose {
+  height: 100%;
+  column-gap: 14px;
+}
+.ct-wide .ct-placing {
+  --high-button: calc(52px + 4px * var(--high));
+  gap: 12px;
+}
+.ct-wide .ct-placing .ct-main {
+  font-size: calc(17px + 3px * var(--broad));
 }
 .ct-wide .ct-now {
   font-size: calc(19px + 3px * var(--broad));
@@ -1171,21 +1558,325 @@ body .ct-table .ct-card:focus-visible {
 .ct-ask-box [role='alert'] {
   color: var(--white);
 }
-.ct-table :is(.ct-main, .ct-give) {
+.ct-table .ct-give,
+:is(.ct-table, .ct-sheet-foot) .ct-main {
   min-height: 52px;
+  border: 0;
   border-radius: 26px;
   font-size: 17px;
   font-weight: 900;
   text-align: center;
 }
-.ct-table .ct-main {
-  margin-top: 6px;
+:is(.ct-table, .ct-sheet-foot) .ct-main {
   background: var(--green);
   box-shadow: inset 0 -4px 0 var(--green-d);
   color: var(--ink);
 }
+.ct-ask-box .ct-main {
+  margin-top: 6px;
+}
 .ct-table .ct-give {
   background: var(--night-chip);
+}
+.ct-table :is(.ct-main, .ct-give):is(:disabled, [aria-disabled='true']) {
+  background: var(--night-chip);
+  box-shadow: none;
+  color: var(--table-muted);
+}
+
+/* ---------- a card asks for a decision ----------
+   In the place of the two rows, and as high as they are, so that the castle stays where it is. */
+.ct-table .ct-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+.ct-choice h2 {
+  flex: none;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 32px;
+  text-align: center;
+}
+.ct-phone .ct-discards h2 {
+  font-size: 19px;
+  line-height: 28px;
+}
+.ct-ask-for {
+  margin-top: -8px;
+  color: var(--table-muted);
+  font-weight: 700;
+  text-align: center;
+}
+.ct-options {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.ct-table .ct-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 8px 6px;
+  border: 2px solid var(--spot-edge);
+  border-radius: 16px;
+  background: var(--night);
+  text-align: center;
+}
+.ct-table .ct-option[aria-pressed='true'] {
+  border-color: var(--lime);
+  box-shadow: 0 0 0 1px var(--lime);
+}
+.ct-brings,
+.ct-brings > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.ct-brings {
+  gap: 12px;
+  font-size: 17px;
+  font-weight: 900;
+}
+.ct-brings b {
+  font-size: 28px;
+}
+.ct-brings [data-sign] {
+  font-size: 30px;
+}
+.ct-stays {
+  /* Two lines, so that the numbers of the options stand beside each other. */
+  min-height: 2.6em;
+  display: grid;
+  align-content: center;
+  max-width: 24ch;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.ct-leads {
+  color: var(--lime);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ct-leads b {
+  font-size: 1.25em;
+}
+.ct-table .ct-thrown {
+  justify-content: space-between;
+  gap: 2px;
+  padding: 4px 0;
+  border-color: transparent;
+}
+.ct-thrown :is(.ct-brings, .ct-leads) {
+  line-height: 22px;
+}
+/* The word goes where there is no room for it, as beside your points. */
+.ct-thrown .ct-leads {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.28em;
+  height: 22px;
+  overflow: hidden;
+}
+.ct-thrown .ct-brings b,
+.ct-thrown .ct-brings [data-sign] {
+  font-size: 18px;
+}
+.ct-fill {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--night);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+.ct-filled {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 40px;
+}
+.ct-choice > .ct-main {
+  flex: none;
+}
+
+/* ---------- another player's castle in full ---------- */
+.ct-sheet {
+  color-scheme: dark;
+}
+.ct-sheet button {
+  border: 0;
+  background: none;
+}
+.ct-sheet-panel {
+  --spot-edge: color-mix(in srgb, var(--table-muted) 19%, var(--night-chip));
+  --shut: color-mix(in srgb, var(--night-panel) 58%, var(--night));
+  position: relative;
+  width: min(100%, max(calc(var(--card) * 3 + 138px), 360px));
+  max-height: 92dvh;
+  margin-inline: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 26px 16px calc(20px + env(safe-area-inset-bottom)) 20px;
+  border-radius: 24px 24px 0 0;
+  background: var(--night-panel);
+  color: var(--white);
+}
+.ct-sheet-panel::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: calc(50% - 30px);
+  width: 60px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--night-chip);
+}
+.ct-sheet header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.ct-sheet header > div {
+  flex: 1;
+  min-width: 0;
+}
+.ct-sheet h2 {
+  display: flex;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.25;
+  white-space: pre;
+}
+.ct-sheet p {
+  color: var(--table-muted);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.ct-sheet .ct-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--table-muted);
+}
+.ct-sheet-in {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.ct-sheet .ct-grid {
+  --cols: 3;
+  --gap: 7px;
+  --lower: 8px;
+}
+.ct-holds {
+  display: grid;
+  grid-auto-rows: calc(var(--card) * 1.4);
+  gap: 8px;
+}
+.ct-holds li {
+  width: 78px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  border-radius: 14px;
+  background: var(--night);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.ct-holds [data-sign] {
+  font-size: 26px;
+}
+.ct-holds b {
+  font-size: 19px;
+  font-weight: 900;
+}
+.ct-holds li > span:last-child {
+  color: var(--table-muted);
+}
+/* Two discounts, a line each. */
+.ct-holds li > span:not(:last-child) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ct-sheet-panel > p {
+  max-width: 340px;
+  margin: 14px auto 0;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ---------- the table's button on an explained card ----------
+   Where the panel is higher than the window, only its middle scrolls: the card with ✕ stays above and
+   the button below. */
+.ct-sheet-foot {
+  position: sticky;
+  bottom: calc(-16px - env(safe-area-inset-bottom));
+  z-index: 2;
+  display: grid;
+  margin: 4px -16px calc(-16px - env(safe-area-inset-bottom));
+  padding: 6px 16px calc(16px + env(safe-area-inset-bottom));
+  background: var(--night-panel);
+}
+/* The grip at the upper edge lies on the part that stays. */
+:has(> .ct-sheet-foot)::before {
+  z-index: 3;
+}
+:has(> .ct-sheet-foot) > :first-child {
+  position: sticky;
+  top: -26px;
+  z-index: 2;
+  margin: -26px -16px 0;
+  padding: 26px 16px 6px 20px;
+  background: var(--night-panel);
+}
+@media (min-width: 600px) {
+  .ct-sheet[open] {
+    justify-content: center;
+  }
+  .ct-sheet .ct-sheet-panel {
+    padding-top: 20px;
+    border-radius: 24px;
+  }
+  .ct-sheet-panel::before {
+    content: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ct-sheet[open] .ct-sheet-panel {
+    animation: ct-up 220ms var(--ease-out);
+  }
+}
+@keyframes ct-up {
+  from {
+    transform: translateY(100%);
+  }
 }
 
 /* Narrower than any phone we draw for, or a small window at 200%: the numbers before the pictures. */

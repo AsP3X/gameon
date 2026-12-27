@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
-import type { Happening } from '../protocol/generated/castle';
+import type { Happening, View } from '../protocol/generated/castle';
 import { sample } from './fake';
-import { lastMove } from './moves';
+import { capital, lastMove, whereTo } from './moves';
+import type { Gone } from './moves';
 import { cardName, MESSENGER } from './names';
 
 const idOf = (slug: string): number => CARDS.find((c) => c.slug === slug)?.id ?? -1;
@@ -21,16 +22,16 @@ const take = (card: number | null, paid = 0): Happening => ({
 describe('the last move in words', () => {
   it('names the card and what was paid', () => {
     const knight = idOf('knight');
-    expect(lastMove([take(knight, 5)])).toEqual({ seat: 1, did: `took the ${cardName(knight)} for 5 gold` });
-    expect(lastMove([take(knight)])).toEqual({ seat: 1, did: `took the ${cardName(knight)} for free` });
+    expect(lastMove([take(knight, 5)])).toEqual({ seat: 1, did: `took the ${cardName(knight)} for 5 gold`, paid: 5 });
+    expect(lastMove([take(knight)])).toEqual({ seat: 1, did: `took the ${cardName(knight)} for free`, paid: 0 });
     // A title stands without "the".
     const majesty = idOf('his-majesty');
     expect(lastMove([take(majesty, 2)])?.did).toBe(`took ${cardName(majesty)} for 2 gold`);
   });
 
   it('tells no more of a card face down than everybody may know', () => {
-    expect(lastMove([take(null)])).toEqual({ seat: 1, did: 'placed a card face down' });
-    expect(lastMove(sample('closed-row').view.happened)).toEqual({ seat: 4, did: 'placed a card face down' });
+    expect(lastMove([take(null)])).toEqual({ seat: 1, did: 'placed a card face down', paid: 0 });
+    expect(lastMove(sample('closed-row').view.happened)).toEqual({ seat: 4, did: 'placed a card face down', paid: 0 });
   });
 
   it('says what a key was spent on', () => {
@@ -46,5 +47,76 @@ describe('the last move in words', () => {
   it('is none where nobody moved, and where a decision only finished a move', () => {
     expect(lastMove([])).toBeNull();
     expect(lastMove([{ t: 'gain', seat: 1, gold: 2, keys: 0, whose: 1, from: [] }])).toBeNull();
+  });
+});
+
+describe('what became of a card that is gone from the rows', () => {
+  const knight = idOf('knight'),
+    jester = idOf('jester'),
+    banker = idOf('banker');
+  const the = (id: number): string => `the ${cardName(id)}`;
+  /** The rows of view-turn-4: Knight, Jester and Banker lie in the Castle row. */
+  const rows = (castle?: number[]): View['rows'] => {
+    const { rows: drawn } = sample('turn-4').view;
+    return castle ? { ...drawn, castle: { ...drawn.castle, cards: castle } } : drawn;
+  };
+  const after = (card: number, castle: number[], happened: Happening[]): Gone =>
+    whereTo(card, rows(), { rows: rows(castle), happened });
+  const away = (slot: number, seat: number | null = null): Happening => ({ t: 'discard', seat, deck: 'castle', slot });
+  const comes = (slot: number, card: number): Happening => ({ t: 'fill', deck: 'castle', slot, card });
+
+  it('somebody took it', () => {
+    expect(after(knight, [jester, banker, 5], [take(knight, 5), comes(2, 5)])).toEqual({
+      seat: 1,
+      did: `took ${the(knight)}`,
+    });
+  });
+
+  it('somebody placed it face down: the server names no card, but it lay there for all to see', () => {
+    const down: Happening[] = [{ ...take(null), slot: 1 } as Happening, comes(2, 5)];
+    expect(after(jester, [knight, banker, 5], down)).toEqual({ seat: 1, did: `placed ${the(jester)} face down` });
+  });
+
+  it('somebody spent a key on new cards', () => {
+    const swept: Happening[] = [
+      { t: 'key', seat: 2, use: 'cards' },
+      away(2),
+      away(1),
+      away(0),
+      comes(0, 5),
+      comes(1, 13),
+      comes(2, 14),
+    ];
+    for (const card of [knight, jester, banker])
+      expect(after(card, [5, 13, 14], swept)).toEqual({
+        seat: 2,
+        did: `brought new cards, and ${the(card)} is gone`,
+      });
+  });
+
+  it("somebody's card threw it away", () => {
+    // The slots are those of the moment: with the Knight gone, the Banker lies at 1.
+    const thrown = [take(knight), away(1, 3), comes(1, 5), comes(2, 13)];
+    expect(after(banker, [jester, 5, 13], thrown)).toEqual({ seat: 3, did: `threw away ${the(banker)}` });
+  });
+
+  it('its row left the game', () => {
+    expect(after(banker, [], [take(knight), { t: 'closed', deck: 'castle' }])).toEqual({
+      seat: null,
+      did: `The Castle row is closed, and ${the(banker)} is out of the game`,
+    });
+  });
+
+  it('nobody knows, when a view in between was missed: then nobody is named', () => {
+    const gone = { seat: null, did: `${capital(the(jester))} is gone from the row` };
+    expect(after(jester, [5, 13, 14], [])).toEqual(gone);
+    // A key swept the row in the view that was missed. The Jester lay at slot 1 before, not any more.
+    const down: Happening[] = [{ ...take(null), slot: 1 } as Happening, comes(2, 14)];
+    expect(after(jester, [5, 13, 14], down)).toEqual(gone);
+    // A card that is named was taken all the same.
+    expect(after(jester, [5, 13, 14], [take(jester)]).did).toBe(`took ${the(jester)}`);
+    // A title stands without "the" here too.
+    const majesty = idOf('his-majesty');
+    expect(after(majesty, [], []).did).toBe(`${cardName(majesty)} is gone from the row`);
   });
 });

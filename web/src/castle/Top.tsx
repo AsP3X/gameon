@@ -58,6 +58,8 @@ function Menu({ onRules }: { onRules: () => void }) {
       ref={menu}
       onKeyDown={(e) => {
         if (e.key !== 'Escape' || !open) return;
+        // The table puts a picked card back with the same key: this one is used up.
+        e.preventDefault();
         setOpen(false);
         opener.current?.focus();
       }}

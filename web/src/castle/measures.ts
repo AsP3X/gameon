@@ -23,12 +23,26 @@ export interface Sizes {
   /** A card in your castle. `four`: while four rows of spots show, or on a wide table four columns. */
   stood: number;
   four: number;
-  /** A card in a rival's small castle. */
+  /** A card in a rival's small castle; one in the sheet that shows it in full. */
   rival: number;
+  sheet: number;
+  /** How many letters fit into the line under your points. */
+  line: number;
+  /** And into one that says what a picked card does. */
+  words: number;
 }
 
 const between = (least: number, n: number, most: number): number => Math.min(most, Math.max(least, n));
 const mix = (from: number, to: number, share: number): number => from + (to - from) * share;
+
+/** Three cards of a rival's castle beside what they hold, and under each other below the title. */
+const sheet = (vw: number, vh: number, most: number): number =>
+  Math.floor(between(60, Math.min((vw - 138) / 3, (vh * 0.92 - 176) / 4.3), most));
+/** Letters of this size in a line of this width, `wide` times as wide as high on average. */
+const letters = (width: number, size: number, wide: number): number => Math.floor(width / (size * wide));
+/** Measured in the browser. A sum has more digits and signs in it than a sentence. */
+const SUM = 0.5,
+  WORDS = 0.46;
 
 /** The least a card in your castle shrinks to: below it the page scrolls. */
 const LEAST = 50;
@@ -58,22 +72,29 @@ function phone(vw: number, vh: number): Sizes {
       stood,
       four: Math.floor((4.2 * stood + 1) / 5.6),
       rival: 8,
+      sheet: sheet(vw, vh, 84),
+      line: letters(width - 42, 13, SUM),
+      words: letters(width - 126, 15, WORDS),
     };
   }
-  const near = Math.min(fits(Math.min(vw, 390)), Math.max(95, Math.floor((vh - 321 - 4.2 * LEAST) / 1.4))),
+  const small = Math.min(vw, 390),
+    near = Math.min(fits(small), Math.max(95, Math.floor((vh - 321 - 4.2 * LEAST) / 1.4))),
     stood = between(LEAST, Math.floor((vh - 321 - 1.4 * near) / 4.2), 67);
   return {
     wide: false,
     tight: true,
     high: 0,
     broad: 0,
-    width: Math.min(vw, 390),
+    width: small,
     height: 321 + 1.4 * near + 4.2 * stood,
     row: near,
     pile: Math.round(near * 0.38),
     stood,
     four: Math.floor((4.2 * stood - 1.4) / 5.6),
     rival: 8,
+    sheet: sheet(vw, vh, 84),
+    line: letters(small - 38, 13, SUM),
+    words: letters(small - 118, 15, WORDS),
   };
 }
 
@@ -82,7 +103,7 @@ function wide(vw: number, vh: number, seats: number): Sizes {
     broad = between(0, (vw - 1024) / 416, 1),
     outside = mix(76, 108, high),
     room = Math.min(vh - outside, 1100),
-    rowsHigh = mix(244, 332.8, high),
+    rowsHigh = mix(262, 332.8, high),
     castleHigh = mix(179, 220.8, high),
     // Beside the cards: the margins and gaps of the table, of the rows and of the castle, and the rivals.
     rivals = mix(172, 252, broad),
@@ -110,6 +131,9 @@ function wide(vw: number, vh: number, seats: number): Sizes {
     // Four of them on the length of three, whichever way they lie.
     four: Math.floor((3 * stood - 6) / 4),
     rival: Math.floor(Math.min((each - 29.4) / 4.2, (rivals - mix(90, 114, broad)) / 3 + 0.01)),
+    sheet: sheet(vw, vh, 118),
+    line: letters(3 * stood + 12 + mix(0, 6, broad), mix(13, 15, broad), SUM),
+    words: letters((3 + pile) * row + mix(42, 66, broad) - mix(149, 163, broad), mix(14, 16, broad), WORDS),
   };
 }
 

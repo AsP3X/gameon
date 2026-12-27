@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { measure } from './measures';
+import { sumLine } from './sums';
 
 describe('the sizes of the table', () => {
   it('are the ones of the frames', () => {
@@ -17,6 +18,36 @@ describe('the sizes of the table', () => {
     // Castle-Table and Castle-Table-Five, 1440 x 900.
     expect(measure(1440, 900, 4)).toMatchObject({ wide: true, width: 1440, row: 164, stood: 136, rival: 46 });
     expect(measure(1440, 900, 5)).toMatchObject({ wide: true, row: 164, stood: 136, rival: 38 });
+  });
+
+  it('say how long a line of words may get', () => {
+    // The sum in Castle-Phone-Place that gives a reason has to fit in full on a phone of 390 px.
+    const reason = sumLine({
+      adds: 6,
+      parts: [
+        { kind: 'card', card: 58, points: 10, spent: null },
+        { kind: 'other', card: 48, points: -4, spent: 2 },
+      ],
+    });
+    expect(reason).toContain('(2 gold spent)');
+    expect(measure(390, 844, 4).line).toBeGreaterThanOrEqual(reason.length);
+    expect(measure(360, 664, 4).line).toBeLessThan(reason.length);
+    // A wider line holds more letters, and larger letters fewer.
+    expect(measure(1440, 900, 4).line).toBeGreaterThan(measure(1024, 768, 4).line);
+    expect(measure(1440, 900, 4).words).toBeGreaterThan(measure(390, 844, 4).words);
+    expect(measure(390, 844, 4).words).toBeGreaterThan(measure(360, 664, 4).words);
+  });
+
+  it.each([
+    [360, 664],
+    [390, 844],
+    [1024, 768],
+    [1440, 900],
+  ])('leave room for another castle in full on %i by %i', (vw, vh) => {
+    const { sheet } = measure(vw, vh, 4);
+    // Three cards beside what is held, and three under each other below the title, in 92 % of the height.
+    expect(3 * sheet + 138).toBeLessThanOrEqual(vw);
+    expect(4.3 * sheet + 176).toBeLessThanOrEqual(vh * 0.92);
   });
 
   it('are the wide ones from 1024 px on', () => {

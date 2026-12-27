@@ -3,23 +3,29 @@
    in the view is not shown.
 
    Two layouts (`measures.ts` says which, and how large the cards are): on a phone the parts stand
-   under each other, from 1024 px side by side. Each part is a component with room for what a turn
-   adds: `Rows` for a picked card and its words, `Castle` for the numbers on the spots, and the foot
-   for the main button. */
+   under each other, from 1024 px side by side. What you have picked is kept in `taking.ts`; here it
+   is handed to the parts: the rows lift the card and say what it does, the castle shows what each
+   spot is worth, and the foot has the button. */
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
-import type { TableInfo, View } from '../protocol/generated/castle';
+import type { CSSProperties } from 'react';
+import { CARDS } from '../protocol/generated/castle';
+import type { CardId, Outcome, TableInfo, View } from '../protocol/generated/castle';
+import { CardSheet } from './CardSheet';
 import { Castle } from './Castle';
+import { Choice, useDecision } from './Choice';
 import type { CastleClient } from './client';
-import { theCard } from './countWhy';
+import { Foot, WhoseTurn } from './Foot';
 import { Leave } from './Leave';
 import { useSizes } from './measures';
 import { lastMove } from './moves';
 import type { Move } from './moves';
 import { Rivals } from './Rivals';
+import { RivalSheet } from './RivalSheet';
 import { Rows } from './Rows';
-import { DECK_NAME } from './sentences';
+import { samePlace, signed, sumLine } from './sums';
+import { inRows, offerOf, useTaking } from './taking';
 import { Top } from './Top';
+import { Bar, Faces, PlaceButton, Words } from './Turn';
 import { yourTurn } from './turns';
 import { Keys, LastMove } from './Under';
 
@@ -44,129 +50,235 @@ function useLastMove(view: View): Move | null {
   return move;
 }
 
-/** A name inside a sentence. It is cut off where the line is too short, the words around it are not. */
-const Name = ({ children }: { children: string }) => <span className="ct-name">{children}</span>;
+/** Gold or keys after the move, when that is the same on every spot. */
+const agreed = (spots: Outcome[], of: 'gold' | 'keys'): number | undefined =>
+  spots.every((s) => s[of] === spots[0]?.[of]) ? spots[0]?.[of] : undefined;
 
-/** Whose turn it is and what comes next: the foot of the table while there is no button. */
-function Foot({ title, sub }: { title: ReactNode; sub: ReactNode }) {
+/** A sum, its result in the colour of points. */
+function Sum({ of, limit }: { of: Outcome; limit: number }) {
+  const line = sumLine(of, limit),
+    head = signed(of.adds);
   return (
-    <div className="ct-foot">
-      <p className="ct-now">{title}</p> <p className="ct-next">{sub}</p>
-    </div>
+    <>
+      <b>{head}</b>
+      {line.slice(head.length)}
+    </>
   );
 }
+
+/** What is open above the table: a card explained, or another player's castle. */
+type Sheet = { card: CardId } | { seat: number } | null;
 
 export function Table({ view, table, send, onLeave, onRules }: TableProps) {
   const sizes = useSizes(view.seats.length),
     last = useLastMove(view),
+    hand = useTaking(view, send),
+    decision = useDecision(view, hand.busy),
     [asking, setAsking] = useState(false),
+    [sheet, setSheet] = useState<Sheet>(null),
     asked = useRef(false),
+    box = useRef<HTMLDivElement>(null),
     leave = useRef<HTMLButtonElement>(null);
   // Back from the question, the keyboard is where it was.
   useEffect(() => {
     if (asked.current && !asking) leave.current?.focus();
     asked.current = asking;
   }, [asking]);
-  const nameOf = (seat: number): string => table.players[seat]?.name ?? '';
+  // A card that has left the rows is not explained any more.
+  if (sheet && 'card' in sheet && !inRows(view, sheet.card)) setSheet(null);
 
-  const turn = yourTurn(view),
+  const { picked, busy } = hand,
+    turn = yourTurn(view),
     yours = view.active === view.you,
     taking = yours && view.phase === 'turn',
     // Your spots are open to plan with on other players' turns, up to your last one.
-    planning = !yours && turn.away !== null,
-    pick = sizes.wide ? 'Pick' : 'Tap';
+    planning = !yours && turn.away !== null;
 
-  const next = (): ReactNode => {
-    if (turn.away === null) return 'Your castle is finished';
-    const after = nameOf((view.active + 1) % view.seats.length),
-      plan = !sizes.wide && !sizes.tight && turn.away < 3 ? '. Tap a card to plan ahead' : '';
-    if (turn.away === 1) return `Then you${plan}`;
-    return (
-      <>
-        {/* The comma is the name's, so that none stands behind a name that is cut off. */}
-        Then <Name>{`${after},`}</Name>
-        {turn.away === 2 ? ` then you${plan}` : ` you in ${turn.away} turns`}
-      </>
-    );
+  const card = picked ? CARDS[picked.card] : undefined,
+    offer = picked ? offerOf(view, picked.card) : undefined,
+    // On your turn a card in the other row can stay picked from before. It has to come within reach.
+    within = !taking || offer?.reach === true,
+    spots = picked && offer ? (picked.up ? offer.spots : view.mine.down) : [],
+    there = spots.find((s) => samePlace(s, picked?.spot ?? null));
+
+  // Escape puts the card back, wherever the keyboard is, unless something open above it takes the key.
+  const { back } = hand,
+    lifted = picked !== null && !asking && !sheet;
+  useEffect(() => {
+    if (!lifted) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && !e.defaultPrevented) back();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [lifted, back]);
+
+  // A pick or a move is over, and what the keyboard was on is gone with it (a spot, the button): it
+  // goes to the card that was put back or, without one, to the line that says what comes next.
+  const before = useRef({ card: picked?.card, busy });
+  useEffect(() => {
+    const was = before.current,
+      over = (was.card !== undefined && !picked) || (was.busy && !busy);
+    before.current = { card: picked?.card, busy };
+    if (!over || busy || asking || sheet || document.activeElement !== document.body) return;
+    const find = (selector: string) => box.current?.querySelector<HTMLElement>(selector);
+    (find(`[data-card="${was.card}"]`) ?? find('[data-rest]'))?.focus({ preventScroll: true });
+  }, [picked, busy, asking, sheet]);
+
+  const onCard = (id: CardId, near: boolean): void => {
+    // The lifted card once more, one that can only be read about, or none that you need any more.
+    if (id === picked?.card || (taking && !near) || !offerOf(view, id)) setSheet({ card: id });
+    else hand.pick(id);
   };
-  const foot = yours ? (
-    <Foot
-      title="Your turn"
-      sub={
-        view.choice
-          ? `${theCard(view.choice.card).replace(/^t/, 'T')} offers a choice`
-          : `${pick} a card in the ${DECK_NAME[view.messenger]} row`
-      }
-    />
-  ) : (
-    <Foot
-      title={
-        <>
-          <Name>{nameOf(view.active)}</Name> is choosing
-        </>
-      }
-      sub={next()}
-    />
-  );
+  const explain = (id: CardId): void => setSheet({ card: id });
+  /** From a card explained on to its spots. Null where there is none to choose, or one is chosen. */
+  const goOn = (id: CardId): (() => void) | null => {
+    const of = offerOf(view, id);
+    if (!of || busy || (taking && !of.reach)) return null;
+    if (picked?.card !== id) return () => hand.pick(id);
+    return picked.spot ? null : () => undefined;
+  };
 
-  const see = 'to see what it does and what each spot is worth';
-  const rows = (
+  const rows = decision ? (
+    <Choice key="rows" view={view} sizes={sizes} decision={decision} busy={busy} onDecide={hand.decide} />
+  ) : (
     <Rows
       key="rows"
       view={view}
       sizes={sizes}
       taking={taking}
+      onCard={onCard}
+      onHold={explain}
+      picked={picked?.card}
+      words={
+        card &&
+        picked &&
+        offer && (
+          <Words card={card} up={picked.up} now={offer.now} letters={sizes.words} onExplain={() => explain(card.id)} />
+        )
+      }
       under={
-        yours || !last ? (
-          <Keys uses={view.keyUses} />
+        picked && offer && within ? (
+          <Faces up={picked.up} price={offer.price} payable={offer.payable} onTurn={hand.turn} />
+        ) : yours ? (
+          <Keys uses={busy ? [] : view.keyUses} onUse={hand.spend} />
         ) : (
-          <LastMove move={last} name={nameOf(last.seat)} you={last.seat === view.you} />
+          last && <LastMove move={last} name={table.players[last.seat]?.name ?? ''} you={last.seat === view.you} />
         )
       }
       hints={
         taking
-          ? ['One key a turn, before you take a card', `Or pick a card ${see}`]
+          ? ['One key a turn, before you take a card', 'Or pick a card to see what it does and what each spot is worth']
           : planning
-            ? [`Pick a card ${see}`]
+            ? ['Pick a card to see what it does and what each spot is worth']
             : []
       }
     />
   );
-  const castle = <Castle key="castle" view={view} sizes={sizes} foot={sizes.wide && foot} />,
-    rivals = <Rivals key="rivals" view={view} table={table} sizes={sizes} />;
 
+  const whose = <WhoseTurn view={view} table={table} sizes={sizes} picked={picked} last={last} said={hand.said} />,
+    foot = (
+      <Foot className={card ? 'ct-placing' : ''}>
+        {card && picked && offer ? (
+          <Bar card={card} busy={busy} onBack={hand.back}>
+            {taking && within ? (
+              <PlaceButton
+                card={card}
+                up={picked.up}
+                price={offer.price}
+                ready={picked.spot !== null}
+                busy={busy}
+                onPlace={hand.place}
+              />
+            ) : (
+              whose
+            )}
+          </Bar>
+        ) : (
+          whose
+        )}
+      </Foot>
+    );
+
+  const castle = (
+      <Castle
+        key="castle"
+        view={view}
+        sizes={sizes}
+        choosing={
+          card && picked
+            ? {
+                spots,
+                chosen: picked.spot,
+                card: picked.up ? card : null,
+                onChoose: (spot) => {
+                  // The same spot once more places the card, on your turn.
+                  if (!samePlace(spot, picked.spot)) hand.choose(spot);
+                  else if (taking && within) hand.place();
+                },
+              }
+            : undefined
+        }
+        after={there ?? { gold: agreed(spots, 'gold'), keys: agreed(spots, 'keys') }}
+        falls={picked?.up ? offer?.loses : undefined}
+        asks={decision?.asks}
+        purses={decision?.purses}
+        why={
+          there ? <Sum of={there} limit={sizes.line} /> : picked && 'Each number is what your whole score gains there'
+        }
+        foot={sizes.wide && foot}
+      />
+    ),
+    rivals = <Rivals key="rivals" view={view} table={table} sizes={sizes} onOpen={(seat) => setSheet({ seat })} />;
+
+  const rival = sheet && 'seat' in sheet ? view.seats[sheet.seat] : undefined;
   return (
-    <div
-      className={`ct-table ${sizes.wide ? 'ct-wide' : 'ct-phone'}${sizes.tight ? ' ct-tight' : ''}`}
-      style={
-        {
-          '--width': `${sizes.width}px`,
-          '--height': `${sizes.height}px`,
-          '--row': `${sizes.row}px`,
-          '--pile': `${sizes.pile}px`,
-          '--stood': `${sizes.stood}px`,
-          '--rival': `${sizes.rival}px`,
-          '--high': sizes.high,
-          '--broad': sizes.broad,
-          '--seats': view.seats.length,
-        } as CSSProperties & Record<`--${string}`, string | number>
-      }
-    >
-      <div className="ct-in" inert={asking}>
-        <Top
-          wide={sizes.wide}
-          turn={turn}
-          leaveRef={leave}
-          onLeave={() => (table.solo ? onLeave() : setAsking(true))}
-          onRules={onRules}
-        />
-        <main>
-          {/* In the order they are seen in, which is the order the keyboard takes them in. */}
-          {sizes.wide ? [rows, castle, rivals] : [rivals, rows, castle]}
-          {!sizes.wide && foot}
-        </main>
+    <>
+      <div
+        ref={box}
+        className={`ct-table ${sizes.wide ? 'ct-wide' : 'ct-phone'}${sizes.tight ? ' ct-tight' : ''}`}
+        style={
+          {
+            '--width': `${sizes.width}px`,
+            '--height': `${sizes.height}px`,
+            '--row': `${sizes.row}px`,
+            '--pile': `${sizes.pile}px`,
+            '--stood': `${sizes.stood}px`,
+            '--rival': `${sizes.rival}px`,
+            '--high': sizes.high,
+            '--broad': sizes.broad,
+            '--seats': view.seats.length,
+          } as CSSProperties & Record<`--${string}`, string | number>
+        }
+      >
+        <div className="ct-in" inert={asking}>
+          <Top
+            wide={sizes.wide}
+            turn={turn}
+            leaveRef={leave}
+            onLeave={() => (table.solo ? onLeave() : setAsking(true))}
+            onRules={onRules}
+          />
+          <main>
+            {/* In the order they are seen in, which is the order the keyboard takes them in. */}
+            {sizes.wide ? [rows, castle, rivals] : [rivals, rows, castle]}
+            {!sizes.wide && foot}
+          </main>
+        </div>
+        {asking && <Leave send={send} onLeave={onLeave} onStay={() => setAsking(false)} />}
       </div>
-      {asking && <Leave send={send} onLeave={onLeave} onStay={() => setAsking(false)} />}
-    </div>
+      {sheet && 'card' in sheet && (
+        <CardSheet view={view} id={sheet.card} onSpot={goOn(sheet.card)} onClose={() => setSheet(null)} />
+      )}
+      {sheet && 'seat' in sheet && rival && (
+        <RivalSheet
+          name={table.players[sheet.seat]?.name ?? ''}
+          seat={sheet.seat}
+          holds={rival}
+          sizes={sizes}
+          onClose={() => setSheet(null)}
+        />
+      )}
+    </>
   );
 }

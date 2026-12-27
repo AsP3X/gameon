@@ -5,12 +5,14 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../gameon/icons';
 import { CARDS } from '../protocol/generated/castle';
-import type { CardId, Deck, Offer, Row, View } from '../protocol/generated/castle';
+import type { CardId, CardInfo, Deck, Offer, Row, View } from '../protocol/generated/castle';
 import { CardBack, CardFront } from './cards';
+import { Hold } from './Hold';
 import type { Sizes } from './measures';
 import { cardName, MESSENGER } from './names';
-import { DECK_NAME } from './sentences';
+import { DECK_NAME, spokenCard } from './sentences';
 import { CoinSign, DeckSign, ShieldSign } from './signs';
+import { offerOf } from './taking';
 
 /** A card in a row was pressed. `near`: it lies in the row the Messenger stands at. */
 export type OnCard = (card: CardId, near: boolean) => void;
@@ -20,8 +22,10 @@ export interface RowsProps {
   sizes: Sizes;
   /** It is on you to take a card. */
   taking: boolean;
-  onCard?: OnCard;
-  /** The card lifted out of the near row. */
+  onCard: OnCard;
+  /** A card was held: it is to be explained. */
+  onHold: (card: CardId) => void;
+  /** The card you picked. In the near row it is lifted out. */
   picked?: CardId | null;
   /** What that card says. On a phone it stands in the place of the row out of reach, on a small one
       of the other players too, and on a wide window of the `hints`. */
@@ -71,43 +75,38 @@ function Places({ row, card }: { row: Row; card: (id: CardId) => ReactNode }) {
 }
 
 /** The row out of reach on a small phone: price, shields and name of each card in one line. */
-function Line({
-  row,
-  deck,
-  offer,
-  onCard,
-}: { row: Row; deck: Deck; offer: (id: CardId) => Offer | undefined } & Press) {
+function Line({ row, deck, button }: { row: Row; deck: Deck; button: CardButton }) {
   return (
     <div className="ct-far ct-far-line">
       <Icon name={EMBLEM[deck]} />
       <h2 className="go-sr">{DECK_NAME[deck]} row</h2>
       <Places
         row={row}
-        card={(id) => {
-          const card = CARDS[id],
-            of = offer(id);
-          return (
-            <button key={id} type="button" className="ct-chip" onClick={() => onCard?.(id, false)}>
-              <span>
-                {of?.payable === false ? <span className="ct-red-coin" /> : <CoinSign />}
-                <b>{of?.price ?? card?.cost}</b>
-                <span className="go-sr"> gold </span>
-                {card?.shields.map((shield, i) => (
-                  <ShieldSign key={i} of={shield} />
-                ))}
-                <span className="ct-name">{cardName(id)}</span>
-              </span>
-            </button>
-          );
-        }}
+        card={(id) =>
+          button(id, false, 'ct-chip', (card, of) => (
+            <span>
+              {of?.payable === false ? <span className="ct-red-coin" /> : <CoinSign />}
+              <b>{of?.price ?? card.cost}</b>
+              <span className="go-sr"> gold </span>
+              {card.shields.map((shield, i) => (
+                <ShieldSign key={i} of={shield} />
+              ))}
+              <span className="ct-name">{cardName(id)}</span>
+            </span>
+          ))
+        }
       />
     </div>
   );
 }
 
-interface Press {
-  onCard?: OnCard;
-}
+/** The button of a card in a row, `within` the one in reach, with what is drawn on it. */
+type CardButton = (
+  id: CardId,
+  within: boolean,
+  className: string,
+  drawn: (card: CardInfo, offer: Offer | undefined) => ReactNode,
+) => ReactNode;
 
 export function Rows(p: RowsProps) {
   const { view, sizes, picked = null, words } = p,
@@ -115,39 +114,44 @@ export function Rows(p: RowsProps) {
     far: Deck = near === 'castle' ? 'village' : 'castle',
     you = view.seats[view.you],
     off = far === 'castle' ? you?.castleOff : you?.villageOff;
-  const offer = (id: CardId): Offer | undefined => view.mine.offers.find((o) => o.card === id);
-  /** A row's card. Before your prices are known, or once you need none, it shows the printed one. */
-  const front = (within: boolean) => (id: CardId) => {
+  const button: CardButton = (id, within, className, drawn) => {
     const card = CARDS[id],
-      of = offer(id),
-      lifted = within && id === picked;
+      offer = offerOf(view, id);
+    if (!card) return null;
     return (
-      card && (
-        <button
-          key={id}
-          type="button"
-          className={`ct-card${lifted ? ' ct-picked' : ''}`}
-          onClick={() => p.onCard?.(id, within)}
-        >
-          <CardFront
-            card={card}
-            width={sizes.row}
-            price={of?.price}
-            payable={of?.payable}
-            dim={!within}
-            picked={lifted}
-          />
-        </button>
-      )
+      <Hold
+        key={id}
+        className={`${className}${id === picked ? ' ct-picked' : ''}`}
+        aria-label={spokenCard(card, offer?.price ?? card.cost, offer?.payable)}
+        // On your turn a card out of reach can only be read about.
+        aria-pressed={within || !p.taking ? id === picked : undefined}
+        data-card={id}
+        onPress={() => p.onCard(id, within)}
+        onHold={() => p.onHold(id)}
+      >
+        {drawn(card, offer)}
+      </Hold>
     );
   };
+  /** A row's card. Before your prices are known, or once you need none, it shows the printed one. */
+  const front = (within: boolean) => (id: CardId) =>
+    button(id, within, 'ct-card', (card, offer) => (
+      <CardFront
+        card={card}
+        width={sizes.row}
+        price={offer?.price}
+        payable={offer?.payable}
+        dim={!within && id !== picked}
+        picked={id === picked}
+      />
+    ));
   const strip = words !== undefined && <div className="ct-words">{words}</div>;
   return (
     <section className={`ct-rows${strip ? ' ct-worded' : ''}`}>
       {strip && !sizes.wide ? (
         strip
       ) : sizes.tight ? (
-        <Line row={view.rows[far]} deck={far} offer={offer} onCard={p.onCard} />
+        <Line row={view.rows[far]} deck={far} button={button} />
       ) : (
         <div className="ct-far">
           <Title

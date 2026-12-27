@@ -2,88 +2,39 @@
 /* The table standing still, from the views the server's own types write (fixtures/protocol/castle).
    What only a real window can tell (sizes, scrolling, contrast) is not here. */
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import type { TableInfo, View } from '../protocol/generated/castle';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { AT } from '../router/addresses';
 import { prefs } from '../tableview/state';
 import { CastlePage } from './CastlePage';
 import { CastleClient } from './client';
+import type { CastleResult } from './client';
 import { fakeCastle, sample } from './fake';
 import { cardName, GAME, MESSENGER } from './names';
-import { Table } from './Table';
+import {
+  all,
+  atTable,
+  button,
+  DESK,
+  draw,
+  escape,
+  fronts,
+  idOf,
+  one,
+  onLeave,
+  onRules,
+  PHONE,
+  press,
+  put,
+  resize,
+  says,
+  send,
+  show,
+  SIZES,
+  SMALL,
+} from './onTable';
+import type { Drawn } from './onTable';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-let root: Root;
-let box: HTMLElement;
-const onLeave = vi.fn<() => void>();
-const onRules = vi.fn<() => void>();
-const send = vi.fn<CastleClient['send']>();
-
-beforeEach(() => {
-  box = document.body.appendChild(document.createElement('div'));
-  root = createRoot(box);
-  onLeave.mockReset();
-  onRules.mockReset();
-  send.mockReset().mockResolvedValue({ ok: true });
-  prefs.muted = false;
-});
-afterEach(() => {
-  act(() => root.unmount());
-  box.remove();
-});
-
-interface Drawn {
-  view: View;
-  table: TableInfo;
-}
-type Size = [width: number, height: number];
-const PHONE: Size = [390, 844];
-const SMALL: Size = [360, 664];
-const DESK: Size = [1440, 900];
-const SIZES: Size[] = [PHONE, SMALL, DESK];
-
-function draw({ view, table }: Drawn): void {
-  act(() => root.render(<Table view={view} table={table} send={send} onLeave={onLeave} onRules={onRules} />));
-}
-/** The table of a sample, or of a view made from one, in a window of this size. */
-function show(which: string | Drawn, [width, height]: Size = PHONE): Drawn {
-  window.innerWidth = width;
-  window.innerHeight = height;
-  act(() => void window.dispatchEvent(new Event('resize')));
-  const drawn = typeof which === 'string' ? sample(which) : which;
-  draw(drawn);
-  return drawn;
-}
-
-const one = (selector: string, from: ParentNode = box): HTMLElement => {
-  const found = from.querySelector<HTMLElement>(selector);
-  if (!found) throw new Error(`Nothing is ${selector}`);
-  return found;
-};
-const all = (selector: string, from: ParentNode = box): HTMLElement[] => [
-  ...from.querySelectorAll<HTMLElement>(selector),
-];
-const says = (el: Element): string => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
-/** A button by the start of what it reads. */
-const button = (text: string): HTMLButtonElement => {
-  const found = all('button').find((b) => says(b).startsWith(text));
-  if (!(found instanceof HTMLButtonElement)) throw new Error(`No button reads ${text}`);
-  return found;
-};
-const press = async (el: HTMLElement): Promise<void> => {
-  await act(async () => {
-    el.click();
-    await Promise.resolve();
-  });
-};
-const escape = (el: HTMLElement): void =>
-  act(() => void el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-/** The card fronts of a part of the page, by name, in order. */
-const fronts = (from: ParentNode): string[] =>
-  all('.ca-front', from).map((c) => (c.getAttribute('aria-label') ?? '').split(',')[0] ?? '');
+atTable();
 
 describe.each([
   ['a phone', PHONE],
@@ -167,7 +118,8 @@ describe('the row out of reach', () => {
   it('keeps three places with two cards in it, wherever it stands', () => {
     for (const size of SIZES)
       for (const messenger of ['castle', 'village'] as const) {
-        const drawn = sample('choice-banker');
+        const drawn = sample('turn-4');
+        drawn.view.rows.castle.cards.pop();
         drawn.view.messenger = messenger;
         show(drawn, size);
         const row = one(messenger === 'castle' ? '.ct-near' : '.ct-far');
@@ -226,11 +178,19 @@ describe("another player's turn", () => {
     expect(says(one('.ct-last'))).toContain('Morgan took');
   });
 
+  it.each(SIZES)('says nothing under the row when no move is known yet, as after a reload (%i by %i)', (...size) => {
+    const drawn = sample('planning');
+    drawn.view.happened = [];
+    show(drawn, size);
+    expect(says(one('.ct-under'))).toBe('');
+    expect(all('.ct-under *')).toEqual([]);
+  });
+
   it('has the ring of their clock and marks their seat', () => {
     show('planning');
     const [active, ...more] = all('.ct-rival.ct-active');
     expect(more).toEqual([]);
-    expect(says(active ?? box)).toContain('Anne');
+    expect(says(active ?? document.body)).toContain('Anne');
     expect(one('.ct-ring-left', active).getAttribute('stroke-dasharray')).toBe(`${47 / 60} 1`);
     show('turn-4');
     expect(all('.ct-active')).toEqual([]);
@@ -370,6 +330,42 @@ describe('the rules, the sound and the way out', () => {
     expect(button('Give up my seat').disabled).toBe(false);
   });
 
+  it('while the seat is being given up nothing else can be done, and the answer finds nobody who has gone', async () => {
+    let answer: (result: CastleResult) => void = () => {};
+    send.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    show('turn-4');
+    await press(button('Leave the table'));
+    button('Give up my seat').focus();
+    await press(button('Give up my seat'));
+    const question = one('[role=alertdialog]');
+    expect(all('button', question).every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+    // The keyboard stays in the question: a button that is switched off would lose it.
+    expect(question.contains(document.activeElement)).toBe(true);
+    for (const b of all('button', question)) await press(b);
+    escape(button('Give up my seat'));
+    escape(document.body);
+    await press(question);
+    expect(all('[role=alertdialog]')).toEqual([question]);
+    expect(onLeave).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+    // The page has gone somewhere else before the answer comes.
+    act(() => put(null));
+    await act(async () => {
+      answer({ ok: true });
+      await Promise.resolve();
+    });
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  it('Escape goes back also after a press on the words of the question', async () => {
+    show('turn-4');
+    await press(button('Leave the table'));
+    // That takes the keyboard off every button.
+    act(() => button('Keep my seat').blur());
+    escape(document.body);
+    expect(all('[role=alertdialog]')).toEqual([]);
+  });
+
   it('Escape goes back to the table', async () => {
     show('turn-4');
     await press(button('Leave the table'));
@@ -380,13 +376,78 @@ describe('the rules, the sound and the way out', () => {
   });
 });
 
-describe('nothing here makes a move', () => {
-  it('whatever is pressed on the table', async () => {
-    for (const size of SIZES) {
-      show('turn-4', size);
-      for (const b of all('.ct-rows button, .ct-castle button, .ct-rival')) await press(b);
+describe('looking makes no move', () => {
+  it.each(SIZES)('whatever card, player or spot is pressed, once (%i by %i)', async (...size) => {
+    show('turn-4', size);
+    for (const at of ['.ct-rows .ct-card, .ct-rows .ct-chip', '.ct-rival']) {
+      for (let i = 0; i < all(at).length; i++) {
+        const b = all(at)[i];
+        if (b) await press(b);
+        for (const open of all('dialog')) escape(open);
+      }
     }
+    for (const spot of all('.ct-put')) await press(spot);
+    expect(all('.ct-put').length).toBeGreaterThan(0);
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('what a price you cannot pay looks like', () => {
+  /** `view-turn-4` with gold for nothing but what is free. */
+  const poor = (): Drawn => {
+    const drawn = sample('turn-4');
+    for (const offer of drawn.view.mine.offers)
+      if (offer.price > 0) Object.assign(offer, { payable: false, spots: [] });
+    return drawn;
+  };
+
+  it.each(SIZES)('is marked and said, in both rows, and only there (%i by %i)', (...size) => {
+    const { view } = show(poor(), size);
+    for (const { card, price } of view.mine.offers) {
+      const [at] = all(`[data-card="${card}"]`);
+      expect(all('.ca-poor, .ct-red-coin', at), cardName(card)).toHaveLength(price > 0 ? 1 : 0);
+      const label = at?.getAttribute('aria-label') ?? '';
+      expect(label).toContain(price > 0 ? `costs ${price} gold, more than you have, ` : 'costs nothing, ');
+    }
+    show('turn-4', size);
+    expect(all('.ct-rows :is(.ca-poor, .ct-red-coin)')).toEqual([]);
+    expect(all('[data-card]').filter((c) => c.getAttribute('aria-label')?.includes('more than'))).toEqual([]);
+  });
+});
+
+describe('your castle', () => {
+  it.each(SIZES)('shows the back of a card you placed face down, and what it is (%i by %i)', (...size) => {
+    const drawn = sample('turn-4'),
+      { castle } = drawn.view.seats[0] ?? {};
+    castle?.push({ row: 0, col: -1, card: null, purse: null });
+    drawn.view.mine.cards.push({ at: 3, points: 0 });
+    show(drawn, size);
+    expect(all('.ct-castle .ca-down')).toHaveLength(1);
+    const cell = one('.ct-cell:has(.ca-down)');
+    expect(all('.go-sr', cell).map(says)).toEqual(['Bottom left', 'A face-down card']);
+    expect(all('.ct-castle .ca-stood')).toHaveLength(3);
+  });
+});
+
+describe('another size of the window', () => {
+  it('alone changes the layout, and keeps what you have picked', async () => {
+    show('turn-4', PHONE);
+    await press(one(`[data-card="${idOf('monk')}"]`));
+    const looks = (): (string | boolean)[] => {
+      const table = one('.ct-table');
+      return ['ct-phone', 'ct-tight', 'ct-wide'].filter((c) => table.classList.contains(c));
+    };
+    expect(looks()).toEqual(['ct-phone']);
+    const width = one('.ct-table').style.getPropertyValue('--row');
+    resize(DESK);
+    expect(looks()).toEqual(['ct-wide']);
+    expect(one('.ct-table').style.getPropertyValue('--row')).not.toBe(width);
+    expect(all('.ct-far .ct-card')).toHaveLength(3);
+    resize(SMALL);
+    expect(looks()).toEqual(['ct-phone', 'ct-tight']);
+    expect(all('.ct-put')).toHaveLength(6);
+    resize(PHONE);
+    expect(one('.ct-table').style.getPropertyValue('--row')).toBe(width);
   });
 });
 
@@ -402,7 +463,7 @@ describe("the table on the castle game's page", () => {
     show('turn-4', size);
     castle.open();
     await act(async () => {
-      root.render(
+      put(
         <CastlePage
           castle={castle}
           who={{ is: 'visitor' }}

@@ -16,20 +16,45 @@ export interface LeaveProps {
 /**
  * It takes the keyboard while it is up, on the answer that loses nothing. Escape and a press beside
  * it go back to the table. The table behind it has to be inert.
+ *
+ * Once the seat is being given up there is no way back until the server has answered: the buttons are
+ * marked as off, but they stay where the keyboard is.
  */
 export function Leave({ send, onLeave, onStay }: LeaveProps) {
   const ids = useId(),
     keep = useRef<HTMLButtonElement>(null),
     [sending, setSending] = useState(false),
-    [refused, setRefused] = useState<string | null>(null);
+    [refused, setRefused] = useState<string | null>(null),
+    here = useRef(false);
   useEffect(() => {
     keep.current?.focus({ preventScroll: true });
   }, []);
+  // The answer can come when the page is somewhere else already. It takes nobody away from there.
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
+  // On the page, not on the box: a press on the words leaves the keyboard on nothing.
+  useEffect(() => {
+    if (sending) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onStay();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [sending, onStay]);
+  /** What a press does, unless an answer is awaited. */
+  const free = (act: () => void) => (): void => {
+    if (!sending) act();
+  };
   const giveUp = async (): Promise<void> => {
     Sound.play('tap');
     setSending(true);
     setRefused(null);
     const answer = await send({ t: 'castle.leave' });
+    if (!here.current) return;
     setSending(false);
     if (answer.ok) onLeave();
     else setRefused(answer.message);
@@ -39,17 +64,15 @@ export function Leave({ send, onLeave, onStay }: LeaveProps) {
       className="ct-ask"
       role="alertdialog"
       aria-modal="true"
+      aria-busy={sending}
       aria-labelledby={`${ids}-title`}
       aria-describedby={`${ids}-text`}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onStay();
-      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onStay();
+        if (e.target === e.currentTarget && !sending) onStay();
       }}
     >
       <div className="ct-ask-box">
-        <button type="button" className="ct-icon" onClick={onStay}>
+        <button type="button" className="ct-icon" aria-disabled={sending} onClick={free(onStay)}>
           <Icon name="x" />
           <span className="go-sr">Back to the table</span>
         </button>
@@ -63,14 +86,15 @@ export function Leave({ send, onLeave, onStay }: LeaveProps) {
           type="button"
           className="ct-main"
           ref={keep}
-          onClick={() => {
+          aria-disabled={sending}
+          onClick={free(() => {
             Sound.play('tap');
             onLeave();
-          }}
+          })}
         >
           Keep my seat
         </button>
-        <button type="button" className="ct-give" disabled={sending} onClick={() => void giveUp()}>
+        <button type="button" className="ct-give" aria-disabled={sending} onClick={free(() => void giveUp())}>
           Give up my seat
         </button>
       </div>
