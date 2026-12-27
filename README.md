@@ -285,7 +285,7 @@ in the production bundle.
 | ------- | ------------ |
 | `cargo run` | Starts `skt-server` on `127.0.0.1:8080`. Needs `DATABASE_URL`. |
 | `cargo fmt --check` | Formatting. |
-| `cargo clippy --all-targets -p skt-server -p castle-engine -p castle-server -- -D warnings` | Lints (`all` and `pedantic`), no suppressions. |
+| `cargo clippy --all-targets -p skt-server -p castle-engine -p castle-server -p ocho-engine -p ocho-server -- -D warnings` | Lints (`all` and `pedantic`), no suppressions. |
 | `cargo test --workspace` | Unit, conformance, leak and integration tests. |
 | `cargo run -p skt-protocol --bin export-protocol` | Regenerates `web/src/protocol/generated/` and `fixtures/protocol/`. |
 | `scripts/bot-pass.sh` | Four blocks of bot-versus-bot games with a live dashboard and a report. |
@@ -556,7 +556,7 @@ Nothing is called done without the gate's output ([definition of done](docs/agen
 | Area | Gate | What it covers |
 | ---- | ---- | -------------- |
 | Web | `vp check` · `vp test` · `vp build` | Format, lint, strict types; unit tests; the fixtures replayed; every protocol sample parsed; the renderer compared step by step with the legacy page. |
-| Server | `cargo fmt --check` · `cargo clippy --all-targets -p skt-server -p castle-engine -p castle-server -- -D warnings` · `cargo test --workspace` | The engine replaying every fixture; property tests that no seat's view holds another seat's cards; real-socket integration tests; forged intents. |
+| Server | `cargo fmt --check` · `cargo clippy --all-targets -p skt-server -p castle-engine -p castle-server -p ocho-engine -p ocho-server -- -D warnings` · `cargo test --workspace` | The engine replaying every fixture; property tests that no seat's view holds another seat's cards; real-socket integration tests; forged intents. |
 | Both | `npm run e2e` | Real browsers at one table: a whole game, a reload in the middle of a trick, a cheat attempt. |
 | Bots | `server/scripts/bot-pass.sh` | Thousands of bot games for faults and balance. |
 
