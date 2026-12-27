@@ -442,8 +442,8 @@ main.cc-page button:focus-visible {
   align-content: center;
   align-items: center;
   column-gap: 12px;
-  height: 58px;
-  padding: 0 12px;
+  min-height: 58px;
+  padding: 3px 12px;
   border-radius: 14px;
   background: var(--night-panel);
 }
@@ -456,25 +456,31 @@ main.cc-page button:focus-visible {
 }
 .cc-how {
   display: flex;
+  align-items: baseline;
   min-width: 0;
   font-size: 16px;
   font-weight: 800;
   line-height: 22px;
   white-space: pre;
 }
-.cc-how b,
-.cc-with {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* A short name stands whole. A long one, or two, give way to what they won with, but not all the way. */
+/* A short name stands whole. A long one, or two, give way to what they won with, but not all the way. Only
+   names are cut: what they won with takes a second line before it loses a word. */
 .cc-how b {
   flex: none;
+  overflow: hidden;
   font-weight: inherit;
+  text-overflow: ellipsis;
 }
+/* By so much more than the words beside them that those keep every hair's breadth they need for one line. */
 .cc-crowd .cc-how b {
-  flex: 0 1000 auto;
+  flex: 0 1000000 auto;
   min-width: 5em;
+}
+.cc-with {
+  min-width: 0;
+  line-height: 18px;
+  text-wrap: balance;
+  white-space: normal;
 }
 .cc-dot {
   flex: none;
@@ -552,6 +558,14 @@ main.cc-page button:focus-visible {
   text-align: center;
 }
 
+/* "To the waiting room" in one line, also on a narrow phone. */
+@media (max-width: 389px) {
+  .cc-again {
+    padding-inline: 8px;
+    font-size: 17px;
+  }
+}
+
 /* ---------- a low phone: the same, closer together ---------- */
 @media (max-width: 1023px) and (max-height: 843px) {
   .cc-page {
@@ -597,7 +611,7 @@ main.cc-page button:focus-visible {
     --over: 6px;
   }
   .cc-award {
-    height: 50px;
+    min-height: 50px;
   }
   .cc-now {
     gap: 10px;
@@ -921,8 +935,8 @@ main.cc-page button:focus-visible {
   .cc-award {
     grid-template-columns: 52px minmax(0, 1fr);
     column-gap: 18px;
-    height: var(--award);
-    padding: 0 20px;
+    min-height: var(--award);
+    padding: 3px 20px;
     border-radius: 20px;
   }
   .cc-award small {
@@ -939,8 +953,8 @@ main.cc-page button:focus-visible {
   .cc-how b,
   .cc-with {
     display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  .cc-how b {
     white-space: nowrap;
   }
   .cc-how b {

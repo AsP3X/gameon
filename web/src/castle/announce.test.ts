@@ -1,0 +1,72 @@
+/* What a view says aloud for whoever does not see it. */
+import { describe, expect, it } from 'vite-plus/test';
+import { CARDS } from '../protocol/generated/castle';
+import type { Happening, View } from '../protocol/generated/castle';
+import { spoken } from './announce';
+import { sample } from './fake';
+import { cardName, MESSENGER } from './names';
+
+const { table } = sample('turn-4');
+const at = (turn: number, happened: Happening[], change: Partial<View> = {}): string[] =>
+  spoken({ ...sample('turn-4').view, turn, active: turn % 4, happened, ...change }, table);
+const knight = CARDS.findIndex((card) => card.slug === 'knight');
+const take = (seat: number, card: number | null = knight, paid = 5): Happening => ({
+  t: 'take',
+  seat,
+  deck: 'castle',
+  slot: 0,
+  up: card !== null,
+  card,
+  row: 1,
+  col: 0,
+  paid,
+});
+const gain = (seat: number, gold: number, keys: number): Happening => ({
+  t: 'gain',
+  seat,
+  gold,
+  keys,
+  whose: 1,
+  from: [0],
+});
+
+describe('what is said aloud', () => {
+  it('is whose card went where, what it brought you, and your turn', () => {
+    expect(at(12, [])).toEqual(['Your turn, 4 of 9.']);
+    expect(at(10, [take(1)])).toEqual([`Calico took the ${cardName(knight)} for 5 gold.`]);
+    expect(at(10, [take(1), gain(1, 3, 0), gain(0, 0, 2)])).toEqual([
+      `Calico took the ${cardName(knight)} for 5 gold.`,
+      '2 keys for you.',
+    ]);
+    expect(at(12, [take(3, null, 0), gain(3, 6, 2)])).toEqual(['Anne placed a card face down.', 'Your turn, 4 of 9.']);
+  });
+
+  it('is your own move too, with all it gave in one line', () => {
+    expect(at(13, [take(0), gain(0, 3, 0), gain(0, 1, 1), { t: 'purse', seat: 0, at: 1, gold: 2 }])).toEqual([
+      `You took the ${cardName(knight)} for 5 gold.`,
+      '4 gold, 1 key and 2 gold on purses for you.',
+    ]);
+  });
+
+  it('tells of a key and of a row that closes, and does not call the turn again after your key', () => {
+    expect(
+      at(13, [
+        { t: 'key', seat: 1, use: 'move' },
+        { t: 'messenger', to: 'castle' },
+      ]),
+    ).toEqual([`Calico moved the ${MESSENGER}.`]);
+    expect(at(12, [{ t: 'key', seat: 0, use: 'cards' }])).toEqual(['You brought new cards.']);
+    expect(at(13, [take(0, null, 0), { t: 'closed', deck: 'castle' }])).toEqual([
+      'You placed a card face down.',
+      'The Castle row is closed.',
+    ]);
+  });
+
+  it('calls no turn while your card asks you something: that has a title of its own', () => {
+    expect(at(12, [take(0)], { phase: 'choice' })).toEqual([`You took the ${cardName(knight)} for 5 gold.`]);
+  });
+
+  it('is nothing for a view that tells nothing new to you', () => {
+    expect(at(13, [])).toEqual([]);
+  });
+});

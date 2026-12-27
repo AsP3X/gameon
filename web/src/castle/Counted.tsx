@@ -126,7 +126,11 @@ export function CountedCastle({ castle, count, step }: { castle: Placed[]; count
                 picked={scores}
               />
             ) : (
-              <CardBack width={width} picked={scores} />
+              <>
+                <CardBack width={width} picked={scores} />
+                {/* The count says what each card gave by itself, and is hidden from who listens. */}
+                {!step && <span className="cc-sr">A face-down card, 0 points</span>}
+              </>
             )}
             {shields && (
               <span className="cc-shields">

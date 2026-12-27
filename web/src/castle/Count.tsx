@@ -3,6 +3,7 @@
    of the result (`Castle-Phone-Count`), with the reason where the awards come later. */
 import { useTitle } from '../gameon/Frame';
 import type { TableInfo, View } from '../protocol/generated/castle';
+import { Aloud } from './Aloud';
 import { Avatar, seatColor } from './Avatar';
 import { CastleOf, CountedCastle, many, nameAt, useMedia, WIDE } from './Counted';
 import type { CountStep } from './countSteps';
@@ -12,6 +13,15 @@ import { GAME } from './names';
 const NUMBERS = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 /** A bar is full at this many points, or at the most anybody has. */
 const FULL = 90;
+
+/** Up to three cards by name. More than one that is face down are told by their number. */
+function named(cards: (number | null)[]): string[] {
+  const down = cards.filter((card) => card === null).length;
+  if (down < 2) return cards.map(theCard);
+  const names = cards.map((card, i) => (card !== null ? theCard(card) : cards.indexOf(null) === i ? null : undefined));
+  return names.filter((name) => name !== undefined).map((name) => name ?? `${COUNTED[down] ?? down} face-down cards`);
+}
+const COUNTED: Record<number, string> = { 2: 'two', 3: 'three' };
 
 const sentence = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 
@@ -115,9 +125,8 @@ export function Count(p: {
           )}
         </p>
       </div>
-      <p className="cc-sr" role="status">
-        {said()}
-      </p>
+      {/* A castle that is counted when the page is drawn, as with reduced motion, is said a moment later. */}
+      <Aloud className="cc-sr" words={said()} of={said()} />
     </main>
   );
 
@@ -128,7 +137,7 @@ export function Count(p: {
       return more
         ? `${NUMBERS[more] ?? more} ${more === 1 ? 'castle is' : 'castles are'} still to come`
         : 'That was the last castle';
-    const few = cards.length > 3 ? [`${NUMBERS[cards.length] ?? cards.length} cards`] : cards.map(theCard);
+    const few = cards.length > 3 ? [`${NUMBERS[cards.length] ?? cards.length} cards`] : named(cards);
     if (yours) return sentence(`${list([...few, 'your keys'])} are still to come`);
     return sentence(`${list([...few, 'the keys'])} are still to come`);
   }

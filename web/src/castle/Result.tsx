@@ -65,7 +65,10 @@ function rowWorth(castle: CastleCount | undefined, value: number): string | null
   return ['top row', 'middle row', 'bottom row'][row] ?? null;
 }
 
-/** What an award was won with: "27 points, bottom row", "6 keys". Two who are equal have it each. */
+/**
+ * What an award was won with: "27 points, bottom row", "6 keys". Two who are equal have it each; beside
+ * their names there is no room for a row, two cards or two kinds of shield as well.
+ */
 function wonWith({ award, value, winners }: AwardGiven, castles: CastleCount[]): string {
   const each = winners.length > 1 ? ' each' : '';
   const some = <T,>(of: (winner: AwardGiven['winners'][number]) => T | null): T[] => [
@@ -75,21 +78,22 @@ function wonWith({ award, value, winners }: AwardGiven, castles: CastleCount[]):
   switch (award) {
     case 'strongestRow': {
       const rows = some((w) => rowWorth(castles[w.seat], value));
-      return rows.length === 1 ? `${points}, ${rows[0] ?? ''}` : points;
+      return rows.length === 1 && !each ? `${points}, ${rows[0] ?? ''}` : points;
     }
-    case 'bestCard':
-      return `${list(some((w) => w.card).map(cardName))}, ${points}`;
+    case 'bestCard': {
+      const cards = some((w) => w.card);
+      return cards.length === 1 ? `${cards.map(cardName).join('')}, ${points}` : points;
+    }
     case 'fullestPurses':
-      return `${value} gold on purses${each}`;
+      return each ? `${value} gold each` : `${value} gold on purses`;
     case 'mostKeys':
       return `${value} ${value === 1 ? 'key' : 'keys'}${each}`;
     case 'cheapest':
       return `${value} gold${each}`;
     case 'mostOfOneShield': {
       const kinds = some((w) => w.shield).map((s) => SHIELD_NAME[s]);
-      return kinds.length === 1
-        ? `${value} ${kinds[0] ?? ''} ${value === 1 ? 'shield' : 'shields'}${each}`
-        : `${value} each, ${list(kinds)}`;
+      const kind = kinds.length === 1 ? ` ${kinds[0] ?? ''}` : '';
+      return `${value}${kind} ${value === 1 ? 'shield' : 'shields'}${each}`;
     }
   }
 }
@@ -109,8 +113,12 @@ export function Result(p: {
   send: CastleClient['send'];
   /** Gives the seat up and goes to the home: the page around this does both. */
   onLeave: () => void;
+  /** Somebody plays again already, and the table waits: the way there, instead of asking for it. */
+  onWaiting?: () => void;
+  /** Nothing can be asked of the server for now. */
+  offline?: boolean;
 }) {
-  const { view, table, send, onLeave } = p;
+  const { view, table, send, onLeave, onWaiting, offline = false } = p;
   const wide = useMedia(WIDE),
     title = useTitle(`GameOn · ${GAME.name} · The result`);
   const [picked, setPicked] = useState(view.you);
@@ -236,17 +244,29 @@ export function Result(p: {
           </ul>
         )}
         <div className="cc-actions">
-          {refused !== null && (
-            <p className="cc-refused" role="alert">
-              {refused}
+          {offline ? (
+            <p className="cc-refused" role="status">
+              Not connected. Trying again…
             </p>
+          ) : (
+            refused !== null && (
+              <p className="cc-refused" role="alert">
+                {refused}
+              </p>
+            )
           )}
           <button type="button" className="cc-chip" onClick={onLeave}>
             Leave
           </button>
-          <button type="button" className="cc-again" disabled={asked} onClick={() => void again()}>
-            Play again
-          </button>
+          {onWaiting ? (
+            <button type="button" className="cc-again" onClick={onWaiting}>
+              To the waiting room
+            </button>
+          ) : (
+            <button type="button" className="cc-again" disabled={asked || offline} onClick={() => void again()}>
+              Play again
+            </button>
+          )}
         </div>
       </div>
     </main>

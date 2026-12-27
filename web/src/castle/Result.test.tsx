@@ -5,12 +5,14 @@ import { act, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import type { MockInstance } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
 import type { AwardGiven, TableInfo, View } from '../protocol/generated/castle';
 import type { CastleResult } from './client';
 import { sample } from './fake';
 import { Finish } from './Finish';
 import { cardName } from './names';
+import { Sound } from '../sound/sound';
 import type { Intent } from './wire';
 
 const { confetti } = vi.hoisted(() => ({ confetti: vi.fn() }));
@@ -21,6 +23,8 @@ let root: Root;
 let sent: Intent[];
 let answer: (result: CastleResult) => void;
 let left: number;
+/** Each test is another table: the page remembers how far the count of a game has got. */
+let tables = 0;
 /** What the browser answers: whether the window is wide, and whether motion is unwelcome. */
 let wide: boolean, still: boolean;
 
@@ -34,6 +38,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', (query: string) => ({ media: query, matches: query.includes('motion') ? still : wide }));
   confetti.mockClear();
   sent = [];
+  tables++;
   left = 0;
   host = document.createElement('div');
   document.body.append(host);
@@ -53,6 +58,7 @@ const send = (intent: Intent): Promise<CastleResult> => {
 type Game = { view: View; table: TableInfo };
 const over = (change?: (game: Game) => void): Game => {
   const game = sample('over');
+  game.table.id = `t${tables}`;
   change?.(game);
   return game;
 };
@@ -278,9 +284,48 @@ describe('the count', () => {
     pass(3000);
     expect(text('[role=status]')).toBe('');
     pass(4900);
+    pass(100);
     expect(text('[role=status]')).toBe('Anne: 35 points');
     pass(2000);
     expect(text('[role=status]')).toBe('Anne: 35 points');
+  });
+
+  it('says the first castle too with reduced motion, where it is counted when the page is drawn', () => {
+    still = true;
+    draw(over());
+    const region = $('[role=status]');
+    // A voice does not read what was there before it: the words come after the region.
+    expect(region?.textContent).toBe('');
+    pass(100);
+    expect($('[role=status]')).toBe(region);
+    expect(region?.textContent).toBe('Anne: 35 points');
+  });
+
+  it('tells how many cards that lie face down are still to come, and names each card once', () => {
+    const toCome = (cards: (string | null)[]): string | undefined => {
+      act(() => root.render(null));
+      tables++;
+      draw(
+        over(({ view }) => {
+          const last = view.count?.order[0] ?? 0,
+            counted = view.count?.castles[last];
+          counted?.cards.slice(-3).forEach(({ at }, i) => {
+            const placed = view.seats[last]?.castle[at],
+              slug = cards[i];
+            if (placed) placed.card = slug ? CARDS.findIndex((c) => c.slug === slug) : null;
+          });
+        }),
+      );
+      let guard = 0;
+      while (text('.cc-of') !== 'Six of nine cards' && guard++ < 400) pass(50);
+      return text('.cc-next');
+    };
+    const [monk, farmer] = ['monk', 'farmer'].map((s) => cardName(CARDS.findIndex((c) => c.slug === s)));
+    expect(toCome([null, null, null])).toBe('Three face-down cards and the keys are still to come');
+    expect(toCome([null, 'monk', null])).toBe(`Two face-down cards, the ${monk} and the keys are still to come`);
+    expect(toCome(['monk', null, 'farmer'])).toBe(
+      `The ${monk}, a face-down card, the ${farmer} and the keys are still to come`,
+    );
   });
 
   it('keeps a hostile name as text, and out of every attribute', () => {
@@ -296,6 +341,43 @@ describe('the count', () => {
     expect($('img[src="x"]')).toBeNull();
     const attributes = $$('*').flatMap((el) => Array.from(el.attributes, (a) => a.value));
     expect(attributes.filter((value) => value.includes('onerror'))).toEqual([]);
+  });
+});
+
+describe('the sounds of the count', () => {
+  let spy: MockInstance;
+  const play = (): unknown[][] => spy.mock.calls;
+  beforeEach(() => {
+    spy = vi.spyOn(Sound, 'play').mockImplementation(() => undefined);
+  });
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('are one for each step that gives something, and the win at the end', () => {
+    draw(over());
+    pass(7990);
+    const names = play().map(([name]) => name);
+    // The leftover gold, seven cards that score at most, and the keys.
+    expect(names[0]).toBe('coins');
+    expect(names.at(-1)).toBe('key');
+    expect(names.slice(1, -1).every((name) => name === 'tick')).toBe(true);
+    pass(25_000);
+    expect(play().filter(([name]) => name === 'fanfare')).toHaveLength(1);
+    expect(play().at(-1)).toEqual(['fanfare']);
+  });
+
+  it('are only that of the end when the count is skipped', async () => {
+    draw(over());
+    pass(100);
+    spy.mockClear();
+    await press('Skip the count');
+    pass(1000);
+    expect(play()).toEqual([['fanfare']]);
+  });
+
+  it('are none for somebody who comes back to a game that was over', () => {
+    draw(reloaded());
+    pass(1000);
+    expect(play()).toEqual([]);
   });
 });
 
@@ -367,6 +449,22 @@ describe('the result', () => {
     expect(text('h1')).toBe('You win by 9');
   });
 
+  it('tells who listens that a card lies face down and gives nothing', () => {
+    draw(reloaded());
+    act(() => player(2).click());
+    const down = $$('.cc-cell').find((cell) => cell.querySelector('.ca-down'));
+    expect(down?.textContent).toBe('A face-down card, 0 points');
+    act(() => player(0).click());
+    expect(texts('.cc-cell .cc-sr')).toEqual([]);
+  });
+
+  it('says that there is no connection, and asks for nothing meanwhile', () => {
+    const { view, table } = reloaded();
+    act(() => root.render(<Finish view={view} table={table} send={send} offline onLeave={() => undefined} />));
+    expect(text('.cc-refused')).toBe('Not connected. Trying again…');
+    expect(button('Play again').disabled).toBe(true);
+  });
+
   it('shows a purse with the leftover gold on it', () => {
     draw(reloaded());
     expect(texts('.ca-stood .ca-rule').filter((t) => t.includes(' of '))).toEqual(['5 of 5', '2 of 5']);
@@ -432,7 +530,26 @@ describe('the result', () => {
           ],
         }),
       ),
-    ).toEqual(['Most shields of one kind', 'Calico and Morgan', '4 each, Faith and Crafts']);
+    ).toEqual(['Most shields of one kind', 'Calico and Morgan', '4 shields each']);
+    // Beside two names there is no room for two cards as well.
+    expect(
+      says(
+        award({
+          award: 'bestCard',
+          value: 18,
+          winners: [
+            { seat: 1, card: bee, shield: null },
+            { seat: 2, card: 51 === bee ? 52 : 51, shield: null },
+          ],
+        }),
+      ),
+    ).toEqual(['Best single card', 'Calico and Morgan', '18 points each']);
+    expect(says(award({ award: 'strongestRow', value: 33, seats: [1, 1] })).at(-1)).toBe('33 points each');
+    expect(says(award({ award: 'fullestPurses', value: 11, seats: [0, 1] }))).toEqual([
+      'Fullest purses',
+      'You and Calico',
+      '11 gold each',
+    ]);
   });
 
   it('is not fooled by somebody who calls themself You', () => {

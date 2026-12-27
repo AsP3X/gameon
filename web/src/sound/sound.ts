@@ -478,9 +478,22 @@ const RECIPES = {
   chime: (t, k = 0) => bell(t, 880 * Math.pow(1.12, k), 0.08, 0.7),
 } satisfies Record<string, Recipe>;
 
+/** The sounds of the games that came after Skull King. Its first page has none of them. */
+const LATER = {
+  /* A key on its ring: two small clinks of iron, higher and drier than coins, and the click of a lock. */
+  key: (t) => {
+    [0, 0.055].forEach((o, k) => {
+      bell(t + o, k ? 4186 : 3520, 0.032, 0.12);
+      tone(t + o, { f: k ? 2310 : 1865, type: 'triangle', d: 0.05, v: 0.035, room: 0.1 });
+    });
+    hiss(t + 0.13, { bp: 2100, q: 3, d: 0.022, v: 0.16, room: 0.05 });
+    tone(t + 0.13, { f: 310, to: 210, type: 'square', d: 0.03, v: 0.04, room: 0, lp: 1400 });
+  },
+} satisfies Record<string, Recipe>;
+
 /** Every sound the table can play. */
-export type SoundName = keyof typeof RECIPES;
-const LIB: Record<SoundName, Recipe> = RECIPES;
+export type SoundName = keyof typeof RECIPES | keyof typeof LATER;
+const LIB: Record<SoundName, Recipe> = { ...RECIPES, ...LATER };
 
 /* --- recorded takes --- */
 /** How a sound's takes are played: level, room send, and how far the speed (and with it the pitch) drifts either way. */
@@ -896,8 +909,8 @@ export const Sound = {
     musicWanted = on;
     syncMusic();
   },
-  /** Every sound there is. */
-  names: (): SoundName[] => Object.keys(LIB) as SoundName[],
+  /** The sounds Skull King's first page has too: what the two are compared by. */
+  names: (): SoundName[] => Object.keys(RECIPES) as SoundName[],
   /**
    * A real browser withholds sound until a gesture. The test stand-in does not,
    * so the welcome that supplies that gesture stays off there.
