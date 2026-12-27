@@ -1,7 +1,9 @@
 /* A button that can also be held: half a second of a finger or a mouse button on it does the second
-   thing instead of the first. A key that is held is one press, on every button. */
+   thing instead of the first. A key that is held is one press, on every button, and a finger presses what
+   was under it when it came down, also when the page has changed since. */
 import { useEffect, useRef } from 'react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, DOMAttributes, MouseEvent, PointerEvent } from 'react';
+import type { CardId } from '../protocol/generated/castle';
 
 const HOLD_MS = 500;
 /** So far a finger may slip, in px, before it is not a press any more but a swipe. */
@@ -20,6 +22,72 @@ export function useOnePress(): void {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
+}
+
+/** Where a finger or a mouse button came down. */
+interface Down {
+  /** The button there, and the card if it is one of the rows'. */
+  button: Element | null;
+  card: CardId | null;
+  x: number;
+  y: number;
+  at: number;
+}
+const buttonOf = (target: EventTarget): Element | null => (target instanceof Element ? target.closest('button') : null);
+const has = (el: Element | null, x: number, y: number): boolean => {
+  if (!el?.isConnected) return false;
+  const { left, right, top, bottom } = el.getBoundingClientRect();
+  return x >= left && x <= right && y >= top && y <= bottom;
+};
+
+/**
+ * The rows close up and change places by themselves, perhaps while a finger is on one of their cards. A
+ * browser then presses whatever has come under the finger, or nothing. With these on the table it is the
+ * card that was there (`onCard`, or `onHold` after as long as that takes), and never another button.
+ */
+export function useFinger(onCard: (id: CardId) => void, onHold: (id: CardId) => void): DOMAttributes<HTMLElement> {
+  const down = useRef<Down | null>(null),
+    /** It has been acted on when the finger was lifted. The click that follows is not another press. */
+    done = useRef(false);
+  const act = ({ card, at }: Down, now: number): void => {
+    if (card !== null) (now - at < HOLD_MS ? onCard : onHold)(card);
+  };
+  return {
+    onPointerDownCapture: (e: PointerEvent) => {
+      done.current = false;
+      down.current = null;
+      if (!e.isPrimary || e.button !== 0) return;
+      const button = buttonOf(e.target),
+        card = button?.closest('.ct-rows') && button.getAttribute('data-card');
+      down.current = { button, card: card ? Number(card) : null, x: e.clientX, y: e.clientY, at: e.timeStamp };
+    },
+    onPointerMoveCapture: (e: PointerEvent) => {
+      const from = down.current;
+      if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > SLIP) down.current = null;
+    },
+    onPointerCancelCapture: () => {
+      down.current = null;
+    },
+    onPointerUpCapture: (e: PointerEvent) => {
+      const from = down.current;
+      // Where the card is still under the finger, the click does it. It may never come where it is not.
+      if (!from || from.card === null || !e.isPrimary || has(from.button, e.clientX, e.clientY)) return;
+      down.current = null;
+      done.current = true;
+      act(from, e.timeStamp);
+    },
+    onClickCapture: (e: MouseEvent) => {
+      const from = down.current,
+        after = done.current;
+      down.current = null;
+      done.current = false;
+      // A click without a pointer comes from the keyboard.
+      if (e.detail === 0 || !(after || from)) return;
+      if (from && from.button === buttonOf(e.target)) return;
+      e.stopPropagation();
+      if (from) act(from, e.timeStamp);
+    },
+  };
 }
 
 type HoldProps = Omit<ComponentProps<'button'>, 'onClick' | 'type'> & { onPress: () => void; onHold: () => void };

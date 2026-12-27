@@ -5,8 +5,8 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { Happening, View } from '../protocol/generated/castle';
 import { sample } from './fake';
-import { cardName } from './names';
-import { all, atTable, draw, fronts, one, PHONE, press, put, resize, says } from './onTable';
+import { cardName, MESSENGER } from './names';
+import { all, atTable, draw, fronts, one, PHONE, press, put, resize, says, send } from './onTable';
 import type { Drawn } from './onTable';
 
 /** What the browser was told to animate. */
@@ -160,6 +160,28 @@ describe('a move on the table', () => {
     pass(1);
     expect(says(one('.ct-near h2'))).toBe('Castle row');
     expect(inRow('near')).toEqual(names(after, 'castle'));
+  });
+
+  it('is named at the foot, too, only where he stands', () => {
+    // Your first turn, on which you are told where to take a card.
+    const [before, after] = turn(3, [{ t: 'messenger', to: 'castle' }], (next) => {
+      next.messenger = 'castle';
+      next.turn = 0;
+    });
+    const says_ = (): string[] => [says(one('.ct-foot .ct-next')), says(one('.ct-near .ct-head'))];
+    resize(PHONE);
+    draw(before);
+    draw(after);
+    pass(819);
+    expect(says_()).toEqual(['Tap a card in the Village row', `Village row The ${MESSENGER} is here`]);
+    pass(1);
+    expect(says_()).toEqual(['Tap a card in the Castle row', `Castle row ${MESSENGER} is here: take a card`]);
+    // With reduced motion he is there at once.
+    act(() => put(null));
+    still = true;
+    draw(before);
+    draw(after);
+    expect(says_()[0]).toBe('Tap a card in the Castle row');
   });
 
   it('moves with transforms and opacity only', () => {
@@ -461,5 +483,107 @@ describe('one move after another', () => {
     draw(took(two, 0, 70));
     expect(all('.ct-near .ct-cards > *').map((el) => el.classList.contains('ct-gone'))).toEqual([true, false, false]);
     expect(starts()).toEqual([150, 370, 100]);
+  });
+});
+
+describe('a finger on a card while the rows change', () => {
+  /** What a browser tells of a finger at a place. It has the button's box, 100 by 140, to be in. */
+  const at = (type: string, el: Element, x: number, y: number, timeStamp = 0): void => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 });
+    Object.defineProperties(event, {
+      isPrimary: { value: true },
+      pointerType: { value: 'touch' },
+      timeStamp: { value: timeStamp },
+    });
+    act(() => void el.dispatchEvent(event));
+  };
+  const middle = (el: Element): [x: number, y: number] => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return [x + width / 2, y + height / 2];
+  };
+  const card = (side: 'near' | 'far', n: number): HTMLElement => {
+    const found = all(`.ct-${side} [data-card]`)[n];
+    if (!found) throw new Error('No such card');
+    return found;
+  };
+  /** It comes down on a card of the row in reach just before he has arrived at the other one, on your turn. */
+  function down(): { id: string; name: string; x: number; y: number } {
+    const [before, after] = turn(3, [{ t: 'messenger', to: 'castle' }], (next) => {
+      next.messenger = 'castle';
+      next.turn = 12;
+    });
+    resize(PHONE);
+    draw(before);
+    draw(after);
+    pass(800);
+    const el = card('near', 0),
+      [x, y] = middle(el);
+    at('pointerdown', el, x, y);
+    return { id: el.dataset.card ?? '', name: fronts(el)[0] ?? '', x, y };
+  }
+  const explained = (): string | undefined => all('dialog h2').map(says)[0];
+
+  it('presses the card it came down on, and not the one that is there when it is lifted', () => {
+    const { id, name, x, y } = down();
+    pass(20);
+    const other = card('near', 0);
+    expect(other.dataset.card).not.toBe(id);
+    // Out of reach now, so it can only be read about.
+    at('pointerup', other, x, y, 80);
+    expect(explained()).toBe(name);
+    at('click', other, x, y, 80);
+    expect(explained()).toBe(name);
+    expect(all('.ct-picked')).toEqual([]);
+  });
+
+  it('does so too when only the click finds another card there', () => {
+    const { name, x, y } = down();
+    at('pointerup', card('near', 0), x, y, 10);
+    expect(explained()).toBeUndefined();
+    pass(20);
+    at('click', card('near', 0), x, y, 20);
+    expect(explained()).toBe(name);
+  });
+
+  it('presses no key that has come under it', () => {
+    const [before, after] = turn(3, [], (next) => (next.turn = 12));
+    before.view.happened = [{ t: 'key', seat: 2, use: 'cards' }];
+    resize(PHONE);
+    draw(before);
+    const line = one('.ct-last'),
+      [x, y] = middle(line);
+    at('pointerdown', line, x, y);
+    draw(after);
+    const key = all('.ct-keyed button')[1] ?? line;
+    at('pointerup', key, x, y);
+    at('click', key, x, y);
+    expect(send).not.toHaveBeenCalled();
+    // The next one is meant.
+    at('pointerdown', key, x, y);
+    at('pointerup', key, x, y);
+    at('click', key, x, y);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('is no press when it slips, or when the page scrolls under it', () => {
+    for (const type of ['pointermove', 'pointercancel']) {
+      const { x, y } = down();
+      at(type, card('near', 0), x, y + 20);
+      pass(20);
+      at('pointerup', card('near', 0), x, y + 20);
+      expect(explained()).toBeUndefined();
+      act(() => put(null));
+    }
+  });
+
+  it('is one press on a card that stays where it is', () => {
+    const drawn = sample('turn-4');
+    resize(PHONE);
+    draw(drawn);
+    const el = card('near', 1),
+      [x, y] = middle(el);
+    for (const type of ['pointerdown', 'pointerup', 'click']) at(type, el, x, y);
+    expect(says(one('.ct-words h3'))).toBe(names(drawn)[1]);
+    expect(explained()).toBeUndefined();
   });
 });

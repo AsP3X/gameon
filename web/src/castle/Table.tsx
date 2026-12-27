@@ -16,7 +16,7 @@ import { Choice, useDecision } from './Choice';
 import { TableAloud } from './Aloud';
 import type { CastleClient } from './client';
 import { Away, Foot, WhoseTurn } from './Foot';
-import { useOnePress } from './Hold';
+import { useFinger, useOnePress } from './Hold';
 import { Leave } from './Leave';
 import { useSizes } from './measures';
 import { useMotion } from './motion';
@@ -183,6 +183,7 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
     end();
     setSheet({ card: id });
   };
+  const finger = useFinger(onCard, explain);
   /** From a card explained on to its spots. Null where there is none to choose, or one is chosen. */
   const goOn = (id: CardId): (() => void) | null => {
     const of = offerOf(view, id);
@@ -318,6 +319,7 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
     <>
       <div
         ref={box}
+        {...finger}
         className={`ct-table ${sizes.wide ? 'ct-wide' : 'ct-phone'}${sizes.tight ? ' ct-tight' : ''}`}
         style={
           {
