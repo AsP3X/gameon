@@ -40,7 +40,7 @@ const DISCOUNT: i32 = 2;
 /// What each point counts that the best open card would add on the next turn.
 const NEXT_TURN: i32 = 4;
 /// What each point counts that a card nobody has seen would add on average, while two turns or
-/// more are left.
+/// more are left. Only the cards that the bot can pay for are in that average.
 const UNSEEN: i32 = 4;
 /// Of the unseen cards, every one in this many is looked at.
 const SAMPLE: usize = 8;
@@ -256,7 +256,7 @@ fn after_move(
         .ok_or(StepError::Broken)
 }
 
-// Human: What Hard sees in a position besides the points: gold and discounts it can still use, the best card it could take next, and how much a card that has yet to appear would bring this castle. After your last turn there is nothing.
+// Human: What Hard sees in a position besides the points: gold and discounts it can still use, the best card it could take next, and how much a card that has yet to appear would bring this castle, on average over those it can pay for. After your last turn there is nothing.
 // Agent: READS `me`, your position after the move, `players` for the neighbours, and the public rows; CALLS worth_to for the open cards of both rows and for a sample of unseen ones; RETURNS tenths of a point.
 /// What the position `me` is still good for.
 fn later(view: &View, players: &[Player], me: Player, taken: CardId) -> Result<i32, StepError> {
@@ -465,7 +465,8 @@ fn beyond_counters(
     let cards = player.castle.cards().len();
     match effect {
         Effect::Purses { gold } => vec![filled(&(0..cards).collect::<Vec<_>>(), gold)],
-        // Any two, or one twice. A card without room takes nothing.
+        // Any two different cards. The pair of a card with itself is that card alone, so that a
+        // castle of one card has a way too. A card without room takes nothing.
         Effect::FillTwo => (0..cards)
             .flat_map(|one| (one..cards).map(move |two| [one, two]))
             .map(|pair| filled(&pair, u8::MAX))
