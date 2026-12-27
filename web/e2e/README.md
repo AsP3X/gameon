@@ -52,8 +52,9 @@ asked anything. That can be the deal: run it once more.
 
 ## The browser
 
-Playwright drives the Chrome or Edge installed on the machine. Where there is none (CI), install
-Playwright's own once: `npx playwright-core install chromium`.
+Playwright drives the Chrome installed on the machine, or its Edge where there is no Chrome.
+`SKT_E2E_CHROMIUM=<path>` names the browser to drive instead, for example Edge's `msedge.exe`. Where
+there is none of them (CI), install Playwright's own once: `npx playwright-core install chromium`.
 
 ## Files
 
@@ -73,9 +74,13 @@ Playwright's own once: `npx playwright-core install chromium`.
   run on, and when the time has come both show the bots sitting down and then the table.
 - `pwa.e2e.ts`: the built page as an installed app. It builds the page, serves it with `vp preview`
   in front of the mock host, and takes both away: the page must still open and deal a game. Castle
-  Combo's pictures must not be among what the browser keeps.
-- `castle.e2e.ts`: Castle Combo. A solo game on the smallest phone by tapping only, with its count,
-  its result and the record on the home; and five browsers at one table, where one cheats, one loses
-  the network and one opens a second tab, up to the same points on all five and a second game.
+  Combo's pictures, code and styles must not be among what the browser keeps.
+- `castle.e2e.ts`: Castle Combo. The home on a wide window, where nothing may lie over what sets up a
+  solo game; the outline of a table that is still loading, which must stand where the table then is; a
+  solo game on the smallest phone by tapping only, with its count, its result and the record on the
+  home; and five browsers at one table, where one cheats, one loses the network and one opens a second
+  tab, up to the same points on all five and a second game.
 - `castlePlayer.ts`: one player of that script: the page, every frame it exchanged, the hands that
   tap, and what stands on screen.
+- `castleBoxes.ts`: where things are on its pages: the parts of a table and of its outline, what lies
+  over a button, and how much room a word has.

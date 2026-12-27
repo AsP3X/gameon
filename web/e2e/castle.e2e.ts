@@ -1,9 +1,13 @@
 /* Whole games of Castle Combo in a real browser, against the real servers (e2e/README.md says how to
    start them):
 
-   1. a solo game against four bots on the smallest phone, by tapping only: nine turns with a key
+   1. the home on a wide window, from 1000 px on: nothing lies over what a solo game is set up with, and
+      with the mouse it starts at 1024 by 768 with four bots of the skill that was picked;
+   2. the outline of a table while the game's code and the server's first word are on the way: at four
+      sizes each part of it stands where the table has it;
+   3. a solo game against four bots on the smallest phone, by tapping only: nine turns with a key
       and a card face down among them, the count as it comes, the result, and the record on the home;
-   2. five browsers at one table, three wide windows and two phones: a table opened, joined by its
+   4. five browsers at one table, three wide windows and two phones: a table opened, joined by its
       code, made ready and started, and nine turns each. On the way
         - player 2 cheats from "the console" and is refused, and nobody sees a thing,
         - player 3 loses the network on turn 4 and comes back to the same castle,
@@ -16,6 +20,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { GAME } from '../src/castle/names';
 import { AT } from '../src/router/addresses';
+import { apart, boxesOf, over, toArrow } from './castleBoxes';
 import { CastlePlayer, until } from './castlePlayer';
 import type { Device, Lies } from './castlePlayer';
 import { openStage } from './stage';
@@ -75,6 +80,99 @@ const theme = (p: CastlePlayer): Promise<string> =>
     return r + g + b > 382 ? 'light' : 'dark';
   });
 
+/** How many bots a solo game is played against: the button of the home for that number. */
+const botsButton = (p: CastlePlayer, bots: number) =>
+  p.page.getByRole('group', { name: 'Bots' }).getByRole('button', { name: String(bots), exact: true });
+
+describe('the home on a wide window', () => {
+  let wide: CastlePlayer;
+  const skill = () => wide.page.getByRole('combobox', { name: 'Bot skill:' }),
+    start = () => wide.button('Start', { exact: true });
+
+  it('has nothing over what sets up a solo game, and the word of the skill clear of its arrow', async () => {
+    wide = await join('Wide', { width: 1024, height: 768, theme: 'light' });
+    await expect.poll(() => start().isEnabled()).toBe(true);
+    // The word is as wide as its letters are, and those can still be on their way.
+    await wide.page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const controls = [
+      ...[1, 2, 3, 4].map((n) => [`the button for ${n}`, botsButton(wide, n)] as const),
+      ['the skill', skill()] as const,
+      ['Start', start()] as const,
+    ];
+    // From where the page has two halves, which are narrowest there, to the size it is drawn at. From 1360
+    // the bots and their skill share a line: that is where the skill has the least room.
+    for (const width of [1000, 1100, 1200, 1300, 1360, 1440]) {
+      await wide.page.setViewportSize({ width, height: 768 });
+      for (const [name, control] of controls)
+        expect.soft(await over(control), `what is over ${name} at ${width} px`).toBeNull();
+      expect.soft(await toArrow(skill()), `room behind the skill's word at ${width} px`).toBeGreaterThan(0);
+    }
+  });
+
+  it('starts a solo game at 1024 by 768 with the bots and the skill that were clicked', async () => {
+    await wide.page.setViewportSize({ width: 1024, height: 768 });
+    await wide.tap(botsButton(wide, 4));
+    expect(await botsButton(wide, 4).getAttribute('aria-pressed')).toBe('true');
+    // The click opens the browser's own list. That is no part of the page, so the keys go on in it.
+    await wide.tap(skill());
+    await wide.page.keyboard.press('ArrowDown');
+    await wide.page.keyboard.press('Enter');
+    await expect.poll(() => skill().inputValue()).toBe('hard');
+    await wide.tap(start());
+    await wide.page.locator('.ct-table').waitFor();
+    expect(pathOf(wide)).toBe(AT.castleTable);
+    expect(wide.sent.filter((f) => f.t === 'castle.solo')).toMatchObject([{ bots: 4, level: 'hard' }]);
+    expect(wide.table.players.filter((player) => player.bot)).toHaveLength(4);
+    await picture(wide, 'solo-wide');
+    expect(wide.errors).toEqual([]);
+    await wide.context.close();
+  });
+});
+
+describe('the outline of a table that is still loading', () => {
+  /** What nobody sees, in px. The outline has the table's sizes in it once more: whoever moves one moves both. */
+  const MOST = 1;
+
+  it.each([
+    [360, 664],
+    [390, 844],
+    [1024, 768],
+    [1440, 900],
+  ])('stands where the table will be at %i by %i', async (width, height) => {
+    const p = await join(`Loading ${width}`, { width, height, theme: 'light' });
+    // The outline is that of a table of four, whoever sits there.
+    await p.tap(botsButton(p, 3));
+    await p.tap(p.button(/^Start/));
+    await p.arrives(1);
+
+    const word = p.keepsBack(),
+      code = await p.keepsCodeBack();
+    await p.page.reload({ waitUntil: 'commit' });
+    // At first a wait shows nothing. The outline comes when it goes on.
+    const outline = p.page.locator('.cl-table');
+    await until(() => outline.evaluate((el) => getComputedStyle(el).opacity === '1'), 'the outline is seen');
+    const first = await boxesOf(p.page, 'outline'),
+      heard = p.received.length;
+    await picture(p, `outline-${width}`);
+
+    // The game's page is here now, and its styles, and has asked the server. It draws the outline too.
+    code();
+    await until(() => p.received.length > heard, 'the server answers the page');
+    const second = await boxesOf(p.page, 'outline');
+
+    word();
+    const table = await until(async () => {
+      if (!(await p.page.locator('.ct-table').count()) || !(await p.atRest())) return null;
+      return boxesOf(p.page, 'table');
+    }, 'the table is at rest');
+    await picture(p, `outline-${width}-table`);
+    expect(apart(first, table, MOST), 'before the code of the game is here').toEqual([]);
+    expect(apart(second, table, MOST), 'before the first word of the server').toEqual([]);
+    expect(p.errors).toEqual([]);
+    await p.context.close();
+  });
+});
+
 describe('a solo game against four bots, on a phone of 360 by 664', () => {
   let solo: CastlePlayer;
   let mine: { place: number; points: number } | undefined;
@@ -84,7 +182,7 @@ describe('a solo game against four bots, on a phone of 360 by 664', () => {
     expect(await theme(solo)).toBe('light');
     // Nobody has played here yet: there is no record.
     expect(await heading(solo, 'Your castles').count()).toBe(0);
-    await solo.tap(solo.page.getByRole('group', { name: 'Bots' }).getByRole('button', { name: '4', exact: true }));
+    await solo.tap(botsButton(solo, 4));
     await solo.tap(solo.button('Start with 4 bots'));
     await solo.page.locator('.ct-table').waitFor();
     expect(pathOf(solo)).toBe(AT.castleTable);

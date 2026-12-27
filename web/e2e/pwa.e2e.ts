@@ -5,6 +5,8 @@
    page, serves it with the preview server in front of the mock host, and then takes both away. */
 import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
+import { readdir } from 'node:fs/promises';
+import { extname, join } from 'node:path';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { startMockHost } from './mockHost';
@@ -136,6 +138,13 @@ describe('the built page as an app', () => {
     expect((await kept()).filter((path) => path.startsWith('/cards/castle/'))).toEqual([]);
     // Skull King's are kept: its solo game plays with no server.
     expect((await kept()).some((path) => path.startsWith('/cards/'))).toBe(true);
+  });
+
+  it("keeps neither Castle Combo's code nor its styles: they come when somebody opens the game", async () => {
+    // Both are named after src/castle/pages.ts, and the build has them: otherwise nothing would be looked for.
+    const built = (await readdir(join(WEB, 'dist', 'assets'))).filter((name) => /^pages-.+\.(js|css)$/.test(name));
+    expect(built.map((name) => extname(name)).sort()).toEqual(['.css', '.js']);
+    expect((await kept()).filter((path) => path.startsWith('/assets/pages-'))).toEqual([]);
   });
 
   it('talks to the server itself: nothing under /api comes from the worker', async () => {

@@ -123,6 +123,8 @@ export class CastlePlayer {
   /** Whatever still came on the old connection while the network was gone. */
   readonly leaked: ServerFrame[] = [];
   private gone = false;
+  /** What the server said and the page has not heard yet, while its words are kept back. */
+  private late: (() => unknown)[] | null = null;
   /** What went wrong in the page: uncaught errors and console errors. */
   readonly errors: string[] = [];
   /** How many sockets to the game's server this page has opened. */
@@ -190,7 +192,9 @@ export class CastlePlayer {
           player.received.push(frame);
           player.heard.push(Date.now());
         }
-        client.send(m);
+        if (!player.late) client.send(m);
+        // Not to a page that has gone in the meantime.
+        else player.late.push(() => player.client === client && client.send(m));
       });
     });
     return player;
@@ -278,6 +282,28 @@ export class CastlePlayer {
     this.client = null;
     this.server = null;
     await client?.close();
+  }
+
+  /**
+   * A slow line: the page gets no word of the server until the function that comes back is called.
+   * `received` has them as they come.
+   */
+  keepsBack(): () => void {
+    const late: (() => unknown)[] = (this.late = []);
+    return () => {
+      this.late = null;
+      for (const say of late) say();
+    };
+  }
+  /** The same for the game's code, which the page asks for by itself (src/castle/code.ts), from its next load on. */
+  async keepsCodeBack(): Promise<() => void> {
+    let come = (): void => {};
+    const here = new Promise<void>((r) => (come = r));
+    await this.page.route(/\/src\/castle\/pages\.ts/, async (route) => {
+      await here;
+      await route.continue();
+    });
+    return come;
   }
 
   /* ---------- the hands ---------- */
