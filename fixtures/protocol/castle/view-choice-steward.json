@@ -151,6 +151,22 @@
           "purses": 10,
           "points": 41,
           "adds": 20,
+          "have": {
+            "gold": 9,
+            "keys": 3
+          },
+          "changes": [
+            {
+              "at": 2,
+              "before": 0,
+              "after": 18
+            },
+            {
+              "at": 1,
+              "before": 8,
+              "after": 10
+            }
+          ],
           "discard": null,
           "fill": [
             0,
@@ -163,6 +179,27 @@
           "purses": 14,
           "points": 47,
           "adds": 26,
+          "have": {
+            "gold": 9,
+            "keys": 3
+          },
+          "changes": [
+            {
+              "at": 2,
+              "before": 0,
+              "after": 18
+            },
+            {
+              "at": 3,
+              "before": 0,
+              "after": 6
+            },
+            {
+              "at": 1,
+              "before": 8,
+              "after": 10
+            }
+          ],
           "discard": null,
           "fill": [
             0,
@@ -175,6 +212,27 @@
           "purses": 8,
           "points": 37,
           "adds": 16,
+          "have": {
+            "gold": 9,
+            "keys": 3
+          },
+          "changes": [
+            {
+              "at": 2,
+              "before": 0,
+              "after": 8
+            },
+            {
+              "at": 3,
+              "before": 0,
+              "after": 6
+            },
+            {
+              "at": 1,
+              "before": 8,
+              "after": 10
+            }
+          ],
           "discard": null,
           "fill": [
             0,
@@ -187,6 +245,27 @@
           "purses": 14,
           "points": 47,
           "adds": 26,
+          "have": {
+            "gold": 9,
+            "keys": 3
+          },
+          "changes": [
+            {
+              "at": 2,
+              "before": 0,
+              "after": 18
+            },
+            {
+              "at": 3,
+              "before": 0,
+              "after": 6
+            },
+            {
+              "at": 1,
+              "before": 8,
+              "after": 10
+            }
+          ],
           "discard": null,
           "fill": [
             1,
@@ -199,6 +278,27 @@
           "purses": 8,
           "points": 37,
           "adds": 16,
+          "have": {
+            "gold": 9,
+            "keys": 3
+          },
+          "changes": [
+            {
+              "at": 2,
+              "before": 0,
+              "after": 8
+            },
+            {
+              "at": 3,
+              "before": 0,
+              "after": 6
+            },
+            {
+              "at": 1,
+              "before": 8,
+              "after": 10
+            }
+          ],
           "discard": null,
           "fill": [
             1,
@@ -211,6 +311,22 @@
           "purses": 12,
           "points": 45,
           "adds": 24,
+          "have": {
+            "gold": 9,
+            "keys": 3
+          },
+          "changes": [
+            {
+              "at": 2,
+              "before": 0,
+              "after": 18
+            },
+            {
+              "at": 3,
+              "before": 0,
+              "after": 6
+            }
+          ],
           "discard": null,
           "fill": [
             2,

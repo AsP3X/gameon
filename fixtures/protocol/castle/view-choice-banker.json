@@ -151,6 +151,22 @@
           "purses": 2,
           "points": 27,
           "adds": 6,
+          "have": {
+            "gold": 3,
+            "keys": 2
+          },
+          "changes": [
+            {
+              "at": 2,
+              "before": 6,
+              "after": 10
+            },
+            {
+              "at": 3,
+              "before": 3,
+              "after": 5
+            }
+          ],
           "discard": null,
           "fill": []
         },
@@ -160,6 +176,11 @@
           "purses": 0,
           "points": 24,
           "adds": 3,
+          "have": {
+            "gold": 3,
+            "keys": 5
+          },
+          "changes": [],
           "discard": null,
           "fill": []
         }

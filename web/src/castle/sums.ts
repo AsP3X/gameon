@@ -1,6 +1,7 @@
 /* A number and the reason for it, in one line, and the words for a spot and for what it adds. Every
-   number is the server's (`Outcome` in docs/castle-protocol.md): here is only how it is said. */
-import type { Outcome, Part } from '../protocol/generated/castle';
+   number is the server's (`Outcome` and `Option` in docs/castle-protocol.md): here is only how it is
+   said. */
+import type { Option, Outcome, Part, Placed } from '../protocol/generated/castle';
 import { theCard } from './countWhy';
 import { cardName } from './names';
 
@@ -70,6 +71,23 @@ export function sumLine({ adds, parts }: Pick<Outcome, 'adds' | 'parts'>, limit 
       join(biggest(bare, 1)),
     ].map((line) => head + line);
   return lines.find((line) => line.length <= limit) ?? lines[lines.length - 1] ?? head;
+}
+
+/** What a choice changes on the cards of your castle, one by one: "Vicar 6 to 10". */
+export const changeWords = (changes: Option['changes'], castle: Placed[]): string[] =>
+  changes.map(({ at, before, after }) => `${cardName(castle[at]?.card ?? -1)} ${before} to ${after}`);
+
+/**
+ * The same in `most` lines of up to `letters` letters. The last line counts the cards that find no
+ * room: "and 2 more cards". A single card stays whatever its length, since it may take two lines.
+ */
+export function few(words: string[], most: number, letters = Infinity): string[] {
+  const fit = words.filter((w) => w.length <= letters);
+  if (words.length < 2 || (words.length <= most && fit.length === words.length)) return words;
+  const first = words.slice(0, most - 1),
+    named = first.every((w) => w.length <= letters) ? first : [],
+    rest = words.length - named.length;
+  return [...named, named.length ? `and ${many(rest, 'more card')}` : `${rest} cards change`];
 }
 
 const ROWS: Record<number, string[]> = { 3: ['Top', 'Middle', 'Bottom'], 4: ['Top', 'Upper', 'Lower', 'Bottom'] };

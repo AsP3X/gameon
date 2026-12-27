@@ -11,15 +11,15 @@ use serde_json::{Value, json};
 use ts_rs::TS;
 
 use crate::rng::{index_below, shuffle};
-use crate::sums::losses;
+use crate::sums::{changes, losses};
 use crate::testing::{
     Dice, Habits, any_move, before_turn_four, choose, down, holding, id, key, newcomers, play,
     play_out, setup, staged, start, up, with_card_in_reach,
 };
 use crate::{
-    Award, AwardGiven, CardId, CastleCount, Choice, ChoiceOption, Count, Deck, Gain, Game,
-    Happening, Intent, KeyUse, Loss, Mine, Offer, Outcome, Part, PartKind, Phase, PlacedView,
-    Player, Row, Score, Seat, Spot, View, card, points_so_far, price, stage,
+    Award, AwardGiven, CardId, CastleCount, Change, Choice, ChoiceOption, Count, Deck, Effect,
+    Gain, Game, Happening, Held, Intent, KeyUse, Mine, Offer, Outcome, Part, PartKind, Phase,
+    PlacedView, Player, Row, Score, Seat, Spot, View, card, cards, points_so_far, price, stage,
 };
 
 /// Random games of a test. The plan's 300 are played in a release build. A debug build is much
@@ -151,7 +151,7 @@ fn a_card_that_loses_points_says_so_and_why() {
             [placed_up("philosopher", 10), changed("vicar", -4, Some(2))]
         );
     }
-    let vicar = Loss {
+    let vicar = Change {
         at: 2,
         before: 10,
         after: 6,
@@ -165,7 +165,7 @@ fn only_a_loss_on_every_spot_is_certain_and_only_the_smallest() {
     // Four cards now, and on three spots: always 4 less, 4 to 6 less, less on two spots only, more.
     let before = [10, 10, 10, 10];
     let scores = [[6, 4, 5, 12], [6, 6, 10, 10], [6, 5, 3, 11]].map(Vec::from);
-    let loss = |at| Loss {
+    let loss = |at| Change {
         at,
         before: 10,
         after: 6,
@@ -250,7 +250,7 @@ fn a_card_you_cannot_pay_has_its_numbers_but_no_spots() {
     assert_eq!(monk.now, [gain(0, 2, 0)]);
     // Below the Vicar 2 for his own Pea, 4 with the Farmhand's.
     assert_eq!((monk.least, monk.most), (2, 4));
-    let vicar = Loss {
+    let vicar = Change {
         at: 0,
         before: 2,
         after: 0,
@@ -311,7 +311,7 @@ fn a_loss_is_certain_only_when_no_option_avoids_it() {
         offer(&view(&game, 0), "banker").clone()
     };
     let seven = banker(7);
-    let vicar = Loss {
+    let vicar = Change {
         at: 0,
         before: 10,
         after: 4,
@@ -344,21 +344,34 @@ fn a_card_that_asks_shows_its_best_option() {
     play(&mut game, 0, up("banker", 0, 1));
     let after = view(&game, 0);
     assert_eq!((after.phase, after.mine.points), (Phase::Choice, 21));
-    let option = |keys, purses, points, adds| ChoiceOption {
+    // The gold stays on the purses: Vicar 3 × 2 to 5 × 2, Banker 3 to 5. The keys are 3 more points,
+    // and then you would have 5.
+    let purses = ChoiceOption {
         gold: 0,
-        keys,
-        purses,
-        points,
-        adds,
+        keys: 0,
+        purses: 2,
+        points: 27,
+        adds: 6,
+        have: Held { gold: 3, keys: 2 },
+        changes: vec![change(2, 6, 10), change(3, 3, 5)],
         discard: None,
         fill: Vec::new(),
+    };
+    let keys = ChoiceOption {
+        keys: 3,
+        purses: 0,
+        points: 24,
+        adds: 3,
+        have: Held { gold: 3, keys: 5 },
+        changes: Vec::new(),
+        ..purses.clone()
     };
     assert_eq!(
         after.choice,
         Some(Choice {
             seat: 0,
             card: id("banker"),
-            options: Some(vec![option(0, 2, 27, 6), option(3, 0, 24, 3)]),
+            options: Some(vec![purses, keys]),
         })
     );
     // Everybody else sees who decides about what.
@@ -380,6 +393,13 @@ fn an_offer_with_purses_or_a_discard_to_choose_has_one_gain_the_best() {
     assert!(steward.spots.iter().all(|spot| spot.adds == 26));
     play(&mut game, 0, up("steward", 1, 0));
     let options = options(&game);
+    // The Farmhand's 4 and the Beekeeper's 9, the bigger one first. Nothing reaches the counters.
+    assert_eq!(options[3].changes, [change(2, 0, 18), change(1, 2, 10)]);
+    assert!(
+        options
+            .iter()
+            .all(|option| option.have == Held { gold: 0, keys: 0 })
+    );
     let filled: Vec<(&[u8], u8, i32)> = options
         .iter()
         .map(|option| (&option.fill[..], option.purses, option.adds))
@@ -407,6 +427,19 @@ fn an_offer_with_purses_or_a_discard_to_choose_has_one_gain_the_best() {
     assert_eq!(executioner.spots[0].gold, 7);
     assert_eq!(executioner.spots[0].adds, 10);
     play(&mut cheap, 0, up("executioner", 0, 1));
+    // Of the Patron's 7 gold the Vicar holds 5 at the end; the Steward's cost is 0.
+    let gold: Vec<(Held, Vec<Change>)> = self::options(&cheap)
+        .into_iter()
+        .map(|option| (option.have, option.changes))
+        .collect();
+    assert_eq!(
+        gold,
+        [
+            (Held { gold: 0, keys: 0 }, vec![]),
+            (Held { gold: 7, keys: 0 }, vec![change(0, 0, 10)]),
+            (Held { gold: 4, keys: 0 }, vec![change(0, 0, 8)]),
+        ]
+    );
     let thrown: Vec<(Option<&str>, u8, i32)> = self::options(&cheap)
         .iter()
         .map(|option| (option.discard.map(slug), option.gold, option.points))
@@ -432,6 +465,23 @@ fn an_offer_with_purses_or_a_discard_to_choose_has_one_gain_the_best() {
         let there = &barbarian.spots[0];
         assert_eq!((there.gold, there.keys), best, "{vicar}");
     }
+}
+
+/// No option of today takes points from a card, so this is tested on made-up points.
+#[test]
+fn the_biggest_change_comes_first_up_or_down_then_the_lower_place() {
+    let before = [3, 7, 5, 1, 8, 4];
+    let after = [5, 7, 1, 3, 11, 0];
+    assert_eq!(
+        changes(&before, &after),
+        [
+            change(2, 5, 1),
+            change(5, 4, 0),
+            change(4, 8, 11),
+            change(0, 3, 5),
+            change(3, 1, 3),
+        ]
+    );
 }
 
 #[test]
@@ -503,6 +553,76 @@ fn check_points(mine: &Mine, player: &Player) {
     assert_eq!(cards, expected);
 }
 
+/// Every card that can ask, put in reach of the player to move before every turn of random games,
+/// and paid for. Whoever is asked can read off the whole reason for each option's points. Three
+/// purses with room are rare, so that kind comes up less often.
+#[test]
+fn every_option_gives_the_whole_reason_for_its_points() {
+    let asking = |effect: &Effect| matches!(effect, Effect::FillTwo | Effect::Discard { .. });
+    let (mut gains, mut purses, mut discards) = (0, 0, 0);
+    for number in 0..GAMES / 2 {
+        let mut dice = Dice(30_000 + number);
+        let mut spots = Dice(number);
+        play_out(seats(number), Habits::ANY, &mut dice, |before, _, _| {
+            let seat = before.active();
+            if before.phase() != Phase::Turn {
+                return;
+            }
+            for info in cards() {
+                if !info.either && !info.effects.iter().any(asking) {
+                    continue;
+                }
+                let Some(mut game) = put_in_reach(before, info.id) else {
+                    continue;
+                };
+                game.players[usize::from(seat)].gold += info.cost;
+                let open = you(&game, seat).castle.open_spots();
+                let spot = open[index_below(&mut spots, open.len())];
+                let take = Intent::Take {
+                    card: info.id,
+                    spot,
+                    up: true,
+                };
+                game.apply(seat, take, &mut Dice(1)).expect("allowed");
+                if game.phase() != Phase::Choice {
+                    continue;
+                }
+                check_options(&game, seat, &view(&game, seat).mine);
+                if info.either {
+                    gains += 1;
+                } else if info.effects.contains(&Effect::FillTwo) {
+                    purses += 1;
+                } else {
+                    discards += 1;
+                }
+            }
+        });
+    }
+    assert!(
+        gains > 1000 && purses > 10 && discards > 1000,
+        "{gains} times one of two gains, {purses} times two purses, {discards} times a discard"
+    );
+}
+
+/// The same game with `wanted` open in its row and the Messenger beside it. `None` when a castle
+/// has the card, or its row has closed.
+fn put_in_reach(game: &Game, wanted: CardId) -> Option<Game> {
+    let mut game = game.clone();
+    let deck = card(wanted).expect("a card").deck;
+    game.messenger = deck;
+    let row = match deck {
+        Deck::Castle => &mut game.castle,
+        Deck::Village => &mut game.village,
+    };
+    if !row.cards.contains(&wanted) {
+        // It changes places with the first open card.
+        let mut unseen = row.deck.iter_mut().chain(&mut row.discard);
+        let there = unseen.find(|card| **card == wanted)?;
+        std::mem::swap(there, row.cards.first_mut()?);
+    }
+    (!row.closed).then_some(game)
+}
+
 fn check_options(game: &Game, seat: u8, mine: &Mine) {
     let options = options(game);
     let results = decided(game, seat);
@@ -512,7 +632,41 @@ fn check_options(game: &Game, seat: u8, mine: &Mine) {
         assert_eq!(option.adds, option.points - mine.points);
         let given = gain(option.gold, option.keys, option.purses);
         assert_eq!(given, between(you(game, seat), result));
+        check_reasons(option, mine, result);
     }
+}
+
+/// What an option says you would hold, and that the cards and the keys explain all of its points.
+fn check_reasons(option: &ChoiceOption, mine: &Mine, result: &Player) {
+    let have = Held {
+        gold: result.gold,
+        keys: result.keys,
+    };
+    assert_eq!(option.have, have);
+    let then = points_so_far(result);
+    let mut left: Vec<i32> = mine.cards.iter().map(|card| card.points).collect();
+    let mut last = (i32::MAX, 0);
+    for change in &option.changes {
+        let at = usize::from(change.at);
+        assert_eq!((change.before, change.after), (left[at], then.cards[at]));
+        assert_ne!(change.before, change.after, "a card that keeps its points");
+        left[at] = change.after;
+        let size = (change.after - change.before).abs();
+        assert!(
+            size < last.0 || size == last.0 && change.at > last.1,
+            "the order of {:?}",
+            option.changes
+        );
+        last = (size, change.at);
+    }
+    assert_eq!(left, then.cards, "a change that isn't listed");
+    let cards: i32 = option
+        .changes
+        .iter()
+        .map(|change| change.after - change.before)
+        .sum();
+    let keys = i32::from(option.have.keys) - mine.keys;
+    assert_eq!(option.points - mine.points, cards + keys);
 }
 
 fn check_offers(game: &Game, seat: u8, mine: &Mine) {
@@ -564,9 +718,9 @@ fn check_offers(game: &Game, seat: u8, mine: &Mine) {
         let own = || scores.iter().map(|cards| cards[before.cards.len()]);
         assert_eq!(Some(offer.least), own().min(), "{name}");
         assert_eq!(Some(offer.most), own().max(), "{name}");
-        let certain: Vec<Loss> = (0u8..)
+        let certain: Vec<Change> = (0u8..)
             .zip(&before.cards)
-            .map(|(at, before)| Loss {
+            .map(|(at, before)| Change {
                 at,
                 before: *before,
                 after: any
@@ -648,7 +802,7 @@ fn gold_alone(before: &Player, after: &Player, at: usize) -> bool {
 /// While others play, the numbers are the ones you would have if it were your turn.
 #[test]
 fn you_can_plan_on_anyones_turn() {
-    for number in 0..GAMES / 4 {
+    for number in 0..GAMES / 2 {
         let mut dice = Dice(30_000 + number);
         play_out(seats(number), Habits::ANY, &mut dice, |_, _, game| {
             for seat in everyone(game) {
@@ -1192,8 +1346,20 @@ fn the_view_reads_as_the_contract_says() {
         json!(view(&game, 0))["choice"]["options"][1],
         json!({
             "gold": 0, "keys": 3, "purses": 0, "points": 5, "adds": 3,
+            "have": { "gold": 10, "keys": 5 }, "changes": [],
             "discard": id("armorer"), "fill": []
         })
+    );
+
+    let mut game = with_card_in_reach(
+        vec![holding("vicar", 9, 0), holding("", 15, 2)],
+        0,
+        "banker",
+    );
+    play(&mut game, 0, up("banker", 0, 1));
+    assert_eq!(
+        json!(view(&game, 0))["choice"]["options"][0]["changes"],
+        json!([{ "at": 0, "before": 4, "after": 8 }, { "at": 1, "before": 2, "after": 4 }])
     );
 }
 
@@ -1254,6 +1420,10 @@ fn slug(id: CardId) -> &'static str {
 
 const fn gain(gold: u8, keys: u8, purses: u8) -> Gain {
     Gain { gold, keys, purses }
+}
+
+const fn change(at: u8, before: i32, after: i32) -> Change {
+    Change { at, before, after }
 }
 
 fn placed_up(slug: &str, points: i32) -> Part {

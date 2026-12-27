@@ -75,7 +75,9 @@ export function Castle(p: CastleProps) {
       points = view.mine.cards.find((c) => c.at === at)?.points ?? null,
       falls = p.falls?.find((f) => f.at === at),
       worth = falls?.after ?? points,
-      purse = card?.purse == null || worth === null ? own.purse : purseFill(worth),
+      // Asked which purses to fill, you see what really lies on each: by its points a purse that your
+      // loose gold will fill at the end is full, and nobody would ask about it.
+      purse = card?.purse == null || worth === null || purses ? own.purse : purseFill(worth),
       place = <span className="go-sr">{name}</span>;
     if (!card)
       return (

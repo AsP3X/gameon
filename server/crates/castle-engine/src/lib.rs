@@ -33,7 +33,7 @@ pub use error::{CreateError, Rejection, ReplayError, StepError};
 pub use game::{Applied, Game, Happening, Intent, KeyUse, Phase, Step};
 pub use rng::Rng;
 pub use scoring::{Points, points_so_far};
-pub use sums::{CardPoints, ChoiceOption, Loss, Mine, Offer, Outcome, Part, PartKind};
+pub use sums::{CardPoints, Change, ChoiceOption, Held, Mine, Offer, Outcome, Part, PartKind};
 pub use view::{Choice, PlacedView, Row, Rows, Seat, View};
 
 #[cfg(test)]

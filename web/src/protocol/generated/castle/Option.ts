@@ -26,6 +26,37 @@ export type Option = {
    */
   adds: number;
   /**
+   * Your gold and keys afterwards.
+   */
+  have: {
+    /**
+     * The gold, without what lies on purses.
+     */
+    gold: number;
+    /**
+     * The keys.
+     */
+    keys: number;
+  };
+  /**
+   * Your cards whose points it changes, the biggest change first. Together with the new keys
+   * they add up to `adds`.
+   */
+  changes: Array<{
+    /**
+     * Its place in your castle.
+     */
+    at: number;
+    /**
+     * Its points now.
+     */
+    before: number;
+    /**
+     * Its points afterwards. In `loses` it is the most the card can still have.
+     */
+    after: number;
+  }>;
+  /**
    * The card of the other row it throws away.
    */
   discard: CardId | null;

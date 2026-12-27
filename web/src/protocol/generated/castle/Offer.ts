@@ -49,7 +49,7 @@ export type Offer = {
      */
     before: number;
     /**
-     * The most it can still have afterwards.
+     * Its points afterwards. In `loses` it is the most the card can still have.
      */
     after: number;
   }>;

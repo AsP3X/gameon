@@ -1,8 +1,8 @@
 /* A card of yours asks for a decision, as the frame `Castle-Phone-Choice` draws it: it takes the
    place of the two rows, so your castle stays in view. There are three kinds: one of two gains, which
    two purses to fill (they are tapped in your castle) and which card of the other row to throw away.
-   Each says what it leads to, in the server's numbers, and nothing is chosen beforehand. */
-import { useState } from 'react';
+   Each says what it leads to and why, in the server's numbers, and nothing is chosen beforehand. */
+import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
 import { CARDS } from '../protocol/generated/castle';
 import type { Option, View } from '../protocol/generated/castle';
@@ -14,6 +14,7 @@ import type { Sizes } from './measures';
 import { capital } from './moves';
 import { gainWords } from './sentences';
 import { CoinSign, KeySign, PurseSign } from './signs';
+import { changeWords, few } from './sums';
 
 export interface Decision {
   /** The card that asks, by its place in your castle. */
@@ -95,11 +96,11 @@ const Leads = ({ from, to }: { from: number; to: number }) => (
   </span>
 );
 
-/** Where a gain stays, or what it is good for. */
-function stays({ gold, keys, purses }: Option, one: boolean): string {
-  if (purses) return `It stays on your ${one ? 'purse' : 'purses'}`;
-  if (keys) return 'Each is worth 1 point at the end';
-  return gold ? 'To spend. What is left at the end goes onto your purses' : 'You gain nothing';
+/** What a gain leaves you with, and what that is good for. */
+function stays({ gold, keys, purses, have }: Option, one: boolean): string[] {
+  if (purses) return [`It stays on your ${one ? 'purse' : 'purses'}`];
+  if (keys) return [`You would have ${have.keys}`, 'Each is worth 1\u00a0point at the end'];
+  return gold ? [`You would have ${have.gold}`, 'What is left at the end goes onto your purses'] : ['You gain nothing'];
 }
 
 export function Choice(p: {
@@ -112,19 +113,56 @@ export function Choice(p: {
   const { view, sizes, decision, busy } = p,
     { options, chosen, choose, purses } = decision,
     from = view.mine.points,
+    castle = view.seats[view.you]?.castle ?? [],
     // Taken out of the count: how many purses there are is on the table for all to see.
-    one = view.seats[view.you]?.castle.filter((c) => c.purse !== null).length === 1,
+    one = castle.filter((c) => c.purse !== null).length === 1,
     discards = options.some((o) => o.discard !== null),
     // What a card gives stands under it: on a phone in the height that a row's cards have alone.
-    shown = Math.round(sizes.row * (sizes.wide ? 0.86 : 0.76));
+    shown = Math.round(sizes.row * (sizes.wide ? 0.86 : sizes.tight ? 0.57 : 0.6));
 
-  const gain = (option: Option, i: number): ReactNode => (
-    <button key={i} type="button" className="ct-option" aria-pressed={option === chosen} onClick={() => choose(option)}>
-      <Signs {...option} />
-      <span className="go-sr">{capital(gainWords([option]))}. </span>
-      <span className="ct-stays">{stays(option, one)}</span> <Leads from={from} to={option.points} />
-    </button>
-  );
+  /** The reasons in short lines for the eye, and in full for screen readers after `head`. */
+  const why = (option: Option, lines: string[], head: string[]): ReactNode => {
+    const words = changeWords(option.changes, castle);
+    return (
+      <>
+        <span className="ct-stays" aria-hidden="true">
+          {lines.map((line) => (
+            <Fragment key={line}>
+              <span>{line}</span>{' '}
+            </Fragment>
+          ))}
+        </span>
+        <span className="go-sr">{[...head, ...(words.length ? [words.join(', ')] : [])].join('. ')}. </span>
+      </>
+    );
+  };
+  const gain = (option: Option, i: number): ReactNode => {
+    const holds = stays(option, one),
+      nothing = option.gold + option.keys + option.purses === 0;
+    return (
+      <button
+        key={i}
+        type="button"
+        className="ct-option"
+        aria-pressed={option === chosen}
+        onClick={() => choose(option)}
+      >
+        <Signs {...option} />{' '}
+        {why(
+          option,
+          [...holds, ...few(changeWords(option.changes, castle), 2, sizes.gain)],
+          [...(nothing ? [] : [capital(gainWords([option]))]), ...holds],
+        )}
+        <Leads from={from} to={option.points} />
+      </button>
+    );
+  };
+  /** Under a card on a phone there is room for two lines: the cards that change, or else what you would hold. */
+  const short = (option: Option): string[] => {
+    const words = few(changeWords(option.changes, castle), 2, sizes.thrown),
+      holds = option.gold + option.keys > 0 && (sizes.wide || !words.length);
+    return [...(holds ? stays(option, one).slice(0, 1) : []), ...words];
+  };
   const discard = (option: Option, i: number): ReactNode => {
     const card = CARDS[option.discard ?? -1];
     return (
@@ -140,10 +178,12 @@ export function Choice(p: {
           <span aria-hidden="true">
             <CardFront card={card} width={shown} named={sizes.wide} picked={option === chosen} />
           </span>
-          <span className="go-sr">
-            Discard {theCard(card.id)}: {gainWords([option])}.{' '}
-          </span>
-          <Signs {...option} /> <Leads from={from} to={option.points} />
+          <Signs {...option} />{' '}
+          {why(option, short(option), [
+            `Discard ${theCard(card.id)}: ${gainWords([option])}`,
+            ...stays(option, one).slice(0, 1),
+          ])}
+          <Leads from={from} to={option.points} />
         </button>
       )
     );
@@ -169,8 +209,14 @@ export function Choice(p: {
           <p className="ct-filled" aria-live="polite">
             {chosen && (
               <>
-                <Signs {...chosen} />
-                <span className="go-sr">{capital(gainWords([chosen]))}. </span>
+                <Signs {...chosen} />{' '}
+                {why(
+                  chosen,
+                  few(changeWords(chosen.changes, castle), 3).map((line, i, all) =>
+                    i + 1 < all.length ? `${line},` : line,
+                  ),
+                  [capital(gainWords([chosen]))],
+                )}
                 <Leads from={from} to={chosen.points} />
               </>
             )}

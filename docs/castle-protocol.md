@@ -262,7 +262,13 @@ interface Offer {
 interface Gain { gold: number; keys: number; purses: number }
 interface Outcome { row: number; col: number; gold: number; keys: number; points: number; adds: number; parts: Part[] }
 interface Part { kind: 'card' | 'down' | 'keys' | 'other'; card: number | null; points: number; spent: number | null }
-interface Option { gold: number; keys: number; purses: number; points: number; adds: number; discard: number | null; fill: number[] }
+interface Option {
+  gold: number; keys: number; purses: number;
+  points: number; adds: number;
+  have: { gold: number; keys: number };
+  changes: { at: number; before: number; after: number }[];
+  discard: number | null; fill: number[];
+}
 ```
 
 **Points so far** is your score if the game ended now, by the end rules: loose gold counted into
@@ -312,8 +318,13 @@ An `Option`, one way to decide an open choice:
 | `gold`, `keys`, `purses` | What this option gives, as in `Gain` |
 | `points` | Your points so far after taking it |
 | `adds` | `points` minus `mine.points` of this view |
+| `have` | Your gold and keys after taking it, not counting gold on purses, as `Outcome.gold` and `keys` say it for a spot |
+| `changes` | Your cards whose points it changes, for better or worse: the card's place, its points now (`before`) and its points afterwards (`after`). The biggest change comes first, a loss of 4 before a gain of 3; of equals the lower place. A card that keeps its points is not listed |
 | `discard` | The card of the other row that this option throws away, or `null` |
 | `fill` | The places (`at`) of the purses this option fills; empty when it picks none |
+
+`changes` and the new keys, at one point each, add up to `adds`. So the page can give the reason for an
+option's points without working anything out.
 
 ## What happened
 

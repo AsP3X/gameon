@@ -4,7 +4,7 @@ import type { Outcome, Part } from '../protocol/generated/castle';
 import { theCard } from './countWhy';
 import { sample } from './fake';
 import { cardName } from './names';
-import { addsWords, beside, signed, spotName, sumLine } from './sums';
+import { addsWords, beside, changeWords, few, signed, spotName, sumLine } from './sums';
 
 const idOf = (slug: string): number => CARDS.find((c) => c.slug === slug)?.id ?? -1;
 const name = (slug: string): string => cardName(idOf(slug));
@@ -21,6 +21,35 @@ const other = (slug: string, points: number, spent: number | null = null): Part 
 const sum = (...parts: Part[]): { adds: number; parts: Part[] } => ({
   adds: parts.reduce((n, p) => n + p.points, 0),
   parts,
+});
+
+describe('what a choice changes', () => {
+  it('names each card with its points before and after, as the server orders them', () => {
+    const { view } = sample('choice-steward'),
+      castle = view.seats[0]?.castle ?? [],
+      [, both] = view.choice?.options ?? [];
+    expect(changeWords(both?.changes ?? [], castle)).toEqual([
+      `${name('beekeeper')} 0 to 18`,
+      `${name('steward')} 0 to 6`,
+      `${name('vicar')} 8 to 10`,
+    ]);
+    expect(changeWords([{ at: 0, before: 4, after: 0 }], castle)).toEqual([`${name('farmhand')} 4 to 0`]);
+  });
+
+  it('has a line for each, and the last one counts those that find no room', () => {
+    const [a, b, c] = ['A 6 to 10', 'B 3 to 5', 'C 0 to 2'];
+    expect(few([], 2)).toEqual([]);
+    expect(few([a, b], 2)).toEqual([a, b]);
+    expect(few([a, b, c], 2)).toEqual([a, 'and 2 more cards']);
+    expect(few([a, b, c, a], 3)).toEqual([a, b, 'and 2 more cards']);
+  });
+
+  it('counts a card whose line would be too long, and leaves one alone, which may take two lines', () => {
+    const [short, long] = ['A 6 to 10', 'A long name 6 to 10'];
+    expect(few([long], 2, 12)).toEqual([long]);
+    expect(few([short, long], 2, 12)).toEqual([short, 'and 1 more card']);
+    expect(few([long, short], 2, 12)).toEqual(['2 cards change']);
+  });
 });
 
 describe('what a number is made of', () => {

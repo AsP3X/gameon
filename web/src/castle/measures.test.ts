@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { measure } from './measures';
+import { cardName } from './names';
 import { sumLine } from './sums';
 
 describe('the sizes of the table', () => {
@@ -36,6 +37,18 @@ describe('the sizes of the table', () => {
     expect(measure(1440, 900, 4).line).toBeGreaterThan(measure(1024, 768, 4).line);
     expect(measure(1440, 900, 4).words).toBeGreaterThan(measure(390, 844, 4).words);
     expect(measure(390, 844, 4).words).toBeGreaterThan(measure(360, 664, 4).words);
+    // Under a gain and under a card to throw away: a card with its points fits on every window.
+    const change = `${cardName(48)} 6 to 10`;
+    for (const [w, h] of [
+      [360, 664],
+      [390, 844],
+      [1024, 768],
+      [1440, 900],
+    ] as const) {
+      const { gain, thrown } = measure(w, h, 4);
+      expect(thrown).toBeGreaterThanOrEqual(change.length);
+      expect(gain).toBeGreaterThan(thrown);
+    }
   });
 
   it.each([

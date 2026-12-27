@@ -4,6 +4,8 @@
 //! it for real, [`Game::place`] and [`Game::carry_out`], and then the two castles are compared. The
 //! shapes are "Your numbers" in `docs/castle-protocol.md`.
 
+use std::cmp::Reverse;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -66,22 +68,33 @@ pub struct Offer {
     pub most: i32,
     /// Your cards that lose points wherever it goes and, when it asks, whatever you decide.
     #[ts(inline)]
-    pub loses: Vec<Loss>,
+    pub loses: Vec<Change>,
     /// One outcome for each open spot. Empty when you can't pay.
     pub spots: Vec<Outcome>,
 }
 
-/// A card that loses points for certain.
+/// A card of your castle whose points change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(rename_all = "camelCase")]
-pub struct Loss {
+pub struct Change {
     /// Its place in your castle.
     pub at: u8,
     /// Its points now.
     pub before: i32,
-    /// The most it can still have afterwards.
+    /// Its points afterwards. In `loses` it is the most the card can still have.
     pub after: i32,
+}
+
+/// What a player holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase")]
+pub struct Held {
+    /// The gold, without what lies on purses.
+    pub gold: u8,
+    /// The keys.
+    pub keys: u8,
 }
 
 /// How you would stand after a card went to one spot.
@@ -152,6 +165,13 @@ pub struct ChoiceOption {
     pub points: i32,
     /// The change of points so far.
     pub adds: i32,
+    /// Your gold and keys afterwards.
+    #[ts(inline)]
+    pub have: Held,
+    /// Your cards whose points it changes, the biggest change first. Together with the new keys
+    /// they add up to `adds`.
+    #[ts(inline)]
+    pub changes: Vec<Change>,
     /// The card of the other row it throws away.
     pub discard: Option<CardId>,
     /// The places of the purses it fills, when it picks some.
@@ -284,9 +304,11 @@ impl Game {
         })
     }
 
+    // Human: An option says what you would hold and which of your cards it changes, so the page can tell why it gives its points.
+    // Agent: READS the game; CALLS try_way once for each option; RETURNS them in the order Choose counts them; they show what `seat` could reach, so they go to `seat` alone.
     /// The options of the open choice of `seat`, in the order a move counts them.
     pub(crate) fn choice_options(&self, seat: usize) -> Result<Vec<ChoiceOption>, StepError> {
-        let now = Stand::of(self, seat)?.points.total;
+        let now = Stand::of(self, seat)?.points;
         let ways = self.options(seat);
         let options = ways.iter().map(|way| {
             let Tried { then, gain } = self.try_way(seat, way, Vec::new())?;
@@ -303,7 +325,12 @@ impl Game {
                 keys: gain.keys,
                 purses: gain.purses,
                 points: then.points.total,
-                adds: then.points.total - now,
+                adds: then.points.total - now.total,
+                have: Held {
+                    gold: then.player.gold,
+                    keys: then.player.keys,
+                },
+                changes: changes(&now.cards, &then.points.cards),
                 discard,
                 fill,
             })
@@ -361,18 +388,35 @@ fn best(ways: &[Tried]) -> Result<&Tried, StepError> {
 /// The cards that lose points for certain: `before` has what each gives now, `scores` what each
 /// would give after placing on each spot and deciding each way. The smallest loss is the certain
 /// one.
-pub(crate) fn losses(before: &[i32], scores: &[Vec<i32>]) -> Vec<Loss> {
+pub(crate) fn losses(before: &[i32], scores: &[Vec<i32>]) -> Vec<Change> {
     let cards = (0u8..).zip(before);
     let lost = cards.filter_map(|(at, before)| {
         let then = scores.iter().filter_map(|cards| cards.get(usize::from(at)));
         let after = then.max().filter(|after| *after < before)?;
-        Some(Loss {
+        Some(Change {
             at,
             before: *before,
             after: *after,
         })
     });
     lost.collect()
+}
+
+/// The cards whose points differ, up or down: the biggest difference first, of equals the lower
+/// place.
+pub(crate) fn changes(before: &[i32], after: &[i32]) -> Vec<Change> {
+    let cards = (0u8..).zip(before.iter().zip(after));
+    let mut changes: Vec<Change> = cards
+        .filter(|(_, (before, after))| before != after)
+        .map(|(at, (before, after))| Change {
+            at,
+            before: *before,
+            after: *after,
+        })
+        .collect();
+    // A stable sort: equals stay in the order of the castle.
+    changes.sort_by_key(|change| Reverse((change.after - change.before).abs()));
+    changes
 }
 
 fn outcome(spot: Spot, now: &Stand, then: &Stand) -> Outcome {

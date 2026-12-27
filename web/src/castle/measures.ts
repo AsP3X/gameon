@@ -30,6 +30,9 @@ export interface Sizes {
   line: number;
   /** And into one that says what a picked card does. */
   words: number;
+  /** And into one that says why an option gives its points: a gain, and a card to throw away. */
+  gain: number;
+  thrown: number;
 }
 
 const between = (least: number, n: number, most: number): number => Math.min(most, Math.max(least, n));
@@ -43,6 +46,10 @@ const letters = (width: number, size: number, wide: number): number => Math.floo
 /** Measured in the browser. A sum has more digits and signs in it than a sentence. */
 const SUM = 0.5,
   WORDS = 0.46;
+
+/** Those of `n` options beside each other, in a field of this width. */
+const options = (width: number, n: number, between: number, edges: number, size: number): number =>
+  letters((width - (n - 1) * between) / n - edges, size, SUM);
 
 /** The least a card in your castle shrinks to: below it the page scrolls. */
 const LEAST = 50;
@@ -75,6 +82,8 @@ function phone(vw: number, vh: number): Sizes {
       sheet: sheet(vw, vh, 84),
       line: letters(width - 42, 13, SUM),
       words: letters(width - 126, 15, WORDS),
+      gain: options(width - 40, 2, 9, 16, 13),
+      thrown: options(width - 40, 3, 9, 14, 12),
     };
   }
   const small = Math.min(vw, 390),
@@ -95,6 +104,8 @@ function phone(vw: number, vh: number): Sizes {
     sheet: sheet(vw, vh, 84),
     line: letters(small - 38, 13, SUM),
     words: letters(small - 118, 15, WORDS),
+    gain: options(small - 36, 2, 9, 16, 13),
+    thrown: options(small - 36, 3, 9, 14, 12),
   };
 }
 
@@ -134,6 +145,9 @@ function wide(vw: number, vh: number, seats: number): Sizes {
     sheet: sheet(vw, vh, 118),
     line: letters(3 * stood + 12 + mix(0, 6, broad), mix(13, 15, broad), SUM),
     words: letters((3 + pile) * row + mix(42, 66, broad) - mix(149, 163, broad), mix(14, 16, broad), WORDS),
+    // The field has 16 to 40 px on either side.
+    gain: options((3 + pile) * row + mix(10, -14, broad), 2, 16, 16, 15),
+    thrown: options((3 + pile) * row + mix(10, -14, broad), 3, 16, 14, 14),
   };
 }
 
