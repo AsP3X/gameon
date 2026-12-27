@@ -285,7 +285,7 @@ in the production bundle.
 | ------- | ------------ |
 | `cargo run` | Starts `skt-server` on `127.0.0.1:8080`. Needs `DATABASE_URL`. |
 | `cargo fmt --check` | Formatting. |
-| `cargo clippy --all-targets -- -D warnings` | Lints (`all` and `pedantic`), no suppressions. |
+| `cargo clippy --all-targets -p skt-server -p castle-engine -p castle-server -- -D warnings` | Lints (`all` and `pedantic`), no suppressions. |
 | `cargo test --workspace` | Unit, conformance, leak and integration tests. |
 | `cargo run -p skt-protocol --bin export-protocol` | Regenerates `web/src/protocol/generated/` and `fixtures/protocol/`. |
 | `scripts/bot-pass.sh` | Four blocks of bot-versus-bot games with a live dashboard and a report. |
@@ -493,6 +493,8 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compos
   gone. They are still in the folder. Delete nothing, and run the command again with the line.
 - `./deploy.sh` writes `.deploy/networks.yml` from `.env`. After you change a `SKT_NETWORKS_` line,
   run `./deploy.sh --status` first. It writes the file again and starts nothing.
+- That does not create networks. If a name in a `SKT_NETWORKS_` line is new, create it once before
+  you start: `docker network create <name>`. Not `skt-internal`: Compose makes that one.
 
 Don't use `./deploy.sh` to start TLS in the stack: it leaves out ports 80 and 443 and the
 certificates.
@@ -520,10 +522,10 @@ changed the database user or name in `.env`, use this instead:
 
 ```bash
 mkdir -p backups
-docker exec gameon-postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > backups/skt-before-update.sql
+docker exec gameon-postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "backups/skt-$(date +%Y%m%d-%H%M%S).sql"
 ```
 
-Check that the new file is not empty.
+It writes `backups/skt-<date and time>.sql` too. Check that the new file is not empty.
 
 **2. Pull the new version.**
 
@@ -554,7 +556,7 @@ Nothing is called done without the gate's output ([definition of done](docs/agen
 | Area | Gate | What it covers |
 | ---- | ---- | -------------- |
 | Web | `vp check` · `vp test` · `vp build` | Format, lint, strict types; unit tests; the fixtures replayed; every protocol sample parsed; the renderer compared step by step with the legacy page. |
-| Server | `cargo fmt --check` · `cargo clippy --all-targets -- -D warnings` · `cargo test --workspace` | The engine replaying every fixture; property tests that no seat's view holds another seat's cards; real-socket integration tests; forged intents. |
+| Server | `cargo fmt --check` · `cargo clippy --all-targets -p skt-server -p castle-engine -p castle-server -- -D warnings` · `cargo test --workspace` | The engine replaying every fixture; property tests that no seat's view holds another seat's cards; real-socket integration tests; forged intents. |
 | Both | `npm run e2e` | Real browsers at one table: a whole game, a reload in the middle of a trick, a cheat attempt. |
 | Bots | `server/scripts/bot-pass.sh` | Thousands of bot games for faults and balance. |
 
