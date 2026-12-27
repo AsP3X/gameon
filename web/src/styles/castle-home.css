@@ -798,25 +798,16 @@ div.ch-tables-note {
     gap: 22px;
     padding: 8px 26px 14px;
   }
-  /* Both choices in one line, or, where the panel is too narrow for their names, the skill under the bots. */
+  /* With their names the two choices are too long for one line of the panel, up to 1300 px. */
   .ch-solo {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px 30px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
   .ch-solo .ch-field {
-    flex: 1000 1 274px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-  }
-  .ch-skill {
-    flex: 1 1 228px;
-  }
-  .ch-solo .ch-refused,
-  .ch-solo .ch-start {
-    flex: 1 1 100%;
   }
   .ch-solo .ch-label {
     position: static;
@@ -872,6 +863,16 @@ div.ch-tables-note {
 @media (min-width: 1240px) {
   .ch-felt {
     --s: 1;
+  }
+}
+@media (min-width: 1300px) {
+  .ch-solo {
+    grid-template-columns: minmax(266px, 1fr) minmax(200px, 228px);
+  }
+}
+@media (min-width: 1400px) {
+  .ch-solo .ch-field {
+    padding-right: 18px;
   }
 }
 
