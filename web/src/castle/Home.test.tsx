@@ -5,7 +5,7 @@
 import { act, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { App } from '../App';
 import type { Backend } from '../net/api';
 import { MockServer } from '../net/mock/server';
@@ -14,6 +14,7 @@ import type { Home, Lobby, OpenTable } from '../protocol/generated/castle';
 import { memoryPlaces } from '../router/places';
 import type { MemoryPlaces } from '../router/places';
 import { BACKOFF_BASE_MS } from './client';
+import { castleCode } from './code';
 import { fakeCastle, sample } from './fake';
 import type { FakeCastle } from './fake';
 import { GAME, MESSENGER } from './names';
@@ -160,6 +161,12 @@ function soloTable(): object {
 }
 const SOLO: Home = { record: null, running: { solo: true, turn: 4, bots: 3, people: 1 } };
 const ONLINE: Home = { record: null, running: { solo: false, turn: 2, bots: 1, people: 3 } };
+
+/** The game's code comes when it is first asked for. These tests are about what it shows, not about the wait
+    for it, which has its own (Loading.test.tsx). */
+beforeAll(async () => {
+  expect(await castleCode.load()).toBe(true);
+});
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -609,10 +616,10 @@ describe("the castle game's home", () => {
 describe("the castle game's table address", () => {
   it('shows its shapes until the server has said what is there', async () => {
     await openAt(TABLE);
-    expect($('.ch-shapes [aria-hidden]')).not.toBeNull();
-    expect($('.ch-shapes')?.textContent).toBe('Loading');
+    expect($('.cl-shapes [aria-hidden]')).not.toBeNull();
+    expect($('.cl-shapes')?.textContent).toBe('Loading');
     await pushed({ t: 'castle.home', home: NEW });
-    expect($('.ch-shapes')).not.toBeNull();
+    expect($('.cl-shapes')).not.toBeNull();
     expect(places.path()).toBe(TABLE);
   });
 

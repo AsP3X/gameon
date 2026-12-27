@@ -147,10 +147,29 @@ describe("the class names of Ocho's pages", () => {
   });
 });
 
-/** Every stylesheet main.tsx loads, by its file name. */
-const loaded = [
-  ...readFileSync(new URL('../main.tsx', import.meta.url), 'utf8').matchAll(/import '\.\/styles\/([\w-]+\.css)'/g),
-].map((m) => m[1] ?? '');
+/** The stylesheets a source file loads, by their file names. */
+const loadedBy = (file: string): string[] =>
+  [...readFileSync(new URL(file, import.meta.url), 'utf8').matchAll(/^import '\.\.?\/styles\/([\w-]+\.css)'/gm)].map(
+    (m) => m[1] ?? '',
+  );
+/** What every visitor has, and what comes with the castle game. */
+const first = loadedBy('../main.tsx'),
+  later = loadedBy('../castle/pages.ts');
+/** Every stylesheet the page can have. */
+const loaded = [...first, ...later];
+
+describe("the castle game's stylesheets", () => {
+  it('come with the game, but for the one that is needed until it is here', () => {
+    expect(later).toEqual([
+      'castle.css',
+      'castle-home.css',
+      'castle-table.css',
+      'castle-count.css',
+      'castle-rules.css',
+    ]);
+    expect(first.filter((name) => name.startsWith('castle'))).toEqual(['castle-loading.css']);
+  });
+});
 
 describe("the class names of the castle's cards", () => {
   it('all begin with `ca-`, and no other stylesheet styles one', () => {
@@ -183,6 +202,7 @@ const SCREENS = [
   { file: 'castle-table.css', prefix: 'ct-' },
   { file: 'castle-count.css', prefix: 'cc-' },
   { file: 'castle-rules.css', prefix: 'cr-' },
+  { file: 'castle-loading.css', prefix: 'cl-' },
 ];
 
 /** The selectors of a stylesheet, one by one. A step of an animation is none. */

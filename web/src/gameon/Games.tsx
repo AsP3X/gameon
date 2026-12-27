@@ -16,8 +16,10 @@
 import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, MouseEvent, ReactNode, RefObject } from 'react';
 import type { CastleClient } from '../castle/client';
-import { useSitting } from '../castle/Home';
+import type { GameCode } from '../castle/code';
+import { UNREACHED } from '../castle/Loading';
 import { GAME } from '../castle/names';
+import { useSitting } from '../castle/sitting';
 import type { Online } from '../net/online';
 import type { OchoClient, OchoLink } from '../ocho/client';
 import { ChoiceButton } from '../ocho/Ocho';
@@ -35,7 +37,7 @@ import type { Shelf } from './catalog';
 import { FootLinks, Footer, GoContext, Link, Nav, useTitle, useWide } from './Frame';
 import type { Who } from './Frame';
 import { Icon } from './icons';
-import { doors, Shelves } from './Landing';
+import { doors, near, Shelves } from './Landing';
 import type { Door, Game } from './Landing';
 import { Jump, resumeOf } from './Resume';
 import { savedGame } from './saved';
@@ -52,7 +54,7 @@ const listed = (words: string[]): string =>
  * The live games the shelf shows, one card each: its art, its name and line, how to play it, and
  * Play. How many can play is said once the games differ in it.
  */
-function LiveGames({ games, shelf }: { games: Door[]; shelf: Shelf }) {
+function LiveGames({ games, shelf, onNearCastle }: { games: Door[]; shelf: Shelf; onNearCastle: () => void }) {
   const live = games.filter((door) => door.shown(shelf)),
     differ = new Set(games.map((door) => door.players)).size > 1;
   if (live.length === 0) return <p className="go-start-none">No live game on this shelf yet. These are on the way.</p>;
@@ -61,7 +63,13 @@ function LiveGames({ games, shelf }: { games: Door[]; shelf: Shelf }) {
       {live.map((door) => {
         const name = `go-${door.game}-title`;
         return (
-          <li key={door.id} className="go-lib-game" data-tone={door.tone} aria-labelledby={name}>
+          <li
+            key={door.id}
+            className="go-lib-game"
+            data-tone={door.tone}
+            aria-labelledby={name}
+            {...(door.game === 'castle' && near(onNearCastle))}
+          >
             <span className={`go-lib-art ${door.game}`}>{door.fan}</span>
             <div className="go-lib-text">
               {door.game === 'ocho' ? (
@@ -473,6 +481,7 @@ interface FinderProps {
   onAgainCastle: () => void;
   onOpenOcho: (players: number, teams: boolean, to500: boolean) => void;
   onOpenCastle: () => void;
+  onNearCastle: () => void;
   search: RefObject<HTMLInputElement | null>;
 }
 
@@ -548,7 +557,7 @@ function Finder(props: FinderProps) {
                 const format = `${ids}-format-${row.key}`,
                   title = `${ids}-table-${row.key}`;
                 return (
-                  <li key={row.key}>
+                  <li key={row.key} {...(row.game === 'castle' && near(props.onNearCastle))}>
                     <span
                       className={row.color ? 'avatar' : 'avatar plain'}
                       style={row.color ? { background: row.color } : undefined}
@@ -647,9 +656,11 @@ function Finder(props: FinderProps) {
           Open a Skull King table
         </Link>
         {games.includes('castle') && (
-          <Link to={AT.castle} className="btn ghost go-btn full" onFollow={props.onOpenCastle}>
-            Open a {GAME.name} table
-          </Link>
+          <div {...near(props.onNearCastle)}>
+            <Link to={AT.castle} className="btn ghost go-btn full" onFollow={props.onOpenCastle}>
+              Open a {GAME.name} table
+            </Link>
+          </div>
         )}
         <NewOcho link={link} busy={props.busy} error={props.failed} onOpen={props.onOpenOcho} />
       </section>
@@ -663,6 +674,8 @@ export interface GamesProps {
   ocho: OchoClient;
   /** The castle game's, likewise, and never while the server has the game switched off. */
   castle: CastleClient;
+  /** Its code, likewise. */
+  code: GameCode;
   who: Who;
   /** The player sits in a lobby on the connection this page still has. */
   seated: boolean;
@@ -679,7 +692,7 @@ export interface GamesProps {
 const joinRefusal = (code: string, message: string): string =>
   code === 'NOT_FOUND' ? 'That table is gone.' : code === 'LOBBY_FULL' ? 'That table is full.' : message;
 
-export function Games({ online, ocho, castle, who, seated, season, config, onJoin, onOpenCastle }: GamesProps) {
+export function Games({ online, ocho, castle, code, who, seated, season, config, onJoin, onOpenCastle }: GamesProps) {
   const title = useTitle('GameOn · Games');
   const wide = useWide();
   const go = useContext(GoContext);
@@ -699,6 +712,9 @@ export function Games({ online, ocho, castle, who, seated, season, config, onJoi
   const [castleLoad, setCastleLoad] = useState<Load>('loading');
   const [castleRound, setCastleRound] = useState(0);
   const sitting = useSitting(castle, go);
+  const nearCastle = (): void => void code.load();
+  /** The castle game's table the player pressed Join at while the game's code was still on its way. */
+  const [wish, setWish] = useState<string | null>(null);
   const youOpener = useRef<HTMLButtonElement>(null);
   const finderOpener = useRef<HTMLElement | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -805,6 +821,7 @@ export function Games({ online, ocho, castle, who, seated, season, config, onJoi
   };
   const closeFinder = (): void => {
     setFinder(false);
+    setWish(null);
     finderOpener.current?.focus();
   };
   const closeYou = (): void => {
@@ -812,6 +829,33 @@ export function Games({ online, ocho, castle, who, seated, season, config, onJoi
     setYou(false);
     if (was) youOpener.current?.focus();
   };
+
+  /**
+   * Nobody is seated at a table their page cannot show: the game's code comes first. The question about a
+   * seat the player has needs its styles as well.
+   */
+  const joinCastle = (id: string): void => {
+    setRefused(null);
+    if (code.getPages()) sitting.take({ t: 'castle.joinOpen', table: id });
+    else if (wish === null) setWish(id);
+  };
+  const taken = useRef(sitting.take);
+  useEffect(() => {
+    taken.current = sitting.take;
+  });
+  useEffect(() => {
+    if (wish === null) return;
+    let stale = false;
+    void code.load().then((here) => {
+      if (stale) return;
+      setWish(null);
+      if (here) taken.current({ t: 'castle.joinOpen', table: wish });
+      else setRefused(UNREACHED.title);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [code, wish]);
 
   const joinOcho = async (id: string): Promise<void> => {
     setBusy(true);
@@ -867,7 +911,7 @@ export function Games({ online, ocho, castle, who, seated, season, config, onJoi
             <Shelves shelf={shelf} onPick={setShelf} />
           </div>
           {resume && <Jump resume={resume} game="Skull King" />}
-          <LiveGames games={live} shelf={shelf} />
+          <LiveGames games={live} shelf={shelf} onNearCastle={nearCastle} />
           {me && !me.guest && !wide && (
             <Link to={AT.ranked} className="btn blue go-btn full go-mobile-ranked">
               Skull King · Find a ranked game
@@ -924,18 +968,16 @@ export function Games({ online, ocho, castle, who, seated, season, config, onJoi
               castleLoad={castleHalt ? 'ready' : castleLink === 'offline' ? 'failed' : castleLoad}
               castleHalt={castleHalt}
               castleReady={castleLink === 'online' && castleState.seated !== null}
-              castleBusy={sitting.busy}
+              castleBusy={sitting.busy || wish !== null}
               onJoinSk={onJoin}
               onJoinOcho={(id) => void joinOcho(id)}
-              onJoinCastle={(id) => {
-                setRefused(null);
-                sitting.take({ t: 'castle.joinOpen', table: id });
-              }}
+              onJoinCastle={joinCastle}
               onAgainSk={againSk}
               onAgainOcho={againOcho}
               onAgainCastle={againCastle}
               onOpenOcho={(players, teams, to500) => void openOcho(players, teams, to500)}
               onOpenCastle={onOpenCastle}
+              onNearCastle={nearCastle}
               search={search}
             />
           </div>

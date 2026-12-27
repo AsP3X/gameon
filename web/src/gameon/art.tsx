@@ -2,10 +2,10 @@
    the mascot sits on), and the cards of Skull King. The cards and the mascot are the renderer's own
    artwork (src/tableview/art.ts), which is HTML in strings. Every string put on the page here is
    built from constants of this file: nothing a player typed and nothing the server sent. */
-import { CardFront } from '../castle/cards';
+import type { CSSProperties } from 'react';
+import { cardName } from '../castle/names';
 import { CardFace } from '../ocho/cards';
 import type { Card } from '../ocho/wire';
-import { CARDS } from '../protocol/generated/castle';
 import { mascot } from '../tableview/art';
 
 import { Icon } from './icons';
@@ -90,23 +90,43 @@ export function OchoFan() {
   );
 }
 
-/** Three of the castle game's cards, by their slugs. The one in the middle lies on top. */
-const CASTLE_FAN = ['jester', 'queen-mother', 'farmer'].flatMap(
-  (slug) => CARDS.find((card) => card.slug === slug) ?? [],
-);
+/** Three of the castle game's cards, by their ids and slugs. The one in the middle lies on top. */
+export const CASTLE_FAN = [
+  { id: 4, slug: 'jester', deck: 'castle' },
+  { id: 7, slug: 'queen-mother', deck: 'castle' },
+  { id: 73, slug: 'farmer', deck: 'village' },
+] as const;
 
 /**
- * The castle game's hand. A card is drawn from its width in px, so the fan has one size, and the
- * stylesheet of the page it stands on scales it as a whole.
+ * The castle game's hand. It stands on pages that everybody sees, and what draws the game's cards is
+ * loaded with the game (src/castle/pages.ts), so these three are pictures of them, taken 172 px wide
+ * without the name, which is written over them. The stylesheet of the page the fan stands on scales it
+ * as a whole.
  */
 export function CastleFan() {
   return (
     <div className="go-castle-fan" aria-hidden="true">
-      {CASTLE_FAN.map((card) => (
-        <span key={card.id}>
-          <CardFront card={card} width={172} />
-        </span>
-      ))}
+      {CASTLE_FAN.map(({ id, slug, deck }) => {
+        const name = cardName(id);
+        return (
+          <span key={id}>
+            <span
+              className={`cl-card cl-${deck}`}
+              style={{ '--letters': name.length } as CSSProperties & Record<'--letters', number>}
+            >
+              <img
+                src={`/cards/castle/fan-${slug}.webp`}
+                alt=""
+                width={172}
+                height={241}
+                loading="lazy"
+                decoding="async"
+              />
+              <b>{name}</b>
+            </span>
+          </span>
+        );
+      })}
     </div>
   );
 }

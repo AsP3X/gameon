@@ -12,11 +12,8 @@ import './styles/online.css';
 import './styles/gameon.css';
 import './styles/skullking.css';
 import './styles/ocho.css';
-import './styles/castle.css';
-import './styles/castle-home.css';
-import './styles/castle-table.css';
-import './styles/castle-count.css';
-import './styles/castle-rules.css';
+// The castle game's other styles are loaded with the game: src/castle/pages.ts.
+import './styles/castle-loading.css';
 import './styles/responsive.css';
 import './styles/flows.css';
 import './styles/desktop.css';

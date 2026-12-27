@@ -1,0 +1,658 @@
+/* What is seen of the castle game before its code is here (src/castle/Loading.tsx): the pages in outline,
+   the notice in a page's place, and the bar of the game's pages. This sheet is in every visitor's first
+   download, unlike the game's others (src/castle/pages.ts), so only what is needed before those are here
+   belongs into it. Every selector has a class of its own, `cl-`; colours come from tokens.css only. */
+
+/* ---------- the bar of the game's pages ---------- */
+.cl-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 0 8px;
+}
+#gameon .cl-bar .cl-back {
+  gap: 8px;
+  padding-inline: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--fg);
+}
+#gameon .cl-bar .cl-back .go-icon {
+  width: 22px;
+  height: 22px;
+}
+.cl-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#gameon .cl-bar .cl-sound {
+  background: none;
+  color: var(--fg);
+}
+#gameon .cl-bar .go-chip {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  border-color: transparent;
+}
+@media (min-width: 1000px) {
+  .cl-bar {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding: 22px 40px 0;
+  }
+  #gameon .cl-bar .cl-back {
+    gap: 12px;
+    font-size: 17px;
+  }
+  .cl-bar-right {
+    gap: 10px;
+  }
+  /* The player's chip lies on the page like the other soft pieces, without a line around it. */
+  #gameon .cl-bar .go-chip {
+    border: 0;
+    background: light-dark(var(--soft), var(--night-panel));
+  }
+}
+
+/* ---------- something to do first ---------- */
+.cl-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.cl-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px 24px 15vh;
+  text-align: center;
+}
+.cl-notice h1 {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+.cl-notice p {
+  margin-top: 6px;
+  max-width: 420px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--muted);
+}
+#gameon .cl-notice .btn {
+  width: 100%;
+  max-width: 340px;
+}
+
+/* ---------- a page in outline ----------
+   A wait that is over within the moment shows nothing at all; after it the outline comes, and breathes
+   when the wait goes on. One wait has several parts: whether there is such a game, its code, its server's
+   first word. Each part draws its own outline, so the clock runs at the root and not at any of them. */
+@property --cl-shown {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+@property --cl-breath {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+:root:has(.cl-shapes) {
+  animation:
+    cl-appear 160ms linear 500ms backwards,
+    cl-breathe 1.6s ease-in-out 1.2s infinite;
+}
+@keyframes cl-appear {
+  from {
+    --cl-shown: 0;
+  }
+}
+@keyframes cl-breathe {
+  50% {
+    --cl-breath: 0.5;
+  }
+}
+/* The wait before it is no motion, and stays. */
+@media (prefers-reduced-motion: reduce) {
+  :root:has(.cl-shapes) {
+    animation: cl-appear 1ms linear 500ms backwards !important;
+  }
+}
+.cl-shapes {
+  flex: 1;
+  display: flex;
+  opacity: var(--cl-shown);
+}
+.cl-shapes i {
+  display: block;
+  flex: none;
+}
+
+/* ---------- the home's ---------- */
+.cl-home > .cl-in {
+  flex: 1;
+  max-width: 1440px;
+  margin-inline: auto;
+  display: grid;
+  grid-template-rows: 48px 204px minmax(120px, 1fr) 66px;
+  gap: 12px;
+  padding: 60px 12px 24px;
+  opacity: var(--cl-breath);
+}
+.cl-home i {
+  border-radius: 22px;
+  background: var(--soft);
+}
+.cl-home i:first-child {
+  width: 60%;
+  justify-self: center;
+}
+@media (min-width: 1000px) {
+  .cl-home > .cl-in {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 88px 96px minmax(200px, 1fr);
+    gap: 32px 80px;
+    padding: 90px 40px 32px;
+  }
+  .cl-home i:first-child {
+    justify-self: start;
+  }
+  .cl-home i:last-child {
+    grid-area: 1 / 2 / 4 / 3;
+  }
+}
+
+/* ---------- the table's ----------
+   Dark in both themes, as the table is. The sizes that come as properties are the table's (measures.ts),
+   and the fixed ones are those of castle-table.css: a part that moves there has to move here. */
+:is(html, body):has(.cl-table) {
+  background: color-mix(in srgb, var(--night) calc(var(--cl-shown) * 100%), var(--bg));
+}
+.cl-table {
+  --felt-edge: color-mix(in srgb, var(--table-felt) 72%, var(--night));
+  --on-felt: color-mix(in srgb, var(--night) 55%, transparent);
+  background: var(--night);
+}
+.cl-table > .cl-in {
+  width: var(--width);
+  margin-inline: auto;
+}
+.cl-table i {
+  border-radius: 8px;
+  background: var(--night-chip);
+}
+.cl-table :is(.cl-top, .cl-main > * > *) {
+  opacity: var(--cl-breath);
+}
+.cl-top {
+  display: flex;
+  align-items: center;
+}
+.cl-table .cl-top > :is(:first-child, :last-child) {
+  width: 22px;
+  height: 22px;
+  margin-inline: 11px;
+  border-radius: 50%;
+}
+.cl-rows {
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--table-felt) 93%, var(--white)),
+    var(--table-felt) 63%,
+    var(--felt-edge)
+  );
+}
+.cl-rows .cl-head {
+  display: flex;
+  align-items: center;
+}
+.cl-rows .cl-head > i {
+  width: 104px;
+  height: 11px;
+  background: color-mix(in srgb, var(--white) 14%, transparent);
+}
+.cl-line {
+  display: flex;
+}
+.cl-table .cl-line i {
+  width: var(--row);
+  height: calc(var(--row) * 1.4);
+  border-radius: calc(var(--row) * 0.06);
+  background: var(--on-felt);
+}
+.cl-table .cl-line .cl-pile {
+  width: var(--pile);
+  height: calc(var(--pile) * 1.4);
+  border-radius: calc(var(--pile) * 0.06);
+}
+.cl-table .cl-line .cl-messenger {
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+}
+.cl-table .cl-under {
+  height: 44px;
+  border-radius: 28px;
+  background: var(--on-felt);
+}
+.cl-castle {
+  display: grid;
+  background: var(--night-panel);
+}
+.cl-castle > .cl-head {
+  display: flex;
+  justify-content: space-between;
+}
+.cl-table .cl-castle > .cl-head > i {
+  width: 109px;
+  height: 12px;
+}
+.cl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, max(44px, var(--stood) + var(--gap)));
+  grid-auto-rows: calc(var(--stood) * 1.4 + var(--lower));
+  justify-content: center;
+  justify-items: center;
+}
+.cl-table .cl-grid i {
+  width: var(--stood);
+  height: calc(var(--stood) * 1.4);
+  border-radius: calc(var(--stood) * 0.06);
+  background: color-mix(in srgb, var(--night-panel) 58%, var(--night));
+}
+.cl-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.cl-table .cl-foot > :first-child {
+  width: 140px;
+  height: 15px;
+}
+.cl-table .cl-foot > :last-child {
+  width: 200px;
+  height: 10px;
+}
+.cl-rivals {
+  display: grid;
+}
+/* Another player: a picture, a name, what they hold, and their castle. */
+.cl-table .cl-rivals > i {
+  display: grid;
+  align-content: center;
+  background: var(--night-panel);
+}
+.cl-rivals span {
+  display: grid;
+  grid-template-columns: repeat(3, var(--rival));
+}
+.cl-table .cl-rivals span > i {
+  height: calc(var(--rival) * 1.4);
+  border-radius: calc(var(--rival) * 0.08);
+  background: color-mix(in srgb, var(--night) 72%, var(--night-panel));
+}
+
+/* On a phone everything is under each other. */
+.cl-phone,
+.cl-phone > .cl-main {
+  display: flex;
+  flex-direction: column;
+}
+.cl-phone > .cl-main {
+  flex: 1;
+}
+.cl-phone > .cl-top {
+  height: 50px;
+  padding-inline: 8px;
+}
+.cl-phone > .cl-top > :nth-child(2) {
+  flex: 1;
+  height: 8px;
+  margin-inline: 8px 14px;
+}
+.cl-phone > .cl-top > :nth-child(3) {
+  width: 76px;
+  height: 12px;
+  margin-right: 24px;
+}
+.cl-phone .cl-rivals {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  height: 54px;
+  margin-inline: 8px;
+}
+.cl-phone .cl-rivals > i {
+  grid-template: 22px 20px / 20px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+  padding-inline: 7px 5px;
+  border-radius: 14px;
+}
+.cl-phone .cl-rivals > i > i:first-child {
+  height: 20px;
+  border-radius: 50%;
+}
+.cl-phone .cl-rivals > i > i:nth-child(2) {
+  max-width: 42px;
+  height: 10px;
+}
+.cl-phone .cl-rivals > i > i:nth-child(3) {
+  grid-area: 2 / 1 / auto / 3;
+  max-width: 62px;
+  height: 10px;
+}
+.cl-phone .cl-rivals > i > i:nth-child(4) {
+  display: none;
+}
+.cl-phone .cl-rivals span {
+  grid-area: 1 / 3 / 3 / auto;
+  gap: 2px;
+}
+.cl-table .cl-phone .cl-rivals span > i {
+  border-radius: 1.5px;
+  background: color-mix(in srgb, var(--night) 80%, var(--c-sk));
+}
+.cl-phone .cl-rows {
+  height: calc(118px + var(--row) * 2);
+  margin: 5px 8px;
+  border-radius: 20px;
+}
+.cl-phone .cl-rows .cl-head {
+  height: 26px;
+  padding: 3px 10px 0;
+}
+.cl-phone .cl-line {
+  --size: calc(var(--pile) + 2px);
+  justify-content: space-between;
+  height: calc(var(--row) * 1.4 + 9px);
+  margin-inline: 4px;
+  padding: 4px 4px 0 5px;
+}
+.cl-phone .cl-far {
+  height: calc(var(--row) * 0.6);
+  padding-top: 0;
+  overflow: hidden;
+}
+.cl-phone .cl-line > div {
+  width: 47px;
+  padding-top: 1px;
+}
+.cl-phone .cl-messenger + .cl-pile {
+  margin-top: 8px;
+}
+.cl-phone .cl-under {
+  margin: auto 8px;
+}
+.cl-phone .cl-castle {
+  --gap: 5px;
+  --lower: 3.8px;
+  grid-template-rows: 46px auto;
+  align-content: start;
+  height: calc(66.6px + var(--stood) * 4.2);
+  margin-inline: 8px;
+  padding-top: 7px;
+  border-radius: 20px;
+}
+.cl-phone .cl-castle > .cl-head {
+  padding: 6px 12px 0;
+}
+.cl-phone .cl-foot {
+  height: 64px;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+/* On a small phone everything is closer, and the row out of reach is one line. */
+.cl-tight > .cl-top {
+  height: 42px;
+}
+.cl-tight .cl-rivals {
+  gap: 4px;
+  height: 44px;
+  margin-inline: 6px;
+}
+.cl-tight .cl-rivals > i {
+  grid-template-rows: 20px 18px;
+  padding: 2px 4px 0 6px;
+  border-radius: 12px;
+}
+.cl-tight .cl-rows {
+  height: calc(119px + var(--row) * 1.4);
+  margin: 4px 6px 2px;
+  border-radius: 18px;
+}
+.cl-line-far {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 39px;
+  padding: 1px 10px 0 31px;
+}
+.cl-table .cl-line-far > i {
+  flex: 1;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--on-felt);
+}
+.cl-tight .cl-rows .cl-head {
+  height: 19px;
+  padding: 0 9px;
+}
+.cl-tight .cl-line {
+  margin-inline: 3px;
+  padding: 4px 4px 0;
+}
+.cl-tight .cl-line > div {
+  width: 43px;
+}
+.cl-tight .cl-messenger + .cl-pile {
+  margin-top: 7px;
+}
+.cl-tight .cl-under {
+  margin-inline: 4px;
+}
+.cl-tight .cl-castle {
+  --lower: 2.6px;
+  grid-template-rows: 44px auto;
+  height: calc(61px + var(--stood) * 4.2);
+  margin-inline: 6px;
+  border-radius: 18px;
+}
+.cl-tight .cl-foot {
+  flex-direction: row;
+  justify-content: center;
+  height: 49px;
+  padding-top: 3px;
+}
+.cl-table .cl-tight .cl-foot > i {
+  width: 110px;
+  height: 12px;
+}
+
+/* On a wide window rows, castle and players are side by side. */
+.cl-wide {
+  --rivals: calc(172px + 80px * var(--broad));
+  --margin: calc(12px + 12px * var(--broad));
+  --between: calc(10px + 4px * var(--broad));
+  display: grid;
+  grid-template-rows: calc(64px + 20px * var(--high)) 1fr;
+  height: var(--height);
+  margin-block: auto;
+  padding: 0 var(--margin) calc(12px + 12px * var(--high));
+}
+.cl-wide > .cl-main {
+  display: grid;
+  grid-template-columns:
+    calc(var(--row) * 3 + var(--pile) + 42px + 24px * var(--broad)) minmax(0, 1fr)
+    var(--rivals);
+  gap: var(--between);
+}
+.cl-wide > .cl-top > :nth-child(2) {
+  width: calc(153px + 33px * var(--broad));
+  height: 22px;
+  margin-inline: 13px auto;
+  border-radius: 11px;
+}
+.cl-wide > .cl-top > :nth-child(3) {
+  width: 98px;
+  height: 14px;
+  margin-inline: 16px calc(14px + 14px * var(--broad));
+}
+.cl-wide > .cl-top > :nth-child(4) {
+  flex: 1;
+  max-width: 408px;
+  height: 8px;
+}
+.cl-table .cl-wide > .cl-top > :nth-child(5) {
+  width: 22px;
+  height: 22px;
+  margin-inline: calc(var(--rivals) + var(--between) - 63px) 23px;
+  border-radius: 50%;
+}
+.cl-wide .cl-rows {
+  padding-inline: calc(4px + 4px * var(--broad));
+  border-radius: 28px;
+}
+.cl-wide .cl-rows .cl-head {
+  height: calc(40px + 14px * var(--high));
+  padding-inline: 12px;
+}
+.cl-wide .cl-far + .cl-head {
+  height: calc(40px + 16.4px * var(--high));
+}
+.cl-table .cl-wide .cl-head > i {
+  width: 150px;
+  height: 14px;
+}
+.cl-wide .cl-line {
+  --size: calc(var(--pile) * 0.88);
+  gap: calc(4px + 5px * var(--broad));
+  height: calc(var(--row) * 1.4 + 16px + 6.4px * var(--high));
+  padding: calc(9px + 5px * var(--high)) calc(4px + 1px * var(--broad)) 0 calc(6px + 4px * var(--broad));
+}
+.cl-wide .cl-far {
+  height: calc(var(--row) * 1.4);
+  padding-top: 0;
+}
+.cl-wide .cl-line > div {
+  width: var(--pile);
+  margin: 0 8px 0 0;
+}
+.cl-wide .cl-messenger {
+  margin: -2px auto 0;
+}
+.cl-wide .cl-messenger + .cl-pile {
+  margin-top: calc(6px + 6px * var(--high));
+}
+.cl-table .cl-wide .cl-under {
+  height: calc(48px + 8px * var(--high));
+  margin: calc(14px + 14px * var(--high)) 10px 0;
+}
+.cl-wide .cl-castle {
+  --gap: 6px;
+  --lower: calc(4px + 1.6px * var(--high));
+  grid-template-rows: calc(54px + 18px * var(--high)) calc(36px + 8px * var(--high)) 1fr auto;
+  padding: 0 calc(12px + 13px * var(--broad)) calc(12px + 2px * var(--high));
+  border-radius: 28px;
+}
+.cl-wide .cl-castle > .cl-head {
+  padding-top: calc(13px + 8px * var(--high));
+}
+.cl-table .cl-wide .cl-castle > .cl-head > :first-child {
+  height: 18px;
+}
+.cl-held {
+  display: grid;
+  grid-template-columns: repeat(3, var(--stood));
+  justify-content: center;
+  gap: 6px;
+}
+.cl-table .cl-held > i {
+  border-radius: 14px;
+  background: var(--night);
+}
+.cl-wide .cl-grid {
+  align-content: center;
+}
+.cl-wide .cl-foot {
+  justify-content: center;
+  gap: 10px;
+  height: calc(52px + 4px * var(--high));
+}
+.cl-wide .cl-rivals {
+  grid-auto-rows: minmax(0, 1fr);
+  row-gap: 12px;
+}
+.cl-wide .cl-rivals > i {
+  --pitch: max(26px, var(--rival) * 0.785);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-auto-rows: var(--pitch);
+  align-items: center;
+  column-gap: 8px;
+  padding-inline: calc(12px + 4px * var(--broad)) calc(10px + 6px * var(--broad));
+  border-radius: 24px;
+}
+.cl-wide .cl-rivals > i > i {
+  width: 46px;
+  height: 13px;
+}
+.cl-table .cl-wide .cl-rivals > i > i:first-child {
+  height: 46px;
+  border-radius: 50%;
+}
+.cl-wide .cl-rivals > i > i:nth-child(2) {
+  width: 62px;
+}
+.cl-wide .cl-rivals span {
+  grid-area: 1 / 2 / span 4 / auto;
+  gap: 4px;
+}
+
+/* ---------- three of its cards ----------
+   Pictures of the real ones, 172 px wide, with the name's ribbon left empty: src/gameon/art.tsx. The
+   numbers are those of a card of that width in castle.css. */
+.cl-card {
+  position: relative;
+  display: block;
+  width: 172px;
+  height: 240.8px;
+  overflow: hidden;
+  border-radius: 10.3px;
+  background: var(--c-purple);
+}
+.cl-card.cl-village {
+  background: var(--c-mermaid);
+}
+.cl-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cl-card b {
+  position: absolute;
+  top: 151.2px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 24.3px;
+  color: var(--c-castle-ink);
+  font-size: min(14.18px, 156.4px / var(--letters));
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.cl-card.cl-village b {
+  color: var(--c-village-ink);
+}

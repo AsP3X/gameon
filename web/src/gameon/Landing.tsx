@@ -8,7 +8,7 @@ import { savedGame } from './saved';
 import { joinAt } from '../router/addresses';
 import { GoContext } from './Frame';
 import { useContext, useEffect, useRef, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { DOMAttributes, ReactNode, RefObject } from 'react';
 import type { Online } from '../net/online';
 import type { LadderEntry, Season, ServerConfig } from '../protocol/generated';
 import { initialOf } from '../online/parts';
@@ -106,8 +106,17 @@ export function doors(config: ServerConfig | null): Door[] {
   return DOORS.filter((door) => door.game !== 'castle' || config?.castle === true);
 }
 
+/**
+ * For whatever leads to a game that is loaded only then: the pointer or the keyboard gets there before the
+ * press does. A finger has no way of its own to be near, but its press begins with the same event.
+ */
+export const near = (load: () => void): Pick<DOMAttributes<HTMLElement>, 'onPointerEnter' | 'onFocus'> => ({
+  onPointerEnter: load,
+  onFocus: load,
+});
+
 /** A table's code for one of the live games. Skull King has an address for one; the others' own pages take it. */
-function Invitation({ config, onInvite }: Pick<LandingProps, 'config' | 'onInvite'>) {
+function Invitation({ config, onInvite, onNearCastle }: Pick<LandingProps, 'config' | 'onInvite' | 'onNearCastle'>) {
   const go = useContext(GoContext);
   const [code, setCode] = useState('');
   const [game, setGame] = useState<Game>('sk');
@@ -143,6 +152,7 @@ function Invitation({ config, onInvite }: Pick<LandingProps, 'config' | 'onInvit
               key={door.game}
               aria-pressed={game === door.game}
               onClick={() => {
+                if (door.game === 'castle') onNearCastle();
                 setGame(door.game);
                 setError(false);
               }}
@@ -185,7 +195,11 @@ function Hero({
   who,
   config,
   onInvite,
-}: { title: RefObject<HTMLHeadingElement | null> } & Pick<LandingProps, 'who' | 'config' | 'onInvite'>) {
+  onNearCastle,
+}: { title: RefObject<HTMLHeadingElement | null> } & Pick<
+  LandingProps,
+  'who' | 'config' | 'onInvite' | 'onNearCastle'
+>) {
   const [saved] = useState(savedGame);
   const resume = resumeOf(who.is === 'player' ? who.me : null, false, saved);
   return (
@@ -197,7 +211,13 @@ function Hero({
         {resume && <Jump resume={resume} game="Skull King" />}
         <ul className="go-doors" aria-label="Live games">
           {doors(config).map((door) => (
-            <li key={door.id} className="go-door" data-tone={door.tone} aria-labelledby={door.id}>
+            <li
+              key={door.id}
+              className="go-door"
+              data-tone={door.tone}
+              aria-labelledby={door.id}
+              {...(door.game === 'castle' && near(onNearCastle))}
+            >
               <div className="go-door-name">
                 {door.mark && <span aria-hidden="true">{door.mark}</span>}
                 <h2 id={door.id} className="logo">
@@ -221,7 +241,7 @@ function Hero({
           ))}
         </ul>
       </div>
-      <Invitation config={config} onInvite={onInvite} />
+      <Invitation config={config} onInvite={onInvite} onNearCastle={onNearCastle} />
     </section>
   );
 }
@@ -321,6 +341,8 @@ export interface LandingProps {
   season: Season | null | undefined;
   /** What the server has switched on. Null until it has said. */
   config: ServerConfig | null;
+  /** The player is on the way to the castle game: its code can be loaded. */
+  onNearCastle: () => void;
 }
 
 /**
@@ -448,7 +470,7 @@ function Ways({ heading }: { heading: RefObject<HTMLHeadingElement | null> }) {
   );
 }
 
-export function Landing({ online, who, season, config, onInvite }: LandingProps) {
+export function Landing({ online, who, season, config, onInvite, onNearCastle }: LandingProps) {
   const title = useTitle('GameOn · Game night, switched on');
   const ways = useRef<HTMLHeadingElement>(null);
   const wide = useWide();
@@ -476,7 +498,7 @@ export function Landing({ online, who, season, config, onInvite }: LandingProps)
     <>
       <Nav page="landing" who={who} onWays={toWays} />
       <main className="go-wide">
-        <Hero title={title} who={who} config={config} onInvite={onInvite} />
+        <Hero title={title} who={who} config={config} onInvite={onInvite} onNearCastle={onNearCastle} />
         {!wide && ranked}
         <Ways heading={ways} />
         {wide && ranked}

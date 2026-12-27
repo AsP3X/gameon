@@ -6,7 +6,7 @@
    The table's address shows whatever the server says the player's seat is: the waiting room, the
    table, or the finish. Without a seat it leads to the home. What each of them draws is a component
    of its own; here is only which one is up. */
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Go, Who } from '../gameon/Frame';
 import { reloadPage } from '../online/reload';
 import { AT } from '../router/addresses';
@@ -14,53 +14,14 @@ import type { CastlePage as Page } from '../router/addresses';
 import type { View } from '../protocol/generated/castle';
 import type { CastleClient, CastleState } from './client';
 import { Finish, useEnding } from './Finish';
-import { Bar, Home } from './Home';
-import { GAME } from './names';
+import { Home } from './Home';
+import { Notice, Shapes, UNREACHED } from './Loading';
 import { Rules } from './Rules';
 import { CastleSounds } from './sounds';
 import { Cover, HALT, useAwake, useWhoAgain } from './States';
 import type { Note } from './States';
 import { Table } from './Table';
 import { Waiting } from './Waiting';
-
-/* ---------- between the pages ---------- */
-
-/**
- * A page in outline while it is not known what it shows. It names nothing: the server may yet say
- * there is no such game.
- */
-export function Shapes({ page }: { page: Page }) {
-  return (
-    <div className={`ch-shapes ch-shapes-${page === 'castleTable' ? 'table' : 'home'}`} role="status">
-      <span className="go-sr">Loading</span>
-      {[0, 1, 2, 3].map((n) => (
-        <span key={n} aria-hidden="true"></span>
-      ))}
-    </div>
-  );
-}
-
-/** Something the player has to do before the game goes on here, in the page's place. */
-export function Notice(props: { title: string; text: string; action: string; onAct: () => void }) {
-  const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    button.current?.focus({ preventScroll: true });
-  }, []);
-  return (
-    <div className="ch-page">
-      <Bar to={AT.games} label="Games" />
-      <main className="ch-notice">
-        <div role="alert">
-          <h1>{props.title}</h1>
-          <p>{props.text}</p>
-        </div>
-        <button type="button" className="btn" ref={button} onClick={props.onAct}>
-          {props.action}
-        </button>
-      </main>
-    </div>
-  );
-}
 
 /** What there is to say at the home, until there is another seat or the player goes to another page. */
 function useNote(castle: CastleClient, { freed, seated }: CastleState, who: Who): Note | null {
@@ -194,14 +155,6 @@ export function CastlePage({ castle, who, page, go, up, back, invite = null, onA
     );
   }
   if (lobby) return <Waiting castle={castle} lobby={lobby} meId={meId} link={link} up={up} />;
-  if (who.is === 'unknown' || link === 'offline')
-    return (
-      <Notice
-        title={`${GAME.name} can’t be reached right now.`}
-        text="The page keeps trying. If you have a seat, it is kept."
-        action="Try again"
-        onAct={again}
-      />
-    );
+  if (who.is === 'unknown' || link === 'offline') return <Notice {...UNREACHED} onAct={again} />;
   return <Shapes page={page} />;
 }

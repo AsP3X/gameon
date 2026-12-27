@@ -10,13 +10,16 @@
    a table. Nothing here decides anything about a
    game, a rating or a seat. */
 import { useEffect, useState } from 'react';
-import { CastlePage, Notice, Shapes } from '../castle/CastlePage';
 import { CastleClient } from '../castle/client';
+import { castleCode, usePages } from '../castle/code';
+import type { GameCode } from '../castle/code';
+import { Notice, Shapes, UNREACHED } from '../castle/Loading';
 import { castleTransport } from '../castle/transport';
 import type { Online, OnlineState } from '../net/online';
 import { OchoClient } from '../ocho/client';
 import { ochoTransport } from '../ocho/transport';
 import { OchoPage, OchoRules } from '../ocho/Ocho';
+import { reloadPage } from '../online/reload';
 import type { LobbyId } from '../protocol/generated';
 import { AT, isCastle } from '../router/addresses';
 import type { FrameRoute } from '../router/addresses';
@@ -47,6 +50,8 @@ export interface GameOnProps {
   ocho?: OchoClient;
   /** The castle game's, likewise. */
   castle?: CastleClient;
+  /** The castle game's code, which is loaded when it is needed. */
+  code?: GameCode;
   /** One of the renderer's sheets is open over the page: what is behind it takes no input. */
   behind?: boolean;
 }
@@ -64,6 +69,7 @@ export function GameOn({
   onJoin,
   ocho: given,
   castle: givenCastle,
+  code = castleCode,
   behind = false,
 }: GameOnProps) {
   /**
@@ -117,6 +123,19 @@ export function GameOn({
     if (unanswered) setConfigFailed(true);
   }, [unanswered]);
 
+  // Its code is asked for when one of its pages is, and not before the server says there is such a game.
+  const { pages, failed: codeFailed } = usePages(code, atCastle && castleOn === true);
+  /**
+   * The player asks again for code that did not come. When the server answers and the file still does
+   * not come, it is gone: the site was updated since this page was loaded, and only a new page knows
+   * the new files. The page never reloads by itself, so it cannot go round in a circle.
+   */
+  const againCode = async (): Promise<void> => {
+    if (!(await code.load()) && (await online.identify(false)) !== 'failed') reloadPage();
+  };
+  /** The player is on the way to the castle game: its code comes ahead of them. */
+  const nearCastle = (): void => void code.load();
+
   // Whoever has an account has nothing to sign up for.
   useEffect(() => {
     if (account && route.page === 'signUp') go(AT.games, { replace: true });
@@ -142,8 +161,8 @@ export function GameOn({
         ) : route.page === 'ochoRules' ? (
           <OchoRules />
         ) : isCastle(route) ? (
-          castleOn ? (
-            <CastlePage
+          castleOn && pages ? (
+            <pages.CastlePage
               castle={castle}
               who={who}
               page={route.page}
@@ -153,6 +172,8 @@ export function GameOn({
               invite={invite?.game === 'castle' ? invite.code : null}
               onAgain={() => void online.identify(true)}
             />
+          ) : castleOn && codeFailed ? (
+            <Notice {...UNREACHED} onAct={() => void againCode()} />
           ) : missing && configFailed ? (
             // It names no game: there may be none here.
             <Notice
@@ -169,6 +190,7 @@ export function GameOn({
             online={online}
             ocho={ocho}
             castle={castle}
+            code={code}
             who={who}
             seated={state.lobby != null}
             season={season}
@@ -224,6 +246,7 @@ export function GameOn({
             who={who}
             season={season}
             config={config}
+            onNearCastle={nearCastle}
           />
         )}
       </div>

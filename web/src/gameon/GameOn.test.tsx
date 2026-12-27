@@ -6,8 +6,9 @@
 import { act, StrictMode, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { App } from '../App';
+import { castleCode } from '../castle/code';
 import { fakeCastle, sample } from '../castle/fake';
 import type { FakeCastle } from '../castle/fake';
 import { GAME } from '../castle/names';
@@ -236,6 +237,12 @@ function serve(more: MockOptions = {}): void {
   });
   page = server.browser();
 }
+
+/** The game's code comes when it is first asked for. These tests are about what it shows, not about the wait
+    for it, which has its own (castle/Loading.test.tsx). */
+beforeAll(async () => {
+  expect(await castleCode.load()).toBe(true);
+});
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -1501,7 +1508,7 @@ describe('the switch of the castle game', () => {
     serve({ castle: true });
     await openAt(at);
     expect(places.path()).toBe(at);
-    expect($('.ch-page, .ch-shapes')).not.toBeNull();
+    expect($('.ch-page, .cl-shapes')).not.toBeNull();
   });
 
   it.each(ADDRESSES)('%s shows only its shapes while the config is on its way', async (at) => {
@@ -1518,7 +1525,7 @@ describe('the switch of the castle game', () => {
     };
     await openAt(at);
     expect(places.path()).toBe(at);
-    expect($('.ch-shapes')?.textContent).toBe('Loading');
+    expect($('.cl-shapes')?.textContent).toBe('Loading');
     // It may yet turn out that there is no such game: it is not named, and nobody is made for it.
     expect(document.body.textContent).not.toContain(GAME.first);
     expect((await session()).status).toBe(401);
@@ -1527,7 +1534,7 @@ describe('the switch of the castle game', () => {
     await settle();
     expect(places.path()).toBe(at);
     // At the table's address it is still open what is there: the game's own server has not said yet.
-    expect($('.ch-shapes') !== null).toBe(at.endsWith('/table'));
+    expect($('.cl-shapes') !== null).toBe(at.endsWith('/table'));
     expect(castleServer.opened).toBe(at.endsWith('/cards') ? 0 : 1);
   });
 
@@ -1541,7 +1548,7 @@ describe('the switch of the castle game', () => {
         down && path === '/config' ? Promise.resolve(refused(503, 'INTERNAL')) : real(method, path, body),
     };
     await openAt('/games/castle');
-    expect($('.ch-shapes')).not.toBeNull();
+    expect($('.cl-shapes')).not.toBeNull();
     down = false;
     await settle(RETRY_MS);
     expect($('.ch-play')).not.toBeNull();
@@ -1565,20 +1572,20 @@ describe('the switch of the castle game', () => {
     serve({ castle: true });
     const answers = failing('/');
     await openAt(at);
-    expect($('.ch-notice h1')?.textContent).toBe('This page can’t be reached right now.');
-    expect($('.ch-shapes')).toBeNull();
+    expect($('.cl-notice h1')?.textContent).toBe('This page can’t be reached right now.');
+    expect($('.cl-shapes')).toBeNull();
     expect(document.body.textContent).not.toContain(GAME.first);
     expect(document.activeElement).toBe(button('Try again'));
     expect(link('Games').getAttribute('href')).toBe('/games');
     await press('Try again');
-    expect($('.ch-notice')).not.toBeNull();
+    expect($('.cl-notice')).not.toBeNull();
     expect(castleServer.opened).toBe(0);
     answers.up();
     await press('Try again');
     await settle();
     expect(places.path()).toBe(at);
-    expect($('.ch-notice')).toBeNull();
-    expect(document.querySelector('.ch-page, .ch-shapes, .cr-page')).not.toBeNull();
+    expect($('.cl-notice')).toBeNull();
+    expect(document.querySelector('.ch-page, .cl-shapes, .cr-page')).not.toBeNull();
   });
 
   it('says so too when only the config does not come, and still asks again by itself', async () => {
@@ -1586,17 +1593,17 @@ describe('the switch of the castle game', () => {
     const answers = failing('/config');
     await openAt('/games/castle');
     await settle(RETRY_MS);
-    expect($('.ch-notice')).not.toBeNull();
+    expect($('.cl-notice')).not.toBeNull();
     answers.up();
     await settle(RETRY_MS);
-    expect($('.ch-notice')).toBeNull();
+    expect($('.cl-notice')).toBeNull();
     expect($('.ch-play')).not.toBeNull();
   });
 
   it('leads away from the notice when the answer is that there is no such game', async () => {
     const answers = failing('/');
     await openAt('/games/castle');
-    expect($('.ch-notice')).not.toBeNull();
+    expect($('.cl-notice')).not.toBeNull();
     answers.up();
     await press('Try again');
     await settle();
@@ -1650,7 +1657,7 @@ describe('three games on the shelf', () => {
     const third = live()[2];
     expect(third?.getAttribute('aria-labelledby')).toBe('go-castle-title');
     expect(third?.querySelector('.go-lib-text p')?.textContent).toBe('Build a castle in nine cards');
-    expect(third?.querySelector('.go-lib-art > [aria-hidden="true"]')?.querySelectorAll('[role=img]')).toHaveLength(3);
+    expect(third?.querySelector('.go-lib-art > [aria-hidden="true"]')?.querySelectorAll('img[alt=""]')).toHaveLength(3);
     expect(
       Array.from(third?.querySelectorAll('a') ?? [], (a) => [a.getAttribute('aria-label'), a.getAttribute('href')]),
     ).toEqual([

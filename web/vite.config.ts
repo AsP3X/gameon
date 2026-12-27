@@ -24,15 +24,38 @@ const e2e = process.env.SKT_E2E === '1';
 /**
  * Tells the built service worker (src/sw.ts) which files the build wrote. It runs when everything
  * is on disk, lists the output and writes the list, and a name made from it, over the two markers
- * in sw.js. The worker is left out: it is not its own file to keep.
+ * in sw.js. The worker is left out: it is not its own file to keep. So is what only a part of the page
+ * needs that is loaded when somebody opens it: a visitor should not download it by opening GameOn.
  */
 function precache(): Plugin {
   let out = 'dist';
+  const later = new Set<string>();
   return {
     name: 'skt-precache',
     apply: 'build',
     configResolved(config) {
       out = join(config.root, config.build.outDir);
+    },
+    writeBundle(_, bundle) {
+      /** The files of a script: itself, its stylesheets, and what those and it show. */
+      const files = (name: string): string[] => {
+        const chunk = bundle[name];
+        return chunk?.type === 'chunk'
+          ? [name, ...(chunk.viteMetadata?.importedCss ?? []), ...(chunk.viteMetadata?.importedAssets ?? [])]
+          : [name];
+      };
+      // What the page has at once: its entries and all that they import, and what those do.
+      const first = new Set<string>();
+      for (const [name, chunk] of Object.entries(bundle)) if (chunk.type === 'chunk' && chunk.isEntry) first.add(name);
+      for (const name of first) {
+        const chunk = bundle[name];
+        if (chunk?.type === 'chunk') for (const other of chunk.imports) first.add(other);
+      }
+      const kept = new Set([...first].flatMap(files));
+      later.clear();
+      for (const [name, chunk] of Object.entries(bundle))
+        if (chunk.type === 'chunk' && !first.has(name))
+          for (const file of files(name)) if (!kept.has(file)) later.add(`/${file}`);
     },
     async closeBundle() {
       const names = (await readdir(out, { recursive: true, withFileTypes: true }))
@@ -48,7 +71,10 @@ function precache(): Plugin {
         // Every browser that runs a service worker reads woff2: the older copy of each font is left to the network.
         // So are Castle Combo's pictures: 9 MB that nobody should download by opening GameOn, for a game that
         // needs its server anyway.
-        .filter((name) => name !== '/sw.js' && !name.endsWith('.woff') && !name.startsWith('/cards/castle/'))
+        .filter(
+          (name) =>
+            name !== '/sw.js' && !name.endsWith('.woff') && !name.startsWith('/cards/castle/') && !later.has(name),
+        )
         .sort();
       const bad = names.find((name) => /[|'"`\\\s]/.test(name));
       if (bad) throw new Error(`A built file's name cannot be written into the worker: ${bad}`);
