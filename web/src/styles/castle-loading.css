@@ -27,7 +27,10 @@
   align-items: center;
   gap: 8px;
 }
+/* Above the title, whose letters are lower than its line: that would cover the button's lower edge. */
 #gameon .cl-bar .cl-sound {
+  position: relative;
+  z-index: 1;
   background: none;
   color: var(--fg);
 }
