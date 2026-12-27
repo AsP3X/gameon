@@ -106,6 +106,12 @@ interface Box {
 const middle = ({ x, y, w, h }: Box): [x: number, y: number] => [x + w / 2, y + h / 2];
 const moved = (dx: number, dy: number, scale = 1): string => `translate(${dx}px, ${dy}px) scale(${scale})`;
 
+/** A card as it lay in the rows. */
+interface Lay {
+  el: HTMLElement;
+  box: Box;
+}
+
 /** A number that counts: its element, what it was and what it is. */
 interface Counting {
   el: HTMLElement;
@@ -131,8 +137,13 @@ class TableMotion {
   private counting: Counting[] = [];
   private timers: ReturnType<typeof setTimeout>[] = [];
   private frame = 0;
-  /** The cards of the rows as they were last drawn: when one is gone, its copy still flies from there. */
-  private lay = new Map<number, { el: HTMLElement; box: Box }>();
+  /** The cards of the rows as they lay when they were last drawn: when one is gone, its copy still flies from there. */
+  private lay = new Map<number, Lay>();
+  /** The rows move just now. A box measured meanwhile is where its card is shown, and not where it lies. */
+  private sliding = false;
+  /** The rows on the page are still those from before the view, and `behind` were so when this one came. */
+  private stands = false;
+  private behind = false;
   /** Where the parts of the rows are on the screen, just before the rows are drawn anew. */
   private marks: Map<string, Box> | null = null;
   /** The card of the rows that last had the keyboard. In the other row it is another button. */
@@ -177,38 +188,48 @@ class TableMotion {
     for (const copy of this.copies) copy.remove();
     this.running = [];
     this.copies = [];
+    this.sliding = false;
   }
 
   /**
-   * The page has drawn `view`. A new one ends what the last one started, and moves by itself when it has
-   * a `stand`; `onRows` is called when that has had its time. Once it is gone, the rows move.
+   * The page has been drawn, and shows `view`. A new one ends what the last one started, and moves by itself
+   * when it has a `stand`; `onRows` is called when that has had its time. Once it is gone, the rows move.
    */
-  show(view: View, before: View | null, stand: Stand | null, onRows: () => void): void {
+  drawn(view: View, before: View | null, stand: Stand | null, onRows: () => void): void {
+    const { stands } = this;
+    this.stands = stand !== null;
     this.refocus();
-    if (view === this.view) {
-      if (!stand) this.rows();
-      return;
-    }
-    this.view = view;
-    this.stop();
-    if (before && stand) this.play(before, view, stand.gone, onRows);
+    if (view !== this.view) {
+      this.view = view;
+      this.behind = stands;
+      const { lay } = this;
+      this.stop();
+      this.remember();
+      if (before && stand) this.play(before, view, lay.get(stand.gone ?? -1), onRows);
+    } else if (this.marks && !stand) this.rows();
+    else if (!this.sliding) this.remember();
   }
 
-  /** Where the rows' cards are, for a view to come. */
-  remember(): void {
-    this.lay.clear();
+  /** Where the rows' cards lie, for a view to come. Nothing moves them now. */
+  private remember(): void {
+    this.lay = new Map();
     for (const el of this.page.querySelectorAll<HTMLElement>('.ct-rows [data-card]')) {
       const box = this.box(el);
       if (box) this.lay.set(Number(el.dataset.card), { el, box });
     }
   }
 
-  private play(before: View, view: View, gone: CardId | null, onRows: () => void): void {
+  private play(before: View, view: View, gone: Lay | undefined, onRows: () => void): void {
+    const list = scenes(view.happened),
+      // All that is measured is measured before any of it is changed: the browser lays the page out once.
+      starts = list.map((scene) => {
+        if (scene.t === 'card') return this.card(scene, view, gone);
+        if (scene.t === 'gains') return this.gains(scene, before, view);
+        return scene.t === 'messenger' ? this.walk(scene) : undefined;
+      });
     this.count(before, view);
-    for (const scene of scenes(view.happened)) {
-      if (scene.t === 'card') this.card(scene, view, gone);
-      if (scene.t === 'gains') this.gains(scene, before, view);
-      if (scene.t === 'messenger') this.walk(scene);
+    for (const start of starts) start?.();
+    for (const scene of list) {
       if (scene.t !== 'rows') continue;
       const start = (): void => {
         this.mark();
@@ -217,7 +238,13 @@ class TableMotion {
       };
       this.timers.push(
         setTimeout(start, scene.at),
-        setTimeout(() => this.stop(), scene.at + scene.ms + SPARE),
+        setTimeout(
+          () => {
+            this.stop();
+            this.remember();
+          },
+          scene.at + scene.ms + SPARE,
+        ),
       );
     }
   }
@@ -249,8 +276,9 @@ class TableMotion {
   }
 
   /** A copy that flies from `from` to `to`, and is gone when it has landed. */
-  private fly(copy: HTMLElement, from: Box, to: Box, size: number, { at, ms }: Scene, turning?: HTMLElement): void {
-    const [fx, fy] = middle(from),
+  private fly(copy: HTMLElement, from: Box, to: Box, size: number, scene: Scene, turning?: HTMLElement): void {
+    const { at, ms } = scene,
+      [fx, fy] = middle(from),
       [tx, ty] = middle(to),
       dx = fx - tx,
       dy = fy - ty,
@@ -267,7 +295,13 @@ class TableMotion {
     this.animate(
       flight,
       [
-        { transform: moved(dx, dy, from.w / size), opacity: 1 },
+        // What a card earns comes out of it, and is not there before.
+        ...(scene.t === 'gains'
+          ? [
+              { transform: moved(dx, dy, from.w / size), opacity: 0 },
+              { opacity: 1, offset: 0.1 },
+            ]
+          : [{ transform: moved(dx, dy, from.w / size), opacity: 1 }]),
         // It is lifted a little on its way, and gives way to what it lands as.
         { transform: moved(dx * 0.45, dy * 0.45 - 14, (from.w / size + ends) / 2 + 0.05), opacity: 1, offset: 0.3 },
         { opacity: 1, offset: 0.8 },
@@ -300,26 +334,38 @@ class TableMotion {
     );
   }
 
-  private card(scene: Extract<Scene, { t: 'card' }>, view: View, gone: CardId | null): void {
-    const lay = gone === null ? undefined : this.lay.get(gone),
-      at = view.seats[scene.seat]?.castle.findIndex((c) => c.row === scene.row && c.col === scene.col) ?? -1,
+  /** Where a card that has just left the rows lay in them. `from` its box when it was last drawn. */
+  private origin(from: Box): Box {
+    // When a view follows so fast that the rows of the last one were never drawn, it lay there only by the
+    // rules. The gap it leaves is in that place.
+    const gap = this.behind ? this.box(this.$('.ct-rows [data-gap]')) : null;
+    if (!gap) return from;
+    const [x, y] = middle(gap);
+    return { ...from, x: x - from.w / 2, y: y - from.h / 2 };
+  }
+
+  private card(scene: Extract<Scene, { t: 'card' }>, view: View, lay: Lay | undefined): (() => void) | undefined {
+    const at = view.seats[scene.seat]?.castle.findIndex((c) => c.row === scene.row && c.col === scene.col) ?? -1,
       lands = this.placed(view, scene.seat, at),
       // Four players on a phone have no castle to show: the card goes to the player.
       to = this.box(lands ?? this.$(`[data-seat="${scene.seat}"] .ct-dot`));
     if (!lay || !to) return;
-    const copy = lay.el.cloneNode(true) as HTMLElement;
-    copy.classList.remove('ct-picked');
-    // It is no card of the rows any more: neither a press nor the keyboard finds it.
-    copy.removeAttribute('data-card');
-    for (const el of copy.querySelectorAll('.ca-picked, .ca-dim')) el.classList.remove('ca-picked', 'ca-dim');
-    const back = scene.up ? null : this.back(lay.box.w);
-    this.fly(copy, lay.box, to, lay.box.w, scene, back ?? undefined);
-    if (lands)
-      this.animate(lands, [{ opacity: 0 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }], {
-        delay: scene.at,
-        duration: scene.ms,
-        easing: 'linear',
-      });
+    const from = this.origin(lay.box);
+    return () => {
+      const copy = lay.el.cloneNode(true) as HTMLElement;
+      copy.classList.remove('ct-picked');
+      // It is no card of the rows any more: neither a press nor the keyboard finds it.
+      copy.removeAttribute('data-card');
+      for (const el of copy.querySelectorAll('.ca-picked, .ca-dim')) el.classList.remove('ca-picked', 'ca-dim');
+      const back = scene.up ? null : this.back(from.w);
+      this.fly(copy, from, to, from.w, scene, back ?? undefined);
+      if (lands)
+        this.animate(lands, [{ opacity: 0 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }], {
+          delay: scene.at,
+          duration: scene.ms,
+          easing: 'linear',
+        });
+    };
   }
 
   /** The back of a card, this wide. Every pile shows some, until it is used up. */
@@ -331,7 +377,8 @@ class TableMotion {
   }
 
   /** One coin and one key from every card that earned some. Where none did, the card just placed is it. */
-  private gains(scene: Extract<Scene, { t: 'gains' }>, before: View, view: View): void {
+  private gains(scene: Extract<Scene, { t: 'gains' }>, before: View, view: View): () => void {
+    const flights: [sign: HTMLElement, from: Box, to: Box][] = [];
     const last = (seat: number): number => {
       const castle = view.seats[seat]?.castle ?? [],
         { choice } = before;
@@ -339,7 +386,7 @@ class TableMotion {
     };
     for (const { seat, gold, keys, whose, from } of scene.gains)
       for (const what of [gold ? 'gold' : null, keys ? 'keys' : null] as const) {
-        const sign = what && this.$(`${this.held(view, seat, what)} svg`),
+        const sign = what && this.$(`${this.held(view, seat, what)} :is(.ca-coin, .ca-key)`),
           to = this.box(sign);
         if (!sign || !to) continue;
         for (const at of from.length ? from : [last(whose)]) {
@@ -347,14 +394,19 @@ class TableMotion {
           if (!box) continue;
           const [x, y] = middle(box),
             w = to.w * 1.5,
-            h = to.h * 1.5;
-          this.fly(sign.cloneNode(true) as HTMLElement, { x: x - w / 2, y: y - h / 2, w, h }, to, w, scene);
+            h = to.h * 1.5,
+            // Gold and a key from one card start next to each other.
+            aside = gold && keys ? (what === 'gold' ? -w / 2 : w / 2) : 0;
+          flights.push([sign, { x: x - w / 2 + aside, y: y - h / 2, w, h }, to]);
         }
       }
+    return () => {
+      for (const [sign, from, to] of flights) this.fly(sign.cloneNode(true) as HTMLElement, from, to, from.w, scene);
+    };
   }
 
   /** The Messenger walks over to the other row, and stays there until it comes to him. */
-  private walk({ at, ms }: Scene): void {
+  private walk({ at, ms }: Scene): (() => void) | undefined {
     const he = this.$('.ct-near .ct-messenger'),
       from = this.box(he),
       to = this.box(this.$('.ct-far .ct-pile') ?? this.$('.ct-far-line > .go-icon'));
@@ -364,12 +416,13 @@ class TableMotion {
       step = (share: number, up: number): Keyframe => ({
         transform: moved((tx - fx) * share, (ty - fy) * share - up),
       });
-    this.animate(he, [step(0, 0), step(0.25, 5), step(0.5, 0), step(0.75, 5), step(1, 0)], {
-      delay: at,
-      duration: ms,
-      fill: 'forwards',
-      easing: 'ease-in-out',
-    });
+    return () =>
+      this.animate(he, [step(0, 0), step(0.25, 5), step(0.5, 0), step(0.75, 5), step(1, 0)], {
+        delay: at,
+        duration: ms,
+        fill: 'forwards',
+        easing: 'ease-in-out',
+      });
   }
 
   /** The parts of the rows, by name. */
@@ -397,6 +450,9 @@ class TableMotion {
     const timing = { duration: MS.rows };
     // What flew has landed. The Messenger still stands where he went, and comes back with his row.
     this.clear();
+    // Before any of them moves: where they lie, for the view that comes next.
+    this.remember();
+    this.sliding = true;
     const all = [...this.parts()].map(([name, el]) => ({ el, was: marks.get(name), now: this.box(el), name }));
     for (const { el, was, now, name } of all) {
       if (!now) continue;
@@ -509,12 +565,11 @@ export function useMotion(view: View): Motion {
       table.current?.close();
     };
   }, [end]);
+  // Each time the page is drawn: a pick, too, can move the cards that the next view flies.
   useLayoutEffect(() => {
-    table.current?.show(view, before, stand, () =>
+    table.current?.drawn(view, before, stand, () =>
       setKept((was) => (was.view === view ? { ...was, stand: null } : was)),
     );
-  }, [view, before, stand]);
-  // After it: a view that starts to move flies its card from where the last one drew it.
-  useLayoutEffect(() => table.current?.remember());
+  });
   return { page, layer, stand, end };
 }

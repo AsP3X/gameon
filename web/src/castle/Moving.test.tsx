@@ -245,6 +245,8 @@ describe('a move on the table', () => {
     expect(inRow('near')).toEqual(names(after));
     expect(flying()).toBe(0);
     expect(running()).toBe(0);
+    // Only what is said aloud comes a moment later.
+    pass(100);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -294,6 +296,56 @@ describe('a move on the table', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('reads every box before it writes anything', () => {
+    const [before, after] = turn(1, [{ t: 'gain', seat: 1, gold: 6, keys: 2, whose: 1, from: [0, 1] }], (next) => {
+      const calico = next.seats[1];
+      if (calico) calico.gold += 6;
+    });
+    resize(PHONE);
+    draw(before);
+    // What React does to the page comes first. Then: r for a box that is read, w for a copy or an animation.
+    let order = '';
+    const spied = (name: 'getBoundingClientRect' | 'append' | 'animate', sign: string): void => {
+      const now = Element.prototype[name],
+        real = ((vi.isMockFunction(now) && now.getMockImplementation()) || now) as (...args: unknown[]) => unknown;
+      vi.spyOn(Element.prototype, name).mockImplementation(function (this: Element, ...args: unknown[]) {
+        order += sign;
+        return real.apply(this, args) as never;
+      });
+    };
+    spied('getBoundingClientRect', 'r');
+    spied('append', 'w');
+    spied('animate', 'w');
+    draw(after);
+    expect(flying()).toBe(5);
+    expect(order).toMatch(/^r+w+$/);
+  });
+
+  it('shows gold and keys only once the card has landed, and next to each other', () => {
+    const [before, after] = turn(1, [{ t: 'gain', seat: 1, gold: 6, keys: 2, whose: 1, from: [] }]);
+    resize(PHONE);
+    draw(before);
+    draw(after);
+    /** The copy with this sign: how it is seen until it starts, and where its middle is then. */
+    const start = (sign: string): { seen: unknown; soon: unknown; x: number } => {
+      const flight = one(`.ct-moves > :has(> ${sign})`),
+        [first, second] = told.find((x) => x.el === flight)?.frames ?? [],
+        dx = Number(/^translate\((-?[\d.]+)px/.exec(String(first?.transform))?.[1]);
+      return {
+        seen: first?.opacity,
+        soon: second?.opacity,
+        x: parseFloat(flight.style.left) + parseFloat(flight.style.width) / 2 + dx,
+      };
+    };
+    const coin = start('.ca-coin'),
+      key = start('.ca-key');
+    expect([coin.seen, coin.soon, key.seen, key.soon]).toEqual([0, 1, 0, 1]);
+    // Signs of 100 that start half as large again.
+    expect(key.x - coin.x).toBe(150);
+    // The card itself is there from the start.
+    expect(told.find((x) => x.el === one('.ct-moves > :has(> .ct-card)'))?.frames[0]?.opacity).toBe(1);
+  });
+
   it('flies your card to its spot also when it asks you something and the rows make room for that', () => {
     const [before, after] = turn(0, [], (next) => {
       const asking = sample('choice-banker').view;
@@ -311,5 +363,103 @@ describe('a move on the table', () => {
     expect(flying()).toBe(1);
     pass(2000);
     expect(flying()).toBe(0);
+  });
+});
+
+describe('one move after another', () => {
+  const X = [100, 210, 320],
+    PILE = new DOMRect(0, 300, 60, 84),
+    MOVE = /translate\(([-\d.]+)px, ([-\d.]+)px\)(?: scale\(([-\d.]+)\))?/;
+
+  /** As in a browser: a card lies in its place in the row, and has the transform of what animates it. */
+  function boxOf(this: Element): DOMRect {
+    if (this.matches('.ct-table')) return new DOMRect(0, 0, 390, 844);
+    if (this.matches('.ct-backs')) return PILE;
+    if (!this.matches('.ct-rows .ct-cards > *')) return new DOMRect(5, 5, 40, 56);
+    const x = X[[...(this.parentElement?.children ?? [])].indexOf(this)] ?? 0,
+      box = new DOMRect(x, this.closest('.ct-near') ? 300 : 100, 100, 140),
+      slides = told.findLast((one) => one.el === this && !one.cancelled),
+      [, dx, dy, scale = 1] = (MOVE.exec(String(slides?.frames[0]?.transform)) ?? []).map(Number);
+    if (dx === undefined || dy === undefined) return box;
+    // Its first frame, for as long as it runs: nothing on this page may ask in between.
+    const [w, h] = [box.width * scale, box.height * scale];
+    return new DOMRect(box.x + dx + (box.width - w) / 2, box.y + dy + (box.height - h) / 2, w, h);
+  }
+  beforeEach(() => void vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(boxOf));
+
+  /** The view after `seat` took the card at `slot` of the row in reach, and `card` came from the pile. */
+  function took({ view, table }: Drawn, slot: number, card: number): Drawn {
+    const next = structuredClone(view),
+      seat = view.active,
+      { cards } = next.rows.village;
+    next.turn++;
+    next.active = (seat + 1) % 4;
+    next.seats[seat]?.castle.push({ row: 2, col: 0, card: null, purse: null });
+    cards.splice(slot, 1);
+    cards.push(card);
+    next.happened = [
+      { t: 'take', seat, deck: 'village', slot, up: false, card: null, row: 2, col: 0, paid: 0 },
+      { t: 'fill', deck: 'village', slot: 2, card },
+    ];
+    return { view: next, table };
+  }
+  const first = (): Drawn => {
+    const drawn = sample('turn-4');
+    drawn.view.active = 1;
+    drawn.view.turn = 9;
+    return drawn;
+  };
+  /** Where the middle of the card that flies is at first, and how wide it is there. */
+  function starts(): number[] {
+    const flight = one('.ct-flight'),
+      [, dx = 0, dy = 0] = (MOVE.exec(String(told.find((t) => t.el === flight)?.frames[0]?.transform)) ?? []).map(
+        Number,
+      ),
+      { left, top, width, height } = flight.style;
+    return [
+      parseFloat(left) + parseFloat(width) / 2 + dx,
+      parseFloat(top) + parseFloat(height) / 2 + dy,
+      parseFloat(width),
+    ];
+  }
+
+  it.each([0, 1, 2])('starts from where the card at place %i lies, after the rows have moved', (slot) => {
+    const one = first(),
+      two = took(one, 0, NEW);
+    resize(PHONE);
+    draw(one);
+    draw(two);
+    // React draws the rows when the first of these is over, as it would in a browser.
+    pass(420);
+    pass(2580);
+    expect(running()).toBe(0);
+    draw(took(two, slot, 70));
+    expect(starts()).toEqual([(X[slot] ?? 0) + 50, 370, 100]);
+  });
+
+  it('does so too when the next view comes while the rows still move', () => {
+    const one = first(),
+      two = took(one, 0, NEW);
+    resize(PHONE);
+    draw(one);
+    draw(two);
+    pass(420);
+    pass(100);
+    expect(running()).toBeGreaterThan(0);
+    draw(took(two, 2, 70));
+    expect(starts()).toEqual([370, 370, 100]);
+  });
+
+  it('starts from the gap when the next view comes before the rows have moved', () => {
+    const one = first(),
+      two = took(one, 0, NEW);
+    resize(PHONE);
+    draw(one);
+    draw(two);
+    pass(200);
+    // The card lay at place 1 when it was last drawn. By now it is at place 0, and so is the gap.
+    draw(took(two, 0, 70));
+    expect(all('.ct-near .ct-cards > *').map((el) => el.classList.contains('ct-gone'))).toEqual([true, false, false]);
+    expect(starts()).toEqual([150, 370, 100]);
   });
 });

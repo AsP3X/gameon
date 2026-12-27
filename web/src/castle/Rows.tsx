@@ -70,7 +70,9 @@ function Places({ row, card, gone }: { row: Row; card: (id: CardId) => ReactNode
     <div className="ct-cards">
       {[0, 1, 2].map((place) => {
         const id = row.cards[place];
-        return id === undefined || id === gone ? <span key={`gap-${place}`} className="ct-gone" /> : card(id);
+        if (id !== undefined && id !== gone) return card(id);
+        // The card that has just left is still to be seen on its way from here (motion.ts).
+        return <span key={`gap-${place}`} className="ct-gone" data-gap={id === undefined ? undefined : id} />;
       })}
     </div>
   );
