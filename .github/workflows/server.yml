@@ -62,7 +62,9 @@ jobs:
         run: cargo fmt --check
 
       - name: cargo clippy
-        run: cargo clippy --all-targets -- -D warnings
+        # A plain run lints only skt-server and what it uses, so the castle crates are named. Not
+        # --workspace: older test code in skt-engine, skt-protocol and skt-bot-pass fails it.
+        run: cargo clippy --all-targets -p skt-server -p castle-engine -p castle-server -- -D warnings
 
       - name: cargo test
         run: cargo test --workspace
