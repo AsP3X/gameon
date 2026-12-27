@@ -35,7 +35,10 @@
   align-items: center;
   gap: 8px;
 }
+/* Above the title, whose letters are lower than its line: that would cover the button's lower edge. */
 #gameon .ch-bar .ch-sound {
+  position: relative;
+  z-index: 1;
   background: none;
   color: var(--fg);
 }
@@ -969,4 +972,51 @@ div.ch-tables-note {
 }
 .ch-waiting .oc-row .avatar {
   flex: none;
+}
+
+/* ---------- forced colours (see castle.css) ----------
+   The shared pieces of the home are drawn for the game's own colours: here they get an edge as well. */
+@media (forced-colors: active) {
+  .ch-felt > *,
+  .ch-waiting .avatar {
+    forced-color-adjust: none;
+  }
+  .ch-ways > .sk-choice,
+  .ch-ask-box,
+  .ch-waiting .oc-code {
+    border: 1px solid CanvasText;
+  }
+  #gameon :is(.ch-ways, .ch-waiting, .ch-ask-box) :is(.btn, .oc-choice, .ch-numbers button, select, input),
+  .ch-ask-box button,
+  #gameon :is(.ch-code, .ch-tables-note, .ch-note, .ch-down, .ch-waiting .oc-panel) .btn.ghost {
+    border: 1px solid ButtonText;
+  }
+  #gameon .ch-tables .sk-opt {
+    border: 1px solid LinkText;
+  }
+  /* A switch is drawn by the same rules, and picked by the same one: its colours are the system's. */
+  #gameon :is(.ch-ways, .ch-waiting) :is(.oc-choice, .ch-numbers button) {
+    forced-color-adjust: none;
+    --bg: ButtonFace;
+    --soft: ButtonFace;
+    --night: ButtonFace;
+    --night-panel: ButtonFace;
+    --fg: ButtonText;
+    --muted: ButtonText;
+    --green: Highlight;
+    --ink: HighlightText;
+  }
+  /* On the Solo card it is dark on white otherwise. */
+  #gameon .ch-solo .ch-numbers button {
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  #gameon .ch-solo .ch-numbers button[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+  }
+  #gameon :is(.ch-ways, .ch-waiting) .btn:is(:disabled, [aria-disabled='true']) {
+    border-color: GrayText;
+    color: GrayText;
+  }
 }

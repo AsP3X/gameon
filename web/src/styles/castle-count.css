@@ -1156,3 +1156,44 @@ main.cc-page button:focus-visible {
     transition: width 0.3s var(--ease-out);
   }
 }
+
+/* ---------- forced colours (see castle.css) ---------- */
+@media (forced-colors: active) {
+  .cc-share,
+  .cc-ringed::before,
+  .cc-purse,
+  .cc-whole,
+  .cc-crown,
+  .cc-won,
+  .cc-medal,
+  .cc-page .avatar {
+    forced-color-adjust: none;
+  }
+  .cc-page :is(.cc-chip, .cc-again, button.cc-player) {
+    border: 1px solid ButtonText;
+  }
+  .cc-page .cc-player.cc-on {
+    border: 3px solid Highlight;
+  }
+  /* Without the plate that is laid under a text: it would cut the tile's edge. */
+  .cc-player .cc-score {
+    forced-color-adjust: none;
+    color: CanvasText;
+  }
+  .cc-page button:disabled {
+    border-color: GrayText;
+    color: GrayText;
+  }
+  .cc-bar,
+  .cc-dash {
+    border: 1px solid CanvasText;
+  }
+  .cc-bar i,
+  .cc-dash.cc-on {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .cc-on .cc-bar i {
+    background: Highlight;
+  }
+}

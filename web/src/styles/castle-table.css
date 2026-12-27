@@ -2234,3 +2234,74 @@ body .ct-table .ct-put:focus-visible {
   width: 100%;
   height: 100%;
 }
+
+/* ---------- forced colours (see castle.css) ----------
+   Whatever a background says otherwise has an edge here, and what is chosen is filled or has a thick one. */
+@media (forced-colors: active) {
+  .ct-avatar,
+  .ct-dot,
+  .ct-red-coin,
+  .ct-messenger {
+    forced-color-adjust: none;
+  }
+  .ct-sheet-panel,
+  .ct-ask-box,
+  .ct-menu-list,
+  .ct-switch,
+  .ct-bar,
+  .ct-away {
+    border: 1px solid CanvasText;
+  }
+  .ct-table :is(.ct-keyed button, .ct-faces, .ct-rival, .ct-main, .ct-give),
+  .ct-sheet-foot .ct-main {
+    border: 1px solid ButtonText;
+  }
+  .ct-faces {
+    padding: 0;
+  }
+  .ct-onward,
+  .ct-clock .ct-ring-left {
+    stroke: CanvasText;
+  }
+  .ct-clock .ct-ring-all {
+    stroke: GrayText;
+  }
+  .ct-table :is(.ct-keyed button, .ct-main):is(:disabled, [aria-disabled='true']) {
+    border-color: GrayText;
+    color: GrayText;
+    --ca-text: GrayText;
+  }
+  .ct-table .ct-faces [aria-pressed='true'],
+  .ct-bar span,
+  [aria-checked='true'] > .ct-switch {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    --ca-text: HighlightText;
+  }
+  .ct-faces [aria-pressed='true'] :is(b, span) {
+    color: inherit;
+  }
+  .ct-faces [aria-pressed='true'] svg[data-sign] :is(path, circle) {
+    stroke: HighlightText;
+  }
+  .ct-switch::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  [aria-checked='true'] > .ct-switch::before {
+    background: HighlightText;
+  }
+  .ct-table .ct-rival.ct-active {
+    border: 3px solid Highlight;
+  }
+  .ct-table .ct-option[aria-pressed='true'] {
+    border-color: Highlight;
+  }
+  .ct-table .ct-option[aria-pressed='true']:not(:focus-visible) {
+    outline: 2px solid Highlight;
+  }
+  .ct-put[aria-pressed='false']:not(:focus-visible) > :not(.ct-spot) {
+    outline-color: CanvasText;
+  }
+}

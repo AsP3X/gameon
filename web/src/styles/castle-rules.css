@@ -735,3 +735,19 @@
     background: none;
   }
 }
+
+/* ---------- forced colours (see castle.css) ---------- */
+@media (forced-colors: active) {
+  .cr-tabs,
+  .cr-panel {
+    border: 1px solid CanvasText;
+  }
+  .cr-tabs {
+    padding: 3px;
+  }
+  .cr-tab[aria-selected='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

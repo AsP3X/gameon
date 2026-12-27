@@ -656,3 +656,35 @@
 .ca-coloured .ca-down {
   border: 1.4px solid var(--gold);
 }
+
+/* ---------- forced colours ----------
+   A system that sets its own colours (a contrast theme of Windows) takes every background away. A card
+   stays as it is printed, and so does a sign: its colours are what it says. A sign that is only lines
+   has the colour of the text it stands in, `--ca-text`, which a filled button sets for its own. */
+@media (forced-colors: active) {
+  :root {
+    --ca-text: CanvasText;
+  }
+  .ca-card,
+  .ca-small,
+  .ca-sign {
+    forced-color-adjust: none;
+  }
+  /* Off the card, whose own colour can be the same. */
+  .ca-card.ca-picked {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+  .ca-sign:not(.ca-card *, .ca-hat-sign) > .ca-icon,
+  .ca-key:not(.ca-card *) path {
+    stroke: var(--ca-text);
+  }
+  .ca-key:not(.ca-card *) .ca-hole {
+    fill: var(--ca-text);
+  }
+  .ca-small .ca-square.ca-open {
+    border: 1px solid CanvasText;
+    background: none;
+    opacity: 0.45;
+  }
+}
