@@ -376,7 +376,7 @@ defaults and a comment for every key. `.env` is never committed.
 | `API_PORT` | `8080` | Host port of the API. `local` mode only. |
 | `WEB_PORT` | `8081` | Host port of the page. `local` mode only. |
 | `POSTGRES_PORT` | `5432` | Host port of Postgres on `127.0.0.1`. `local` mode only. |
-| `CASTLE_ENABLED` | empty | Exactly `1` turns Castle Combo on. See [Deployment](#updating-and-castle-combo). |
+| `CASTLE_ENABLED` | empty | Exactly `1` turns Castle Combo on. See [Deployment](#turning-castle-combo-on-or-off). |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `skt` | Applied only when the data directory is first created. |
 | `DATABASE_URL` | `postgres://skt:skt@127.0.0.1:5432/skt` | For a server started with `cargo run`. Compose builds its own. |
 | `SKT_PUBLIC_ORIGIN` | empty | The page's origin when it is not `http://localhost` or `http://127.0.0.1`. No path. Example: `https://tavern.example`. |
@@ -467,12 +467,24 @@ Docker stop sends SIGTERM. The API finishes writing the open games and exits, an
 replays them. `./deploy.sh` leaves a container it does not recreate running. Stop, restart, and a
 recreate send the signal.
 
-### Updating, and Castle Combo
+### Turning Castle Combo on or off
 
-`api`, `skt` and `castle` share the database migrations, so always build and start them together, as
-`./deploy.sh` does (an older image refuses a newer database), and never run a second `castle` server
-on the same database. Castle Combo is off until `.env` says `CASTLE_ENABLED=1`: to turn it on or
-off, change that line and run `./deploy.sh`.
+Castle Combo is off until you turn it on. In the file `.env`, write `CASTLE_ENABLED=1` to turn it
+on, or `CASTLE_ENABLED=` to turn it off. Then run the command for your setup:
+
+| Your setup | Command |
+| ---------- | ------- |
+| This machine, or Nginx Proxy Manager | `./deploy.sh` |
+| TLS in the stack | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` |
+
+With TLS in the stack don't use `./deploy.sh`: it leaves out ports 80 and 443 and the certificates.
+
+### Updating
+
+After pulling, always build and start again with the command above; don't just restart the
+containers. `api`, `skt` and `castle` share the database migrations, so they are built and started
+together (an older image refuses a newer database). Never run a second `castle` server on the same
+database.
 
 ## Tests and quality gates
 

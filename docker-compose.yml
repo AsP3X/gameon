@@ -246,8 +246,8 @@ services:
         condition: service_healthy
       ocho:
         condition: service_healthy
-      castle:
-        condition: service_healthy
+      # Not castle: the page must come up for the other games when it can't start. nginx looks
+      # its address up for each request.
     environment:
       # Container name. The service name api collides on a shared proxy-network.
       API_UPSTREAM: http://gameon-api:8080

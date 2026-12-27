@@ -20,6 +20,10 @@ COPY deploy/nginx/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY deploy/nginx/nginx-http-map.conf /etc/nginx/conf.d/00-http-map.conf
 COPY deploy/nginx/security-headers.conf /etc/nginx/security-headers.conf
 COPY deploy/nginx/api-proxy.conf /etc/nginx/api-proxy.conf
+# Runs before the templates are filled. CR is stripped for a checkout with Windows line ends.
+COPY deploy/nginx/15-castle-switch.envsh /docker-entrypoint.d/15-castle-switch.envsh
+RUN sed -i 's/\r$//' /docker-entrypoint.d/15-castle-switch.envsh \
+    && chmod 755 /docker-entrypoint.d/15-castle-switch.envsh
 
 # The nginx image substitutes only environment variables that are set.
 # Container names, not the service name api: that short name is shared on proxy-network.

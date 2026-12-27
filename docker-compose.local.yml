@@ -20,9 +20,8 @@ services:
     ports:
       - "127.0.0.1:${OCHO_PORT:-8091}:8091"
 
-  castle:
-    ports:
-      - "127.0.0.1:${CASTLE_PORT:-8093}:8093"
+  # castle publishes no host port: a port that is taken stops `up` before the page starts, and
+  # nothing needs it. The page reaches it inside the stack.
 
   web:
     ports:
