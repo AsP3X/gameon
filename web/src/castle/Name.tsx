@@ -5,14 +5,18 @@
    What is read aloud and not shown has no element around a name: there `plain` (words.ts) is all there is. */
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
-import { hug } from './fit';
+import { hug, isSettled } from './fit';
 import { plain } from './words';
 
 /** All the names of the line `el` stands in: what one of them takes, another has not. */
 function hugLine(el: HTMLElement): void {
-  const names = el.parentElement?.querySelectorAll<HTMLElement>(':scope > [data-hugs]') ?? [];
+  const line = el.parentElement;
+  if (!line || isSettled(el)) return;
+  const names = [...line.querySelectorAll<HTMLElement>(':scope > [data-hugs]')];
+  line.removeAttribute('data-cut');
   for (const name of names) name.removeAttribute('style');
-  for (const name of names) hug(name);
+  // Only when all of them are measured: with the mark the line is as wide as what is in it (castle-count.css).
+  line.toggleAttribute('data-cut', names.filter(hug).length > 0);
 }
 
 /** Only the browser knows what fits: it is asked again when the line has changed, or the window or its letters. */

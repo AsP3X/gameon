@@ -93,6 +93,21 @@ describe("a player's name", () => {
     expect(wide(1)).toBeNaN();
   });
 
+  it('marks a line in which one is cut, when all of them are measured', () => {
+    // With the mark a line is as wide as what is in it (castle-count.css): a name that is measured then is whole.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { width: this.closest('[data-cut]') ? width(this) : Math.min(width(this), room) } as DOMRect;
+    });
+    const line = host.querySelector('p');
+    room = 87;
+    draw(<Names of={['Maximiliane', 'Bartholomew']} you="You" className="cc-name" />);
+    expect([wide(0), wide(1)]).toEqual([expect.closeTo(8.23), expect.closeTo(8.23)]);
+    expect(line?.hasAttribute('data-cut')).toBe(true);
+    draw(<Names of={['Anne', 'Morgan']} you="You" className="cc-name" />);
+    expect([wide(0), wide(1)]).toEqual([NaN, NaN]);
+    expect(line?.hasAttribute('data-cut')).toBe(false);
+  });
+
   it('turns nothing in a sentence either', () => {
     expect(plain('\u202eevil\u2066 \u0623\u062d\u0645\u062f\u200f')).toBe('evil \u0623\u062d\u0645\u062f');
   });

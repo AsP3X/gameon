@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 /* How a line about a player finds room. The test page has no layout, so it gets a small one: a letter is half
    as wide as the line's letters are high, "…" is as wide as they are high, and words break at any letter. */
-import { act } from 'react';
+import { act, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { useLine, useLines } from './fit';
+import { useLine, useLines, useNotice } from './fit';
 import { Name } from './Name';
 import { CARD_NAME } from './names';
 
@@ -16,9 +16,14 @@ const DOTS = 16;
 const MORE = 46;
 let room: number;
 let host: HTMLElement, root: Root;
+/** How often the page was asked whether something finds room. */
+let asked: number;
 
 const lineOf = (el: Element): HTMLElement | null => el.closest<HTMLElement>('.ct-told, .ct-news');
-const sizeOf = (el: Element): number => parseFloat(lineOf(el)?.style.fontSize || `${size}`);
+/** "Your turn" has letters of 20 px, and is as high as they are. */
+const titleSize = (): number => parseFloat(host.querySelector<HTMLElement>('.ct-now')?.style.fontSize || '20');
+const sizeOf = (el: Element): number =>
+  el.closest('.ct-now') ? titleSize() : parseFloat(lineOf(el)?.style.fontSize || `${size}`);
 const letters = (el: Element): number => ((el.textContent ?? '').length * sizeOf(el)) / 2;
 const has = (el: Element, name: string): boolean => lineOf(el)?.classList.contains(name) ?? false;
 /** The line of a move once it has been told to, and a notice always. */
@@ -46,20 +51,25 @@ function content(el: Element): number {
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  [room, size] = [1000, 16];
+  [room, size, asked] = [1000, 16, 0];
   host = document.body.appendChild(document.createElement('div'));
   root = createRoot(host);
   const on = (what: 'scrollWidth' | 'clientWidth' | 'offsetHeight' | 'clientHeight', of: (el: Element) => number) =>
     vi.spyOn(HTMLElement.prototype, what, 'get').mockImplementation(function (this: HTMLElement) {
       return of(this);
     });
-  on('scrollWidth', content);
+  on('scrollWidth', (el) => {
+    asked++;
+    return content(el);
+  });
   on('clientWidth', width);
   on('offsetHeight', (el) => linesOf(el) * sizeOf(el));
   on('clientHeight', () => 52);
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    // "Your turn" is 20 px high, and the line stands under it.
-    const [top, bottom] = this.matches('.ct-now') ? [0, 20] : [20, 20 + linesOf(this) * sizeOf(this)];
+    // The line stands under "Your turn".
+    const title = host.querySelector('.ct-now'),
+      high = title ? titleSize() : 0,
+      [top, bottom] = this === title ? [0, high] : [high, high + linesOf(this) * sizeOf(this)];
     return { width: width(this), top, bottom } as DOMRect;
   });
   Range.prototype.getBoundingClientRect = function (this: Range) {
@@ -80,29 +90,42 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Line({ name, did, brief, news }: { name: string; did: string; brief?: string; news?: boolean }) {
+interface Said {
+  name: string;
+  did: string;
+  brief?: string;
+  /** With ✕ at the beginning of the foot, and your clock at its end. */
+  cross?: boolean;
+  clock?: boolean;
+}
+function Line({ name, did, brief, cross, clock }: Said) {
   const [line, words] = useLines<HTMLParagraphElement>(did, brief),
     who = <Name hugs>{name}</Name>;
   return (
-    <div className="ct-foot">
+    <div className={cross ? 'ct-foot ct-placing' : 'ct-foot'}>
+      {clock && <span className="ct-mine" />}
       <div>
         <p className="ct-now">Your turn</p>
-        {news ? (
-          <p className="ct-news" ref={line}>
-            {who} {words}
-          </p>
-        ) : (
-          <p className="ct-told" ref={line}>
-            <span className="ct-did">
-              {who}
-              {` ${words}`}
-            </span>
-          </p>
-        )}
+        <p className="ct-told" ref={line}>
+          <span className="ct-did">
+            {who}
+            {` ${words}`}
+          </span>
+        </p>
       </div>
     </div>
   );
 }
+const Notice = ({ name, did }: { name: string; did: string }) => (
+  <div className="ct-foot">
+    <div>
+      <p className="ct-now">Your turn</p>
+      <p className="ct-news" ref={useNotice()}>
+        <Name hugs>{name}</Name> {did}
+      </p>
+    </div>
+  </div>
+);
 /** What became of the line: its words, the size of its letters, and the classes that make room. */
 function now(): [string, number, string] {
   const line = host.querySelector<HTMLElement>('.ct-told, .ct-news');
@@ -168,7 +191,7 @@ describe('a line about a player', () => {
   it('is no smaller in a notice whose name is cut, as long as that keeps ten letters', () => {
     // Six tenths of 200 px hold 13 letters of 16 px and "…".
     room = 200;
-    act(() => root.render(<Line news name={'W'.repeat(24)} did={`took the ${MONK}.`} />));
+    act(() => root.render(<Notice name={'W'.repeat(24)} did={`took the ${MONK}.`} />));
     expect(now().slice(1)).toEqual([16, 'ct-two']);
     expect(parseFloat(host.querySelector('bdi')?.style.width ?? '')).toBeGreaterThan(1 + 10 / 2);
   });
@@ -191,6 +214,109 @@ describe('a line about a player', () => {
     // All of the name would be there at 14 px, which is too small beside what it was. Three letters are at 19.
     [size, room] = [22, 160];
     expect(title('Guest 4877')).toEqual(['Guest 4877 is choosing', 19, '']);
+  });
+
+  it('is asked once for the same, however often the table is drawn', () => {
+    makeRoom(22, 13);
+    const said = { name: 'Anne', did: FACE_DOWN[0], brief: FACE_DOWN[1] },
+      draw = (more: Partial<Said> = {}): number => {
+        const before = asked;
+        act(() => root.render(<Line {...said} {...more} />));
+        return asked - before;
+      };
+    expect(draw()).toBeGreaterThan(0);
+    const settled = now();
+    expect([draw(), draw(), draw()]).toEqual([0, 0, 0]);
+    expect(now()).toEqual(settled);
+    // What it depends on: the clock, the cross, the words, the name, and how wide it is.
+    expect(draw({ clock: true })).toBeGreaterThan(0);
+    expect(draw({ clock: true })).toBe(0);
+    expect(draw({ clock: true, cross: true })).toBeGreaterThan(0);
+    expect(draw()).toBeGreaterThan(0);
+    expect(draw({ name: 'Morgan' })).toBeGreaterThan(0);
+    expect(draw({ did: `took the ${MONK}.`, brief: undefined })).toBeGreaterThan(0);
+    expect(draw()).toBeGreaterThan(0);
+    room = 1000;
+    expect(draw()).toBeGreaterThan(0);
+    expect(now()).toEqual(['Anne placed a card face down.', 16, '']);
+  });
+
+  it('keeps the mark of its two lines where the page runs every effect twice', () => {
+    makeRoom(20, 12);
+    act(() =>
+      root.render(
+        <StrictMode>
+          <Line name="Anne" did={`took ${QUEEN}.`} />
+        </StrictMode>,
+      ),
+    );
+    expect(now()[2]).toBe('ct-aside ct-wrap ct-two');
+    expect(host.querySelector('.ct-foot')?.hasAttribute('data-two')).toBe(true);
+    act(() => root.render(<div className="ct-foot" />));
+    expect(host.querySelector('[data-two]')).toBeNull();
+  });
+
+  it('gives way to the title above it, and that to the line only where nothing else helps', () => {
+    const notice = (letters: number, long = 30): [number, number] => {
+      size = letters;
+      act(() => root.render(<Notice key={`${letters} ${long}`} name="Anne" did={'x'.repeat(long)} />));
+      return [titleSize(), now()[1]];
+    };
+    // Two lines: the foot has 52 px for them and the title.
+    room = 200;
+    expect(notice(16)).toEqual([20, 16]);
+    expect(notice(19)).toEqual([20, 16]);
+    // Three lines even of the smallest letters: the title has what they leave.
+    expect(notice(19, 90)).toEqual([16, 12]);
+    // Nothing is left of that after another window.
+    room = 1000;
+    act(() => void window.dispatchEvent(new Event('resize')));
+    expect([titleSize(), now()[1]]).toEqual([20, 19]);
+  });
+
+  it('stays in the middle as a notice where a title that is a hair smaller is enough for it', () => {
+    // Two lines of it leave 19 px and a little more.
+    [room, size] = [200, 16.5];
+    act(() => root.render(<Notice name="Anne" did={'x'.repeat(30)} />));
+    expect([titleSize(), ...now().slice(1)]).toEqual([19, 16.5, 'ct-two']);
+  });
+
+  it('never has larger letters than the title above it, whose name can need smaller ones', () => {
+    const Both = ({ name }: { name: string }) => (
+      <div className="ct-foot">
+        <div>
+          <p className="ct-now">
+            <Name hugs>{name}</Name> is choosing
+          </p>
+          <p className="ct-told" ref={useLine()}>
+            Then you
+          </p>
+        </div>
+      </div>
+    );
+    const sizes = (name: string): [number, number] => {
+      act(() => root.render(<Both name={name} />));
+      return [titleSize(), now()[1]];
+    };
+    [room, size] = [200, 19];
+    expect(sizes('Anne')).toEqual([20, 19]);
+    // Ten letters of the name, "…" and the words after it take 200 px at 16 px.
+    expect(sizes('Maximilian-Alexa')).toEqual([16, 16]);
+    expect(sizes('Anne')).toEqual([20, 19]);
+  });
+
+  it('counts a name as cut as soon as the page would paint "…"', () => {
+    const Title = () => (
+      <div className="ct-foot">
+        <p className="ct-told" ref={useLine()}>
+          <Name hugs>Guest 4877</Name> is choosing
+        </p>
+      </div>
+    );
+    // Its 22 letters take 176 px.
+    room = 175.97;
+    act(() => root.render(<Title />));
+    expect(now()).toEqual(['Guest 4877 is choosing', 15, '']);
   });
 
   it('is asked again when the window has changed, and has nothing left of what it gave way by', () => {

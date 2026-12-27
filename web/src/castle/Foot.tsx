@@ -7,7 +7,7 @@ import { Sound } from '../sound/sound';
 import { theCard } from './cardNames';
 import type { CastleClient } from './client';
 import type { Deadline } from './clock';
-import { useLine, useLines } from './fit';
+import { useLine, useLines, useNotice } from './fit';
 import type { Sizes } from './measures';
 import { briefly, isGain } from './moves';
 import type { Gone, Move } from './moves';
@@ -19,22 +19,19 @@ import { yourTurn } from './turns';
 import { Told } from './Under';
 import { capital } from './words';
 
-/** Whose turn it is, or what comes next. */
-const Line = ({ className, children }: { className: string; children: ReactNode }) => (
-  <p className={className} ref={useLine()}>
+/** What comes next. It finds its room together with the title above it. */
+const Next = ({ children }: { children: ReactNode }) => (
+  <p className="ct-next" ref={useLine()}>
     {children}
   </p>
 );
 
 /** What became of your move, as large as the line it stands in for. */
-function News({ children }: { children: ReactNode }) {
-  const [line] = useLines<HTMLParagraphElement>();
-  return (
-    <p className="ct-next ct-news" role="alert" ref={line}>
-      {children}
-    </p>
-  );
-}
+const News = ({ children }: { children: ReactNode }) => (
+  <p className="ct-next ct-news" role="alert" ref={useNotice()}>
+    {children}
+  </p>
+);
 
 /** What the player before you did, while the turn is yours. It is said aloud where all moves are (Aloud.tsx). */
 function Before({ move, name }: { move: Move; name: string }) {
@@ -109,7 +106,7 @@ export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }:
   const before = yours && !picked && turn.number > 1 && last && last.seat !== view.you ? last : null;
   return (
     <div className="ct-whose">
-      <Line className="ct-now">
+      <p className="ct-now">
         {yours ? (
           'Your turn'
         ) : (
@@ -117,12 +114,12 @@ export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }:
             <Name hugs>{nameOf(view.active)}</Name> is choosing
           </>
         )}
-      </Line>{' '}
+      </p>{' '}
       {news ??
         (before ? (
           <Before key={view.turn} move={before} name={nameOf(before.seat)} />
         ) : (
-          <Line className="ct-next">{yours ? own() : others()}</Line>
+          <Next>{yours ? own() : others()}</Next>
         ))}
     </div>
   );

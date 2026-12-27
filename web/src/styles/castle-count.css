@@ -486,7 +486,7 @@ main.cc-page button:focus-visible {
   min-width: 5em;
 }
 /* Cut to what is seen of it (Name.tsx), it ends there. */
-.cc-crowd .cc-how b:has(> [style]) {
+.cc-crowd .cc-how b[data-cut] {
   flex: none;
   min-width: 0;
 }

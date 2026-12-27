@@ -807,10 +807,12 @@ body .ct-table .ct-put:focus-visible {
   overflow-clip-margin: 0.5px;
 }
 /* What two lines leave free, one line has around it. */
-:is(.ct-tight, .ct-wide) .ct-whose:has(.ct-now + :is(.ct-news, .ct-two)) {
+:is(.ct-tight, .ct-wide) .ct-whose:has(.ct-now + .ct-news),
+:is(.ct-tight, .ct-wide) [data-two] .ct-whose:has(> .ct-now) {
   align-content: space-evenly;
 }
-:is(.ct-tight, .ct-wide) .ct-whose:has(.ct-news, .ct-two) .ct-now {
+:is(.ct-tight, .ct-wide) .ct-whose:has(.ct-news) .ct-now,
+:is(.ct-tight, .ct-wide) [data-two] .ct-whose .ct-now {
   line-height: 1;
 }
 /* A name is cut at its box, and the tails of its letters hang below such a line. */
@@ -853,8 +855,9 @@ body .ct-table .ct-put:focus-visible {
 .ct-foot.ct-placing:has(.ct-mine) .ct-whose {
   margin-inline: 0;
 }
-/* A line that needs it has the room on the other side too: it ends where it did, and begins further out. */
-.ct-foot:has(.ct-mine) .ct-whose > .ct-aside {
+/* A line that needs it has the room on the other side too, unless ✕ stands there: it ends where it did, and
+   begins further out. */
+.ct-foot:not(.ct-placing):has(.ct-mine) .ct-whose > .ct-aside {
   --aside: calc(var(--foot-end, 12px) + 46px);
   width: calc(100% + var(--aside));
   margin-left: calc(-1 * var(--aside));
@@ -1237,7 +1240,7 @@ body .ct-table .ct-put:focus-visible {
   padding-top: 2px;
   line-height: 1.1;
 }
-.ct-phone:not(.ct-tight) .ct-now:has(+ .ct-two) {
+.ct-phone:not(.ct-tight) [data-two] .ct-now {
   height: 20px;
 }
 /* Under a choice it stands alone. */
@@ -1363,7 +1366,7 @@ body .ct-table .ct-put:focus-visible {
   padding-top: 3px;
 }
 /* A notice of two lines under the title needs all of it. */
-.ct-tight .ct-foot:has(.ct-two) {
+.ct-tight .ct-foot[data-two] {
   padding-top: 0;
 }
 .ct-tight .ct-whose {
@@ -1371,11 +1374,11 @@ body .ct-table .ct-put:focus-visible {
   column-gap: 10px;
 }
 /* Two lines under the title: nothing touches, and the window ends 8 px below them. */
-.ct-tight .ct-whose:has(.ct-now + .ct-two) {
+.ct-tight [data-two] .ct-whose:has(> .ct-now) {
   align-content: start;
   row-gap: 1px;
 }
-.ct-tight .ct-now:has(+ .ct-two) {
+.ct-tight [data-two] .ct-now {
   font-size: 15px;
 }
 .ct-tight .ct-whose > .ct-now + .ct-two {
@@ -1770,7 +1773,8 @@ body .ct-table .ct-put:focus-visible {
   font-size: calc(14px + 3px * var(--broad));
 }
 /* Two more lines have to stand under it in the same foot. */
-.ct-wide .ct-whose:has(.ct-news, .ct-two) .ct-now {
+.ct-wide .ct-whose:has(.ct-news) .ct-now,
+.ct-wide [data-two] .ct-whose .ct-now {
   font-size: calc(17px + 3px * var(--broad));
 }
 .ct-wide .ct-whose > :is(.ct-two, .ct-more) {
@@ -2311,6 +2315,13 @@ body .ct-table .ct-put:focus-visible {
   }
   .ct-clock .ct-ring-all {
     stroke: GrayText;
+  }
+  /* Behind each line of a text the browser paints a background here. Where lines stand close, as these do, that of
+     the second one cuts the tails off the first. What they stand on is one plain colour, so they need none. */
+  .ct-table :is(.ct-next, .ct-told),
+  .ct-table :is(.ct-next, .ct-told) :is(span, bdi) {
+    forced-color-adjust: none;
+    color: CanvasText;
   }
   .ct-table :is(.ct-keyed button, .ct-main):is(:disabled, [aria-disabled='true']) {
     border-color: GrayText;
