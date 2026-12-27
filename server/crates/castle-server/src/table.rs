@@ -4,19 +4,28 @@
 //! [`Line`]s of those who are connected, which never make it wait. Its task ends, and the table is
 //! gone from the hall, when the last person has given up their seat, when nobody has been connected
 //! for [`Waits::empty`](crate::Waits::empty), or when it crashes.
+//!
+//! Whatever changes a game is written down first and seen second. While it is being written the
+//! table waits, and only this table: the hall and every other one go on.
+
+mod game;
 
 use std::collections::BTreeMap;
+use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 
 use castle_engine::{Happening, Intent};
+use futures_util::FutureExt as _;
 use tokio::sync::{mpsc, oneshot};
-use tokio::time::{Instant, sleep_until};
+use tokio::time::{Instant, sleep, sleep_until};
 
-use crate::hall::{Hall, User, home};
+use crate::clock::Mover;
+use crate::hall::{Hall, User};
 use crate::line::{Line, Refusal};
 use crate::play::Play;
+use crate::record::{GameId, Outcome, StoreError};
 use crate::room::Room;
-use crate::wire::{ErrorCode, Level, MessageId, ServerFrame, TableId, UserId};
+use crate::wire::{ErrorCode, Home, Level, MessageId, ServerFrame, TableId, UserId};
 
 /// `Ok` once the `ok` and everything after it are queued. A refusal is left to the caller to send.
 pub(crate) type Answer = Result<(), Refusal>;
@@ -36,7 +45,7 @@ pub(crate) enum Message {
         user: UserId,
         line: Line,
         id: MessageId,
-        reply: oneshot::Sender<bool>,
+        reply: oneshot::Sender<Result<bool, Refusal>>,
     },
     /// A connection is gone. The seat stays.
     Detach { user: UserId, line: Line },
@@ -77,9 +86,8 @@ pub(crate) enum Ending {
     PutAway,
 }
 
-/// Every game that ends comes by here, exactly once and before anybody is told. Nothing is stored
-/// yet; the record of games takes this place.
-pub(crate) fn record_ending(table: &TableId, ending: &Ending) {
+/// Every game that ends comes by here, once the record has it and before anybody is told.
+pub(crate) fn log_ending(table: &TableId, ending: &Ending) {
     let table = &table.0;
     match ending {
         Ending::Finished { counted } => {
@@ -107,25 +115,82 @@ impl Drop for Vacate {
     }
 }
 
-// Human: The task of one table. It sleeps until a message comes or its next clock rings.
-// Agent: READS inbox; ENDS when the table is finished with, broken, or panics. `vacate` is dropped before `inbox`, so whoever still waits for an answer learns that the table is gone only after the hall has freed the seats.
+/// How a table begins.
+pub(crate) enum Start {
+    /// With an empty waiting room.
+    Room(Room),
+    /// With a game that was written down.
+    Saved(GameId),
+}
+
+// Human: The task of one table. A crash, also one of the engine, is caught here. The game is still in the record, up to the last move anybody saw, so it is tried once more: at once when it is an online game, whose ten minutes have to run, and with the player's next `hello` when it is a solo game. The record counts the failures of a game, and only this place adds to them, so a restart of the server is none. After the second one the game is over, and nothing can go round in circles.
+// Agent: READS inbox; CALLS serve; DB failed() before the hall frees the seats, so whoever connects again finds the count; `vacate` is dropped before `inbox`, so whoever still waits for an answer learns that the table is gone only after that; when the database can't take the failure, nothing is brought back from here.
 /// Runs a table until it is finished with.
-pub(crate) async fn run(hall: Arc<Hall>, room: Room, mut inbox: mpsc::UnboundedReceiver<Message>) {
+pub(crate) async fn run(
+    hall: Arc<Hall>,
+    table: TableId,
+    start: Start,
+    mut inbox: mpsc::UnboundedReceiver<Message>,
+) {
     let mut vacate = Vacate {
         hall: Arc::clone(&hall),
-        table: room.id().clone(),
+        table: table.clone(),
         crashed: true,
     };
+    let served = AssertUnwindSafe(serve(&hall, start, &mut inbox)).catch_unwind();
+    if served.await.unwrap_or(End::Broken) == End::Deserted {
+        vacate.crashed = false;
+        return;
+    }
+    let again = hall.store().failed(&table).await;
+    drop(vacate);
+    if let Ok(Some(place)) = again
+        && place.code.is_some()
+    {
+        hall.bring_back(place);
+    }
+}
+
+/// Why a table's task ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum End {
+    /// Nobody needs it any more.
+    Deserted,
+    /// The engine or the record has failed.
+    Broken,
+}
+
+// Human: It sleeps until a message comes or its next clock rings.
+// Agent: READS inbox; RETURNS when the table is finished with or its game can't go on; may panic.
+async fn serve(
+    hall: &Arc<Hall>,
+    start: Start,
+    inbox: &mut mpsc::UnboundedReceiver<Message>,
+) -> End {
+    let (room, play) = match start {
+        Start::Room(room) => (room, None),
+        Start::Saved(game) => match resume(hall, &game).await {
+            Ok((room, play)) => (room, Some(play)),
+            Err(end) => return end,
+        },
+    };
     let mut table = Table {
-        hall,
+        hall: Arc::clone(hall),
         room,
-        play: None,
+        play,
         lines: BTreeMap::new(),
         gone: BTreeMap::new(),
         empty_at: None,
         end: None,
     };
-    while table.end.is_none() {
+    if table.play.is_some() {
+        table.show(&[]);
+        table.look_round(Instant::now());
+    }
+    loop {
+        if let Some(end) = table.end {
+            return end;
+        }
         let alarm = table.rings_at();
         let rings = async {
             match alarm {
@@ -136,23 +201,33 @@ pub(crate) async fn run(hall: Arc<Hall>, room: Room, mut inbox: mpsc::UnboundedR
         tokio::select! {
             biased;
             message = inbox.recv() => match message {
-                Some(message) => table.hear(message),
-                None => break,
+                Some(message) => table.hear(message).await,
+                None => return End::Deserted,
             },
-            () = rings => table.ring(Instant::now()),
+            () = rings => table.ring(Instant::now()).await,
         }
         table.look_round(Instant::now());
     }
-    vacate.crashed = table.end == Some(End::Broken);
 }
 
-/// Why a table's task ends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum End {
-    /// Nobody needs it any more.
-    Deserted,
-    /// The engine failed.
-    Broken,
+/// Reads a game from the record. When the database doesn't answer it is asked again, and whoever
+/// says hello in the meantime waits.
+async fn resume(hall: &Hall, game: &GameId) -> Result<(Room, Play), End> {
+    let waits = hall.house().waits;
+    loop {
+        match hall.store().load(game).await {
+            Ok(Some(saved)) => {
+                return Play::restore(&saved, waits).map_err(|error| {
+                    tracing::error!(table = %saved.sheet.table.0, %error, "a game can't be replayed");
+                    End::Broken
+                });
+            }
+            // It ended while somebody was on the way to it.
+            Ok(None) => return Err(End::Deserted),
+            Err(StoreError::Unreadable) => return Err(End::Broken),
+            Err(_) => sleep(waits.retry).await,
+        }
+    }
 }
 
 struct Table {
@@ -171,7 +246,7 @@ struct Table {
 }
 
 impl Table {
-    fn hear(&mut self, message: Message) {
+    async fn hear(&mut self, message: Message) {
         // Whoever asked may be gone by the time there is an answer. That is nothing to worry about.
         match message {
             Message::Join {
@@ -180,9 +255,9 @@ impl Table {
                 id,
                 reply,
             } => {
-                let answer = self.join(&user, line, id);
+                let answer = self.join(&user, line, id).await;
                 if answer.is_err() {
-                    self.give_up_seat(&user.id);
+                    self.free_seat(&user.id);
                     self.lines.remove(&user.id);
                 }
                 let _ = reply.send(answer);
@@ -193,12 +268,11 @@ impl Table {
                 id,
                 reply,
             } => {
-                let _ = reply.send(self.attach(&user, line, id));
+                let _ = reply.send(self.attach(&user, line, id).await);
             }
             Message::Detach { user, line } => {
                 if self.lines.get(&user).is_some_and(|held| held.is(&line)) {
-                    self.lines.remove(&user);
-                    self.gone.insert(user, Instant::now());
+                    self.lose_line(user);
                 }
             }
             Message::Do {
@@ -207,14 +281,14 @@ impl Table {
                 order,
                 reply,
             } => {
-                let _ = reply.send(self.obey(&user, id, order));
+                let _ = reply.send(self.obey(&user, id, order).await);
             }
         }
     }
 
     // ------------------------------------------------------------ people come and go
 
-    fn join(&mut self, user: &User, line: Line, id: MessageId) -> Answer {
+    async fn join(&mut self, user: &User, line: Line, id: MessageId) -> Answer {
         if self.play.is_some() {
             return Err(ErrorCode::LobbyFull.into());
         }
@@ -222,49 +296,76 @@ impl Table {
         self.lines.insert(user.id.clone(), line);
         if self.room.solo() {
             self.room.fill_with_bots();
-            self.deal()?;
+            self.deal().await?;
         }
         self.accept(&user.id, id);
         self.show(&[]);
         Ok(())
     }
 
-    /// Answers `hello`: `ok`, the home page, then where the table is.
-    fn attach(&mut self, user: &UserId, line: Line, id: MessageId) -> bool {
+    /// Answers `hello`: `ok`, the home page, then where the table is. False: they have no seat here,
+    /// and then the hall knows it too.
+    async fn attach(&mut self, user: &UserId, line: Line, id: MessageId) -> Result<bool, Refusal> {
         if !self.room.has(user) {
-            return false;
+            self.hall.unseat(user, self.room.id());
+            return Ok(false);
         }
+        let home = match self.hall.store().home(user).await {
+            Ok(home) => home,
+            Err(error) => {
+                // The line from before is closed already, and this one will be.
+                self.lose_line(user.clone());
+                return Err(error.into());
+            }
+        };
         self.lines.insert(user.clone(), line);
         self.gone.remove(user);
         self.accept(user, id);
-        let running = self.play.as_ref().and_then(|play| play.running(user));
-        self.send(user, &home(running));
+        self.send(user, &ServerFrame::Home { home });
         self.show_to(user, &[], Instant::now());
-        true
+        Ok(true)
     }
 
-    /// `castle.leave`. The seat is free before the answer goes out, so the account can sit down
-    /// again at once.
-    fn leave(&mut self, user: &UserId, id: MessageId) {
-        self.give_up_seat(user);
-        self.accept(user, id);
-        self.send(user, &ServerFrame::Lobby { lobby: None });
-        self.send(user, &home(None));
-        self.lines.remove(user);
-        self.show(&[]);
+    /// Somebody at this table is no longer connected.
+    fn lose_line(&mut self, user: UserId) {
+        self.lines.remove(&user);
+        self.gone.insert(user, Instant::now());
     }
 
     // Human: A seat that is given up during a game is played by a bot to the end, because an empty one would change its neighbours' cards. A solo game, or one that loses its last person, ends here.
-    // Agent: WRITES room, play, gone; CALLS hall.unseat; SENDS nothing, the caller tells the others.
-    fn give_up_seat(&mut self, user: &UserId) {
+    // Agent: DB home() first, because once the seat is given up nothing may fail; then the change of the seat, with the host of the room it leaves behind; WRITES room, play; the seat is free in the hall before the answer goes out, so the account can sit down again at once.
+    /// `castle.leave`.
+    async fn leave(&mut self, user: &UserId, id: MessageId) -> Answer {
+        let home = Home {
+            running: None,
+            ..self.hall.store().home(user).await?
+        };
+        if let Some(play) = self.being_played() {
+            let mut room = self.room.clone();
+            room.leave(user, |person| self.lines.contains_key(person));
+            let change = play.give_up(user);
+            let ends = *change.outcome() == Outcome::Ended;
+            self.store(play.entry(&room, &change), change).await?;
+            if ends {
+                self.end_game(&Ending::NoResult);
+            }
+        } else if let Some(play) = &mut self.play {
+            play.leave_result(user);
+        }
+        self.free_seat(user);
+        self.accept(user, id);
+        self.send(user, &ServerFrame::Lobby { lobby: None });
+        self.send(user, &ServerFrame::Home { home });
+        self.lines.remove(user);
+        self.show(&[]);
+        Ok(())
+    }
+
+    /// This account has no seat here any more. Of a game, the record knows already.
+    fn free_seat(&mut self, user: &UserId) {
         let lines = &self.lines;
         self.room.leave(user, |person| lines.contains_key(person));
         self.gone.remove(user);
-        if self.is_playing() && self.room.people().next().is_none() {
-            self.end_game(&Ending::NoResult);
-        } else if let Some(play) = &mut self.play {
-            play.leave(user);
-        }
         self.hall.unseat(user, self.room.id());
     }
 
@@ -285,7 +386,7 @@ impl Table {
         let lost = self.losing().filter(|(_, at)| *at <= now);
         let lost: Vec<UserId> = lost.map(|(user, _)| user.clone()).collect();
         for user in &lost {
-            self.give_up_seat(user);
+            self.free_seat(user);
         }
         if !lost.is_empty() {
             self.show(&[]);
@@ -306,39 +407,43 @@ impl Table {
 
     // ------------------------------------------------------------ what members ask for
 
-    fn obey(&mut self, user: &UserId, id: MessageId, order: Order) -> Answer {
+    async fn obey(&mut self, user: &UserId, id: MessageId, order: Order) -> Answer {
         if !self.room.has(user) {
             return Err(ErrorCode::NotSeated.into());
         }
         match order {
-            Order::Leave => {
-                self.leave(user, id);
-                return Ok(());
-            }
-            Order::Back => {
-                let changed = self.play.as_mut().is_some_and(|play| play.back(user));
-                self.accept(user, id);
-                if changed {
-                    self.show(&[]);
-                }
-                return Ok(());
-            }
+            Order::Leave => return self.leave(user, id).await,
+            Order::Back => return self.back(user, id).await,
             Order::Move { turn, intent } => {
                 let play = self.play.as_mut().ok_or(ErrorCode::NotStarted)?;
-                let happened = play.person_moves(user, turn, intent)?;
-                self.moved(&happened, Some((user, id)));
+                let change = play.person_moves(user, turn, intent)?;
+                self.moved(change, Some((user, id))).await?;
                 return Ok(());
             }
-            Order::Again => self.again()?,
+            Order::Again => self.again().await?,
             Order::Ready(ready) => self.waiting_room()?.set_ready(user, ready),
             Order::AddBot => self.waiting_room()?.add_bot(user)?,
             Order::RemoveBot(index) => self.waiting_room()?.remove_bot(user, index)?,
             Order::Bots(level) => self.waiting_room()?.set_level(user, level)?,
             Order::Start => {
                 self.waiting_room()?.may_start(user)?;
-                self.deal()?;
+                self.deal().await?;
             }
         }
+        self.accept(user, id);
+        self.show(&[]);
+        Ok(())
+    }
+
+    /// "I'm back."
+    async fn back(&mut self, user: &UserId, id: MessageId) -> Answer {
+        let play = self.play.as_ref();
+        let change = play.and_then(|play| Some((play, play.back(user)?)));
+        let Some((play, change)) = change else {
+            self.accept(user, id);
+            return Ok(());
+        };
+        self.store(play.entry(&self.room, &change), change).await?;
         self.accept(user, id);
         self.show(&[]);
         Ok(())
@@ -352,24 +457,14 @@ impl Table {
         Ok(&mut self.room)
     }
 
-    fn deal(&mut self) -> Result<(), ErrorCode> {
-        let house = self.hall.house();
-        let play = Play::new(&self.room, house.waits, &house.deal).map_err(|error| {
-            tracing::error!(%error, "a game could not be dealt");
-            ErrorCode::Internal
-        })?;
-        self.play = Some(play);
-        Ok(())
-    }
-
     // Human: "Everyone still there" are those who are connected. Somebody who closed the page after the result would otherwise hold a seat that is never ready, and nobody could remove them.
     // Agent: WRITES play=None (online) or a new game (solo); CALLS hall.unseat for people without a line; RETURNS GAME_RUNNING unless the game is over.
-    fn again(&mut self) -> Result<(), ErrorCode> {
+    async fn again(&mut self) -> Result<(), Refusal> {
         if !self.play.as_ref().is_some_and(Play::is_over) {
-            return Err(ErrorCode::GameRunning);
+            return Err(ErrorCode::GameRunning.into());
         }
         if self.room.solo() {
-            return self.deal();
+            return self.deal().await;
         }
         self.play = None;
         let lines = &self.lines;
@@ -382,8 +477,9 @@ impl Table {
 
     // ------------------------------------------------------------ the game
 
-    fn is_playing(&self) -> bool {
-        self.play.as_ref().is_some_and(|play| !play.is_over())
+    /// The game, unless there is none or it is over.
+    fn being_played(&self) -> Option<&Play> {
+        self.play.as_ref().filter(|play| !play.is_over())
     }
 
     fn rings_at(&self) -> Option<Instant> {
@@ -392,77 +488,15 @@ impl Table {
         [self.empty_at, game, guest].into_iter().flatten().min()
     }
 
-    // Human: A missed deadline is played for you at once and to the end of your turn, so that nobody gets a second clock out of it. A bot and somebody who is away make one move at a time, with a pause before each.
-    // Agent: CALLS Play::ring, Play::server_moves; at most a key, a card and a decision in one go; an engine failure ends the table as Broken.
-    fn ring(&mut self, now: Instant) {
+    async fn ring(&mut self, now: Instant) {
         if self.empty_at.is_some_and(|at| at <= now) {
-            if self.is_playing() {
-                let solo = self.room.solo();
-                self.end_game(if solo {
-                    &Ending::PutAway
-                } else {
-                    &Ending::NoResult
-                });
-            }
-            self.end = Some(End::Deserted);
+            self.close_down(now).await;
             return;
         }
         self.let_go(now);
-        if !self.play.as_mut().is_some_and(|play| play.ring(now)) {
-            return;
+        if let Some(mover) = self.play.as_mut().and_then(|play| play.ring(now)) {
+            self.server_moves(mover == Mover::Person).await;
         }
-        while let Some(play) = &mut self.play {
-            match play.server_moves() {
-                Ok(happened) => {
-                    let goes_on = play.covered();
-                    self.moved(&happened, None);
-                    if !goes_on {
-                        return;
-                    }
-                }
-                Err(error) => {
-                    self.break_off(&error);
-                    return;
-                }
-            }
-        }
-    }
-
-    /// Tells everybody what a move did, the one who made it with `ok` first. After the last move
-    /// the home page follows, because the game to jump back into is gone from it.
-    fn moved(&mut self, happened: &[Happening], by: Option<(&UserId, MessageId)>) {
-        let over = self.play.as_ref().filter(|play| play.is_over());
-        let ending = over.map(|play| Ending::Finished {
-            counted: play.counted(),
-        });
-        if let Some(ending) = &ending {
-            (self.hall.house().on_ending)(self.room.id(), ending);
-        }
-        if let Some((user, id)) = by {
-            self.accept(user, id);
-        }
-        self.show(happened);
-        if ending.is_some() {
-            for line in self.lines.values() {
-                line.send(&home(None));
-            }
-        }
-    }
-
-    /// The game stops before its end.
-    fn end_game(&mut self, ending: &Ending) {
-        (self.hall.house().on_ending)(self.room.id(), ending);
-        self.play = None;
-    }
-
-    /// The engine has failed, so nobody can play on. Those who are connected are cut off, and find
-    /// their way home when they connect again.
-    fn break_off(&mut self, error: &dyn std::error::Error) {
-        tracing::error!(table = %self.room.id().0, %error, "a game can't go on");
-        if self.is_playing() {
-            self.end_game(&Ending::NoResult);
-        }
-        self.end = Some(End::Broken);
     }
 
     // ------------------------------------------------------------ what is sent

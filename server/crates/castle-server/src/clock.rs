@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use castle_engine::Phase;
 use rand::Rng as _;
+use serde::{Deserialize, Serialize};
 use tokio::time::Instant;
 
 /// How long a table waits.
@@ -23,6 +24,8 @@ pub struct Waits {
     pub guest: Duration,
     /// For somebody to come back to a table nobody is at.
     pub empty: Duration,
+    /// Before the server tries again what the record didn't take.
+    pub retry: Duration,
 }
 
 impl Default for Waits {
@@ -35,6 +38,7 @@ impl Default for Waits {
             bot: (Duration::from_millis(800), Duration::from_millis(1500)),
             guest: Duration::from_mins(2),
             empty: Duration::from_mins(10),
+            retry: Duration::from_secs(5),
         }
     }
 }
@@ -52,6 +56,7 @@ impl Waits {
             bot: (waits.bot.0 / TIMES, waits.bot.1 / TIMES),
             guest: waits.guest / TIMES,
             empty: waits.empty / TIMES,
+            retry: waits.retry / TIMES,
         }
     }
 }
@@ -143,6 +148,20 @@ impl Clock {
         Some(rung.wait.mover)
     }
 
+    // Human: The move the clock asked for could not be stored, so for everybody it has not been made. It is asked for again after a pause, of the same mover: a missed deadline is still one missed deadline, and nobody gets a new minute out of it.
+    // Agent: WRITES running with the wait of the unchanged game; `wait_for` with the same wait keeps it.
+    /// Rings again soon for the same wait.
+    pub(crate) fn ring_again(&mut self, wait: Option<Wait>, now: Instant) {
+        self.running = wait.and_then(|wait| {
+            let length = self.length(wait)?;
+            Some(Running {
+                wait,
+                until: now + self.waits.retry,
+                length,
+            })
+        });
+    }
+
     /// The deadline players see, and its full length. Only a person has one.
     pub(crate) fn deadline(&self) -> Option<(Instant, Duration)> {
         let running = self.running.as_ref()?;
@@ -155,12 +174,14 @@ const AWAY_AFTER: u8 = 2;
 /// Cards of the nine that leave a player without a result when the server took them.
 const TOO_MANY: u8 = 5;
 
-/// How well somebody keeps to the clock.
-#[derive(Debug, Clone, Copy, Default)]
+/// How well somebody keeps to the clock. It is stored with the game, so its JSON stays as it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub(crate) struct Attendance {
     /// Deadlines missed since the last sign of life, for a card or for a decision.
+    #[serde(rename = "missedInARow")]
     in_a_row: u8,
     /// Cards the server took for them, one a turn.
+    #[serde(rename = "missedTurns")]
     taken: u8,
 }
 
@@ -270,6 +291,25 @@ mod tests {
     }
 
     #[test]
+    fn a_clock_that_rang_for_nothing_rings_again_for_the_same_wait() {
+        let start = Instant::now();
+        let mut clock = Clock::new(Waits::default());
+        let turn = Some(wait(4, Phase::Turn, Mover::Person));
+        clock.wait_for(turn, start);
+        let up = start + Duration::from_secs(60);
+        assert_eq!(clock.ring(up), Some(Mover::Person));
+        clock.ring_again(turn, up);
+        // Somebody connects in between: no new minute.
+        clock.wait_for(turn, up);
+        assert_eq!(left(&clock, up), Some(Duration::from_secs(5)));
+        assert_eq!(clock.ring(up + Duration::from_millis(4999)), None);
+        let later = up + Duration::from_secs(5);
+        assert_eq!(clock.ring(later), Some(Mover::Person));
+        clock.ring_again(None, later);
+        assert_eq!(clock.rings_at(), None);
+    }
+
+    #[test]
     fn two_misses_in_a_row_are_away_until_a_sign_of_life() {
         let mut attendance = Attendance::default();
         attendance.miss();
@@ -309,6 +349,7 @@ mod tests {
             bot: (millis(40), millis(75)),
             guest: millis(6000),
             empty: millis(30_000),
+            retry: millis(250),
         };
         assert_eq!(Waits::fast(), fast);
     }

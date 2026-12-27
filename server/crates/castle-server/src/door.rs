@@ -18,7 +18,9 @@ use thiserror::Error;
 
 use crate::clock::Waits;
 use crate::hall::{Hall, House, User};
+use crate::record::StoreError;
 use crate::socket::{Limits, Rate, drive};
+use crate::store::{MIGRATIONS, Store};
 use crate::wire::{ErrorCode, UserId};
 
 /// The longest message a page may send, in bytes. A longer one is never read into memory.
@@ -46,16 +48,27 @@ pub(crate) struct Inner {
 
 /// Why the server can't start.
 #[derive(Debug, Error)]
-#[error("the sessions can't be read: {0}")]
-pub struct StartError(#[from] sqlx::Error);
+pub enum StartError {
+    /// The database can't be reached, or it has no sessions to read.
+    #[error("the sessions can't be read: {0}")]
+    Sessions(#[from] sqlx::Error),
+    /// The shared migrations don't fit the database.
+    #[error("the database can't be migrated: {0}")]
+    Migrations(#[from] sqlx::migrate::MigrateError),
+    /// The running games can't be read.
+    #[error("the running games can't be read: {0}")]
+    Games(#[from] StoreError),
+}
 
 impl App {
-    /// Connects to the account database. `origin` is the site's own, such as
-    /// `https://tavern.example`; local pages are always let in.
+    // Human: Every server applies the shared migrations when it starts, whichever is first. sqlx holds a lock while it does, so they don't get in each other's way.
+    // Agent: DB connect, migrate, one read of sessions, then the running games come back; RETURNS before anybody can connect.
+    /// Connects to the shared database and brings the running games back. `origin` is the site's
+    /// own, such as `https://tavern.example`; local pages are always let in.
     ///
     /// # Errors
     ///
-    /// The database can't be reached, or it has no sessions to read.
+    /// The database can't be reached or migrated, or its sessions or games can't be read.
     pub async fn connect(
         database: &str,
         waits: Waits,
@@ -63,8 +76,11 @@ impl App {
     ) -> Result<Self, StartError> {
         let options = PgPoolOptions::new().max_connections(5);
         let database = options.connect(database).await?;
-        let app = Self::new(database, House::new(waits), Limits::default(), origin);
+        MIGRATIONS.run(&database).await?;
+        let house = House::new(waits, Arc::new(Store::new(database.clone())));
+        let app = Self::new(database, house, Limits::default(), origin);
         app.0.user("").await?;
+        app.0.hall.reopen().await?;
         Ok(app)
     }
 

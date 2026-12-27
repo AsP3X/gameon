@@ -13,11 +13,12 @@ use rand::Rng as _;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::clock::Waits;
-use crate::line::Line;
+use crate::line::{Line, Refusal};
 use crate::play::Deal;
+use crate::record::{Keeper, Place, StoreError};
 use crate::room::{Plan, Room};
-use crate::table::{self, Answer, Ending, Message, Order};
-use crate::wire::{ErrorCode, Home, MessageId, OpenTable, Running, ServerFrame, TableId, UserId};
+use crate::table::{self, Answer, Ending, Message, Order, Start};
+use crate::wire::{ErrorCode, MessageId, OpenTable, ServerFrame, TableId, UserId};
 
 /// A signed-in player.
 #[derive(Debug, Clone)]
@@ -34,35 +35,28 @@ pub(crate) type OnEnding = Box<dyn Fn(&TableId, &Ending) + Send + Sync>;
 pub(crate) struct House {
     pub(crate) waits: Waits,
     pub(crate) deal: Deal,
-    /// Where a game goes when it ends.
+    /// Told when a game ends, once the record has it.
     pub(crate) on_ending: OnEnding,
+    /// Where the games are kept.
+    pub(crate) store: Arc<dyn Keeper>,
 }
 
 impl House {
-    pub(crate) fn new(waits: Waits) -> Self {
+    pub(crate) fn new(waits: Waits, store: Arc<dyn Keeper>) -> Self {
         Self {
             waits,
-            // The other half is the first step of the game's record. It holds the order of the decks.
-            deal: Box::new(|seats, rng| Game::new(seats, rng).map(|(game, _)| game)),
-            on_ending: Box::new(table::record_ending),
+            deal: Box::new(Game::new),
+            on_ending: Box::new(table::log_ending),
+            store,
         }
-    }
-}
-
-/// The home page of somebody. Games are not recorded yet, so nobody has a record.
-pub(crate) const fn home(running: Option<Running>) -> ServerFrame {
-    ServerFrame::Home {
-        home: Home {
-            record: None,
-            running,
-        },
     }
 }
 
 /// The code a connection is closed with when another one takes its place.
 const SUPERSEDED: u16 = 4001;
-/// The code when the table somebody sat at has crashed ("internal error").
-const CRASHED: u16 = 1011;
+/// The code when the server has failed somebody ("internal error"): the table they sat at has
+/// crashed, or their `hello` could not be answered.
+pub(crate) const FAILED: u16 = 1011;
 
 /// The accounts and tables of this server.
 pub(crate) struct Hall {
@@ -110,24 +104,91 @@ impl Hall {
         &self.house
     }
 
+    pub(crate) fn store(&self) -> &dyn Keeper {
+        &*self.house.store
+    }
+
     /// A panic while the lock was held leaves nothing half done that `vacate` doesn't clear.
     fn floor(&self) -> MutexGuard<'_, Floor> {
         self.floor.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    // ------------------------------------------------------------ games that come back
+
+    // Human: Online games come back at once, because they go on without you: the clock runs, others play, and after ten minutes without anybody the game has to end. A solo game waits for its one player, so it comes back with their `hello`, and those that were put away long ago don't fill the memory.
+    // Agent: DB read of the running online games; SPAWNS a table for each, which reads its own log; called once, before anybody can connect.
+    /// Opens the tables of a server that was stopped.
+    pub(crate) async fn reopen(self: &Arc<Self>) -> Result<(), StoreError> {
+        let places = self.store().online().await?;
+        if !places.is_empty() {
+            tracing::info!(games = places.len(), "running games come back");
+        }
+        for place in places {
+            self.bring_back(place);
+        }
+        Ok(())
+    }
+
+    /// Opens the table of a stored game again, unless it is there.
+    pub(crate) fn bring_back(self: &Arc<Self>, place: Place) {
+        self.reopen_table(&mut self.floor(), place);
+    }
+
+    fn reopen_table(self: &Arc<Self>, floor: &mut Floor, place: Place) {
+        let Place {
+            game,
+            table,
+            code,
+            open,
+        } = place;
+        if !floor.tables.contains_key(&table) {
+            self.open_table(floor, table, code, open, Start::Saved(game));
+        }
+    }
+
+    // Human: The seats in the hall are not filled here. Everybody has to say hello before they can do anything, and each `hello` looks for the running game of its account.
+    // Agent: WRITES tables, codes; SPAWNS table::run, which lives as long as the table and takes the entry out again; a code that another table has by now stays with that one.
+    fn open_table(
+        self: &Arc<Self>,
+        floor: &mut Floor,
+        table: TableId,
+        code: Option<String>,
+        open: bool,
+        start: Start,
+    ) {
+        let (inbox, messages) = mpsc::unbounded_channel();
+        if let Some(code) = &code {
+            let codes = floor.codes.entry(code.clone());
+            codes.or_insert_with(|| table.clone());
+        }
+        let number = floor.next;
+        floor.next = floor.next.saturating_add(1);
+        let entry = Entry {
+            inbox,
+            code,
+            open,
+            number,
+            listing: None,
+        };
+        floor.tables.insert(table.clone(), entry);
+        tokio::spawn(table::run(Arc::clone(self), table, start, messages));
+    }
+
     // ------------------------------------------------------------ for the door
 
     // Human: The first `hello` makes this the connection of the account. The one before is told and closed. Another `hello` over a connection that has been replaced doesn't win the account back, so two tabs don't throw each other out in turns.
-    // Agent: WRITES accounts.line; SENDS castle.superseded and closes the old line with 4001; QUEUES Message::Attach; RETURNS None without a seat, and then the caller answers; FORBIDDEN for a repeated hello of a replaced line.
+    // Agent: WRITES accounts.line, and accounts.seat from `place` when the hall knows of no seat; SPAWNS the table of `place` when it is not there; SENDS castle.superseded and closes the old line with 4001; QUEUES Message::Attach; RETURNS None without a seat, and then the caller answers; FORBIDDEN for a repeated hello of a replaced line.
     /// Makes `line` the connection of this account. With a seat, the table answers the `hello`.
-    /// `again`: this connection has said hello before.
+    /// `again`: this connection has said hello before. `place`: where the record says that the
+    /// account sits. It may be a moment old, so the table has the last word.
     pub(crate) fn greet(
-        &self,
+        self: &Arc<Self>,
         user: &User,
         line: &Line,
         id: MessageId,
         again: bool,
-    ) -> Result<Option<oneshot::Receiver<bool>>, ErrorCode> {
+        place: Option<Place>,
+    ) -> Result<Option<oneshot::Receiver<Result<bool, Refusal>>>, ErrorCode> {
         let mut floor = self.floor();
         if again {
             floor.current(user, line)?;
@@ -139,7 +200,14 @@ impl Hall {
             old.send(&ServerFrame::Superseded);
             old.close(SUPERSEDED);
         }
-        let Some(table) = account.seat.clone() else {
+        if account.seat.is_none()
+            && let Some(place) = place
+        {
+            account.seat = Some(place.table.clone());
+            self.reopen_table(&mut floor, place);
+        }
+        let account = floor.accounts.get(&user.id);
+        let Some(table) = account.and_then(|account| account.seat.clone()) else {
             return Ok(None);
         };
         let (reply, answer) = oneshot::channel();
@@ -170,23 +238,8 @@ impl Hall {
             Plan::Solo { .. } => (None, false),
             Plan::Online { open, .. } => (Some(floor.fresh_code()), open),
         };
-        let (inbox, messages) = mpsc::unbounded_channel();
         let room = Room::new(table.clone(), code.clone(), user.id.clone(), plan);
-        if let Some(code) = &code {
-            floor.codes.insert(code.clone(), table.clone());
-        }
-        let number = floor.next;
-        floor.next = floor.next.saturating_add(1);
-        let entry = Entry {
-            inbox,
-            code,
-            open,
-            number,
-            listing: None,
-        };
-        floor.tables.insert(table.clone(), entry);
-        // The task lives as long as the table. Its `Vacate` takes the entry out again.
-        tokio::spawn(table::run(Arc::clone(self), room, messages));
+        self.open_table(&mut floor, table.clone(), code, open, Start::Room(room));
         Ok(floor.sit(user, line, id, table))
     }
 
@@ -301,19 +354,21 @@ impl Hall {
         }
     }
 
-    // Human: The last thing every table does, however it ends. After a crash the pages of its players still show it, so their connections are closed: they connect again, say hello, and are told that they have no seat.
-    // Agent: WRITES tables, codes, and accounts.seat of everybody who sat there; closes their lines with 1011 only when `crashed`; called from Drop, so it must not panic.
+    // Human: The last thing every table does, however it ends. After a crash the pages of its players still show it, so their connections are closed: they connect again and say hello, and only then does the record say whether they still have a seat. Until then they have no say, or they could sit down somewhere else first.
+    // Agent: WRITES tables, codes, and accounts.seat of everybody who sat there; when `crashed`, closes their lines with 1011 and takes them off their accounts; called from Drop, so it must not panic.
     /// Takes a table out of the hall and frees every seat at it.
     pub(crate) fn vacate(&self, table: &TableId, crashed: bool) {
         let mut floor = self.floor();
-        if let Some(code) = floor.tables.remove(table).and_then(|entry| entry.code) {
+        if let Some(code) = floor.tables.remove(table).and_then(|entry| entry.code)
+            && floor.codes.get(&code) == Some(table)
+        {
             floor.codes.remove(&code);
         }
         floor.accounts.retain(|_, account| {
             if account.seat.as_ref() == Some(table) {
                 account.seat = None;
-                if crashed && let Some(line) = &account.line {
-                    line.close(CRASHED);
+                if let Some(line) = account.line.take_if(|_| crashed) {
+                    line.close(FAILED);
                 }
             }
             account.line.is_some() || account.seat.is_some()

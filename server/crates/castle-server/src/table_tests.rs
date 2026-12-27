@@ -10,30 +10,21 @@ use tokio::time::sleep;
 use crate::clock::Waits;
 use crate::hall::{Hall, House};
 use crate::line::QUEUE;
+use crate::memory::Memory;
 use crate::play::Deal;
 use crate::socket::Visitor;
 use crate::table::{Ending, Order};
 use crate::testing::{
-    Endings, Guest, NoDice, face_down, first_thing, id, keep_endings, kinds, last_home, last_lobby,
-    last_view, refusals, staged, views,
+    ASKING, Endings, Guest, MOMENT, NoDice, anna_goes_away, away, clear, clock, face_down,
+    first_thing, id, just_before, keep_endings, kinds, laid_out, last_home, last_lobby, last_view,
+    look, playing, refusals, secs, staged, start, views, waiting,
 };
-use crate::wire::{ClientFrame, ErrorCode, Level, MessageId, Running, ServerFrame, TableInfo};
-
-const MOMENT: Duration = Duration::from_millis(5);
-
-fn secs(seconds: u64) -> Duration {
-    Duration::from_secs(seconds)
-}
-
-/// Not quite this long.
-const fn just_before(wait: Duration) -> Duration {
-    wait.saturating_sub(MOMENT)
-}
+use crate::wire::{ClientFrame, ErrorCode, Level, MessageId, Running, ServerFrame};
 
 /// A house where every game is dealt like this, seat 0 first, with the endings it has seen.
 fn house(castle: &'static str, village: &'static str, messenger: Deck) -> (Arc<Hall>, Endings) {
-    let mut house = House::new(Waits::default());
-    house.deal = Box::new(move |seats, _| Ok(staged(seats, castle, village, messenger)));
+    let mut house = House::new(Waits::default(), Memory::new());
+    house.deal = Box::new(move |seats, _| Ok(laid_out(seats, castle, village, messenger)));
     let endings = keep_endings(&mut house);
     (Hall::new(house), endings)
 }
@@ -42,47 +33,6 @@ fn house(castle: &'static str, village: &'static str, messenger: Deck) -> (Arc<H
 fn quiet_house() -> (Arc<Hall>, Endings) {
     let village = "farmer shepherd monk";
     house("princess judge professor", village, Deck::Village)
-}
-
-/// These people sit at one online table, the first one is the host, and the game has begun.
-/// Everything they have heard so far is taken off their lines.
-async fn playing(hall: &Arc<Hall>, names: &[&str]) -> Vec<Guest> {
-    let mut guests = waiting(hall, names).await;
-    start(&mut guests).await;
-    guests
-}
-
-/// All of them are ready, and the first one, the host, starts the game.
-async fn start(guests: &mut [Guest]) {
-    for guest in &mut *guests {
-        guest.say(|id| ClientFrame::Ready { id, ready: true }).await;
-    }
-    let started = guests[0].say(|id| ClientFrame::Start { id }).await;
-    assert!(kinds(&started).ends_with(&["ok", "view"]), "{started:?}");
-    clear(guests);
-}
-
-/// These people sit in one waiting room with a seat for each, the first one is the host.
-async fn waiting(hall: &Arc<Hall>, names: &[&str]) -> Vec<Guest> {
-    let seats = u8::try_from(names.len().max(2)).expect("small");
-    let (mut host, _) = Guest::arrive(hall, names[0]).await;
-    let opened = host
-        .say(|id| ClientFrame::Open {
-            id,
-            seats,
-            open: true,
-        })
-        .await;
-    let code = last_lobby(&opened).code;
-    let mut guests = vec![host];
-    for name in &names[1..] {
-        let (mut guest, _) = Guest::arrive(hall, name).await;
-        let code = code.clone();
-        let joined = guest.say(|id| ClientFrame::Join { id, code }).await;
-        assert_eq!(kinds(&joined), ["ok", "lobby"]);
-        guests.push(guest);
-    }
-    guests
 }
 
 /// The same, and the bots of this table are hard ones.
@@ -96,32 +46,11 @@ async fn hard_table(hall: &Arc<Hall>, names: &[&str]) -> Vec<Guest> {
     guests
 }
 
-fn clear(guests: &mut [Guest]) {
-    for guest in guests {
-        guest.heard();
-    }
-}
-
-/// What this guest sees now, without changing anything: the answer to another `hello`.
-async fn look(guest: &mut Guest) -> (View, TableInfo) {
-    last_view(&guest.hello().await)
-}
-
 fn who_took(view: &View) -> Option<u8> {
     view.happened.iter().find_map(|event| match event {
         Happening::Take { seat, .. } => Some(*seat),
         _ => None,
     })
-}
-
-fn away(table: &TableInfo) -> Vec<bool> {
-    table.players.iter().map(|player| player.away).collect()
-}
-
-/// How long the running clock still has, and its full length, in milliseconds.
-fn clock(table: &TableInfo) -> Option<(u64, u32)> {
-    let deadline = table.deadline?;
-    Some((deadline.at - deadline.now, deadline.length_ms))
 }
 
 // ---------------------------------------------------------------- the clock
@@ -215,20 +144,6 @@ async fn a_key_does_not_restart_the_minute() {
     assert_eq!(guests[1].heard(), []);
     sleep(MOMENT * 2).await;
     assert_eq!(last_view(&guests[1].heard()).0.turn, 1);
-}
-
-/// Anna misses her first two turns, Ben plays his. It is Anna's third turn, and she is away.
-async fn anna_goes_away(guests: &mut [Guest]) {
-    for turn in [0, 2] {
-        sleep(secs(60) + MOMENT).await;
-        let (view, table) = last_view(&guests[1].heard());
-        assert_eq!(view.turn, turn + 1);
-        assert_eq!(away(&table), [turn == 2, false], "after turn {turn}");
-        let intent = face_down(&view);
-        let heard = guests[1].play(turn + 1, intent).await;
-        assert_eq!(refusals(&heard), []);
-    }
-    clear(guests);
 }
 
 #[tokio::test(start_paused = true)]
@@ -709,9 +624,6 @@ async fn cards_taken_after_a_missed_deadline_and_while_away_add_up() {
     }
 }
 
-/// Village cards that ask whoever places them for a decision.
-const ASKING: &str = "executioner barbarian bombardier militiaman blacksmith";
-
 /// Places a card of [`ASKING`] face up if there is one, with a key when it lies in the other row.
 /// Otherwise any other card goes face down.
 fn asks_when_it_can(view: &View, wants: bool) -> Intent {
@@ -929,7 +841,7 @@ async fn a_game_that_cannot_be_dealt_leaves_no_table_behind() {
         Box::new(|_, _| panic!("a test lets this table crash")),
     ];
     for deal in deals {
-        let mut house = House::new(Waits::default());
+        let mut house = House::new(Waits::default(), Memory::new());
         house.deal = deal;
         let hall = Hall::new(house);
         let (mut anna, _) = Guest::arrive(&hall, "Anna").await;
@@ -947,7 +859,7 @@ async fn a_game_that_cannot_be_dealt_leaves_no_table_behind() {
 
 #[tokio::test(start_paused = true)]
 async fn a_crash_frees_every_seat() {
-    let mut house = House::new(Waits::default());
+    let mut house = House::new(Waits::default(), Memory::new());
     house.on_ending = Box::new(|_, _| panic!("a test lets this table crash"));
     let hall = Hall::new(house);
     let mut guests = playing(&hall, &["Anna", "Ben"]).await;
@@ -999,7 +911,7 @@ async fn a_connection_that_does_not_read_is_cut_and_the_game_goes_on() {
 
 #[tokio::test(start_paused = true)]
 async fn every_seat_gets_its_own_view_and_nobody_elses() {
-    let hall = Hall::new(House::new(Waits::default()));
+    let hall = Hall::new(House::new(Waits::default(), Memory::new()));
     let names = ["Anna", "Ben", "Cleo"];
     let mut guests = playing(&hall, &names).await;
     loop {

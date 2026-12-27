@@ -13,7 +13,7 @@ use tokio::sync::oneshot;
 use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep, timeout, timeout_at};
 
 use crate::door::{App, Inner};
-use crate::hall::{Hall, User, home};
+use crate::hall::{FAILED, Hall, User};
 use crate::line::{Line, Out, Outbox, Refusal};
 use crate::room::Plan;
 use crate::table::{Answer, Order};
@@ -257,7 +257,7 @@ async fn take(app: &Inner, visitor: &mut Visitor, text: &str) {
 }
 
 // Human: One frame is answered to the end before the next one is read. So the replies to a connection never mix, and whoever is told `ok` can count on it with their next frame.
-// Agent: CALLS Hall for the account of the session, never for one named in the frame; the table queues `ok` and what follows, a refusal is queued here; a table that is gone answers as NOT_FOUND to a join and as `hello` without a seat.
+// Agent: CALLS Hall for the account of the session, never for one named in the frame; the table queues `ok` and what follows, a refusal is queued here; a table that is gone answers as NOT_FOUND to a join, and a `hello` looks for the game once more; a `hello` that ends in INTERNAL also closes the connection with 1011.
 /// Answers a frame. Everything that belongs to the answer is queued when this returns.
 pub(crate) async fn answer(hall: &Arc<Hall>, visitor: &mut Visitor, frame: ClientFrame) {
     let id = frame.id();
@@ -266,7 +266,8 @@ pub(crate) async fn answer(hall: &Arc<Hall>, visitor: &mut Visitor, frame: Clien
         line,
         greeted,
     } = visitor;
-    let result = if matches!(frame, ClientFrame::Hello { .. }) {
+    let says_hello = matches!(frame, ClientFrame::Hello { .. });
+    let result = if says_hello {
         let again = std::mem::replace(greeted, true);
         hello(hall, user, line, id, again).await
     } else if *greeted {
@@ -276,18 +277,38 @@ pub(crate) async fn answer(hall: &Arc<Hall>, visitor: &mut Visitor, frame: Clien
     };
     if let Err(refusal) = result {
         line.refuse(id, refusal);
+        // Without its `hello` a page can do nothing. When it connects again it says it again.
+        if says_hello && refusal.code() == ErrorCode::Internal {
+            line.close(FAILED);
+        }
     }
 }
 
-/// `ok`, the home page, and where you sit. The table says it all when there is one.
-async fn hello(hall: &Hall, user: &User, line: &Line, id: MessageId, again: bool) -> Answer {
-    if let Some(seated) = hall.greet(user, line, id, again)?
-        && seated.await.unwrap_or(false)
-    {
-        return Ok(());
+// Human: Where somebody sits is asked of the record every time, so a game that is only there comes back: a solo game that was put away, or one whose table has crashed. When the table ends just before it can answer, the record is asked again.
+// Agent: DB place(), and home() for an account without a seat; CALLS Hall::greet, which may open the table again; the table answers when there is one; each further round needs another table that has ended.
+/// `ok`, the home page, and where you sit.
+async fn hello(
+    hall: &Arc<Hall>,
+    user: &User,
+    line: &Line,
+    id: MessageId,
+    mut again: bool,
+) -> Answer {
+    loop {
+        let place = hall.store().place(&user.id).await?;
+        let Some(seated) = hall.greet(user, line, id, again, place)? else {
+            break;
+        };
+        again = true;
+        match seated.await {
+            Ok(answer) if answer? => return Ok(()),
+            Ok(_) => break,
+            Err(_) => {}
+        }
     }
+    let home = hall.store().home(&user.id).await?;
     line.send(&ServerFrame::Ok { re: id });
-    line.send(&home(None));
+    line.send(&ServerFrame::Home { home });
     line.send(&ServerFrame::Lobby { lobby: None });
     Ok(())
 }

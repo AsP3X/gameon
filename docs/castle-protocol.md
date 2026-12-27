@@ -18,7 +18,7 @@ draws what it is sent and sends what the player wants to do.
 | Limit | What happens |
 | --- | --- |
 | `hello` within 5 seconds | The connection is closed |
-| 30 frames in 10 seconds for each account, over all its connections | Any more are answered with `RATE_LIMITED`. WebSocket pings and pongs count too |
+| 30 frames in 10 seconds for each account, over all its connections | Any more are answered with `RATE_LIMITED`. WebSocket pings and pongs count too, but no frame answers them: whoever sends more is read more slowly |
 | 4 KB (4096 bytes) a frame | The connection is closed |
 | 50 seconds without a sign of life | The connection is closed. The server pings every 20 seconds, and a browser answers by itself |
 
@@ -26,7 +26,7 @@ draws what it is sent and sends what the player wants to do.
 | --- | --- |
 | 1000 | No `hello` in time, or silent for too long |
 | 1009 | A frame was too long |
-| 1011 | The table has failed and is gone. The page connects again and is told that it has no seat |
+| 1011 | The server failed: the table has crashed, or a `hello` could not be answered. The page connects again and says `hello`. A game comes back as it was after its last move; one that has crashed for the second time has ended without a result, and then the page is told that it has no seat |
 | 4001 | Another connection of this account took over, right after `castle.superseded` |
 
 A connection that doesn't read what it is sent is dropped without a close code. The seat is kept.
@@ -120,7 +120,7 @@ the record and the game to jump back into have changed.
 | `NOT_YOUR_TURN` | Another seat is to move |
 | `STALE` | The move names a `turn` that is not the current one |
 | `ILLEGAL_MOVE` | The rules don't allow it now |
-| `INTERNAL` | The server failed |
+| `INTERNAL` | The server failed, for example because a move could not be stored. After a `hello` the connection is then closed with 1011 |
 
 ## Home, lobby and tables
 
@@ -141,7 +141,7 @@ interface OpenTable { id: string; hostName: string; seats: number; seated: numbe
 | --- | --- |
 | `Home.record` | Your finished games; `null` until there is one |
 | `record.games`, `wins`, `best` | Games finished; games won, a shared first place included; your highest castle in points |
-| `Home.running` | The game to jump back into, or `null` |
+| `Home.running` | The game to jump back into, or `null`. A solo game that was put away is one too |
 | `running.solo` | True for a game against bots that only you sit at |
 | `running.turn` | **Your** turn in that game, 1 to 9; it stays 9 once your nine turns are done. Not the same count as `view.turn` |
 | `running.bots`, `people` | How many seats are bots, and how many are people, you included |
@@ -439,13 +439,33 @@ Going back to the home page keeps the seat and sends nothing, and so does a drop
 the clock runs on. A player gets no result when the server took the card for them in five or more of
 the nine turns, after a missed deadline or while they were away. After ten minutes without a person
 at the table, an online game ends without results and a solo game is put away; it comes back from the
-record.
+record with your next `hello`.
 
 **In a waiting room**, a guest who has been without a connection for 2 minutes loses the seat, as if
 they had sent `castle.leave`, and everybody else gets the new `castle.lobby`. Whoever is back in time
 keeps the seat, and is still ready if they were. The host keeps the seat without a connection. When
 the host leaves, the next person who is connected is the host. A waiting room nobody is connected to
 ends after ten minutes.
+
+## The record
+
+Every game is stored move by move, and **a move is stored before anybody sees it**. When that fails, the
+player who made it gets `INTERNAL`, nobody gets a view, and the table is as it was: the same move can be
+sent again. A move of the server's own, for a bot, an away seat or a missed deadline, is made again after
+5 seconds, and a missed deadline still counts once. In the rare case that the server can't tell whether a
+move was stored, a later view shows it if it was.
+
+**After a restart of the server**, a running game is as it was: the same seats, names, bots and level, who
+is away and how many of their cards the server took, seats given up, the join code, and an open choice with
+the same options. The clock that was running starts anew with its full length. The page notices only that
+its connection was lost, and `hello` is answered with the view. Nobody has to come back: the ten minutes
+without a person at the table begin with the restart.
+
+Waiting rooms and results on display are not stored. After a restart they are gone, and `hello` is
+answered with a `null` lobby.
+
+**The result** is stored together with the last move, once. `Home.record` counts the finished games, solo and
+online, in which a player kept the seat and the server took fewer than five cards for them.
 
 ## Card data
 
@@ -548,4 +568,5 @@ Shuffles use the operating system's randomness. Bots get the view a player in th
 
 ## The switch
 
-`CASTLE_ENABLED=1` turns the game on. With anything else, only `/castle/v1/health` answers.
+`CASTLE_ENABLED=1` turns the game on. With anything else, only `/castle/v1/health` answers,
+and no database is used.

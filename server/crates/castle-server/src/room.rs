@@ -2,6 +2,7 @@
 //! the list of who is still there while one is played.
 
 use crate::hall::User;
+use crate::record::Sheet;
 use crate::wire::{ErrorCode, Level, Lobby, Member, OpenTable, TableId, UserId};
 
 /// What somebody asks for when they start a table.
@@ -29,7 +30,7 @@ const BOTS: [&str; 10] = [
 ];
 
 /// The people and bots at a table.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Room {
     id: TableId,
     /// What others type to join. A solo table has none, and that is what makes it one.
@@ -59,6 +60,29 @@ impl Room {
         }
     }
 
+    /// The room behind a stored game, as it was when the game began, but for those who have given up
+    /// their seat since.
+    pub(crate) fn of_game(sheet: &Sheet) -> Self {
+        let seats = sheet.seats.iter();
+        let members = seats.clone().filter(|seat| !seat.gave_up);
+        Self {
+            id: sheet.table.clone(),
+            code: sheet.code.clone(),
+            host: sheet.host.clone(),
+            seats: u8::try_from(seats.len()).unwrap_or(u8::MAX),
+            open: sheet.open,
+            level: seats.map(|seat| seat.level).next().unwrap_or(Level::Normal),
+            members: members
+                .map(|seat| Member {
+                    user: seat.user.clone(),
+                    name: seat.name.clone(),
+                    ready: true,
+                    bot: seat.bot,
+                })
+                .collect(),
+        }
+    }
+
     pub(crate) const fn id(&self) -> &TableId {
         &self.id
     }
@@ -69,6 +93,14 @@ impl Room {
 
     pub(crate) const fn solo(&self) -> bool {
         self.code.is_none()
+    }
+
+    pub(crate) const fn open(&self) -> bool {
+        self.open
+    }
+
+    pub(crate) const fn host(&self) -> &UserId {
+        &self.host
     }
 
     pub(crate) const fn level(&self) -> Level {

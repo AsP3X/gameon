@@ -6,6 +6,7 @@ use std::sync::Arc;
 use castle_engine::StepError;
 use tokio::sync::{Notify, mpsc};
 
+use crate::record::StoreError;
 use crate::wire::{ErrorCode, MessageId, ServerFrame};
 
 /// How many messages may wait for one connection. A game sends a few in a second, so a queue this
@@ -123,6 +124,12 @@ pub(crate) struct Refusal {
     message: &'static str,
 }
 
+impl Refusal {
+    pub(crate) const fn code(self) -> ErrorCode {
+        self.code
+    }
+}
+
 impl From<ErrorCode> for Refusal {
     fn from(code: ErrorCode) -> Self {
         Self {
@@ -151,6 +158,19 @@ impl From<StepError> for Refusal {
                 message: rejection.message(),
             },
             StepError::Broken => ErrorCode::Internal.into(),
+        }
+    }
+}
+
+impl From<StoreError> for Refusal {
+    /// What went wrong with the record is for the log, and no business of a player.
+    fn from(error: StoreError) -> Self {
+        match error {
+            StoreError::Seated => ErrorCode::AlreadySeated.into(),
+            StoreError::Database(_)
+            | StoreError::Slow
+            | StoreError::Behind
+            | StoreError::Unreadable => ErrorCode::Internal.into(),
         }
     }
 }

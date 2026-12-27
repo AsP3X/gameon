@@ -2,9 +2,13 @@
 //! no luck, and a visitor without a socket.
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use castle_engine::stage::{self, Row, Setup};
-use castle_engine::{CardId, Castle, Deck, Game, Intent, Outcome, Player, Rng, Spot, View, cards};
+use castle_engine::{
+    CardId, Castle, Deck, Game, Intent, Outcome, Player, Rng, Spot, Step, View, cards,
+};
+use tokio::time::sleep;
 
 use crate::hall::{Hall, House, User};
 use crate::line::{Line, Out, Outbox};
@@ -12,7 +16,24 @@ use crate::socket::{Visitor, answer};
 use crate::table::Ending;
 use crate::wire::{ClientFrame, Home, Lobby, MessageId, ServerFrame, TableInfo, UserId};
 
+// ---------------------------------------------------------------- time
+
+/// Enough for everything that needs no time to happen.
+pub(crate) const MOMENT: Duration = Duration::from_millis(5);
+
+pub(crate) fn secs(seconds: u64) -> Duration {
+    Duration::from_secs(seconds)
+}
+
+/// Not quite this long.
+pub(crate) const fn just_before(wait: Duration) -> Duration {
+    wait.saturating_sub(MOMENT)
+}
+
 // ---------------------------------------------------------------- games
+
+/// Village cards that ask whoever places them for a decision.
+pub(crate) const ASKING: &str = "executioner barbarian bombardier militiaman blacksmith";
 
 /// The card with this slug.
 pub(crate) fn id(slug: &str) -> CardId {
@@ -53,6 +74,28 @@ pub(crate) fn staged(seats: u8, castle: &str, village: &str, messenger: Deck) ->
         turn: 0,
     })
     .expect("a game that can be")
+}
+
+/// The same game with the first step of its record. With the Messenger at the Village row, where every
+/// real game begins, the step leads to this game.
+pub(crate) fn laid_out(seats: u8, castle: &str, village: &str, messenger: Deck) -> (Game, Step) {
+    let whole = |named: &str, deck: Deck| {
+        let mut ids: Vec<CardId> = named.split_whitespace().map(id).collect();
+        let rest = cards().iter().filter(|card| card.deck == deck);
+        let rest: Vec<CardId> = rest
+            .map(|card| card.id)
+            .filter(|id| !ids.contains(id))
+            .collect();
+        ids.extend(rest);
+        ids
+    };
+    let step = Step::Deal {
+        seats,
+        first: 0,
+        castle: whole(castle, Deck::Castle),
+        village: whole(village, Deck::Village),
+    };
+    (staged(seats, castle, village, messenger), step)
 }
 
 /// For choices that must not depend on luck.
@@ -219,6 +262,92 @@ impl Guest {
     pub(crate) fn drop_line(&self) {
         self.hall.hang_up(&self.visitor.user.id, &self.visitor.line);
     }
+}
+
+// ---------------------------------------------------------------- people at a table
+
+/// These people sit at one online table, the first one is the host, and the game has begun.
+/// Everything they have heard so far is taken off their lines.
+pub(crate) async fn playing(hall: &Arc<Hall>, names: &[&str]) -> Vec<Guest> {
+    let mut guests = waiting(hall, names).await;
+    start(&mut guests).await;
+    guests
+}
+
+/// All of them are ready, and the first one, the host, starts the game.
+pub(crate) async fn start(guests: &mut [Guest]) {
+    for guest in &mut *guests {
+        guest.say(|id| ClientFrame::Ready { id, ready: true }).await;
+    }
+    let started = guests[0].say(|id| ClientFrame::Start { id }).await;
+    assert!(kinds(&started).ends_with(&["ok", "view"]), "{started:?}");
+    clear(guests);
+}
+
+/// These people sit in one waiting room with a seat for each, the first one is the host.
+pub(crate) async fn waiting(hall: &Arc<Hall>, names: &[&str]) -> Vec<Guest> {
+    waiting_with(hall, names, 0).await
+}
+
+/// The same with this many bots behind them.
+pub(crate) async fn waiting_with(hall: &Arc<Hall>, names: &[&str], bots: usize) -> Vec<Guest> {
+    let seats = u8::try_from((names.len() + bots).max(2)).expect("small");
+    let (mut host, _) = Guest::arrive(hall, names[0]).await;
+    let opened = host
+        .say(|id| ClientFrame::Open {
+            id,
+            seats,
+            open: true,
+        })
+        .await;
+    let code = last_lobby(&opened).code;
+    let mut guests = vec![host];
+    for name in &names[1..] {
+        let (mut guest, _) = Guest::arrive(hall, name).await;
+        let code = code.clone();
+        let joined = guest.say(|id| ClientFrame::Join { id, code }).await;
+        assert_eq!(kinds(&joined), ["ok", "lobby"]);
+        guests.push(guest);
+    }
+    for _ in 0..bots {
+        guests[0].say(|id| ClientFrame::AddBot { id }).await;
+    }
+    guests
+}
+
+pub(crate) fn clear(guests: &mut [Guest]) {
+    for guest in guests {
+        guest.heard();
+    }
+}
+
+/// What this guest sees now, without changing anything: the answer to another `hello`.
+pub(crate) async fn look(guest: &mut Guest) -> (View, TableInfo) {
+    last_view(&guest.hello().await)
+}
+
+pub(crate) fn away(table: &TableInfo) -> Vec<bool> {
+    table.players.iter().map(|player| player.away).collect()
+}
+
+/// How long the running clock still has, and its full length, in milliseconds.
+pub(crate) fn clock(table: &TableInfo) -> Option<(u64, u32)> {
+    let deadline = table.deadline?;
+    Some((deadline.at - deadline.now, deadline.length_ms))
+}
+
+/// Anna misses her first two turns, Ben plays his. It is Anna's third turn, and she is away.
+pub(crate) async fn anna_goes_away(guests: &mut [Guest]) {
+    for turn in [0, 2] {
+        sleep(secs(60) + MOMENT).await;
+        let (view, table) = last_view(&guests[1].heard());
+        assert_eq!(view.turn, turn + 1);
+        assert_eq!(away(&table), [turn == 2, false], "after turn {turn}");
+        let intent = face_down(&view);
+        let heard = guests[1].play(turn + 1, intent).await;
+        assert_eq!(refusals(&heard), []);
+    }
+    clear(guests);
 }
 
 // ---------------------------------------------------------------- what was heard

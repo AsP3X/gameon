@@ -2,26 +2,29 @@
 //!
 //! What leaves here for a player is [`Play::view`], the engine's view for their own seat, and
 //! [`Play::info`], which is the same for everybody.
+//!
+//! Nothing changes a game in one go. A move, or a seat that is given up, makes a [`Change`]: the
+//! game as it will be, and what to add to the record. Only once the record has it does
+//! [`Play::accept`] make it the game that people see.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use castle_engine::{
-    BotLevel, CreateError, Game, Happening, Intent, Phase, StepError, View, choose,
+    Applied, BotLevel, CreateError, Game, Happening, Intent, Phase, ReplayError, Step, StepError,
+    View, choose,
 };
 use rand::rngs::StdRng;
-use rand::{RngCore as _, SeedableRng as _};
+use rand::{Rng as _, RngCore as _, SeedableRng as _};
 use tokio::time::Instant;
 
 use crate::clock::{Attendance, Clock, Mover, Wait, Waits};
 use crate::line::Refusal;
+use crate::record::{Entry, GameId, Outcome, SavedGame, SavedResult, SavedSeat, Sheet};
 use crate::room::Room;
-use crate::wire::{Deadline, ErrorCode, Level, Player, Running, TableInfo, UserId};
-
-/// Turns of each player.
-const TURNS_EACH: u16 = 9;
+use crate::wire::{Deadline, ErrorCode, Level, Player, TableInfo, UserId};
 
 /// The random numbers of one game, seeded by the operating system. Nothing about them is ever sent
-/// or logged.
+/// or logged. They are not stored: what they led to is in the record.
 pub(crate) struct GameRng(StdRng);
 
 impl GameRng {
@@ -36,9 +39,10 @@ impl castle_engine::Rng for GameRng {
     }
 }
 
-/// How a game for this many seats begins. The server shuffles; tests lay the cards out.
+/// How a game for this many seats begins, and the first step of its record. The server shuffles;
+/// tests lay the cards out.
 pub(crate) type Deal =
-    Box<dyn Fn(u8, &mut GameRng) -> Result<Game, CreateError> + Send + Sync + 'static>;
+    Box<dyn Fn(u8, &mut GameRng) -> Result<(Game, Step), CreateError> + Send + Sync + 'static>;
 
 impl From<Level> for BotLevel {
     fn from(level: Level) -> Self {
@@ -51,17 +55,19 @@ impl From<Level> for BotLevel {
 }
 
 /// Who plays a seat.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Holder {
-    Person(UserId),
+    Person,
     Bot,
     /// Somebody gave it up, and a Normal bot plays it to the end.
     GivenUp,
 }
 
 /// One seat of the game.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Sitting {
+    /// Whose seat it is, or was before they gave it up.
+    user: UserId,
     name: String,
     holder: Holder,
     attendance: Attendance,
@@ -69,165 +75,247 @@ struct Sitting {
     left: bool,
 }
 
-/// A game, from the deal until everybody has left its result.
-pub(crate) struct Play {
+/// All of a game that a move or a seat changes, and so all that has to be stored.
+#[derive(Clone)]
+struct State {
     game: Game,
-    rng: GameRng,
-    level: BotLevel,
-    solo: bool,
     /// By seat.
     seats: Vec<Sitting>,
-    clock: Clock,
     /// The active seat has missed its deadline, and the server plays the rest of this turn.
     covered: bool,
 }
 
+/// What comes next in a game. It is worked out, but nobody may see it before it is stored.
+///
+/// No `Debug`: the steps hold what nobody may see.
+pub(crate) struct Change {
+    next: State,
+    steps: Vec<Step>,
+    happened: Vec<Happening>,
+    outcome: Outcome,
+}
+
+impl Change {
+    /// How the game stands after it.
+    pub(crate) const fn outcome(&self) -> &Outcome {
+        &self.outcome
+    }
+}
+
+/// A game, from the deal until everybody has left its result.
+pub(crate) struct Play {
+    id: GameId,
+    now: State,
+    /// How many steps of it the record has.
+    stored: usize,
+    rng: GameRng,
+    level: BotLevel,
+    solo: bool,
+    clock: Clock,
+}
+
 impl Play {
-    /// Deals a game for everybody in the room, in the order they sit there.
-    pub(crate) fn new(room: &Room, waits: Waits, deal: &Deal) -> Result<Self, CreateError> {
+    /// Deals a game for everybody in the room, in the order they sit there. The change is the deal,
+    /// and has to be stored like any other.
+    pub(crate) fn new(
+        room: &Room,
+        waits: Waits,
+        deal: &Deal,
+    ) -> Result<(Self, Change), CreateError> {
         let members = room.members();
         let seats = u8::try_from(members.len()).map_err(|_| CreateError::Seats)?;
         let mut rng = GameRng::new();
-        let game = deal(seats, &mut rng)?;
+        let (game, step) = deal(seats, &mut rng)?;
         let seats = members.iter().map(|member| Sitting {
+            user: member.user.clone(),
             name: member.name.clone(),
             holder: if member.bot {
                 Holder::Bot
             } else {
-                Holder::Person(member.user.clone())
+                Holder::Person
             },
             attendance: Attendance::default(),
             left: false,
         });
-        Ok(Self {
+        let now = State {
             game,
+            seats: seats.collect(),
+            covered: false,
+        };
+        let first = Change {
+            next: now.clone(),
+            steps: vec![step],
+            happened: Vec::new(),
+            outcome: Outcome::Running,
+        };
+        let play = Self {
+            id: GameId(format!("{:032x}", rand::rng().random::<u128>())),
+            now,
+            stored: 0,
             rng,
             level: room.level().into(),
             solo: room.solo(),
-            seats: seats.collect(),
             clock: Clock::new(waits),
-            covered: false,
-        })
+        };
+        Ok((play, first))
+    }
+
+    // Human: The game comes out of its steps by the same rules it was played with, so an open choice is there again with the same options. Only the clock starts anew.
+    // Agent: READS the hidden cards of the record; CALLS Game::replay; RETURNS ReplayError, which names no card.
+    /// The game that was written down, and the room of those who sit at it.
+    pub(crate) fn restore(saved: &SavedGame, waits: Waits) -> Result<(Room, Self), ReplayError> {
+        let room = Room::of_game(&saved.sheet);
+        let game = Game::replay(&saved.steps)?;
+        let seats = saved.sheet.seats.iter();
+        let play = Self {
+            id: saved.id.clone(),
+            now: State {
+                game,
+                covered: seats.clone().any(|seat| seat.covered),
+                seats: seats
+                    .map(|seat| Sitting {
+                        user: seat.user.clone(),
+                        name: seat.name.clone(),
+                        holder: match (seat.bot, seat.gave_up) {
+                            (true, _) => Holder::Bot,
+                            (false, true) => Holder::GivenUp,
+                            (false, false) => Holder::Person,
+                        },
+                        attendance: seat.attendance,
+                        left: false,
+                    })
+                    .collect(),
+            },
+            stored: saved.steps.len(),
+            rng: GameRng::new(),
+            level: room.level().into(),
+            solo: room.solo(),
+            clock: Clock::new(waits),
+        };
+        Ok((room, play))
+    }
+
+    pub(crate) const fn id(&self) -> &GameId {
+        &self.id
     }
 
     pub(crate) fn is_over(&self) -> bool {
-        self.game.phase() == Phase::Over
+        self.now.is_over()
     }
 
-    // ------------------------------------------------------------ moves
+    // ------------------------------------------------------------ changes
+
+    /// What to write down before this change counts.
+    pub(crate) fn entry(&self, room: &Room, change: &Change) -> Entry {
+        Entry {
+            game: self.id.clone(),
+            sheet: change.next.sheet(room),
+            first: self.stored,
+            steps: change.steps.clone(),
+            outcome: change.outcome.clone(),
+        }
+    }
+
+    /// The record has this change, so now it is the game. Gives what everybody may be told of it.
+    pub(crate) fn accept(&mut self, change: Change) -> Vec<Happening> {
+        self.now = change.next;
+        self.stored += change.steps.len();
+        change.happened
+    }
 
     // Human: The turn number is what makes a move safe to send twice: once the turn has passed, the same frame means nothing any more.
-    // Agent: READS turn from the frame, the seat from the session's user; RETURNS STALE before NOT_YOUR_TURN, then what the rules say; WRITES the game and attendance only when the move is accepted.
+    // Agent: READS turn from the frame, the seat from the session's user; RETURNS STALE before NOT_YOUR_TURN, then what the rules say, or the change to store; WRITES nothing but used random numbers.
     /// Somebody at the table makes a move.
     pub(crate) fn person_moves(
         &mut self,
         user: &UserId,
         turn: u16,
         intent: Intent,
-    ) -> Result<Vec<Happening>, Refusal> {
-        let seat = self.seat_of(user).ok_or(ErrorCode::NotSeated)?;
-        if turn != self.game.turn() {
+    ) -> Result<Change, Refusal> {
+        let seat = self.now.seat_of(user).ok_or(ErrorCode::NotSeated)?;
+        if turn != self.now.game.turn() {
             return Err(ErrorCode::Stale.into());
         }
-        let happened = self.apply(seat, intent)?;
-        if let Some(sitting) = self.seats.get_mut(usize::from(seat)) {
+        let mut next = self.now.clone();
+        let applied = next.game.apply(seat, intent, &mut self.rng)?;
+        if let Some(sitting) = next.sitting_mut(user) {
             sitting.attendance.here();
         }
-        Ok(happened)
+        // Whoever moves is there, and plays the rest of the turn themselves.
+        next.covered = false;
+        Ok(next.after(applied)?)
     }
 
-    /// Takes note when the time of the active seat is up. True: the server has to move now.
-    pub(crate) fn ring(&mut self, now: Instant) -> bool {
-        let Some(mover) = self.clock.ring(now) else {
-            return false;
-        };
-        if mover == Mover::Person {
-            if let Some(sitting) = self.seats.get_mut(usize::from(self.game.active())) {
-                sitting.attendance.miss();
-            }
-            self.covered = true;
-        }
-        true
+    /// Whose time is up, if it is. Then the server has to move now.
+    pub(crate) fn ring(&mut self, now: Instant) -> Option<Mover> {
+        self.clock.ring(now)
     }
 
     // Human: A bot decides from the same view a player in that seat gets. Whoever is stood in for, a missed deadline, an away seat or one that was given up, is played by a Normal bot.
-    // Agent: READS game.view(active) only; CALLS choose, apply once; WRITES attendance for a card, covered=false when the turn has passed; an error means the engine is broken.
-    /// The server makes one move for the active seat.
-    pub(crate) fn server_moves(&mut self) -> Result<Vec<Happening>, StepError> {
-        let (seat, turn) = (self.game.active(), self.game.turn());
-        let sitting = self.seats.get(usize::from(seat));
-        let level = match sitting.map(|sitting| &sitting.holder) {
-            Some(Holder::Bot) => self.level,
-            Some(Holder::Person(_) | Holder::GivenUp) | None => BotLevel::Normal,
+    // Agent: READS game.view(active) only; CALLS choose, apply once; `missed` counts the deadline in the same change as the move, so a change that is not stored has not counted it; covered=false once the turn has passed; an error means the engine is broken.
+    /// The server makes one move for the active seat. `missed`: it has just let its deadline pass.
+    pub(crate) fn server_moves(&mut self, missed: bool) -> Result<Change, StepError> {
+        let mut next = self.now.clone();
+        let (seat, turn) = (next.game.active(), next.game.turn());
+        let sitting = next.seats.get_mut(usize::from(seat));
+        let sitting = sitting.ok_or(StepError::Broken)?;
+        let level = match sitting.holder {
+            Holder::Bot => self.level,
+            Holder::Person | Holder::GivenUp => BotLevel::Normal,
         };
-        let view = self.game.view(seat, &[]).ok_or(StepError::Broken)?;
+        let view = next.game.view(seat, &[]).ok_or(StepError::Broken)?;
         let intent = choose(&view, level, &mut self.rng)?;
-        let happened = self.apply(seat, intent)?;
-        if matches!(intent, Intent::Take { .. })
-            && let Some(sitting) = self.seats.get_mut(usize::from(seat))
-        {
+        let applied = next.game.apply(seat, intent, &mut self.rng)?;
+        if missed {
+            sitting.attendance.miss();
+        }
+        if sitting.holder == Holder::Person && matches!(intent, Intent::Take { .. }) {
             sitting.attendance.card_taken();
         }
-        self.covered &= self.game.turn() == turn;
-        Ok(happened)
+        next.covered = (missed || next.covered) && next.game.turn() == turn;
+        next.after(applied)
     }
 
     /// True while the server still has to finish a turn whose deadline was missed.
     pub(crate) const fn covered(&self) -> bool {
-        self.covered
+        self.now.covered
     }
 
-    /// The one place where a game changes. `Applied::steps`, which holds what nobody may see, stops
-    /// here: it is for the record.
-    fn apply(&mut self, seat: u8, intent: Intent) -> Result<Vec<Happening>, StepError> {
-        let applied = self.game.apply(seat, intent, &mut self.rng)?;
-        Ok(applied.happened)
-    }
-
-    // ------------------------------------------------------------ people
-
-    /// "I'm back." True when they were away.
-    pub(crate) fn back(&mut self, user: &UserId) -> bool {
-        let sitting = self.sitting_mut(user);
-        let Some(sitting) = sitting.filter(|sitting| sitting.attendance.away()) else {
-            return false;
-        };
+    /// "I'm back." `None` when they were not away.
+    pub(crate) fn back(&self, user: &UserId) -> Option<Change> {
+        let mut next = self.now.clone();
+        let sitting = next.sitting_mut(user);
+        let sitting = sitting.filter(|sitting| sitting.attendance.away())?;
         sitting.attendance.here();
-        true
+        Some(next.with_other_seats(Outcome::Running))
     }
 
-    /// Somebody leaves the table. While the game is played, a bot takes the seat.
-    pub(crate) fn leave(&mut self, user: &UserId) {
-        let over = self.is_over();
-        if let Some(sitting) = self.sitting_mut(user) {
-            if over {
-                sitting.left = true;
-            } else {
-                sitting.holder = Holder::GivenUp;
-            }
+    /// Somebody gives up their seat while the game is played, and a bot takes it. Without a person
+    /// left the game ends.
+    pub(crate) fn give_up(&self, user: &UserId) -> Change {
+        let mut next = self.now.clone();
+        if let Some(sitting) = next.sitting_mut(user) {
+            sitting.holder = Holder::GivenUp;
         }
+        let mut seats = next.seats.iter();
+        let goes_on = seats.any(|sitting| sitting.holder == Holder::Person);
+        next.with_other_seats(if goes_on {
+            Outcome::Running
+        } else {
+            Outcome::Ended
+        })
     }
 
-    /// By seat: whether its player gets a result. A bot never does, nor somebody who gave the seat
-    /// up or left too many cards to the server.
-    pub(crate) fn counted(&self) -> Vec<bool> {
-        let seats = self.seats.iter();
-        seats
-            .map(|sitting| {
-                matches!(sitting.holder, Holder::Person(_)) && sitting.attendance.counts()
-            })
-            .collect()
+    /// Nobody is there any more, and the game ends as it is.
+    pub(crate) fn abandon(&self) -> Change {
+        self.now.clone().with_other_seats(Outcome::Ended)
     }
 
-    fn seat_of(&self, user: &UserId) -> Option<u8> {
-        let mut seats = (0u8..).zip(&self.seats);
-        let found = seats.find(|(_, sitting)| sitting.is_held_by(user));
-        found.map(|(seat, _)| seat)
-    }
-
-    fn sitting_mut(&mut self, user: &UserId) -> Option<&mut Sitting> {
-        let mut seats = self.seats.iter_mut();
-        seats.find(|sitting| sitting.is_held_by(user))
+    /// Somebody leaves the result. The game is over and stored, so this is only for the others.
+    pub(crate) fn leave_result(&mut self, user: &UserId) {
+        if let Some(sitting) = self.now.sitting_mut(user) {
+            sitting.left = true;
+        }
     }
 
     // ------------------------------------------------------------ the clock
@@ -239,6 +327,16 @@ impl Play {
         self.clock.wait_for(wait, now);
     }
 
+    // Human: When the table has caught up with the record in between, the clock runs for another turn already, and that one keeps its whole time.
+    // Agent: WRITES the clock only while it stands still, which it does after it has rung.
+    /// The move the clock asked for could not be stored. It is made a little later.
+    pub(crate) fn put_off(&mut self, now: Instant) {
+        if self.clock.rings_at().is_none() {
+            let wait = self.wait();
+            self.clock.ring_again(wait, now);
+        }
+    }
+
     /// When the server has to do something next.
     pub(crate) fn rings_at(&self) -> Option<Instant> {
         self.clock.rings_at()
@@ -248,17 +346,22 @@ impl Play {
         if self.is_over() {
             return None;
         }
-        let sitting = self.seats.get(usize::from(self.game.active()))?;
+        let State {
+            game,
+            seats,
+            covered,
+        } = &self.now;
+        let sitting = seats.get(usize::from(game.active()))?;
         let mover = match sitting.holder {
             Holder::Bot | Holder::GivenUp => Mover::Bot,
-            Holder::Person(_) if self.covered => Mover::Bot,
-            Holder::Person(_) if self.solo => Mover::Unhurried,
-            Holder::Person(_) if sitting.attendance.away() => Mover::Away,
-            Holder::Person(_) => Mover::Person,
+            Holder::Person if *covered => Mover::Bot,
+            Holder::Person if self.solo => Mover::Unhurried,
+            Holder::Person if sitting.attendance.away() => Mover::Away,
+            Holder::Person => Mover::Person,
         };
         Some(Wait {
-            turn: self.game.turn(),
-            phase: self.game.phase(),
+            turn: game.turn(),
+            phase: game.phase(),
             mover,
         })
     }
@@ -268,13 +371,13 @@ impl Play {
     /// The game as this person's seat sees it. `None` when they have no seat, or the engine is
     /// broken.
     pub(crate) fn view(&self, user: &UserId, happened: &[Happening]) -> Option<View> {
-        self.game.view(self.seat_of(user)?, happened)
+        self.now.game.view(self.now.seat_of(user)?, happened)
     }
 
     /// What goes with everybody's view.
     pub(crate) fn info(&self, room: &Room, now: Instant) -> TableInfo {
-        let players = self.seats.iter().map(|sitting| {
-            let person = matches!(sitting.holder, Holder::Person(_));
+        let players = self.now.seats.iter().map(|sitting| {
+            let person = sitting.holder == Holder::Person;
             Player {
                 name: sitting.name.clone(),
                 bot: !person,
@@ -302,63 +405,94 @@ impl Play {
             length_ms: u32::try_from(length.as_millis()).ok()?,
         })
     }
+}
 
-    /// The game this person can jump back into. `None` once it is over.
-    pub(crate) fn running(&self, user: &UserId) -> Option<Running> {
-        if self.is_over() {
-            return None;
-        }
-        let seat = self.seat_of(user)?;
-        let seats = u8::try_from(self.seats.len()).ok()?;
-        let people = self.seats.iter();
-        let people = people.filter(|sitting| matches!(sitting.holder, Holder::Person(_)));
-        let people = u8::try_from(people.count()).ok()?;
-        Some(Running {
-            solo: self.solo,
-            turn: own_turn(self.game.turn(), self.game.active(), seat, seats),
-            bots: seats.saturating_sub(people),
-            people,
+impl State {
+    fn is_over(&self) -> bool {
+        self.game.phase() == Phase::Over
+    }
+
+    fn seat_of(&self, user: &UserId) -> Option<u8> {
+        let mut seats = (0u8..).zip(&self.seats);
+        let found = seats.find(|(_, sitting)| sitting.is_held_by(user));
+        found.map(|(seat, _)| seat)
+    }
+
+    fn sitting_mut(&mut self, user: &UserId) -> Option<&mut Sitting> {
+        let mut seats = self.seats.iter_mut();
+        seats.find(|sitting| sitting.is_held_by(user))
+    }
+
+    /// The change that a move has led to. The last one brings the results with it.
+    fn after(self, applied: Applied) -> Result<Change, StepError> {
+        let outcome = if self.is_over() {
+            Outcome::Finished(self.results()?)
+        } else {
+            Outcome::Running
+        };
+        Ok(Change {
+            next: self,
+            steps: applied.steps,
+            happened: applied.happened,
+            outcome,
         })
+    }
+
+    /// A change that is no move.
+    const fn with_other_seats(self, outcome: Outcome) -> Change {
+        Change {
+            next: self,
+            steps: Vec::new(),
+            happened: Vec::new(),
+            outcome,
+        }
+    }
+
+    /// What each seat came to. A bot has no result of its own, nor somebody who gave the seat up or
+    /// left too many cards to the server.
+    fn results(&self) -> Result<Vec<SavedResult>, StepError> {
+        let view = self.game.view(0, &[]).ok_or(StepError::Broken)?;
+        let count = view.count.ok_or(StepError::Broken)?;
+        let castles = count.castles.iter().map(|castle| {
+            let sitting = self.seats.get(usize::from(castle.seat));
+            let sitting = sitting.ok_or(StepError::Broken)?;
+            Ok(SavedResult {
+                user: (sitting.holder != Holder::Bot).then(|| sitting.user.clone()),
+                total: castle.total,
+                place: castle.place,
+                gold: castle.gold,
+                counted: sitting.holder == Holder::Person && sitting.attendance.counts(),
+            })
+        });
+        castles.collect()
+    }
+
+    /// The game but for its cards, as it is stored.
+    fn sheet(&self, room: &Room) -> Sheet {
+        let (turn, active) = (self.game.turn(), self.game.active());
+        let seats = (0u8..).zip(&self.seats).map(|(seat, sitting)| SavedSeat {
+            user: sitting.user.clone(),
+            name: sitting.name.clone(),
+            bot: sitting.holder == Holder::Bot,
+            level: room.level(),
+            attendance: sitting.attendance,
+            covered: self.covered && seat == active,
+            gave_up: sitting.holder == Holder::GivenUp,
+        });
+        Sheet {
+            table: room.id().clone(),
+            code: room.code().map(str::to_owned),
+            open: room.open(),
+            host: room.host().clone(),
+            turn,
+            active,
+            seats: seats.collect(),
+        }
     }
 }
 
 impl Sitting {
     fn is_held_by(&self, user: &UserId) -> bool {
-        matches!(&self.holder, Holder::Person(holder) if holder == user)
-    }
-}
-
-/// Which of their nine turns `seat` is at, 1 to 9: those it has finished and one more. `turn` counts
-/// the turns of all seats from 0, and `active` is the seat it belongs to.
-fn own_turn(turn: u16, active: u8, seat: u8, seats: u8) -> u8 {
-    let seats = u16::from(seats.max(1));
-    // How many turns ago this seat had its last one: a whole round for the seat that is active.
-    let ago = (u16::from(active) + seats - u16::from(seat) % seats) % seats;
-    let ago = if ago == 0 { seats } else { ago };
-    let done = (turn + seats - ago) / seats;
-    u8::try_from((done + 1).min(TURNS_EACH)).unwrap_or(u8::MAX)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::own_turn;
-
-    #[test]
-    fn your_own_turn_counts_from_one_to_nine() {
-        for seats in 2..=5u8 {
-            for first in 0..seats {
-                let mut done = vec![0u8; usize::from(seats)];
-                for turn in 0..u16::from(seats) * 9 {
-                    let round = u8::try_from(turn % u16::from(seats)).expect("small");
-                    let active = (first + round) % seats;
-                    for (seat, done) in (0u8..).zip(&done) {
-                        let expected = (done + 1).min(9);
-                        let own = own_turn(turn, active, seat, seats);
-                        assert_eq!(own, expected, "turn {turn} of {seats}, seat {seat}");
-                    }
-                    done[usize::from(active)] += 1;
-                }
-            }
-        }
+        self.holder == Holder::Person && self.user == *user
     }
 }

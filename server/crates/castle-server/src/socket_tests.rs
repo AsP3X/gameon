@@ -17,6 +17,7 @@ use crate::clock::Waits;
 use crate::door::{App, closed_router, open_router};
 use crate::hall::House;
 use crate::socket::Limits;
+use crate::store::Store;
 use crate::testing::{face_down, first_thing, frame};
 use crate::wire::{
     ClientFrame, ErrorCode, Home, Level, Lobby, MessageId, OpenTable, Running, ServerFrame,
@@ -50,7 +51,8 @@ impl Server {
     }
 
     async fn with(pool: PgPool, waits: Waits, limits: Limits) -> Self {
-        let app = App::new(pool.clone(), House::new(waits), limits, None);
+        let house = House::new(waits, Arc::new(Store::new(pool.clone())));
+        let app = App::new(pool.clone(), house, limits, None);
         let port = listen(open_router(app.clone())).await;
         Self { port, pool, app }
     }
