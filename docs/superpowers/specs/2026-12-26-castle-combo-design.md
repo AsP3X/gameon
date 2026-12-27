@@ -2,7 +2,7 @@
 
 2026-12-26. Status: approved by the owner on 2026-12-26. Nothing is built yet.
 
-Screens: the fifty-seven `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
+Screens: the fifty-eight `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
 Card pictures: `design/card-art/castle-combo/`.
 "My call" marks a choice the designer made that the owner has not been asked about.
 
@@ -88,9 +88,10 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Phone-Open-games-Other-tab`, `Castle-Phone-Open-games-Out-of-date` | 390 × 844 | The two other notes in the open games: you play in another tab, and the page is too old |
 | `Castle-Home`, `Castle-Phone-Home` | 1440 × 900, 390 × 844 | The game's own page, light and dark |
 | `Castle-Home-Online`, `Castle-Phone-Home-Online` | 1440 × 1229, 390 × 1055 | The same page with Online open: open tables, a code, a table of your own |
-| `Castle-Home-Seat`, `Castle-Phone-Home-Seat` | 1440 × 900, 390 × 844 | The question before another game when you have a seat in a running online game |
-| `Castle-Home-Solo-running`, `Castle-Phone-Home-Solo-running` | 1440 × 900, 390 × 844 | The same question when you have a solo game running |
-| `Castle-Phone-Home-Seat-waiting`, `Castle-Phone-Home-Seat-over`, `Castle-Phone-Home-Seat-gone` | 390 × 844 | What the question says while your table waits to start, when the game ends under it, and when the seat is gone |
+| `Castle-Home-Seat`, `Castle-Phone-Home-Seat` | 1440 × 900, 390 × 844 | The question before another game when you have a seat in a running online game. Two buttons under each other: the green one keeps the seat |
+| `Castle-Phone-Home-Seat-Dark` | 390 × 844 | The same question in the dark theme |
+| `Castle-Home-Solo-running`, `Castle-Phone-Home-Solo-running` | 1440 × 900, 390 × 844 | The question when you have a solo game running: keep it or end it |
+| `Castle-Phone-Home-Seat-waiting`, `Castle-Phone-Home-Seat-over`, `Castle-Phone-Home-Seat-gone` | 390 × 844 | What the question says while your table waits to start, when the game ends under it, and when the seat is gone (then "Cancel" is the green one) |
 | `Castle-Phone-Home-Unreachable` | 390 × 844 | The home while the server can't be reached |
 | `Castle-Phone-Unreachable`, `Castle-Phone-Out-of-date`, `Castle-Phone-No-answer` | 390 × 844 | The notices in place of the page: the server can't be reached, the page is too old, and not even GameOn answers |
 | `Castle-Lobby-Host`, `Castle-Phone-Lobby-Host` | 1440 × 900, 390 × 1198 | The waiting room of the host |
