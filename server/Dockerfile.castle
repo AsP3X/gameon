@@ -1,0 +1,64 @@
+# Castle Combo lobby and table server. Accounts stay on skt-server.
+
+FROM rust:1-bookworm AS builder
+
+WORKDIR /app
+
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY crates/skt-engine/Cargo.toml crates/skt-engine/Cargo.toml
+COPY crates/skt-protocol/Cargo.toml crates/skt-protocol/Cargo.toml
+COPY crates/skt-server/Cargo.toml crates/skt-server/Cargo.toml
+COPY crates/skt-bot-pass/Cargo.toml crates/skt-bot-pass/Cargo.toml
+COPY crates/ocho-engine/Cargo.toml crates/ocho-engine/Cargo.toml
+COPY crates/ocho-server/Cargo.toml crates/ocho-server/Cargo.toml
+COPY crates/castle-engine/Cargo.toml crates/castle-engine/Cargo.toml
+COPY crates/castle-server/Cargo.toml crates/castle-server/Cargo.toml
+
+# Compile dependencies before the real sources, so a source-only change keeps this layer.
+RUN mkdir -p crates/skt-engine/src crates/skt-protocol/src crates/skt-server/src crates/skt-bot-pass/src \
+        crates/ocho-engine/src crates/ocho-server/src crates/castle-engine/src crates/castle-server/src/bin \
+    && echo 'fn main() {}' > crates/skt-server/src/main.rs \
+    && echo 'fn main() {}' > crates/skt-server/src/game_main.rs \
+    && echo 'fn main() {}' > crates/skt-bot-pass/src/main.rs \
+    && echo 'fn main() {}' > crates/ocho-server/src/main.rs \
+    && echo '' > crates/skt-engine/src/lib.rs \
+    && echo '' > crates/skt-protocol/src/lib.rs \
+    && echo '' > crates/skt-server/src/lib.rs \
+    && echo '' > crates/ocho-engine/src/lib.rs \
+    && echo '' > crates/castle-engine/src/lib.rs \
+    && echo '' > crates/castle-server/src/lib.rs \
+    && echo 'fn main() {}' > crates/castle-server/src/main.rs \
+    && echo 'fn main() {}' > crates/castle-server/src/bin/export_castle.rs \
+    && cargo build --locked --release -p castle-server --bin castle-server \
+    && rm -rf crates/skt-engine/src crates/skt-protocol/src crates/skt-server/src crates/skt-bot-pass/src \
+        crates/ocho-engine/src crates/ocho-server/src crates/castle-engine/src crates/castle-server/src
+
+COPY crates crates
+# sqlx::migrate! embeds these files at compile time: the server applies them when it starts.
+COPY migrations migrations
+
+# The dependency layer is newer than these sources, so cargo would keep the empty crates.
+RUN find crates -name '*.rs' -exec touch {} + \
+    && cargo build --locked --release -p castle-server --bin castle-server
+
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --no-create-home castle
+
+COPY --from=builder /app/target/release/castle-server /usr/local/bin/castle-server
+
+USER castle
+
+ENV CASTLE_HOST=0.0.0.0
+ENV CASTLE_PORT=8093
+ENV RUST_LOG=info
+
+EXPOSE 8093
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=6 \
+    CMD curl -fsS http://127.0.0.1:8093/castle/v1/health >/dev/null || exit 1
+
+CMD ["castle-server"]

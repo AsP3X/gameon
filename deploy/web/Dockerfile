@@ -26,6 +26,9 @@ COPY deploy/nginx/api-proxy.conf /etc/nginx/api-proxy.conf
 ENV API_UPSTREAM=http://gameon-api:8080
 ENV OCHO_UPSTREAM=http://gameon-ocho:8091
 ENV SKT_GAME_UPSTREAM=http://gameon-skullking:8092
+ENV CASTLE_UPSTREAM=http://gameon-castle:8093
+# Empty leaves Castle Combo off. Compose passes the value from .env.
+ENV CASTLE_ENABLED=
 # notice matches the nginx image. Compose sets this from the Logging dialog.
 ENV NGINX_LOG_LEVEL=notice
 

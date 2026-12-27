@@ -20,6 +20,10 @@ services:
     ports:
       - "127.0.0.1:${OCHO_PORT:-8091}:8091"
 
+  castle:
+    ports:
+      - "127.0.0.1:${CASTLE_PORT:-8093}:8093"
+
   web:
     ports:
       - "${WEB_PORT:-8081}:80"

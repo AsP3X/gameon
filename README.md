@@ -376,6 +376,7 @@ defaults and a comment for every key. `.env` is never committed.
 | `API_PORT` | `8080` | Host port of the API. `local` mode only. |
 | `WEB_PORT` | `8081` | Host port of the page. `local` mode only. |
 | `POSTGRES_PORT` | `5432` | Host port of Postgres on `127.0.0.1`. `local` mode only. |
+| `CASTLE_ENABLED` | empty | Exactly `1` turns Castle Combo on. See [Deployment](#updating-and-castle-combo). |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `skt` | Applied only when the data directory is first created. |
 | `DATABASE_URL` | `postgres://skt:skt@127.0.0.1:5432/skt` | For a server started with `cargo run`. Compose builds its own. |
 | `SKT_PUBLIC_ORIGIN` | empty | The page's origin when it is not `http://localhost` or `http://127.0.0.1`. No path. Example: `https://tavern.example`. |
@@ -465,6 +466,13 @@ with all capabilities dropped.
 Docker stop sends SIGTERM. The API finishes writing the open games and exits, and the next start
 replays them. `./deploy.sh` leaves a container it does not recreate running. Stop, restart, and a
 recreate send the signal.
+
+### Updating, and Castle Combo
+
+`api`, `skt` and `castle` share the database migrations, so always build and start them together, as
+`./deploy.sh` does (an older image refuses a newer database), and never run a second `castle` server
+on the same database. Castle Combo is off until `.env` says `CASTLE_ENABLED=1`: to turn it on or
+off, change that line and run `./deploy.sh`.
 
 ## Tests and quality gates
 

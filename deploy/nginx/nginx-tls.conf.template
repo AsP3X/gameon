@@ -61,6 +61,18 @@ server {
         proxy_pass $ocho;
     }
 
+    # Castle Combo's lobby and table. Off unless CASTLE_ENABLED is exactly 1: then everything
+    # under /castle/ is 404 here and the container is not asked. ^~ keeps the file rules out.
+    location ^~ /castle/ {
+        set $castle_enabled "${CASTLE_ENABLED}";
+        if ($castle_enabled != "1") {
+            return 404;
+        }
+        include /etc/nginx/api-proxy.conf;
+        set $castle ${CASTLE_UPSTREAM};
+        proxy_pass $castle;
+    }
+
     location /assets/ {
         include /etc/nginx/security-headers.conf;
         expires 1y;
