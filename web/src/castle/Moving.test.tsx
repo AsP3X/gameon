@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { Happening, View } from '../protocol/generated/castle';
 import { sample } from './fake';
 import { cardName, MESSENGER } from './names';
-import { all, atTable, draw, fronts, one, PHONE, press, put, resize, says, send } from './onTable';
+import { all, atTable, button, draw, fronts, one, PHONE, press, put, resize, says, send } from './onTable';
 import type { Drawn } from './onTable';
 
 /** What the browser was told to animate. */
@@ -528,20 +528,32 @@ describe('a finger on a card while the rows change', () => {
     pass(20);
     const other = card('near', 0);
     expect(other.dataset.card).not.toBe(id);
-    // Out of reach now, so it can only be read about.
     at('pointerup', other, x, y, 80);
-    expect(explained()).toBe(name);
     at('click', other, x, y, 80);
+    // Out of reach now, so it can only be read about.
     expect(explained()).toBe(name);
     expect(all('.ct-picked')).toEqual([]);
+    // Once.
+    act(() => button('Close').click());
+    pass(1000);
+    expect(explained()).toBeUndefined();
   });
 
   it('does so too when only the click finds another card there', () => {
     const { name, x, y } = down();
     at('pointerup', card('near', 0), x, y, 10);
-    expect(explained()).toBeUndefined();
     pass(20);
+    expect(explained()).toBeUndefined();
     at('click', card('near', 0), x, y, 20);
+    expect(explained()).toBe(name);
+  });
+
+  it('does so too when no click comes, because the button is gone', () => {
+    const { name, x, y } = down();
+    pass(20);
+    at('pointerup', one('.ct-near'), x, y, 80);
+    expect(explained()).toBeUndefined();
+    pass(100);
     expect(explained()).toBe(name);
   });
 

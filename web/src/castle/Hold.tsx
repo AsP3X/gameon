@@ -40,6 +40,9 @@ const has = (el: Element | null, x: number, y: number): boolean => {
   return x >= left && x <= right && y >= top && y <= bottom;
 };
 
+/** A click that comes at all has come this soon after the finger was lifted. */
+const CLICK_MS = 100;
+
 /**
  * The rows close up and change places by themselves, perhaps while a finger is on one of their cards. A
  * browser then presses whatever has come under the finger, or nothing. With these on the table it is the
@@ -47,14 +50,19 @@ const has = (el: Element | null, x: number, y: number): boolean => {
  */
 export function useFinger(onCard: (id: CardId) => void, onHold: (id: CardId) => void): DOMAttributes<HTMLElement> {
   const down = useRef<Down | null>(null),
-    /** It has been acted on when the finger was lifted. The click that follows is not another press. */
-    done = useRef(false);
+    late = useRef(0),
+    does = useRef({ onCard, onHold });
+  useEffect(() => void (does.current = { onCard, onHold }));
+  useEffect(() => () => window.clearTimeout(late.current), []);
   const act = ({ card, at }: Down, now: number): void => {
-    if (card !== null) (now - at < HOLD_MS ? onCard : onHold)(card);
+    down.current = null;
+    if (card === null) return;
+    if (now - at < HOLD_MS) does.current.onCard(card);
+    else does.current.onHold(card);
   };
   return {
     onPointerDownCapture: (e: PointerEvent) => {
-      done.current = false;
+      window.clearTimeout(late.current);
       down.current = null;
       if (!e.isPrimary || e.button !== 0) return;
       const button = buttonOf(e.target),
@@ -69,23 +77,20 @@ export function useFinger(onCard: (id: CardId) => void, onHold: (id: CardId) => 
       down.current = null;
     },
     onPointerUpCapture: (e: PointerEvent) => {
-      const from = down.current;
-      // Where the card is still under the finger, the click does it. It may never come where it is not.
+      const from = down.current,
+        now = e.timeStamp;
       if (!from || from.card === null || !e.isPrimary || has(from.button, e.clientX, e.clientY)) return;
-      down.current = null;
-      done.current = true;
-      act(from, e.timeStamp);
+      // The card is not under it any more. The click says so too, but where the button is gone none may come.
+      late.current = window.setTimeout(() => act(from, now), CLICK_MS);
     },
     onClickCapture: (e: MouseEvent) => {
-      const from = down.current,
-        after = done.current;
+      const from = down.current;
+      window.clearTimeout(late.current);
       down.current = null;
-      done.current = false;
       // A click without a pointer comes from the keyboard.
-      if (e.detail === 0 || !(after || from)) return;
-      if (from && from.button === buttonOf(e.target)) return;
+      if (e.detail === 0 || !from || from.button === buttonOf(e.target)) return;
       e.stopPropagation();
-      if (from) act(from, e.timeStamp);
+      act(from, e.timeStamp);
     },
   };
 }
