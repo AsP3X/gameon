@@ -155,7 +155,7 @@ describe("another player's turn", () => {
       took = view.happened.find((h) => h.t === 'take');
     if (!took || took.card === null) throw new Error('Nobody took a card');
     expect(says(one('.ct-foot'))).toMatch(/^Anne is choosing Then you/);
-    expect(says(one('.ct-last > :last-child'))).toBe(`Morgan took the ${cardName(took.card)} for free`);
+    expect(says(one('.ct-told'))).toBe(`Morgan took the ${cardName(took.card)} for free`);
     expect(says(one('.ct-near .ct-head'))).toBe(`Village row The ${MESSENGER} is here`);
     expect(all('button').filter((b) => says(b).startsWith('Move'))).toEqual([]);
   });
@@ -204,6 +204,30 @@ describe("another player's turn", () => {
     expect(all('.ct-under *')).toEqual([]);
   });
 
+  it('has what the last move brought you behind it, and a full stop only then', () => {
+    const { view, table } = sample('planning'),
+      mine = { t: 'gain' as const, seat: 0, gold: 0, keys: 2, whose: 2, from: [] };
+    show({ view: { ...view, happened: [...view.happened, mine] }, table });
+    expect(says(one('.ct-did'))).toMatch(/^Morgan took .* for free\.$/);
+    expect(says(one('.ct-told'))).toMatch(/ for free\. You got 2 keys\.$/);
+    // Your own move too.
+    const took = { ...sample('choice-banker').view.happened[0], seat: 0 } as (typeof view.happened)[number];
+    draw({ view: { ...view, turn: 13, active: 1, happened: [took, { ...mine, keys: 1 }] }, table });
+    expect(says(one('.ct-told'))).toBe(`You took the ${cardName(idOf('banker'))} for 6 gold. You got 1 key.`);
+  });
+
+  it('adds what the decision that finished the move brought you', () => {
+    const { view, table } = sample('planning'),
+      gain = (gold: number) => ({ t: 'gain' as const, seat: 0, gold, keys: 0, whose: 2, from: [] });
+    show({ view: { ...view, turn: 10, active: 2, phase: 'choice', happened: [...view.happened, gain(1)] }, table });
+    expect(says(one('.ct-got'))).toBe('You got 1 gold.');
+    draw({ view: { ...view, happened: [gain(2)] }, table });
+    expect(says(one('.ct-told'))).toMatch(/^Morgan took .*\. You got 3 gold\.$/);
+    // Without the first half of it nobody knows whose move that was.
+    show({ view: { ...view, turn: 14, happened: [gain(2)] }, table });
+    expect(all('.ct-last')).toEqual([]);
+  });
+
   it('has the ring of their clock and marks their seat', () => {
     show('planning');
     const [active, ...more] = all('.ct-rival.ct-active');
@@ -213,6 +237,51 @@ describe("another player's turn", () => {
     show('turn-4');
     expect(all('.ct-active')).toEqual([]);
     expect(all('.ct-rival .ct-ring')).toEqual([]);
+  });
+});
+
+describe('the move just before your turn', () => {
+  const card = idOf('knight');
+  /** Your fourth turn, after Anne's move, which brought you `keys`. */
+  const after = (keys: number, change: Partial<View> = {}): Drawn => {
+    const { view, table } = sample('turn-5'),
+      took = { t: 'take', seat: 3, deck: 'village', slot: 0, up: true, card, row: -1, col: 0, paid: 4 } as const,
+      gain = { t: 'gain', seat: 0, gold: 0, keys, whose: 3, from: [] as number[] } as const;
+    return { view: { ...view, happened: keys ? [took, gain] : [took], ...change }, table };
+  };
+  const foot = (): string => says(one('.ct-foot'));
+
+  it.each(SIZES)('stands under "Your turn" with what it brought you (%i by %i)', (...size) => {
+    show(after(1), size);
+    expect(foot()).toBe(`Your turn Anne took the ${cardName(card)}. You got 1 key.`);
+    expect(says(one('.ct-foot .ct-did'))).toBe(`Anne took the ${cardName(card)}.`);
+    expect(says(one('.ct-foot .ct-got'))).toBe('You got 1 key.');
+    show(after(0), size);
+    expect(foot()).toBe(`Your turn Anne took the ${cardName(card)}.`);
+  });
+
+  it('gives way to what to do: on your first turn, once a card is picked and after your own key', async () => {
+    const what = 'Your turn Tap a card in the Village row';
+    show(after(1, { turn: 0 }));
+    expect(foot()).toBe(what);
+    const { view, table } = show(after(1));
+    await press(one('.ct-near [data-card]'));
+    expect(foot()).not.toContain('Anne took');
+    await press(button('Put'));
+    expect(foot()).toContain('Anne took');
+    draw({ view: { ...view, keyUses: [], happened: [{ t: 'key', seat: 0, use: 'cards' }] }, table });
+    expect(foot()).toBe(what);
+  });
+
+  it('is told only where it is known', () => {
+    show(after(0, { happened: [] }));
+    expect(foot()).toBe('Your turn Tap a card in the Village row');
+  });
+
+  it('is said aloud once: the line at the foot is none that a voice reads by itself', () => {
+    show(after(1));
+    const line = one('.ct-foot .ct-told');
+    expect(line.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
   });
 });
 
@@ -228,7 +297,7 @@ describe('the other players', () => {
       const seat = view.seats[i + 1];
       expect(says(one('.ct-name', rival))).toBe(table.players[i + 1]?.name);
       expect(says(one('.ct-gold', rival))).toBe(`${seat?.gold} gold`);
-      expect(says(one('.ct-keys', rival))).toBe(`${seat?.keys} keys`);
+      expect(says(one('.ct-keys', rival))).toBe(`${seat?.keys} ${seat?.keys === 1 ? 'key' : 'keys'}`);
       expect(says(rival)).not.toMatch(/point/i);
     });
     // Four of them have no room for their castles on a phone.
@@ -259,6 +328,24 @@ describe('the other players', () => {
     // No attribute has any of it.
     const given = all('*').flatMap((el) => [...el.attributes].map((a) => a.value));
     expect(given.filter((v) => v.includes('onerror') || v.includes('Maximiliane'))).toEqual([]);
+  });
+
+  it('are cut at the end of their names, and turn nothing around them, whichever way they are written', () => {
+    const drawn = sample('five'),
+      [, first, second] = drawn.table.players;
+    if (!first || !second) throw new Error('Too few players');
+    first.name = '\u202eevil';
+    second.name = '\u0623\u062d\u0645\u062f';
+    drawn.view.active = 2;
+    drawn.view.turn = 22;
+    drawn.view.happened = [{ t: 'key', seat: 1, use: 'move' }];
+    show(drawn, DESK);
+    for (const name of ['evil', second.name]) {
+      const shown = all('*').filter((el) => !el.children.length && el.textContent?.includes(name));
+      expect(shown.length).toBeGreaterThan(1);
+      expect(shown.filter((el) => el.tagName !== 'BDI' || el.getAttribute('dir') !== 'auto')).toEqual([]);
+    }
+    expect(all('.ct-rival .avatar').map(says).slice(0, 2)).toEqual(['E', '\u0623']);
   });
 
   it('are marked when they are away', () => {

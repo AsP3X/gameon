@@ -1,8 +1,9 @@
-/* Every name of the game: its own, the Messenger's and the 78 cards'. They stand here and nowhere
+/* Every name of the game: its own, the Messenger's, the decks', the shields' and the 78 cards'. They stand here and nowhere
    else in the page, so a change of names is a change of this file (names.test.ts keeps it so).
    A card is found by its slug, which is part of the generated card data and of the pictures' file
    names and stays as it is when a name changes. */
 import { CARDS } from '../protocol/generated/castle';
+import type { Deck, Shield } from '../protocol/generated/castle';
 
 export const GAME = {
   name: 'Castle Combo',
@@ -12,6 +13,16 @@ export const GAME = {
 };
 
 export const MESSENGER = 'Messenger';
+
+export const DECK_NAME: Record<Deck, string> = { castle: 'Castle', village: 'Village' };
+export const SHIELD_NAME: Record<Shield, string> = {
+  nobility: 'Nobility',
+  faith: 'Faith',
+  scholarship: 'Scholarship',
+  military: 'Military',
+  crafts: 'Crafts',
+  peasantry: 'Peasantry',
+};
 
 const NAMES: Record<string, string> = {
   // Castle cards
@@ -98,3 +109,10 @@ const NAMES: Record<string, string> = {
 
 /** The card with this id, as the page writes it: "Queen Mother". */
 export const cardName = (id: number): string => NAMES[CARDS[id]?.slug ?? ''] ?? '';
+
+/** A card in the middle of a sentence: "the Monk", but "His Majesty", who is a title already. */
+export function theCard(id: number | null): string {
+  if (id === null) return 'a face-down card';
+  const name = cardName(id);
+  return /^(His|Her) /.test(name) ? name : `the ${name}`;
+}

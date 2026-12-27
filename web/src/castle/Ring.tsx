@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { leftOf } from './clock';
 import type { Deadline } from './clock';
+import { amount } from './words';
 
 type Style = CSSProperties & Record<`--${string}`, string | number>;
 /** From here on the seconds are shown, and are told to who does not see the ring. */
@@ -58,7 +59,7 @@ function Counting({ deadline }: { deadline: Deadline }) {
       const now = Math.ceil(left / 1000);
       setSeconds(now);
       // Once, however often the figures change.
-      setAloud((said) => said || (now ? `${now} ${now === 1 ? 'second' : 'seconds'} left.` : ''));
+      setAloud((said) => said || (now ? `${amount(now, 'second')} left.` : ''));
       if (now) timer = setTimeout(count, left - (now - 1) * 1000);
     };
     // Not at once: a voice does not hear what was there when the page was drawn.

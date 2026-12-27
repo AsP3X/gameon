@@ -9,12 +9,12 @@ import type { Option, View } from '../protocol/generated/castle';
 import { CardFront } from './cards';
 import { Change } from './Castle';
 import type { Purses } from './Castle';
-import { theCard } from './countWhy';
 import type { Sizes } from './measures';
-import { capital } from './moves';
+import { theCard } from './names';
 import { gainWords } from './sentences';
 import { CoinSign, KeySign, PurseSign } from './signs';
 import { changeWords, few } from './sums';
+import { capital, noun } from './words';
 
 export interface Decision {
   /** The card that asks, by its place in your castle. */
@@ -92,7 +92,7 @@ const Leads = ({ from, to }: { from: number; to: number }) => (
     <span>
       <Change from={from} to={to} always />
     </span>{' '}
-    <span>{to === 1 ? 'point' : 'points'}</span>
+    <span>{noun(to, 'point')}</span>
   </span>
 );
 

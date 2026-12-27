@@ -72,8 +72,10 @@ main.cc-page button:focus-visible {
   white-space: pre;
 }
 .cc-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cc-count > .cc-title,
 .cc-head {
@@ -95,6 +97,12 @@ main.cc-page button:focus-visible {
 @media (max-width: 1023px) {
   .cc-count > .cc-long {
     font-size: 23px;
+  }
+}
+/* The longest line without a name in it, "You and 2 others share the win", beside its crown. */
+@media (max-width: 374px) {
+  .cc-head .cc-long {
+    font-size: 5vw;
   }
 }
 .cc-won {
@@ -467,14 +475,20 @@ main.cc-page button:focus-visible {
    names are cut: what they won with takes a second line before it loses a word. */
 .cc-how b {
   flex: none;
+  display: flex;
   overflow: hidden;
   font-weight: inherit;
-  text-overflow: ellipsis;
+  white-space: pre;
 }
 /* By so much more than the words beside them that those keep every hair's breadth they need for one line. */
 .cc-crowd .cc-how b {
   flex: 0 1000000 auto;
   min-width: 5em;
+}
+/* Cut to what is seen of it (Name.tsx), it ends there. */
+.cc-crowd .cc-how b:has(> [style]) {
+  flex: none;
+  min-width: 0;
 }
 .cc-with {
   min-width: 0;
@@ -950,12 +964,8 @@ main.cc-page button:focus-visible {
     line-height: 22px;
     white-space: normal;
   }
-  .cc-how b,
   .cc-with {
     display: block;
-  }
-  .cc-how b {
-    white-space: nowrap;
   }
   .cc-how b {
     font-size: 20px;

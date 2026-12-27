@@ -945,6 +945,13 @@ div.ch-tables-note {
   font-weight: 400;
   line-height: 1;
 }
+/* Another player's name, cut at its own end, whichever way it is written. */
+.ch-player {
+  display: block;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
 .ch-waiting .oc-row .avatar {
   flex: none;
 }

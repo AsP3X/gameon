@@ -3,19 +3,9 @@
    server's, so the number of things is one divided by the other and is never counted here. */
 import { CARDS } from '../protocol/generated/castle';
 import type { Area, CardInfo, Deck, Shield, Tally } from '../protocol/generated/castle';
-import { cardName } from './names';
-import { DECK_NAME, endSentence, SHIELD_NAME } from './sentences';
-
-/** "a, b and c". */
-export const list = (items: string[]): string =>
-  items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1] ?? ''}`;
-
-/** A card in the middle of a sentence: "the Monk", but "His Majesty", who is a title already. */
-export function theCard(id: number | null): string {
-  if (id === null) return 'a face-down card';
-  const name = cardName(id);
-  return /^(His|Her) /.test(name) ? name : `the ${name}`;
-}
+import { DECK_NAME, SHIELD_NAME } from './names';
+import { endSentence } from './sentences';
+import { list } from './words';
 
 /** What is counted, as one and as many. */
 type Thing = [one: string, many: string];

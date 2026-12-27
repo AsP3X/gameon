@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
 import { parseSync } from 'vite-plus';
 import { CARDS } from '../protocol/generated/castle';
-import { cardName, GAME, MESSENGER } from './names';
+import { cardName, DECK_NAME, GAME, MESSENGER, theCard } from './names';
 
 const SRC = new URL('../', import.meta.url);
 const files = (readdirSync(SRC, { recursive: true }) as string[])
@@ -55,6 +55,29 @@ describe('the names', () => {
         ),
       );
     expect(found).toEqual([]);
+  });
+
+  it('of the two decks stand in no other text of the page', () => {
+    // Neither the name of a file, nor a player's castle at the head of a list.
+    const deck = (text: string, word: string): boolean => holds(text.replace(/^\.\/\w+$|^Castle: /, ''), word);
+    const found = files
+      .filter((name) => name.startsWith('castle/') && !/\.test\.tsx?$/.test(name))
+      .flatMap((name) =>
+        texts(name, read(name)).flatMap((text) =>
+          Object.values(DECK_NAME)
+            .filter((word) => deck(text, word))
+            .map((word) => `${name}: ${word} in "${text}"`),
+        ),
+      );
+    expect(found).toEqual([]);
+  });
+
+  it('of a card stands in a sentence with "the", but for a title, and one face down has none', () => {
+    const title = CARDS.findIndex((card) => /^(His|Her) /.test(cardName(card.id))),
+      other = CARDS.findIndex((card) => !/^(His|Her) /.test(cardName(card.id)));
+    expect(theCard(title)).toBe(cardName(title));
+    expect(theCard(other)).toBe(`the ${cardName(other)}`);
+    expect(theCard(null)).toBe('a face-down card');
   });
 
   it('would be found in a string, in a template and in JSX text, and are left alone in a comment', () => {

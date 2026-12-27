@@ -10,12 +10,14 @@ import { CARDS } from '../protocol/generated/castle';
 import type { Deck, Offer, Outcome, Placed, View } from '../protocol/generated/castle';
 import { CardBack, CastleCard } from './cards';
 import type { Sizes } from './measures';
-import { DECK_NAME, spokenPlaced } from './sentences';
+import { DECK_NAME } from './names';
+import { spokenPlaced } from './sentences';
 import { purseFill, shape } from './shape';
 import { CoinSign, DeckSign, KeySign } from './signs';
 import { Spot, useStops } from './Spots';
 import type { Choosing } from './Spots';
 import { spotName } from './sums';
+import { noun } from './words';
 
 /** The purses you may fill, by their cards' places in the castle, and those you have chosen. */
 export interface Purses {
@@ -158,7 +160,7 @@ export function Castle(p: CastleProps) {
         </span>
         <span className="ct-keys">
           <KeySign light /> <Change from={you?.keys} to={after?.keys} />
-          <span className="go-sr"> keys</span>
+          <span className="go-sr"> {noun(after?.keys ?? you?.keys ?? 0, 'key')}</span>
         </span>
         {offs.length > 0 && (
           <span className="ct-offs">
@@ -178,7 +180,7 @@ export function Castle(p: CastleProps) {
         </span>{' '}
         {/* Beside the widest numbers there is no room for the word (castle-table.css). */}
         <span>
-          {(after?.points ?? view.mine.points) === 1 ? 'point' : 'points'}
+          {noun(after?.points ?? view.mine.points, 'point')}
           {after?.points === undefined && ' so far'}
         </span>
       </p>

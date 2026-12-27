@@ -1,38 +1,15 @@
 /* The two sentences each card says, now and at the end, and the words for what a gain brings. They
    are made from the card's data, so a sentence and the rule behind it cannot differ. */
-import type {
-  Area,
-  CardInfo,
-  Deck,
-  Effect,
-  Gain,
-  Place,
-  Score,
-  Shield,
-  Tally,
-  Unit,
-} from '../protocol/generated/castle';
-import { cardName, MESSENGER } from './names';
-
-export const SHIELD_NAME: Record<Shield, string> = {
-  nobility: 'Nobility',
-  faith: 'Faith',
-  scholarship: 'Scholarship',
-  military: 'Military',
-  crafts: 'Crafts',
-  peasantry: 'Peasantry',
-};
-export const DECK_NAME: Record<Deck, string> = { castle: 'Castle', village: 'Village' };
+import type { Area, CardInfo, Effect, Gain, Place, Score, Shield, Tally, Unit } from '../protocol/generated/castle';
+import { cardName, DECK_NAME, MESSENGER, SHIELD_NAME, theCard } from './names';
+import { amount, capital, list } from './words';
 
 const HOME = ' in your castle';
 
 /** "2 gold", "1 key", "3 keys". */
-const pay = (amount: number, unit: Unit): string => `${amount} ${unit === 'keys' && amount === 1 ? 'key' : unit}`;
-const points = (n: number): string => `${n} ${n === 1 ? 'point' : 'points'}`;
-/** "a, b and c". */
-const list = (items: string[]): string =>
-  items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1] ?? ''}`;
-const sentence = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
+const pay = (n: number, unit: Unit): string => (unit === 'keys' ? amount(n, 'key') : `${n} ${unit}`);
+const points = (n: number): string => amount(n, 'point');
+const sentence = (words: string): string => `${capital(words)}.`;
 
 /** What is counted, after "for each". */
 function thing(tally: Tally): string {
@@ -205,9 +182,7 @@ function scoresItself(card: CardInfo): boolean {
  * so where it does: "1 key for each Faith shield in your castle, the Monk included."
  */
 export function inFull(card: CardInfo): { now: string; end: string } {
-  const name = cardName(card.id),
-    // "His Majesty" is a title already.
-    it = /^(His|Her) /.test(name) ? name : `the ${name}`,
+  const it = theCard(card.id),
     included = `, ${it} included`;
   const effects = card.effects.map((e) => {
     // Its purse is there when the gold comes, so it gets some too.

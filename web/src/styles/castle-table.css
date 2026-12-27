@@ -156,6 +156,31 @@ body .ct-table .ct-card:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A guest whose name finds no room is seen as a number, and still read as a whole. */
+.ct-cut > .ct-long {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* A move, and what it brought you: in one line, or in a line each. Neither of them breaks, and only the
+   name in it gives way. */
+.ct-told {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.28em;
+}
+.ct-did {
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  white-space: pre;
+}
+.ct-got {
+  color: var(--lime);
+}
 
 /* ---------- the line across the top ---------- */
 .ct-top {
@@ -459,12 +484,10 @@ body .ct-table .ct-card:focus-visible {
   align-items: center;
   background: var(--night);
 }
-.ct-last > :last-child {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+/* A name as long as it likes makes no room for itself. */
+.ct-last .ct-told {
+  flex: 1;
+  width: 0;
 }
 /* The words of a picked card (`words` of Rows.tsx). On a phone they take the place of the row out of
    reach and of the title below it, on a small one of the other players too. */
@@ -716,6 +739,20 @@ body .ct-table .ct-put:focus-visible {
   color: var(--lime);
   font-weight: 800;
 }
+/* On your turn the last move stands under it, never beside it. */
+.ct-whose > .ct-told {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.ct-next .ct-did {
+  color: var(--table-muted);
+}
+.ct-told.ct-two {
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.04;
+}
 /* A sentence of any length, as large as the line it stands in for: it takes a second line. */
 .ct-table .ct-whose > .ct-news {
   display: block;
@@ -730,14 +767,15 @@ body .ct-table .ct-put:focus-visible {
   overflow-clip-margin: 0.5px;
 }
 /* What two lines leave free, one line has around it. */
-:is(.ct-tight, .ct-wide) .ct-whose:has(.ct-now + .ct-news) {
+:is(.ct-tight, .ct-wide) .ct-whose:has(.ct-now + :is(.ct-news, .ct-two)) {
   align-content: space-evenly;
 }
-:is(.ct-tight, .ct-wide) .ct-whose:has(.ct-news) .ct-now {
+:is(.ct-tight, .ct-wide) .ct-whose:has(.ct-news, .ct-two) .ct-now {
   line-height: 1;
 }
 /* A name is cut at its box, and the tails of its letters hang below such a line. */
-.ct-whose:has(.ct-news) .ct-now .ct-name {
+.ct-whose:has(.ct-news) .ct-now .ct-name,
+.ct-two .ct-did .ct-name {
   margin-bottom: -0.25em;
   padding-bottom: 0.25em;
 }
@@ -780,7 +818,7 @@ body .ct-table .ct-put:focus-visible {
 .ct-foot.ct-placing:has(.ct-mine) .ct-whose {
   margin-inline: 0;
 }
-.ct-table .ct-foot:has(.ct-mine) .ct-next {
+.ct-table .ct-foot:has(.ct-mine) .ct-next:not(.ct-told) {
   display: block;
   line-height: 1.1;
   text-align: center;
@@ -867,6 +905,10 @@ body .ct-table .ct-put:focus-visible {
 }
 
 /* ---------- the other players ---------- */
+/* Beside the picture, whichever way it is written. */
+.ct-rival .ct-name {
+  text-align: left;
+}
 .ct-table .ct-rival {
   position: relative;
   width: 100%;
@@ -1147,6 +1189,11 @@ body .ct-table .ct-put:focus-visible {
 }
 .ct-phone:not(.ct-tight) .ct-now + .ct-news {
   padding-top: 2px;
+}
+.ct-phone:not(.ct-tight) .ct-told.ct-two {
+  margin-top: 0;
+  padding-top: 2px;
+  line-height: 1.1;
 }
 .ct-phone:not(.ct-tight) .ct-now:has(+ .ct-two) {
   height: 20px;
@@ -1662,11 +1709,14 @@ body .ct-table .ct-put:focus-visible {
 .ct-wide .ct-next {
   font-size: calc(15px + 2px * var(--broad));
 }
+.ct-wide .ct-next.ct-told {
+  font-size: calc(14px + 3px * var(--broad));
+}
 /* Two more lines have to stand under it in the same foot. */
-.ct-wide .ct-whose:has(.ct-news) .ct-now {
+.ct-wide .ct-whose:has(.ct-news, .ct-two) .ct-now {
   font-size: calc(17px + 3px * var(--broad));
 }
-.ct-wide .ct-now + .ct-two {
+.ct-wide .ct-whose > :is(.ct-two, .ct-more) {
   font-size: calc(13px + 2.5px * var(--broad));
 }
 .ct-wide .ct-others ul {

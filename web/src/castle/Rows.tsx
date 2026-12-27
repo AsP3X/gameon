@@ -9,8 +9,8 @@ import type { CardId, CardInfo, Deck, Offer, Row, View } from '../protocol/gener
 import { CardBack, CardFront } from './cards';
 import { Hold } from './Hold';
 import type { Sizes } from './measures';
-import { cardName, MESSENGER } from './names';
-import { DECK_NAME, spokenCard } from './sentences';
+import { cardName, DECK_NAME, MESSENGER } from './names';
+import { spokenCard } from './sentences';
 import { CoinSign, DeckSign, ShieldSign } from './signs';
 import { offerOf } from './taking';
 

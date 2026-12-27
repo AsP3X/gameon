@@ -30,6 +30,16 @@ describe("a player's round picture", () => {
     expect(drawn(<Avatar name="🏰 Max" color="blue" size={20} />).textContent).toBe('🏰');
   });
 
+  it('takes the first letter that can be seen: none that only turns the text, joins it or is empty', () => {
+    const letter = (name: string): string | null => drawn(<Avatar name={name} color="blue" size={20} />).textContent;
+    expect(letter('\u202eevil')).toBe('E');
+    expect(letter('\u200b\u2067 \u00admax')).toBe('M');
+    expect(letter('\u3164\u2800\u0301ben')).toBe('B');
+    expect(letter('\u200f\u0623\u062d\u0645\u062f')).toBe('\u0623');
+    expect(letter('\u202e\u200b')).toBe('?');
+    expect(letter('')).toBe('?');
+  });
+
   it('gives five seats five colours', () => {
     expect([0, 1, 2, 3, 4].map(seatColor)).toEqual(['green', 'orange', 'blue', 'purple', 'pink']);
   });

@@ -1,12 +1,14 @@
 /* What the count and the result share: nine cards with what each of them scored, the players' names
    and pictures, and what the browser says about its window. */
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { CSSProperties, RefObject } from 'react';
+import { useSyncExternalStore } from 'react';
+import type { CSSProperties } from 'react';
 import type { CastleCount, Placed, Shield, TableInfo } from '../protocol/generated/castle';
 import { CardBack, CastleCard } from './cards';
 import type { CountStep, Ring } from './countSteps';
 import { cardOf } from './countWhy';
+import { Name } from './Name';
 import { CoinSign, ShieldSign } from './signs';
+import { useSize } from './width';
 
 /** Whether a media query holds, now and when it changes. A browser that cannot say is taken to agree. */
 export function useMedia(query: string): boolean {
@@ -23,25 +25,6 @@ export function useMedia(query: string): boolean {
 export const WIDE = '(min-width: 1024px)';
 export const STILL = '(prefers-reduced-motion: reduce)';
 
-/**
- * How wide the stylesheet makes an element, in px, to a fraction: a playing card is drawn for its
- * width. `before` counts until it is measured, and where nothing can be.
- */
-function useWidth(before: number): [RefObject<HTMLSpanElement | null>, number] {
-  const element = useRef<HTMLSpanElement>(null);
-  const [width, setWidth] = useState(before);
-  useLayoutEffect(() => {
-    const el = element.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const measure = (): void => setWidth(el.getBoundingClientRect().width);
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
-  return [element, width];
-}
-
 /** What a seat is called: you are "You". */
 export const nameAt = (table: TableInfo, you: number, seat: number): string =>
   seat === you ? 'You' : (table.players[seat]?.name ?? `Seat ${seat + 1}`);
@@ -56,7 +39,10 @@ export function CastleOf({ name, yours, before = '' }: { name: string; yours: bo
   return (
     <span className="cc-line">
       {before && `${before} `}
-      <span className="cc-name">{name}</span>’s castle
+      <Name className="cc-name" hugs>
+        {name}
+      </Name>
+      ’s castle
     </span>
   );
 }
@@ -89,7 +75,7 @@ const none: Shield[] = [];
  * rings: the card is drawn without them, and they are laid over it.
  */
 export function CountedCastle({ castle, count, step }: { castle: Placed[]; count: CastleCount; step?: CountStep }) {
-  const [first, width] = useWidth(154);
+  const [first, { width }] = useSize<HTMLSpanElement>(154);
   const scoring = count.cards.findIndex((c) => c.at === step?.scores),
     all = !step || step.scores === 'castle' || step.scores === 'keys',
     dims = step !== undefined && step.scores !== 'castle';

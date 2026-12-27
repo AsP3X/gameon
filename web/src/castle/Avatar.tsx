@@ -10,8 +10,10 @@ export type SeatColor = (typeof COLORS)[number];
 
 export const seatColor = (seat: number): SeatColor => COLORS[seat % COLORS.length] ?? 'green';
 
-/** The first letter of a name, whole: a sign of two code units is not cut in half. */
-const letterOf = (name: string): string => (Array.from(name.trim())[0] ?? '?').toUpperCase();
+/** Anything that shows on its own: no space, no sign that only turns or joins others, no lone accent. */
+const LETTER = /[^\p{Default_Ignorable_Code_Point}\p{C}\p{Z}\p{M}\u2800]/u;
+/** The first letter of a name that can be seen, whole: a sign of two code units is not cut in half. */
+const letterOf = (name: string): string => (LETTER.exec(name)?.[0] ?? '?').toUpperCase();
 
 /**
  * `size` is its width in px. `clock` runs around it, outside that size. It says nothing to a screen

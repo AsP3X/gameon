@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
 import type { Happening, View } from '../protocol/generated/castle';
 import { sample } from './fake';
-import { capital, lastMove, whereTo } from './moves';
+import { atItsPrice, gainOf, lastMove, whereTo } from './moves';
 import type { Gone } from './moves';
 import { cardName, MESSENGER } from './names';
+import { capital } from './words';
 
 const idOf = (slug: string): number => CARDS.find((c) => c.slug === slug)?.id ?? -1;
 const take = (card: number | null, paid = 0): Happening => ({
@@ -22,21 +23,27 @@ const take = (card: number | null, paid = 0): Happening => ({
 describe('the last move in words', () => {
   it('names the card and what was paid', () => {
     const knight = idOf('knight');
+    const full = (card: number, paid?: number): string | null => {
+      const move = lastMove([take(card, paid)]);
+      return move && atItsPrice(move);
+    };
     expect(lastMove([take(knight, 5)])).toEqual({
       seat: 1,
-      did: `took the ${cardName(knight)} for 5 gold`,
+      did: `took the ${cardName(knight)}`,
       paid: 5,
       card: knight,
     });
-    expect(lastMove([take(knight)])?.did).toBe(`took the ${cardName(knight)} for free`);
+    expect(full(knight, 5)).toBe(`took the ${cardName(knight)} for 5 gold`);
+    expect(full(knight)).toBe(`took the ${cardName(knight)} for free`);
     // A title stands without "the".
     const majesty = idOf('his-majesty');
-    expect(lastMove([take(majesty, 2)])?.did).toBe(`took ${cardName(majesty)} for 2 gold`);
+    expect(full(majesty, 2)).toBe(`took ${cardName(majesty)} for 2 gold`);
   });
 
   it('tells no more of a card face down than everybody may know', () => {
     const down = { did: 'placed a card face down', paid: 0, card: null };
     expect(lastMove([take(null)])).toEqual({ seat: 1, ...down });
+    expect(atItsPrice({ seat: 1, ...down })).toBe(down.did);
     expect(lastMove(sample('closed-row').view.happened)).toEqual({ seat: 4, ...down });
   });
 
@@ -53,6 +60,30 @@ describe('the last move in words', () => {
   it('is none where nobody moved, and where a decision only finished a move', () => {
     expect(lastMove([])).toBeNull();
     expect(lastMove([{ t: 'gain', seat: 1, gold: 2, keys: 0, whose: 1, from: [] }])).toBeNull();
+  });
+});
+
+describe('what a move brought you', () => {
+  it('is the sum of all it gave to your seat, with what the first half of it gave', () => {
+    const gain = (seat: number, gold: number, keys: number): Happening => ({
+      t: 'gain',
+      seat,
+      gold,
+      keys,
+      whose: 1,
+      from: [],
+    });
+    const happened: Happening[] = [
+      take(3),
+      gain(1, 5, 0),
+      gain(0, 2, 0),
+      gain(0, 1, 1),
+      { t: 'purse', seat: 0, at: 1, gold: 2 },
+      { t: 'purse', seat: 1, at: 1, gold: 3 },
+    ];
+    expect(gainOf(happened, 0)).toEqual({ gold: 3, keys: 1, purses: 2 });
+    expect(gainOf([gain(0, 0, 2)], 0, { gold: 3, keys: 1, purses: 2 })).toEqual({ gold: 3, keys: 3, purses: 2 });
+    expect(gainOf([], 0)).toEqual({ gold: 0, keys: 0, purses: 0 });
   });
 });
 

@@ -1,19 +1,24 @@
 /* A move in words, from what the server says it did (docs/castle-protocol.md, "What happened"). */
-import type { CardId, Happening, TableInfo, View } from '../protocol/generated/castle';
-import { theCard } from './countWhy';
-import { MESSENGER } from './names';
-import { DECK_NAME } from './sentences';
+import type { CardId, Gain, Happening, TableInfo, View } from '../protocol/generated/castle';
+import { plain } from './Name';
+import { DECK_NAME, MESSENGER, theCard } from './names';
+import { capital } from './words';
 
 export interface Move {
   seat: number;
-  /** What follows the player's name, or "You": "took the Knight for 5 gold". */
+  /** What follows the player's name, or "You": "took the Knight". */
   did: string;
   /** When the move took a card: the gold paid, and which it was, if it lies face up. */
   paid?: number;
   card?: CardId | null;
   /** It is yours, and the server made it for you. */
   forYou?: boolean;
+  /** What it brought you, whoever made it. */
+  got?: Gain;
 }
+/** The same with what was paid for a card that lies face up: "took the Knight for 5 gold". */
+export const atItsPrice = ({ did, card, paid }: Move): string =>
+  card === null || card === undefined ? did : `${did} for ${paid ? `${paid} gold` : 'free'}`;
 
 /** The move of a view. None when no move was behind it, or only the decision that finished one. */
 export function lastMove(happened: Happening[]): Move | null {
@@ -23,10 +28,7 @@ export function lastMove(happened: Happening[]): Move | null {
     if (h.t === 'take')
       move = {
         seat: h.seat,
-        did:
-          h.card === null
-            ? 'placed a card face down'
-            : `took ${theCard(h.card)} for ${h.paid === 0 ? 'free' : `${h.paid} gold`}`,
+        did: h.card === null ? 'placed a card face down' : `took ${theCard(h.card)}`,
         paid: h.paid,
         card: h.card,
       };
@@ -34,12 +36,25 @@ export function lastMove(happened: Happening[]): Move | null {
   return move;
 }
 
-/** Who made a move, at the head of its sentence. `forYou`: yours was the server's. */
-export const moverOf = (seat: number, { you }: View, { players }: TableInfo, forYou: boolean): string =>
-  seat !== you ? (players[seat]?.name ?? '') : forYou ? 'The table' : 'You';
+/** What a view brought a seat, with what it brought before. */
+export function gainOf(happened: Happening[], seat: number, before?: Gain): Gain {
+  const all = { gold: 0, keys: 0, purses: 0, ...before };
+  for (const h of happened) {
+    if (h.t === 'gain' && h.seat === seat) {
+      all.gold += h.gold;
+      all.keys += h.keys;
+    }
+    if (h.t === 'purse' && h.seat === seat) all.purses += h.gold;
+  }
+  return all;
+}
+export const isGain = ({ gold, keys, purses }: Gain): boolean => gold + keys + purses > 0;
 
-/** Words at the head of a sentence: "The Monk". */
-export const capital = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+/** Who made a move of yours. `forYou`: the server did. */
+export const yourself = (forYou = false): string => (forYou ? 'The table' : 'You');
+/** Who made a move, at the head of a sentence that is read aloud. */
+export const moverOf = (seat: number, { you }: View, { players }: TableInfo, forYou: boolean): string =>
+  seat === you ? yourself(forYou) : plain(players[seat]?.name ?? '');
 
 /** Who made a card leave its row, and what they did; without a `seat`, `did` is the whole sentence. */
 export interface Gone {
@@ -47,7 +62,8 @@ export interface Gone {
   did: string;
 }
 
-const same = (a: CardId[], b: CardId[]): boolean => a.length === b.length && a.every((id, i) => id === b[i]);
+/** The same cards in the same order. */
+export const same = (a: CardId[], b: CardId[]): boolean => a.length === b.length && a.every((id, i) => id === b[i]);
 
 /**
  * Why a card that lay in the rows of `before` is not in those of the next view.

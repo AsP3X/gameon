@@ -20,7 +20,7 @@ import { useOnePress } from './Hold';
 import { Leave } from './Leave';
 import { useSizes } from './measures';
 import { useMotion } from './motion';
-import { lastMove, moverOf } from './moves';
+import { gainOf, lastMove } from './moves';
 import type { Move } from './moves';
 import type { Own } from './own';
 import { Rivals } from './Rivals';
@@ -51,17 +51,22 @@ export interface TableProps {
 const mark = ({ turn, phase, seats }: View): string => [turn, phase, ...seats.map((s) => s.keys)].join(' ');
 
 /**
- * The last move anybody made. Later views may tell of none: then it is still the last one. But if the
- * game has gone on in such a view, moves were missed while there was no connection, and nobody can be
- * named until the next one. `forYou`: one of yours that comes now is the server's.
+ * The last move anybody made, and what it brought you. Later views may tell of none: then it is still the
+ * last one, with what the decision that finished it brought you as well. But if the game has gone on
+ * otherwise, moves were missed while there was no connection, and nobody can be named until the next one.
+ * `forYou`: one of yours that comes now is the server's.
  */
 function useLastMove(view: View, forYou: boolean): Move | null {
   const [seen, setSeen] = useState<View | null>(null),
     [last, setLast] = useState<Move | null>(null);
   if (view === seen) return last;
-  const missed = seen !== null && !view.happened.length && mark(view) !== mark(seen),
+  const decided = seen?.phase === 'choice' && view.happened.length > 0,
+    missed = seen !== null && !decided && mark(view) !== mark(seen),
     now = lastMove(view.happened),
-    move = now ? { ...now, forYou } : missed ? null : last;
+    old = missed ? null : last,
+    move = now
+      ? { ...now, forYou, got: gainOf(view.happened, view.you) }
+      : old && { ...old, got: gainOf(view.happened, view.you, old.got) };
   setSeen(view);
   setLast(move);
   return move;
@@ -218,13 +223,7 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
         ) : yours ? (
           <Keys uses={busy ? [] : view.keyUses} onUse={hand.spend} />
         ) : (
-          last && (
-            <LastMove
-              move={last}
-              name={table.players[last.seat]?.name ?? ''}
-              who={moverOf(last.seat, view, table, last.forYou === true)}
-            />
-          )
+          last && <LastMove move={last} name={table.players[last.seat]?.name ?? ''} yours={last.seat === view.you} />
         )
       }
       hints={
@@ -238,7 +237,17 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
   );
 
   const news = hand.said ?? (own.forced && !picked && !decision ? FORCED : null),
-    whose = <WhoseTurn view={view} table={table} sizes={sizes} picked={picked} last={last} said={news} />,
+    whose = (
+      <WhoseTurn
+        view={view}
+        table={table}
+        sizes={sizes}
+        messenger={(stand ?? view).messenger}
+        picked={picked}
+        last={last}
+        said={news}
+      />
+    ),
     foot = (
       <Foot className={card && !away ? 'ct-placing' : ''} clock={yours ? table.deadline : null}>
         {away ? (

@@ -7,7 +7,8 @@
    `momentAt` says what is on screen at any time after the start. There is no other clock: a count
    that is skipped, or a page that was hidden meanwhile, is only further along the same line. */
 import type { CastleCount, Placed, Shield, View } from '../protocol/generated/castle';
-import { cardOf, theCard, whyCard, whyKeys } from './countWhy';
+import { cardOf, whyCard, whyKeys } from './countWhy';
+import { theCard } from './names';
 
 /** How long one castle takes, however its nine cards score. */
 export const CASTLE_MS = 8000;

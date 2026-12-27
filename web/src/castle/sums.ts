@@ -2,8 +2,8 @@
    number is the server's (`Outcome` and `Option` in docs/castle-protocol.md): here is only how it is
    said. */
 import type { Gain, Offer, Option, Outcome, Part, Placed, View } from '../protocol/generated/castle';
-import { theCard } from './countWhy';
-import { cardName } from './names';
+import { cardName, theCard } from './names';
+import { amount } from './words';
 
 /** A place in a castle, counted from its first card. */
 export interface Place {
@@ -19,12 +19,11 @@ export const samePlace = (a: Place | null, b: Place | null): boolean =>
 /** "+8", "0", "−4". */
 export const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
-const many = (n: number, one: string): string => `${n} ${n === 1 ? one : `${one}s`}`;
 /** The same for a spot that is read aloud. `most`: as in `sumLine`. */
 export function addsWords(n: number, most = false): string {
-  if (n < 0) return `takes ${most ? 'at least ' : ''}${many(-n, 'point')} away`;
-  if (most) return `adds up to ${many(n, 'point')}`;
-  return n > 0 ? `adds ${many(n, 'point')}` : 'adds nothing';
+  if (n < 0) return `takes ${most ? 'at least ' : ''}${amount(-n, 'point')} away`;
+  if (most) return `adds up to ${amount(n, 'point')}`;
+  return n > 0 ? `adds ${amount(n, 'point')}` : 'adds nothing';
 }
 
 /** One part of a sum: what it adds, what stands for it, and why another card changes. */
@@ -38,7 +37,7 @@ const reason = (spent: number | null): string =>
 function term({ kind, card, points, spent }: Part): Term {
   const n = Math.abs(points);
   if (kind === 'card') return { points, says: `${cardName(card ?? -1)} ${n}`, why: '' };
-  if (kind === 'keys') return { points, says: many(n, 'key'), why: '' };
+  if (kind === 'keys') return { points, says: amount(n, 'key'), why: '' };
   return { points, says: `${n} from ${theCard(card)}`, why: reason(spent) };
 }
 /** A reason that the next card has too is said once, behind the last of them. */
@@ -98,7 +97,7 @@ export function few(words: string[], most: number, letters = Infinity): string[]
   const first = words.slice(0, most - 1),
     named = first.every((w) => w.length <= letters) ? first : [],
     rest = words.length - named.length;
-  return [...named, named.length ? `and ${many(rest, 'more card')}` : `${rest} cards change`];
+  return [...named, named.length ? `and ${amount(rest, 'more card')}` : `${rest} cards change`];
 }
 
 const NOTHING: Gain = { gold: 0, keys: 0, purses: 0 };

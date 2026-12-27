@@ -6,10 +6,10 @@ import { Icon } from '../gameon/icons';
 import type { CardInfo, Gain } from '../protocol/generated/castle';
 import { endLine, nowLine } from './cardWords';
 import type { Gives } from './cardWords';
-import { theCard } from './countWhy';
-import { cardName } from './names';
+import { cardName, theCard } from './names';
 import { gainWords } from './sentences';
 import { CoinSign, KeySign } from './signs';
+import { noun } from './words';
 
 /** There is room for the name and three lines. Words that need more are set a size smaller. */
 const LINES = 3;
@@ -89,7 +89,7 @@ export function Faces(p: {
         <b>Face down</b>{' '}
         <span>
           Free, <b>+{p.down.gold}</b> <Gold /> <b>+{p.down.keys}</b> <KeySign light />
-          <span className="go-sr"> {p.down.keys === 1 ? 'key' : 'keys'},</span> scores 0
+          <span className="go-sr"> {noun(p.down.keys, 'key')},</span> scores 0
         </span>
       </button>
     </div>

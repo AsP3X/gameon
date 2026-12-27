@@ -5,8 +5,7 @@
 import type { ReactNode } from 'react';
 import { CARDS } from '../protocol/generated/castle';
 import type { CardInfo } from '../protocol/generated/castle';
-import { MESSENGER } from './names';
-import { DECK_NAME, SHIELD_NAME } from './sentences';
+import { DECK_NAME, MESSENGER, SHIELD_NAME } from './names';
 import {
   CoinSign,
   DeckSign,

@@ -9,10 +9,10 @@ import type { AwardGiven, CastleCount, Count, TableInfo, View } from '../protoco
 import { Avatar, seatColor } from './Avatar';
 import type { CastleClient } from './client';
 import { CastleOf, CountedCastle, Crown, many, nameAt, useMedia, WIDE } from './Counted';
-import { list } from './countWhy';
-import { cardName, GAME } from './names';
-import { SHIELD_NAME } from './sentences';
+import { Name, Names, TileName } from './Name';
+import { cardName, GAME, SHIELD_NAME } from './names';
 import { CoinSign, KeySign } from './signs';
+import { amount, list, noun } from './words';
 
 /** Who won, and by how much. Only names are cut when the line is too short for all of it. */
 function winLine(count: Count, you: number, name: (seat: number) => string): { long: boolean; line: ReactNode } {
@@ -20,7 +20,14 @@ function winLine(count: Count, you: number, name: (seat: number) => string): { l
     seats = first.map((c) => c.seat).sort((a, b) => Number(b === you) - Number(a === you) || a - b),
     [one = you, two = you] = seats;
   // "You" is never what gives way.
-  const cut = (seat: number): ReactNode => (seat === you ? 'You' : <span className="cc-name">{name(seat)}</span>);
+  const cut = (seat: number): ReactNode =>
+    seat === you ? (
+      'You'
+    ) : (
+      <Name className="cc-name" hugs>
+        {name(seat)}
+      </Name>
+    );
   const say = (words: string, line: ReactNode) => ({ long: words.length > 20, line });
   if (seats.length > 2) {
     const words = seats.includes(you)
@@ -74,7 +81,7 @@ function wonWith({ award, value, winners }: AwardGiven, castles: CastleCount[]):
   const some = <T,>(of: (winner: AwardGiven['winners'][number]) => T | null): T[] => [
     ...new Set(winners.map(of).filter((x) => x !== null)),
   ];
-  const points = `${value} ${value === 1 ? 'point' : 'points'}${each}`;
+  const points = `${amount(value, 'point')}${each}`;
   switch (award) {
     case 'strongestRow': {
       const rows = some((w) => rowWorth(castles[w.seat], value));
@@ -87,13 +94,13 @@ function wonWith({ award, value, winners }: AwardGiven, castles: CastleCount[]):
     case 'fullestPurses':
       return each ? `${value} gold each` : `${value} gold on purses`;
     case 'mostKeys':
-      return `${value} ${value === 1 ? 'key' : 'keys'}${each}`;
+      return `${amount(value, 'key')}${each}`;
     case 'cheapest':
       return `${value} gold${each}`;
     case 'mostOfOneShield': {
       const kinds = some((w) => w.shield).map((s) => SHIELD_NAME[s]);
       const kind = kinds.length === 1 ? ` ${kinds[0] ?? ''}` : '';
-      return `${value}${kind} ${value === 1 ? 'shield' : 'shields'}${each}`;
+      return `${value}${kind} ${noun(value, 'shield')}${each}`;
     }
   }
 }
@@ -129,7 +136,8 @@ export function Result(p: {
     placed = view.seats[picked]?.castle;
   if (!count || !castle || !placed) return null;
 
-  const name = (seat: number): string => nameAt(table, view.you, seat);
+  const name = (seat: number): string => nameAt(table, view.you, seat),
+    names = table.players.map((player) => player.name);
   const { long, line } = winLine(count, view.you, name);
   const seats = wide ? [...count.order].reverse() : count.order;
   // Those who share a place come in the order of play, whichever way the list runs.
@@ -204,7 +212,9 @@ export function Result(p: {
                     <Avatar name={name(seat)} color={seatColor(seat)} size={wide ? 44 : 32} />
                     {theirs.place === 1 && <Crown className="cc-crown" />}
                   </span>
-                  <span className="cc-who">{name(seat)}</span>
+                  <TileName className="cc-who" among={names}>
+                    {name(seat)}
+                  </TileName>
                   <span className="cc-end">
                     {byGold(theirs) && (
                       <span className="cc-gold">
@@ -215,7 +225,7 @@ export function Result(p: {
                     )}
                     <span className="cc-score">
                       {theirs.total}
-                      <span className="cc-sr"> points</span>
+                      <span className="cc-sr"> {noun(theirs.total, 'point')}</span>
                     </span>
                   </span>
                   <Icon name="chevronRight" />
@@ -228,13 +238,15 @@ export function Result(p: {
         {count.awards.length > 0 && (
           <ul className="cc-awards" aria-label="Awards">
             {count.awards.slice(0, wide ? 4 : 2).map((given) => {
-              const who = list(given.winners.map((w) => name(w.seat)));
+              const who = given.winners.map((w) => name(w.seat));
               return (
-                <li key={given.award} className={who.length > 10 ? 'cc-award cc-crowd' : 'cc-award'}>
+                <li key={given.award} className={list(who).length > 10 ? 'cc-award cc-crowd' : 'cc-award'}>
                   <Medal />
                   <small>{AWARD[given.award]}</small>
                   <span className="cc-how">
-                    <b>{who}</b>
+                    <b>
+                      <Names of={who} you={name(view.you)} className="cc-name" />
+                    </b>
                     <span className="cc-dot"> · </span>
                     <span className="cc-with">{wonWith(given, count.castles)}</span>
                   </span>

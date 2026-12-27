@@ -17,7 +17,7 @@ import { prefs } from '../tableview/state';
 import { AllCards, FOUR } from './AllCards';
 import { CardBack, CardFront, CastleCard } from './cards';
 import { Legend } from './Legend';
-import { cardName, GAME, MESSENGER } from './names';
+import { cardName, DECK_NAME, GAME, MESSENGER } from './names';
 import { KeySign } from './signs';
 import { useSize } from './width';
 
@@ -67,7 +67,7 @@ const TOPICS: Topic[] = [
   },
   {
     title: 'Discounts',
-    says: `With the ${cardName(LESS.id)}, Castle cards cost you 1\u00a0gold less. A small −1 marks the price.`,
+    says: `With the ${cardName(LESS.id)}, ${DECK_NAME.castle} cards cost you 1\u00a0gold less. A small −1 marks the price.`,
     picture: (width) => <CardFront card={LESS} width={width} />,
   },
   {

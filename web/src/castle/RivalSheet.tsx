@@ -3,7 +3,7 @@
 
    A native modal dialog like the explained card: from the bottom edge on a phone, in the middle of a
    wide window. It shows the running game, so it follows every view. */
-import { useEffect, useId, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '../gameon/icons';
 import { CARDS } from '../protocol/generated/castle';
@@ -11,10 +11,12 @@ import type { Seat } from '../protocol/generated/castle';
 import { Avatar, seatColor } from './Avatar';
 import { CardBack, CastleCard } from './cards';
 import type { Sizes } from './measures';
-import { DECK_NAME } from './sentences';
+import { Name } from './Name';
+import { DECK_NAME } from './names';
 import { shape } from './shape';
 import { CoinSign, DeckSign, KeySign } from './signs';
 import { spotName } from './sums';
+import { amount, noun } from './words';
 
 export interface RivalSheetProps {
   name: string;
@@ -34,7 +36,8 @@ export function RivalSheet({ name, seat, holds, full, sizes, onClose }: RivalShe
     { castle } = holds,
     lines = shape(castle, false),
     left = full - castle.length;
-  useEffect(() => {
+  // Before the name in it is measured (Name.tsx).
+  useLayoutEffect(() => {
     // Opened once. React's second mount in development finds it open already.
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
@@ -85,10 +88,10 @@ export function RivalSheet({ name, seat, holds, full, sizes, onClose }: RivalShe
           <Avatar name={name} color={seatColor(seat)} size={46} />
           <div>
             <h2 id={title}>
-              <span className="ct-name">{name}</span>’s castle
+              <Name hugs>{name}</Name>’s castle
             </h2>
             <p>
-              {castle.length} {castle.length === 1 ? 'card' : 'cards'} placed, {left} to go
+              {amount(castle.length, 'card')} placed, {left} to go
             </p>
           </div>
           <button type="button" className="ct-icon" onClick={close}>
@@ -113,7 +116,7 @@ export function RivalSheet({ name, seat, holds, full, sizes, onClose }: RivalShe
               <CoinSign /> <b>{holds.gold}</b> <span>gold</span>
             </li>
             <li>
-              <KeySign light /> <b>{holds.keys}</b> <span>{holds.keys === 1 ? 'key' : 'keys'}</span>
+              <KeySign light /> <b>{holds.keys}</b> <span>{noun(holds.keys, 'key')}</span>
             </li>
             {offs.length > 0 && (
               <li>

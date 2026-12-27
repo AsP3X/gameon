@@ -4,8 +4,10 @@ import type { TableInfo, View } from '../protocol/generated/castle';
 import { Avatar, seatColor } from './Avatar';
 import { SmallCastle } from './cards';
 import type { Sizes } from './measures';
+import { TileName } from './Name';
 import { CoinSign, KeySign } from './signs';
 import { othersOf } from './turns';
+import { noun } from './words';
 
 export interface RivalsProps {
   view: View;
@@ -17,6 +19,7 @@ export interface RivalsProps {
 
 export function Rivals({ view, table, sizes, onOpen }: RivalsProps) {
   const others = othersOf(view),
+    names = table.players.map((player) => player.name),
     // Four of them are too narrow on a phone for a picture and a castle: a dot in their colour.
     few = sizes.wide || others.length < 4,
     size = !sizes.wide ? 20 : sizes.rival < 42 ? 38 : 46;
@@ -42,7 +45,9 @@ export function Rivals({ view, table, sizes, onOpen }: RivalsProps) {
                 ) : (
                   <span className={`ct-dot ct-is-${color}`} />
                 )}
-                <span className="ct-name">{player.name}</span>
+                <TileName className="ct-name" among={names}>
+                  {player.name}
+                </TileName>
                 {player.away && <span className="ct-away">Away</span>}
                 {active && <span className="go-sr"> is choosing </span>}
                 <span className="ct-gold">
@@ -51,7 +56,7 @@ export function Rivals({ view, table, sizes, onOpen }: RivalsProps) {
                 </span>
                 <span className="ct-keys">
                   <KeySign light /> <b data-n={holds.keys}>{holds.keys}</b>
-                  <span className="go-sr"> keys </span>
+                  <span className="go-sr"> {noun(holds.keys, 'key')} </span>
                 </span>
                 {few && (
                   <span className="ct-small">

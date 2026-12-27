@@ -7,8 +7,9 @@ import { Aloud } from './Aloud';
 import { Avatar, seatColor } from './Avatar';
 import { CastleOf, CountedCastle, many, nameAt, useMedia, WIDE } from './Counted';
 import type { CountStep } from './countSteps';
-import { list, theCard } from './countWhy';
-import { GAME } from './names';
+import { plain, TileName } from './Name';
+import { GAME, theCard } from './names';
+import { amount, capital, list } from './words';
 
 const NUMBERS = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 /** A bar is full at this many points, or at the most anybody has. */
@@ -22,8 +23,6 @@ function named(cards: (number | null)[]): string[] {
   return names.filter((name) => name !== undefined).map((name) => name ?? `${COUNTED[down] ?? down} face-down cards`);
 }
 const COUNTED: Record<number, string> = { 2: 'two', 3: 'three' };
-
-const sentence = (words: string): string => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 
 export function Count(p: {
   view: View;
@@ -43,7 +42,8 @@ export function Count(p: {
     placed = step && view.seats[step.seat]?.castle;
   if (!count || !step || !castle || !placed) return null;
 
-  const name = (seat: number): string => nameAt(table, view.you, seat);
+  const name = (seat: number): string => nameAt(table, view.you, seat),
+    names = table.players.map((player) => player.name);
   /** A castle's points when its last step is over: the total of a castle that is behind us. */
   const counted = (seat: number): number | null =>
     steps.findLast((s, i) => s.seat === seat && i < at && steps[i + 1]?.seat !== seat)?.total ?? null;
@@ -98,7 +98,9 @@ export function Count(p: {
             return (
               <li key={seat} data-seat={seat} className={now ? 'cc-player cc-on' : 'cc-player'}>
                 <Avatar name={name(seat)} color={seatColor(seat)} size={wide ? 52 : 32} />
-                <span className="cc-who">{name(seat)}</span>
+                <TileName className="cc-who" among={names}>
+                  {name(seat)}
+                </TileName>
                 <span className="cc-bar" aria-hidden="true">
                   <i style={{ width: `${((total ?? 0) / full) * 100}%` }} />
                 </span>
@@ -138,8 +140,8 @@ export function Count(p: {
         ? `${NUMBERS[more] ?? more} ${more === 1 ? 'castle is' : 'castles are'} still to come`
         : 'That was the last castle';
     const few = cards.length > 3 ? [`${NUMBERS[cards.length] ?? cards.length} cards`] : named(cards);
-    if (yours) return sentence(`${list([...few, 'your keys'])} are still to come`);
-    return sentence(`${list([...few, 'the keys'])} are still to come`);
+    if (yours) return capital(`${list([...few, 'your keys'])} are still to come`);
+    return capital(`${list([...few, 'the keys'])} are still to come`);
   }
 
   function said(): string {
@@ -147,6 +149,6 @@ export function Count(p: {
       step?.scores === 'keys' || step?.scores === 'castle'
         ? step
         : steps.findLast((s, i) => i < at && s.scores === 'keys');
-    return ended ? `${name(ended.seat)}: ${ended.total} points` : '';
+    return ended ? `${plain(name(ended.seat))}: ${amount(ended.total, 'point')}` : '';
   }
 }

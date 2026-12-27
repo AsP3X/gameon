@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
 import type { Outcome, Part } from '../protocol/generated/castle';
-import { theCard } from './countWhy';
 import { sample } from './fake';
 import { measure } from './measures';
-import { cardName } from './names';
+import { cardName, theCard } from './names';
 import { addsWords, beside, changeWords, few, signed, spotName, sumLine } from './sums';
 
 const idOf = (slug: string): number => CARDS.find((c) => c.slug === slug)?.id ?? -1;

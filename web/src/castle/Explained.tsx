@@ -9,8 +9,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '../gameon/icons';
 import type { CardInfo } from '../protocol/generated/castle';
 import { CardFront } from './cards';
-import { cardName, MESSENGER } from './names';
-import { DECK_NAME, inFull, SHIELD_NAME } from './sentences';
+import { cardName, DECK_NAME, MESSENGER, SHIELD_NAME } from './names';
+import { inFull } from './sentences';
 import { CoinSign, DeckSign, ShieldSign } from './signs';
 
 function Says({ title, children }: { title: string; children: ReactNode }) {

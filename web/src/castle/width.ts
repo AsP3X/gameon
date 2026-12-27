@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
 /**
- * How large an element is, in px, and again whenever that changes: a playing card is drawn for a
- * width in px, so the page has to know the room it has. `before` is its width until it is measured.
+ * How large the page draws an element, in px to a fraction, and again whenever that changes: a playing
+ * card is drawn for a width in px, so whoever draws it has to know the room. `before` is the element's
+ * width until it is measured, and where nothing can be.
  */
 export function useSize<E extends HTMLElement>(
   before: number,
@@ -13,12 +14,10 @@ export function useSize<E extends HTMLElement>(
   useLayoutEffect(() => {
     const el = element.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const measure = (): void =>
-      setSize((was) =>
-        was.width === el.clientWidth && was.height === el.clientHeight
-          ? was
-          : { width: el.clientWidth, height: el.clientHeight },
-      );
+    const measure = (): void => {
+      const { width, height } = el.getBoundingClientRect();
+      setSize((was) => (was.width === width && was.height === height ? was : { width, height }));
+    };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(el);

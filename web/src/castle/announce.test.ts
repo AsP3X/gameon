@@ -79,6 +79,15 @@ describe('what is said aloud', () => {
     expect(at(12, [take(0)], { phase: 'choice' })).toEqual([`You took the ${cardName(knight)} for 5 gold.`]);
   });
 
+  it('is one line of text whatever a player is called: nothing in a name turns what follows it', () => {
+    const other = structuredClone(table),
+      [, calico] = other.players;
+    if (calico) calico.name = '\u202eevil\u2066 \u0623\u062d\u0645\u062f';
+    expect(spoken({ ...sample('turn-4').view, turn: 10, active: 2, happened: [take(1)] }, other)).toEqual([
+      `evil \u0623\u062d\u0645\u062f took the ${cardName(knight)} for 5 gold.`,
+    ]);
+  });
+
   it('is nothing for a view that tells nothing new to you', () => {
     expect(at(13, [])).toEqual([]);
   });

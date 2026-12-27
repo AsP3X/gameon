@@ -15,7 +15,9 @@ import { Sound } from '../sound/sound';
 import { Avatar, seatColor } from './Avatar';
 import type { CastleClient, CastleLink } from './client';
 import { Bar } from './Home';
+import { Name, plain } from './Name';
 import { GAME } from './names';
+import { amount } from './words';
 import type { Intent } from './wire';
 
 /** The bot skills, as Skull King and Ocho word them. */
@@ -85,7 +87,7 @@ export function Waiting({ castle, lobby, meId, link, up }: WaitingProps) {
                 <li key={m.bot ? `bot-${seat}` : m.user} className="oc-row">
                   <Avatar name={m.name} color={seatColor(seat)} size={32} />
                   <span className="oc-row-text">
-                    <b>{m.user === meId ? 'You' : m.name}</b>
+                    <b>{m.user === meId ? 'You' : <Name className="ch-player">{m.name}</Name>}</b>
                     <small>{m.user === lobby.host ? 'Host' : m.bot ? 'Bot' : 'Player'}</small>
                   </span>
                   {!m.bot ? (
@@ -99,7 +101,7 @@ export function Waiting({ castle, lobby, meId, link, up }: WaitingProps) {
                         onClick={() => void send({ t: 'castle.removeBot', index: seat })}
                       >
                         <Icon name="x" />
-                        <span className="go-sr">Remove {m.name}</span>
+                        <span className="go-sr">Remove {plain(m.name)}</span>
                       </button>
                     )
                   )}
@@ -166,7 +168,7 @@ export function Waiting({ castle, lobby, meId, link, up }: WaitingProps) {
           )}
           <p className="oc-muted" role="status">
             {missing > 0
-              ? `Waiting for ${missing} more ${missing === 1 ? 'player' : 'players'}`
+              ? `Waiting for ${amount(missing, 'more player')}`
               : allReady
                 ? host
                   ? 'Everyone is ready'

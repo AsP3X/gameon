@@ -12,6 +12,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { CardId, Deck, Happening, View } from '../protocol/generated/castle';
+import { same } from './moves';
 
 type Gain = Extract<Happening, { t: 'gain' }>;
 export type Scene = {
@@ -69,8 +70,6 @@ export interface Stand {
   messenger: Deck;
   gone: CardId | null;
 }
-
-const same = (a: CardId[], b: CardId[]): boolean => a.length === b.length && a.every((id, i) => id === b[i]);
 
 /**
  * The rows of `before`, for as long as the motion has not come to them. Null when `view` does not follow

@@ -2,25 +2,23 @@
    long as it matters, the one line that says what became of the card you had picked. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
-import type { TableInfo, View } from '../protocol/generated/castle';
+import type { Deck, TableInfo, View } from '../protocol/generated/castle';
 import { Sound } from '../sound/sound';
 import type { CastleClient } from './client';
 import type { Deadline } from './clock';
-import { capital } from './moves';
-import type { Gone, Move } from './moves';
-import { theCard } from './countWhy';
 import type { Sizes } from './measures';
-import { MESSENGER } from './names';
+import { isGain } from './moves';
+import type { Gone, Move } from './moves';
+import { Name } from './Name';
+import { DECK_NAME, MESSENGER, theCard } from './names';
 import { OwnClock } from './Ring';
-import { DECK_NAME } from './sentences';
 import type { Picked } from './sums';
 import { yourTurn } from './turns';
+import { Told } from './Under';
+import { capital } from './words';
 
-/** A name inside a sentence. It is cut off where the line is too short, the words around it are not. */
-const Name = ({ children }: { children: string }) => <span className="ct-name">{children}</span>;
-
-/** What became of your move. As large as the line it stands in for; two lines of it can have to be smaller. */
-function News({ children }: { children: ReactNode }) {
+/** A line that can need two: then it has the class `ct-two`, and can have to be smaller. */
+function useLines(): Ref<HTMLParagraphElement> {
   const line = useRef<HTMLParagraphElement>(null);
   // Only the browser knows whether it fits: names are cut, and your clock is there or not.
   useLayoutEffect(() => {
@@ -30,9 +28,23 @@ function News({ children }: { children: ReactNode }) {
     const { lineHeight, paddingTop } = getComputedStyle(el);
     el.classList.toggle('ct-two', el.offsetHeight - parseFloat(paddingTop) > 1.5 * parseFloat(lineHeight));
   });
+  return line;
+}
+
+/** What became of your move, as large as the line it stands in for. */
+function News({ children }: { children: ReactNode }) {
   return (
-    <p className="ct-next ct-news" role="alert" ref={line}>
+    <p className="ct-next ct-news" role="alert" ref={useLines()}>
       {children}
+    </p>
+  );
+}
+
+/** What the player before you did, while the turn is yours. It is said aloud where all moves are (Aloud.tsx). */
+function Before({ move, name }: { move: Move; name: string }) {
+  return (
+    <p className={`ct-next ct-told${move.got && isGain(move.got) ? ' ct-more' : ''}`} ref={useLines()}>
+      <Told who={<Name hugs>{name}</Name>} did={`${move.did}.`} got={move.got} />
     </p>
   );
 }
@@ -41,6 +53,8 @@ export interface TurnProps {
   view: View;
   table: TableInfo;
   sizes: Sizes;
+  /** The row he is seen at: on his way to the other one, still the old one. */
+  messenger: Deck;
   picked: Picked;
   /** The last move anybody made. */
   last: Move | null;
@@ -48,7 +62,7 @@ export interface TurnProps {
 }
 
 /** Whose turn it is, and what comes next. */
-export function WhoseTurn({ view, table, sizes, picked, last, said }: TurnProps) {
+export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }: TurnProps) {
   const nameOf = (seat: number): string => table.players[seat]?.name ?? '',
     turn = yourTurn(view),
     yours = view.active === view.you,
@@ -62,9 +76,8 @@ export function WhoseTurn({ view, table, sizes, picked, last, said }: TurnProps)
     if (turn.away === 1) return `Then you${plan}`;
     return (
       <>
-        {/* The comma is the name's, so that none stands behind a name that is cut off. */}
-        Then <Name>{`${after},`}</Name>
-        {turn.away === 2 ? ` then you${plan}` : ` you in ${turn.away} turns`}
+        Then <Name hugs>{after}</Name>
+        {turn.away === 2 ? `, then you${plan}` : `, you in ${turn.away} turns`}
       </>
     );
   };
@@ -74,13 +87,13 @@ export function WhoseTurn({ view, table, sizes, picked, last, said }: TurnProps)
       return view.keyUses.includes('move')
         ? `Move the ${MESSENGER} to take ${theCard(picked.card)}`
         : `${capital(theCard(picked.card))} is out of reach this turn`;
-    return `${pick} a card in the ${DECK_NAME[view.messenger]} row`;
+    return `${pick} a card in the ${DECK_NAME[messenger]} row`;
   };
 
   const by = said && said.seat !== null ? nameOf(said.seat) : '';
   const news = said && (
     <News>
-      {by && <Name>{by}</Name>}
+      {by && <Name hugs>{by}</Name>}
       {by && ' '}
       {said.did}
     </News>
@@ -94,6 +107,8 @@ export function WhoseTurn({ view, table, sizes, picked, last, said }: TurnProps)
       </div>
     );
   }
+  // On your first turn, and after your own key, you are told what to do instead.
+  const before = yours && !picked && turn.number > 1 && last && last.seat !== view.you ? last : null;
   return (
     <div className="ct-whose">
       <p className="ct-now">
@@ -101,11 +116,16 @@ export function WhoseTurn({ view, table, sizes, picked, last, said }: TurnProps)
           'Your turn'
         ) : (
           <>
-            <Name>{nameOf(view.active)}</Name> is choosing
+            <Name hugs>{nameOf(view.active)}</Name> is choosing
           </>
         )}
       </p>{' '}
-      {news ?? <p className="ct-next">{yours ? own() : others()}</p>}
+      {news ??
+        (before ? (
+          <Before key={view.turn} move={before} name={nameOf(before.seat)} />
+        ) : (
+          <p className="ct-next">{yours ? own() : others()}</p>
+        ))}
     </div>
   );
 }

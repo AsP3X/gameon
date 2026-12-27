@@ -3,6 +3,7 @@
    explained card (CardSheet.tsx) has the sentences whole. */
 import type { CardInfo, Offer } from '../protocol/generated/castle';
 import { endSentence, gainWords, nowSentence } from './sentences';
+import { noun } from './words';
 
 /** What the server says of an effect: what it gives now, and the most where you decide what. */
 export type Gives = Pick<Offer, 'now' | 'upTo'>;
@@ -48,5 +49,5 @@ export function thatIs(card: CardInfo, gives: Gives): string | undefined {
 export function onSpots({ least, most }: Offer, open: number): string {
   const where = open === 1 ? 'On your open spot' : least === most ? 'On each of your open spots' : 'On your open spots',
     range = least === most ? `${most}` : `${least} to ${most}`;
-  return `${where}: ${range} ${most === 1 ? 'point' : 'points'}.`;
+  return `${where}: ${range} ${noun(most, 'point')}.`;
 }
