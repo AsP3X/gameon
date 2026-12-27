@@ -334,10 +334,18 @@ describe('all the cards', () => {
   });
 });
 
-describe('the page at its address', () => {
+/* The app loads the page when it is first asked for, and in a full run of all tests, on every core at once,
+   that has taken longer than the second a wait has by itself. */
+const SLOW = 15_000;
+describe('the page at its address', { timeout: 2 * SLOW }, () => {
   const HOME = '/games/castle',
     TABLE = '/games/castle/table',
     RULES = '/games/castle/cards';
+  /** Until there is something to see. */
+  const until = async (seen: () => void): Promise<void> => {
+    await vi.waitFor(() => act(seen), { timeout: SLOW });
+  };
+  const titled = (words: string | undefined): Promise<void> => until(() => expect($('h1')?.textContent).toBe(words));
   /** The whole app, on the rules, which were opened from `from` or by their own address. */
   const openRules = async (from: string | null, castle: FakeCastle): Promise<MemoryPlaces> => {
     vi.stubGlobal('scrollTo', nothing);
@@ -348,16 +356,16 @@ describe('the page at its address', () => {
     // Who came from the table has a session. Who opened the address by itself has none, and gets none.
     if (from) await page.rest('POST', '/auth/guest');
     draw(<App backend={page} places={places} castleSocket={castle.transport} />);
-    await vi.waitFor(() => act(() => expect($('h1')?.textContent).toBe('How to play')));
+    await titled('How to play');
     return places;
   };
 
   it('leads back to the table it was opened from, and the seat there is kept', async () => {
     const castle = fakeCastle();
     const places = await openRules(TABLE, castle);
-    await vi.waitFor(() => act(() => expect(castle.sent.map((frame) => frame.t)).toContain('hello')));
+    await until(() => expect(castle.sent.map((frame) => frame.t)).toContain('hello'));
     act(() => castle.push({ t: 'castle.view', ...sample('turn-4') }));
-    expect($('h1')?.textContent).toBe('How to play');
+    await titled('How to play');
     act(() => button('Back').click());
     expect(places.path()).toBe(TABLE);
     expect($('.cr-page')).toBeNull();
@@ -375,14 +383,14 @@ describe('the page at its address', () => {
     draw(<App backend={page} places={places} castleSocket={castle.transport} />);
     const link = (): HTMLElement | undefined =>
       $$('a').find((a) => a.textContent?.includes('Rules and all the cards') === true);
-    await vi.waitFor(() => act(() => expect(link()).toBeDefined()));
+    await until(() => expect(link()).toBeDefined());
     const home = $('h1')?.textContent;
     act(() => link()?.click());
-    await vi.waitFor(() => act(() => expect($('h1')?.textContent).toBe('How to play')));
+    await titled('How to play');
     expect(places.path()).toBe(RULES);
     act(() => button('Back').click());
     expect(places.path()).toBe(HOME);
-    await vi.waitFor(() => act(() => expect($('h1')?.textContent).toBe(home)));
+    await titled(home);
     expect($('.cr-page')).toBeNull();
   });
 
