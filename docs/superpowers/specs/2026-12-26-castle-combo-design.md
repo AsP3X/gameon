@@ -2,7 +2,7 @@
 
 2026-12-26. Status: approved by the owner on 2026-12-26. Nothing is built yet.
 
-Screens: the eighty-nine `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
+Screens: the ninety `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
 Card pictures: `design/card-art/castle-combo/`.
 "My call" marks a choice the designer made that the owner has not been asked about.
 
@@ -87,6 +87,7 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Open-games` | 1440 × 900 | The open games while Castle Combo's server is gone: its table can't be joined |
 | `Castle-Phone-Open-games-Other-tab`, `Castle-Phone-Open-games-Out-of-date` | 390 × 844 | The two other notes in the open games: the game is open in another tab, and the page is too old |
 | `Castle-Home`, `Castle-Phone-Home` | 1440 × 900, 390 × 844 | The game's own page, light and dark |
+| `Castle-Home-Narrow` | 1200 × 900 | The same page in a window 1000 to 1359 px wide: the bots and their skill in two rows |
 | `Castle-Home-Online`, `Castle-Phone-Home-Online` | 1440 × 1229, 390 × 1055 | The same page with Online open: open tables, a code, a table of your own |
 | `Castle-Home-Seat`, `Castle-Phone-Home-Seat` | 1440 × 900, 390 × 844 | The question before another game when you have a seat in a running online game. Two buttons under each other: the green one keeps the seat |
 | `Castle-Phone-Home-Seat-Dark` | 390 × 844 | The same question in the dark theme |
@@ -136,6 +137,11 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Deck` | 1440 × 760 | The 27 finished fronts and the back |
 | `Castle-Rules`, `Castle-Phone-Rules` | 1440 × 1116, 390 × 894 | The rules in short, every sign, and all the cards under two tabs, light and dark |
 | `Castle-Phone-Rules-Cards` | 390 × 1125 | The same page on a phone, further down: every sign, and the cards |
+
+Low windows on a wide screen have no frame. There the letters get smaller first; the sentence under
+your points goes down to 13 px and then says the same in fewer words ("If the game ended now"). On a
+phone the line of the last move, in the row while others play, may break inside a sentence: nothing of
+it is cut, and the name stays.
 
 The game's name is set like Skull King's: Pirata One, the second word green (the `logo` class).
 
@@ -366,7 +372,7 @@ that sentence and rule can't differ, with the current value: "Now: 2 keys."
 | Can't reach the game | On its home: "Castle Combo can't be reached right now." and "Try again". The other games are not affected |
 | No open tables | "No open tables right now. Open one and others can sit down." |
 | Table gone or full | "That table is gone." and "That table is full." |
-| Your turn | `Castle-Phone-Your-turn`, `Castle-Table-Five`, `Castle-Last-move`: while no card is picked and you have used no key, the line under "Your turn" tells the last rival's move and what it gave you: "Calico took the Innkeeper. You got 2 gold." Without a gain only the first sentence. On your first turn of a game, and after your own key, it says "Tap a card in the Village row" (wide: "Pick a card in the Village row"). The move is in the muted colour, the gain in light green. If both don't fit into one line, the gain takes a second one; a sentence never breaks, a long name is cut with "…" instead. A notice takes the place of this line |
+| Your turn | `Castle-Phone-Your-turn`, `Castle-Table-Five`, `Castle-Last-move`: while no card is picked and you have used no key, the line under "Your turn" tells the last rival's move and what it gave you: "Calico took the Innkeeper. You got 2 gold." Without a gain only the first sentence. On your first turn of a game, and after your own key, it says "Tap a card in the Village row" (wide: "Pick a card in the Village row"). The move is in the muted colour, the gain in light green. If both don't fit into one line, the gain takes a second one; a sentence breaks only when nothing else helps, and a long name that is cut with "…" keeps at least three letters. A notice takes the place of this line |
 | Not your turn | `Castle-Phone-Waiting`: the title names who plays ("Anne is choosing"), the line below who comes next, the row shows the last move with its price and what it gave you: "Anne took the Innkeeper for free. You got 2 gold." Any card can be picked to plan ahead, and any castle opened |
 | A move is refused | The card returns to the row, with one line saying why |
 | An old page | "Reload to update", as Skull King has it: the first message carries a version number |
