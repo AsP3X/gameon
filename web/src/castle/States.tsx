@@ -27,12 +27,13 @@ export const HALT: Record<'superseded' | 'unsupported', Words> = {
     action: 'Reload to update',
   },
 };
-/** The server moves for whoever is out of time, and their seat stays theirs. A solo game has no clock. */
+/** The server moves for whoever is out of time, and the seat stays theirs until the game ends, with them or
+    after ten minutes without anybody. A solo game has no clock. */
 const lost = (solo: boolean): Words => ({
   title: 'Connection lost',
   text: solo
     ? 'Your game is saved on the server and waits for you.'
-    : 'Getting you back to the table. When your time runs out, the table plays for you. You keep your seat.',
+    : 'Getting you back to the table. When your time runs out, the table plays for you. Your seat is kept while the game runs.',
   action: 'Try now',
 });
 
@@ -124,7 +125,8 @@ export function Cover({ castle, state, solo }: { castle: CastleClient; state: Ca
 /** What the home says to somebody who is there because something of theirs is gone. */
 export type Note = 'freed' | 'signedOut' | 'guestEnded';
 const NOTE: Record<Note, string> = {
-  // Waiting rooms are not stored: after a restart of the server they are gone, and it looks the same here.
+  // A waiting room's seat, or one at a game that ended meanwhile. Waiting rooms are not stored: after a
+  // restart of the server they are gone, and it looks the same here.
   freed: 'Your seat is gone. You were away too long, or the table was closed.',
   signedOut: 'You were signed out. Sign in to go on.',
   guestEnded: 'Your guest session has ended, so you start anew.',

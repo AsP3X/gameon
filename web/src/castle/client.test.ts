@@ -579,6 +579,56 @@ describe('the Castle Combo connection', () => {
     expect(freed()).toBe(true);
   });
 
+  it('knows that a game with others went by itself, and that nobody misses one that was over, alone or given up', async () => {
+    const { fake, castle } = await online();
+    const freed = (): boolean => castle.getState().freed;
+    /** A table, then a lost connection, and the server knows of no seat any more. */
+    const gone = async (change: (drawn: ReturnType<typeof sample>) => void): Promise<boolean> => {
+      castle.heard();
+      const drawn = sample('turn-4');
+      drawn.table = { ...drawn.table, solo: false, code: 'QK7M2P' };
+      change(drawn);
+      fake.push({ t: 'castle.view', ...drawn });
+      fake.drop();
+      await tick(BACKOFF_BASE_MS);
+      fake.ok();
+      // What was there is still shown, and nothing is said before the server has.
+      expect(freed()).toBe(false);
+      fake.push({ t: 'castle.lobby', lobby: null });
+      return freed();
+    };
+    expect(await gone(() => {})).toBe(true);
+    // The choice after the last card is still the game.
+    expect(await gone((drawn) => void (drawn.view.phase = 'choice'))).toBe(true);
+    expect(await gone((drawn) => void (drawn.view.phase = 'over'))).toBe(false);
+    expect(await gone((drawn) => void (drawn.table.solo = true))).toBe(false);
+
+    // Given up, and the connection went before the answer came.
+    const leaving = { ...sample('turn-4') };
+    leaving.table = { ...leaving.table, solo: false };
+    fake.push({ t: 'castle.view', ...leaving });
+    void castle.send({ t: 'castle.leave' });
+    fake.drop();
+    await tick(BACKOFF_BASE_MS);
+    fake.ok();
+    fake.push({ t: 'castle.lobby', lobby: null });
+    expect(freed()).toBe(false);
+    // Given up in the ordinary way.
+    fake.push({ t: 'castle.view', ...leaving });
+    void castle.send({ t: 'castle.leave' });
+    fake.ok();
+    fake.push({ t: 'castle.lobby', lobby: null });
+    expect(freed()).toBe(false);
+    // Another tab had it, and did with it what it wanted.
+    fake.push({ t: 'castle.view', ...leaving });
+    fake.push({ t: 'castle.superseded' });
+    castle.retry();
+    await tick();
+    fake.ok();
+    fake.push({ t: 'castle.lobby', lobby: null });
+    expect(freed()).toBe(false);
+  });
+
   it('gives each caller of sample() a copy of its own', () => {
     const one = sample('first');
     one.view.seats[0].gold = 0;

@@ -546,7 +546,9 @@ describe('a lost connection', () => {
     resize(PHONE);
     await open(table(timed(60_000)));
     await drop();
-    expect(cover()).toContain('When your time runs out, the table plays for you.');
+    expect(cover()).toContain(
+      'When your time runs out, the table plays for you. Your seat is kept while the game runs.',
+    );
     const solo = sample('turn-4');
     solo.table = { ...solo.table, solo: true, deadline: null };
     act(() => put(null));
@@ -637,7 +639,7 @@ describe('a page that must not try again', () => {
   });
 });
 
-describe('a seat in the waiting room that was freed', () => {
+describe('a seat that was freed', () => {
   // Which of the two it was the page can't tell.
   const WORDS = 'Your seat is gone. You were away too long, or the table was closed.';
 
@@ -655,6 +657,32 @@ describe('a seat in the waiting room that was freed', () => {
     // Until there is another seat.
     await say(waiting);
     await say(NOBODY);
+    expect(all('.ch-note')).toHaveLength(0);
+  });
+
+  it('is told of also when it was at a game that ended meanwhile', async () => {
+    resize(PHONE);
+    await open(table(timed(60_000)));
+    await drop();
+    await pass(BACKOFF_BASE_MS);
+    await greet(NOBODY);
+    expect(up.mock.calls).toEqual([[AT.castle]]);
+    page('castle');
+    expect(says(one('.ch-note'))).toBe(WORDS);
+  });
+
+  it.each([
+    ['was over already', (drawn: Drawn) => void (drawn.view.phase = 'over')],
+    ['was a solo game', (drawn: Drawn) => void (drawn.table = { ...drawn.table, solo: true, deadline: null })],
+  ])('is nothing to tell of when the game %s', async (_, change) => {
+    resize(PHONE);
+    const drawn = timed(60_000);
+    change(drawn);
+    await open(table(drawn), undefined, 'castle');
+    await drop();
+    await pass(BACKOFF_BASE_MS);
+    await greet(NOBODY);
+    page('castle');
     expect(all('.ch-note')).toHaveLength(0);
   });
 

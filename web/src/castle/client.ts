@@ -25,7 +25,8 @@ export interface CastleState {
   link: CastleLink;
   /** How many attempts in a row have failed. A browser is not told why: it may be signed out. */
   failed: number;
-  /** The seat in a waiting room went while the connection was lost. Until the page has `heard` it. */
+  /** The seat, in a waiting room or at a game with others, went while the connection was lost. Until the page
+      has `heard` it. */
   freed: boolean;
   /**
    * Whether this account has a seat: null until the server has said. True also in the moment between
@@ -73,6 +74,10 @@ function dueIn({ view, table }: Seen): number | null {
 const SUPERSEDED = 4001;
 export const BACKOFF_BASE_MS = 500;
 export const BACKOFF_MAX_MS = 15_000;
+
+/** Whether somebody who sat there wonders where it went: a waiting room, or a game with others that is still on. */
+const missed = ({ lobby, view, table }: CastleState): boolean =>
+  lobby !== null || (view !== null && view.phase !== 'over' && table !== null && !table.solo);
 
 /** Before the server has said anything. */
 const EMPTY: CastleState = {
@@ -203,7 +208,7 @@ export class CastleClient {
     this.set({ seated: false, freed: false, lobby: null, view: null, table: null, own: NOTHING });
   }
 
-  /** The page has taken note that the seat in the waiting room went. */
+  /** The page has taken note that the seat went. */
   heard(): void {
     if (this.state.freed) this.set({ freed: false });
   }
@@ -368,7 +373,7 @@ export class CastleClient {
         return;
       case 'castle.lobby': {
         const { lobby } = frame,
-          freed = !lobby && (this.state.freed || (this.returning && this.state.lobby !== null));
+          freed = !lobby && (this.state.freed || (this.returning && missed(this.state)));
         this.returning = false;
         this.expect(null);
         // `null` is also how `hello` says there is no seat: a table kept from before goes then.
