@@ -13,8 +13,8 @@ use crate::record::{Outcome, StoreError};
 use crate::table::Ending;
 use crate::testing::{
     ASKING, Endings, Guest, MOMENT, NoDice, anna_goes_away, away, clear, clock, face_down,
-    just_before, keep_endings, kinds, laid_out, last_home, last_lobby, last_view, look, playing,
-    refusals, secs, start, views, waiting,
+    just_before, keep_endings, kinds, laid_out, last_home, last_lobby, last_view, listen_in, look,
+    playing, refusals, secs, start, views, waiting,
 };
 use crate::wire::{ClientFrame, ErrorCode, Level, MessageId};
 
@@ -359,6 +359,47 @@ async fn a_guest_with_a_game_that_only_the_record_knows_does_not_hold_up_the_oth
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_lost_deal_of_an_online_table_is_found_once_the_table_no_longer_waits() {
+    let begin = |id| ClientFrame::Start { id };
+    for starts_again in [false, true] {
+        let memory = Memory::new();
+        let (hall, _) = server(&memory, QUIET);
+        let mut guests = waiting(&hall, &["Anna", "Ben"]).await;
+        for guest in &mut guests {
+            guest.say(|id| ClientFrame::Ready { id, ready: true }).await;
+        }
+        memory.writes(Trouble::AnswerLost);
+        memory.reads(StoreError::Slow);
+        let heard = guests[0].say(begin).await;
+        assert_eq!(refusals(&heard), [ErrorCode::Internal]);
+        memory.heal();
+
+        // Ben leaves the room that still waits, and wants to play alone.
+        let mut ben = guests.pop().expect("Ben");
+        ben.say(leave).await;
+        assert_eq!(refusals(&ben.say(solo).await), [ErrorCode::AlreadySeated]);
+        assert_eq!(ben.closed, Some(1011));
+        ben.drop_line();
+        let (mut ben, heard) = Guest::arrive(&hall, "Ben").await;
+        assert_eq!(kinds(&heard), ["ok", "home", "no lobby"]);
+
+        let anna = &mut guests[0];
+        if starts_again {
+            anna.say(|id| ClientFrame::AddBot { id }).await;
+            let heard = anna.say(begin).await;
+            assert_eq!(refusals(&heard), [ErrorCode::Internal]);
+            sleep(MOMENT).await;
+            anna.heard();
+            assert_eq!(anna.closed, Some(1011));
+        } else {
+            anna.say(leave).await;
+        }
+        assert_eq!(kinds(&ben.hello().await), ["ok", "home", "view"]);
+        assert_eq!(memory.outcomes(), [Outcome::Running]);
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_seat_is_kept_when_giving_it_up_cannot_be_stored() {
     let memory = Memory::new();
     let (hall, seen) = server(&memory, QUIET);
@@ -472,6 +513,53 @@ async fn a_hello_that_cannot_be_answered_closes_the_connection() {
 }
 
 // ---------------------------------------------------------------- crashes
+
+#[test]
+fn a_server_that_is_stopped_reports_no_crash() {
+    let (lines, _listening) = listen_in();
+    let memory = Memory::new();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .start_paused(true)
+        .build()
+        .expect("a runtime");
+    // A game, a waiting room, and a table nobody needs any more.
+    let _guests = runtime.block_on(async {
+        let (hall, _) = server(&memory, QUIET);
+        let mut guests = playing(&hall, &["Anna", "Ben"]).await;
+        guests.extend(waiting(&hall, &["Cleo", "Dora"]).await);
+        let (mut emil, _) = Guest::arrive(&hall, "Emil").await;
+        emil.say(solo).await;
+        emil.say(leave).await;
+        guests
+    });
+    tracing::info!("the server stops");
+    drop(runtime);
+    let logged = lines.text();
+    assert!(logged.contains("the server stops"), "or nobody listens");
+    assert!(!logged.contains("ERROR"), "{logged}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn each_crash_is_reported_once() {
+    let (lines, _listening) = listen_in();
+    let crashes = || lines.text().matches("a table has crashed").count();
+    let memory = Memory::new();
+    let (hall, _) = server(&memory, QUIET);
+    let mut guests = playing(&hall, &["Anna", "Ben"]).await;
+    let (view, _) = look(&mut guests[0]).await;
+    memory.writes(Trouble::Panics);
+    guests[0].play(view.turn, face_down(&view)).await;
+    sleep(MOMENT).await;
+    assert_eq!(crashes(), 1);
+    // The next server can't read what it finds.
+    let found = memory.as_found();
+    found.reads(StoreError::Unreadable);
+    let (hall, _) = server(&found, QUIET);
+    hall.reopen().await.expect("the running games");
+    sleep(MOMENT).await;
+    assert_eq!(crashes(), 2);
+}
 
 #[tokio::test(start_paused = true)]
 async fn a_table_that_crashes_comes_back_once() {

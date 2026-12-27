@@ -140,7 +140,7 @@ impl Room {
         }
     }
 
-    // Human: Hardly anything happens in a waiting room without its host, and a host without a connection is not sent away. So the next one is somebody who is there, if there is anybody.
+    // Human: Hardly anything happens in a waiting room without its host, and a host without a connection is waited for longer than a guest. So the next one is somebody who is there, if there is anybody.
     // Agent: READS `there`, whether a person is connected; WRITES members, and host when it was `user`.
     /// Somebody gives up their seat. If they were the host, the next person who is there is it.
     pub(crate) fn leave(&mut self, user: &UserId, there: impl Fn(&UserId) -> bool) {

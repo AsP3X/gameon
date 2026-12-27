@@ -22,6 +22,8 @@ pub struct Waits {
     pub bot: (Duration, Duration),
     /// For a guest without a connection to come back to a waiting room, before the seat is free.
     pub guest: Duration,
+    /// For its host to come back, while somebody else is there who could be the host.
+    pub host: Duration,
     /// For somebody to come back to a table nobody is at.
     pub empty: Duration,
     /// Before the server tries again what the record didn't take.
@@ -37,6 +39,7 @@ impl Default for Waits {
             away: Duration::from_millis(1500),
             bot: (Duration::from_millis(800), Duration::from_millis(1500)),
             guest: Duration::from_mins(2),
+            host: Duration::from_mins(5),
             empty: Duration::from_mins(10),
             retry: Duration::from_secs(5),
         }
@@ -55,6 +58,7 @@ impl Waits {
             away: waits.away / TIMES,
             bot: (waits.bot.0 / TIMES, waits.bot.1 / TIMES),
             guest: waits.guest / TIMES,
+            host: waits.host / TIMES,
             empty: waits.empty / TIMES,
             retry: waits.retry / TIMES,
         }
@@ -348,6 +352,7 @@ mod tests {
             away: millis(75),
             bot: (millis(40), millis(75)),
             guest: millis(6000),
+            host: millis(15_000),
             empty: millis(30_000),
             retry: millis(250),
         };

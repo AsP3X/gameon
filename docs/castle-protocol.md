@@ -154,8 +154,9 @@ interface OpenTable { id: string; hostName: string; seats: number; seated: numbe
 | `OpenTable.id` | What `castle.joinOpen` takes as `table` |
 | `OpenTable.hostName`, `seats`, `seated` | The host's name, the seats, and how many are taken |
 
-`castle.tables` lists the open tables that are still waiting, full ones included, oldest first. A
-private table is not on it, and neither is any join code.
+`castle.tables` lists the open tables that are still waiting, full ones included, oldest first. When
+there are more than 100, it lists the 100 newest. A private table is not on it, and neither is any
+join code.
 
 ## The view
 
@@ -426,6 +427,7 @@ The server keeps the time. The page only shows it.
 | A bot | moves after 0.8 to 1.5 s |
 | Solo | no clock; `deadline` is `null` |
 | A guest without a connection in a waiting room | loses the seat after 2 minutes ([Leaving](#leaving)) |
+| The host without a connection in a waiting room | loses the seat after 5 minutes, once somebody else is connected ([Leaving](#leaving)) |
 
 A missed deadline plays a Normal bot's move for that turn. Two missed deadlines in a row mark the
 seat away. `castle.back`, or any move, ends that.
@@ -454,10 +456,12 @@ at the table, an online game ends without results and a solo game is put away; i
 record with your next `hello`.
 
 **In a waiting room**, a guest who has been without a connection for 2 minutes loses the seat, as if
-they had sent `castle.leave`, and everybody else gets the new `castle.lobby`. Whoever is back in time
-keeps the seat, and is still ready if they were. The host keeps the seat without a connection. When
-the host leaves, the next person who is connected is the host. A waiting room nobody is connected to
-ends after ten minutes.
+they had sent `castle.leave`, and everybody else gets the new `castle.lobby`. The host loses it in the
+same way after 5 minutes, but only while somebody else is connected. If nobody is by then, it happens
+as soon as somebody else connects or sits down. Whoever is back in time keeps the seat, and is still
+ready if they were; the next time they are gone, the time starts anew. When the host leaves or loses
+the seat, the next person who is connected is the host. A waiting room nobody is connected to ends
+after ten minutes.
 
 ## The record
 
@@ -475,9 +479,14 @@ When the server can't read your home page after `castle.leave` or at the end of 
 
 **A deal the server can't tell about** is refused with `INTERNAL`, and may be stored all the same. Then you
 have a game that no table knows of, and can't be dealt another one: `castle.solo` is answered with
-`ALREADY_SEATED`, and the connection is closed with 1011, because the next `hello` leads to that game. In a
-waiting room this shows when the host starts: whoever has such a game loses the seat, and their connection is
-closed with 1011. The others get the new `castle.lobby`, and a host who is still there gets `NOT_READY`.
+`ALREADY_SEATED`, and the connection is closed with 1011. The next `hello` leads to that game, unless it was
+dealt in a waiting room that is still there. Whoever has left that room gets a `null` lobby until the room is
+gone or its host starts again: that start is refused with `INTERNAL`, and everybody in the room has their
+connection closed with 1011. After that, `hello` leads to the game.
+
+In another waiting room it shows when the host starts: whoever has such a game loses the seat, and their
+connection is closed with 1011. The others get the new `castle.lobby`, and a host who is still there gets
+`NOT_READY`.
 
 **After a restart of the server**, a running game is as it was: the same seats, names, bots and level, who
 is away and how many of their cards the server took, seats given up, the join code, and an open choice with

@@ -2,8 +2,7 @@
 //! same database; the first one is left waiting for somebody who has all the time in the world.
 
 use std::cell::Cell;
-use std::io::Write;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use castle_engine::{Deck, Game, Intent, Phase, Step, View};
@@ -19,7 +18,7 @@ use crate::room::{Plan, Room};
 use crate::store::{MIGRATIONS, Store};
 use crate::testing::{
     ASKING, Guest, away, clear, clock, face_down, first_thing, kinds, laid_out, last_home,
-    last_lobby, last_view, look, refusals, start, waiting, waiting_with,
+    last_lobby, last_view, listen_in, look, refusals, start, waiting, waiting_with,
 };
 use crate::wire::{
     ClientFrame, ErrorCode, Home, Level, Record, Running, ServerFrame, TableId, TableInfo, UserId,
@@ -883,33 +882,9 @@ async fn a_table_that_waits_for_the_database_holds_up_nobody_else(pool: PgPool) 
 
 // ---------------------------------------------------------------- what nobody may see
 
-/// Everything that is logged on this thread, as text.
-#[derive(Clone, Default)]
-struct Lines(Arc<Mutex<Vec<u8>>>);
-
-impl Write for Lines {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().expect("lock").write(bytes)
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 #[sqlx::test(migrations = "../../migrations/postgres")]
 async fn hidden_cards_are_in_no_frame_no_error_and_no_log_line(pool: PgPool) {
-    let lines = Lines::default();
-    let writer = lines.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::TRACE)
-        .with_ansi(false)
-        .with_writer(move || writer.clone())
-        .finish();
-    // As long as there is only one subscriber, the first thread that comes to a log statement decides
-    // for good whether anybody listens to it, and the other tests have none. With two, both are asked.
-    let _second = tracing::Dispatch::new(tracing_subscriber::fmt().finish());
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let (lines, _listening) = listen_in();
 
     let names = ["Anna", "Ben"];
     sign_up(&pool, &["Cleo"]).await;
@@ -977,7 +952,7 @@ async fn hidden_cards_are_in_no_frame_no_error_and_no_log_line(pool: PgPool) {
         }
     }
 
-    let logged = String::from_utf8(lines.0.lock().expect("lock").clone()).expect("text");
+    let logged = lines.text();
     assert!(logged.contains("castle_log"), "the statements are logged");
     assert!(logged.contains("was not stored"), "and what we say of it");
     assert!(logged.contains("the record can't be read"));

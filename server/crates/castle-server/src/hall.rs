@@ -58,6 +58,10 @@ const SUPERSEDED: u16 = 4001;
 /// crashed, or their `hello` could not be answered.
 pub(crate) const FAILED: u16 = 1011;
 
+/// How many open tables a player is shown. Anybody can open one, and everybody who asks gets them all
+/// in one frame.
+const MOST_LISTED: usize = 100;
+
 /// The accounts and tables of this server.
 pub(crate) struct Hall {
     house: House,
@@ -300,7 +304,7 @@ impl Hall {
         Ok(answer)
     }
 
-    /// The open tables that are waiting, oldest first.
+    /// The newest open tables that are waiting, the oldest of them first.
     pub(crate) fn tables(&self) -> Vec<OpenTable> {
         let floor = self.floor();
         let mut listed: Vec<(u64, &OpenTable)> = floor
@@ -309,7 +313,9 @@ impl Hall {
             .filter_map(|entry| Some((entry.number, entry.listing.as_ref()?)))
             .collect();
         listed.sort_by_key(|(number, _)| *number);
-        listed.into_iter().map(|(_, table)| table.clone()).collect()
+        let too_many = listed.len().saturating_sub(MOST_LISTED);
+        let newest = listed.into_iter().skip(too_many);
+        newest.map(|(_, table)| table.clone()).collect()
     }
 
     /// This connection is gone. The seat stays. Does nothing when another connection has taken its

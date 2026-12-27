@@ -163,6 +163,47 @@ pub(crate) fn frame(id: MessageId, turn: u16, intent: Intent) -> ClientFrame {
     }
 }
 
+// ---------------------------------------------------------------- the log
+
+/// Everything that is logged on this thread, as text.
+#[derive(Clone, Default)]
+pub(crate) struct Logged(Arc<Mutex<Vec<u8>>>);
+
+impl Logged {
+    pub(crate) fn text(&self) -> String {
+        String::from_utf8(self.0.lock().expect("lock").clone()).expect("text")
+    }
+}
+
+impl std::io::Write for Logged {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().expect("lock").write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Reads the log of this thread until the second value is dropped.
+pub(crate) fn listen_in() -> (
+    Logged,
+    (tracing::subscriber::DefaultGuard, tracing::Dispatch),
+) {
+    let logged = Logged::default();
+    let writer = logged.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_ansi(false)
+        .with_writer(move || writer.clone())
+        .finish();
+    // As long as there is only one subscriber, the first thread that comes to a log statement decides
+    // for good whether anybody listens to it, and the other tests have none. With two, both are asked.
+    let second = tracing::Dispatch::new(tracing_subscriber::fmt().finish());
+    let guard = tracing::subscriber::set_default(subscriber);
+    (logged, (guard, second))
+}
+
 // ---------------------------------------------------------------- a house for tests
 
 /// The games that ended, in order.

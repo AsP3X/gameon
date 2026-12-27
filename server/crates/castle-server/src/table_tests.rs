@@ -446,17 +446,149 @@ async fn a_guest_who_is_back_in_time_keeps_the_seat_and_every_loss_has_its_own_t
     assert_eq!(seated(&guests[0].heard()), [who("Anna", false)]);
 }
 
+/// Who the host is, as a frame that has just arrived says.
+fn host(frames: &[ServerFrame]) -> String {
+    last_lobby(frames).host.0
+}
+
 #[tokio::test(start_paused = true)]
-async fn the_host_keeps_the_seat_without_a_connection() {
+async fn a_lost_host_gives_up_the_seat_after_five_minutes_and_the_next_one_can_start() {
+    let (hall, _) = quiet_house();
+    let mut guests = waiting(&hall, &["Anna", "Ben", "Cleo"]).await;
+    clear(&mut guests);
+    guests[0].drop_line();
+    sleep(just_before(secs(300))).await;
+    assert_eq!(guests[1].heard(), []);
+    assert_eq!(hall.tables()[0].host_name, "Anna");
+    sleep(MOMENT * 2).await;
+    for guest in &mut guests[1..] {
+        let heard = guest.heard();
+        assert_eq!(kinds(&heard), ["lobby"]);
+        assert_eq!(seated(&heard), [who("Ben", false), who("Cleo", false)]);
+        assert_eq!(host(&heard), "ben");
+    }
+    let listed = &hall.tables()[0];
+    assert_eq!((&listed.host_name[..], listed.seated), ("Ben", 2));
+
+    // Anna is told when she comes back, as a guest is, and can sit down elsewhere.
+    let (mut anna, heard) = Guest::arrive(&hall, "Anna").await;
+    assert_eq!(kinds(&heard), ["ok", "home", "no lobby"]);
+    let open = |id| ClientFrame::Open {
+        id,
+        seats: 2,
+        open: false,
+    };
+    assert_eq!(kinds(&anna.say(open).await), ["ok", "lobby"]);
+
+    // Ben does what only a host can.
+    guests.remove(0);
+    let add = guests[0].say(|id| ClientFrame::AddBot { id }).await;
+    assert_eq!(kinds(&add), ["ok", "lobby"]);
+    start(&mut guests).await;
+    assert_eq!(look(&mut guests[1]).await.1.players.len(), 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_who_is_back_in_time_stays_the_host_and_every_loss_has_its_own_five_minutes() {
     let (hall, _) = quiet_house();
     let mut guests = waiting(&hall, &["Anna", "Ben"]).await;
     clear(&mut guests);
     guests[0].drop_line();
+    sleep(secs(299)).await;
+    let (anna, heard) = Guest::arrive(&hall, "Anna").await;
+    assert_eq!(kinds(&heard), ["ok", "home", "lobby"]);
+    assert_eq!(host(&heard), "anna");
     sleep(secs(3600)).await;
     assert_eq!(guests[1].heard(), []);
-    let (_, heard) = Guest::arrive(&hall, "Anna").await;
+
+    anna.drop_line();
+    sleep(just_before(secs(300))).await;
+    assert_eq!(guests[1].heard(), []);
+    sleep(MOMENT * 2).await;
+    let heard = guests[1].heard();
+    assert_eq!(seated(&heard), [who("Ben", false)]);
+    assert_eq!(host(&heard), "ben");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_who_is_gone_for_too_long_is_replaced_by_the_first_one_who_is_there() {
+    let (hall, _) = quiet_house();
+    let guests = waiting(&hall, &["Anna", "Ben"]).await;
+    guests[0].drop_line();
+    sleep(secs(299)).await;
+    guests[1].drop_line();
+    // Seven minutes after Anna. Ben's own two are not over, and what he hears first is true already.
+    sleep(secs(119)).await;
+    let (mut ben, heard) = Guest::arrive(&hall, "Ben").await;
     assert_eq!(kinds(&heard), ["ok", "home", "lobby"]);
-    assert_eq!(last_lobby(&heard).host.0, "anna");
+    assert_eq!(seated(&heard), [who("Ben", false)]);
+    assert_eq!(host(&heard), "ben");
+    sleep(secs(3600)).await;
+    assert_eq!(ben.heard(), []);
+
+    // The same for somebody new. Until then the room is still that of its host.
+    ben.drop_line();
+    sleep(secs(420)).await;
+    assert_eq!(hall.tables()[0].host_name, "Ben");
+    let (mut cleo, _) = Guest::arrive(&hall, "Cleo").await;
+    let table = hall.tables()[0].id.clone();
+    let heard = cleo.say(|id| ClientFrame::JoinOpen { id, table }).await;
+    assert_eq!(kinds(&heard), ["ok", "lobby"]);
+    assert_eq!(seated(&heard), [who("Cleo", false)]);
+    assert_eq!(host(&heard), "cleo");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_keeps_the_seat_as_long_as_nobody_else_is_there() {
+    let (hall, _) = quiet_house();
+    let guests = waiting(&hall, &["Anna"]).await;
+    guests[0].drop_line();
+    sleep(just_before(secs(600))).await;
+    let (anna, heard) = Guest::arrive(&hall, "Anna").await;
+    assert_eq!(kinds(&heard), ["ok", "home", "lobby"]);
+    assert_eq!(host(&heard), "anna");
+    anna.drop_line();
+    sleep(secs(600) + MOMENT).await;
+    assert_eq!(hall.left_behind(), (0, 0, 0));
+}
+
+#[tokio::test(start_paused = true)]
+async fn after_play_again_a_lost_host_is_replaced_too() {
+    let (hall, _) = quiet_house();
+    let mut guests = playing(&hall, &["Anna", "Ben", "Cleo"]).await;
+    play_out(&mut guests, |_, _| false).await;
+    // Anna looks at the result for longer than a host may be gone, and then loses her connection.
+    sleep(secs(400)).await;
+    guests[1].say(|id| ClientFrame::Again { id }).await;
+    clear(&mut guests);
+    for (lost, next) in [(0, "ben"), (1, "cleo")] {
+        guests[lost].drop_line();
+        sleep(just_before(secs(300))).await;
+        assert_eq!(guests[2].heard(), []);
+        sleep(MOMENT * 2).await;
+        let heard = guests[2].heard();
+        assert_eq!(kinds(&heard), ["lobby"]);
+        assert_eq!(host(&heard), next);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_lost_guest_who_becomes_the_host_does_not_hold_the_room() {
+    let (hall, _) = quiet_house();
+    let mut guests = waiting(&hall, &["Anna", "Ben", "Cleo"]).await;
+    guests[1].drop_line();
+    guests[2].drop_line();
+    // Nobody else is there, so it is Ben without a connection.
+    guests[0].say(|id| ClientFrame::Leave { id }).await;
+    sleep(secs(100)).await;
+    let (mut cleo, heard) = Guest::arrive(&hall, "Cleo").await;
+    assert_eq!(host(&heard), "ben");
+    sleep(just_before(secs(200))).await;
+    assert_eq!(cleo.heard(), []);
+    sleep(MOMENT * 2).await;
+    let heard = cleo.heard();
+    assert_eq!(seated(&heard), [who("Cleo", false)]);
+    assert_eq!(host(&heard), "cleo");
 }
 
 #[tokio::test(start_paused = true)]
@@ -468,8 +600,8 @@ async fn a_host_who_leaves_hands_over_to_somebody_who_is_there() {
     guests[0].say(|id| ClientFrame::Leave { id }).await;
     let heard = guests[2].heard();
     assert_eq!(seated(&heard), [who("Ben", false), who("Cleo", false)]);
-    // With Ben as the host the room would wait for him without end.
-    assert_eq!(last_lobby(&heard).host.0, "cleo");
+    // With Ben as the host the room would wait for him for no reason.
+    assert_eq!(host(&heard), "cleo");
     sleep(secs(120) + MOMENT).await;
     assert_eq!(seated(&guests[2].heard()), [who("Cleo", false)]);
 }
@@ -501,6 +633,41 @@ async fn a_hello_right_behind_a_leave_finds_no_seat() {
     assert_eq!(kinds(&heard), ["ok", "home", "no lobby"]);
     let left = left.expect("she sat there").await;
     assert_eq!(left.expect("an answer"), Ok(()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_list_has_the_hundred_newest_open_tables() {
+    let (hall, _) = quiet_house();
+    let mut hosts = Vec::new();
+    for number in 0..=101 {
+        let (mut host, _) = Guest::arrive(&hall, &format!("Host {number}")).await;
+        let open = |id| ClientFrame::Open {
+            id,
+            seats: 2,
+            open: true,
+        };
+        host.say(open).await;
+        hosts.push(host);
+    }
+    let names = |numbers: std::ops::RangeInclusive<u8>| -> Vec<String> {
+        numbers.map(|number| format!("Host {number}")).collect()
+    };
+    let listed = async |host: &mut Guest| -> Vec<String> {
+        let heard = host.say(|id| ClientFrame::Tables { id }).await;
+        let [ServerFrame::Tables { tables }, ServerFrame::Ok { .. }] = &heard[..] else {
+            panic!("no list: {heard:?}");
+        };
+        tables.iter().map(|table| table.host_name.clone()).collect()
+    };
+    // The oldest of them first, as ever.
+    assert_eq!(listed(&mut hosts[0]).await, names(2..=101));
+    // One that goes makes room for the one before.
+    hosts[101].say(|id| ClientFrame::Leave { id }).await;
+    assert_eq!(listed(&mut hosts[0]).await, names(1..=100));
+    // Nobody needs the list to get in.
+    let code = last_lobby(&hosts[0].hello().await).code;
+    let join = hosts[101].say(|id| ClientFrame::Join { id, code }).await;
+    assert_eq!(kinds(&join), ["ok", "lobby"]);
 }
 
 // ---------------------------------------------------------------- how well bots play

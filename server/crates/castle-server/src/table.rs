@@ -99,10 +99,11 @@ pub(crate) fn log_ending(table: &TableId, ending: &Ending) {
     }
 }
 
-/// Clears the table from the hall when its task ends, also when it panics.
+/// Clears the table from the hall when its task ends, however it does.
 struct Vacate {
     hall: Arc<Hall>,
     table: TableId,
+    /// Not when the server stops: then the task is dropped with everything else.
     crashed: bool,
 }
 
@@ -135,13 +136,13 @@ pub(crate) async fn run(
     let mut vacate = Vacate {
         hall: Arc::clone(&hall),
         table: table.clone(),
-        crashed: true,
+        crashed: false,
     };
     let served = AssertUnwindSafe(serve(&hall, start, &mut inbox)).catch_unwind();
     if served.await.unwrap_or(End::Broken) == End::Deserted {
-        vacate.crashed = false;
         return;
     }
+    vacate.crashed = true;
     let again = hall.store().failed(&table).await;
     drop(vacate);
     if let Ok(Some(place)) = again
@@ -298,6 +299,7 @@ impl Table {
             self.room.fill_with_bots();
             self.deal(&user.id).await?;
         }
+        self.let_go(Instant::now());
         self.accept(&user.id, id);
         self.show(&[]);
         Ok(())
@@ -320,9 +322,15 @@ impl Table {
         };
         self.lines.insert(user.clone(), line);
         self.gone.remove(user);
+        let now = Instant::now();
+        let changed = self.let_go(now);
         self.accept(user, id);
         self.send(user, &ServerFrame::Home { home });
-        self.show_to(user, &[], Instant::now());
+        if changed {
+            self.show(&[]);
+        } else {
+            self.show_to(user, &[], now);
+        }
         Ok(true)
     }
 
@@ -364,28 +372,34 @@ impl Table {
         self.hall.unseat(user, self.room.id());
     }
 
-    // Human: A waiting room starts only when everybody is ready, so a guest who has lost their connection would hold up all the others. The host is not sent away: they may be sending the code from another app.
-    // Agent: READS gone, play, room.is_host; RETURNS nobody once a game has begun, there the clock of the game takes care of who is away.
-    /// The guests without a connection, and when each of them loses the seat.
+    // Human: A waiting room starts only when everybody is ready and the host says so, so whoever has lost their connection holds up all the others. The host has longer, because they may be sending the code from another app, and is only replaced while somebody is there who can be the host.
+    // Agent: READS gone, lines, play, room.is_host; RETURNS nobody once a game has begun, there the clock of the game takes care of who is away; the host's time can be over already when somebody connects, so join and attach call let_go.
+    /// Those without a connection who lose their seat, and when.
     fn losing(&self) -> impl Iterator<Item = (&UserId, Instant)> {
-        let wait = self.hall.house().waits.guest;
+        let waits = self.hall.house().waits;
         let waiting = self.play.is_none();
-        let guests = self.gone.iter();
-        guests
-            .filter(move |(user, _)| waiting && !self.room.is_host(user))
-            .map(move |(user, since)| (user, *since + wait))
+        let gone = self.gone.iter().filter(move |_| waiting);
+        gone.filter_map(move |(user, since)| {
+            let wait = if !self.room.is_host(user) {
+                waits.guest
+            } else if self.lines.is_empty() {
+                return None;
+            } else {
+                waits.host
+            };
+            Some((user, *since + wait))
+        })
     }
 
-    /// Whoever has been without a connection for too long leaves the waiting room.
-    fn let_go(&mut self, now: Instant) {
+    /// Whoever has been without a connection for too long leaves the waiting room. True when there
+    /// was somebody, and then the others have to be told.
+    fn let_go(&mut self, now: Instant) -> bool {
         let lost = self.losing().filter(|(_, at)| *at <= now);
         let lost: Vec<UserId> = lost.map(|(user, _)| user.clone()).collect();
         for user in &lost {
             self.free_seat(user);
         }
-        if !lost.is_empty() {
-            self.show(&[]);
-        }
+        !lost.is_empty()
     }
 
     /// After every message: is anybody still here?
@@ -479,8 +493,8 @@ impl Table {
 
     fn rings_at(&self) -> Option<Instant> {
         let game = self.play.as_ref().and_then(Play::rings_at);
-        let guest = self.losing().map(|(_, at)| at).min();
-        [self.empty_at, game, guest].into_iter().flatten().min()
+        let lost = self.losing().map(|(_, at)| at).min();
+        [self.empty_at, game, lost].into_iter().flatten().min()
     }
 
     async fn ring(&mut self, now: Instant) {
@@ -488,7 +502,9 @@ impl Table {
             self.close_down(now).await;
             return;
         }
-        self.let_go(now);
+        if self.let_go(now) {
+            self.show(&[]);
+        }
         if let Some(mover) = self.play.as_mut().and_then(|play| play.ring(now)) {
             self.server_moves(mover == Mover::Person).await;
         }
