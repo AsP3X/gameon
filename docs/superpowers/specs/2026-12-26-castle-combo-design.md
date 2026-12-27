@@ -2,7 +2,7 @@
 
 2026-12-26. Status: approved by the owner on 2026-12-26. Nothing is built yet.
 
-Screens: the sixty-seven `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
+Screens: the eighty-two `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
 Card pictures: `design/card-art/castle-combo/`.
 "My call" marks a choice the designer made that the owner has not been asked about.
 
@@ -93,6 +93,8 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Home-Solo-running`, `Castle-Phone-Home-Solo-running` | 1440 × 900, 390 × 844 | The question when you have a solo game running: keep it or end it |
 | `Castle-Phone-Home-Seat-waiting`, `Castle-Phone-Home-Seat-over`, `Castle-Phone-Home-Seat-gone` | 390 × 844 | What the question says while your table waits to start, when the game ends under it, and when the seat is gone (then "Cancel" is the green one) |
 | `Castle-Phone-Home-Unreachable` | 390 × 844 | The home while the server can't be reached |
+| `Castle-Home-Note`, `Castle-Phone-Home-Note` | 1440 × 900, 390 × 844 | The home with a note: your seat is gone |
+| `Castle-Home-Notes`, `Castle-Phone-Home-Notes` | 1851 × 286, 1266 × 286 | The three notes, light and dark: the seat is gone, the guest session ended, you were signed out |
 | `Castle-Phone-Unreachable`, `Castle-Phone-Out-of-date`, `Castle-Phone-No-answer` | 390 × 844 | The notices in place of the page: the server can't be reached, the page is too old, and not even GameOn answers |
 | `Castle-Lobby-Host`, `Castle-Phone-Lobby-Host` | 1440 × 900, 390 × 1198 | The waiting room of the host |
 | `Castle-Lobby-Guest`, `Castle-Phone-Lobby-Guest` | 1440 × 900, 390 × 921 | The waiting room of a guest |
@@ -114,13 +116,19 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Choice-Discard`, `Castle-Phone-Choice-Discard`, `Castle-Small-Choice-Discard` | 1440 × 900, 390 × 844, 360 × 664 | The Gravedigger: one of three cards to throw away, one chosen |
 | `Castle-Choice-Purses`, `Castle-Phone-Choice-Purses` | 1440 × 900, 390 × 844 | The Steward: two purses to fill, tapped in your castle. Both chosen on the wide one, one of two on the phone |
 | `Castle-Out-of-reach`, `Castle-Phone-Out-of-reach` | 1440 × 900, 390 × 844 | Your turn with a card picked in the row the Messenger isn't at |
-| `Castle-Phone-Notices` | 1266 × 272 | The foot of the phone three times: the picked card was taken, a move was refused, no connection |
+| `Castle-Phone-Notices` | 1680 × 272 | The foot of the phone four times: the picked card was taken, a move was refused, no connection, a move didn't arrive |
+| `Castle-Clock`, `Castle-Phone-Clock` | 2436 × 332, 2094 × 272 | Your own clock at the right end of the foot: on your turn, beside the button, in the last 15 seconds with the number, under a choice. And another player's last 15 seconds, round their picture |
+| `Castle-Small-Clock` | 360 × 664 | Your clock on a small phone, beside a picked card that still asks: each number is the most your score gains there |
+| `Castle-Table-plays`, `Castle-Phone-Table-plays` | 1076 × 332, 852 × 272 | The foot after your time ran out, and while you are away, with "I’m back" |
+| `Castle-Connection-lost`, `Castle-Phone-Connection-lost` | 1440 × 900, 390 × 844 | The box over the darkened table when the connection is gone |
+| `Castle-Connection-boxes`, `Castle-Phone-Connection-boxes` | 1800 × 272, 1488 × 294 | The other four boxes in that place: trying again, a solo game, another tab plays, the page is too old |
 | `Castle-Phone-Rival` | 390 × 844 | Another player's castle |
 | `Castle-Count` | 1440 × 900 | The count, halfway through your castle |
 | `Castle-Phone-Counting` | 390 × 844 | The same moment on a phone |
 | `Castle-Result` | 1440 × 900 | The result on a wide screen |
 | `Castle-Phone-Count` | 390 × 844 | The result |
 | `Castle-Result-Shared`, `Castle-Phone-Result-Shared` | 1440 × 900, 390 × 844 | A shared first place: a small crown on each winner's picture |
+| `Castle-Result-Notices`, `Castle-Phone-Result-Notices` | 1784 × 416, 1236 × 328 | The end of the result without a connection, and when the others already play again. On the phone also an award in two lines, 360 wide |
 | `Castle-Cards` | 1440 × 1120 | How a card reads, every sign, the rarer ones in a group of their own, every state |
 | `Castle-Deck` | 1440 × 760 | The 27 finished fronts and the back |
 | `Castle-Rules`, `Castle-Phone-Rules` | 1440 × 1116, 390 × 894 | The rules in short, every sign, and all the cards under two tabs, light and dark |
@@ -252,10 +260,11 @@ first card goes in the middle without asking.
 ### Time and leaving
 
 The clock is Skull King's ring around the player's picture, with its own lengths: 60 seconds a turn,
-30 for a decision, the same at every table. A missed deadline plays a Normal bot's move for that
-turn. Two in a row mark the seat away, and an away seat is played after 1.5 seconds. "I'm back" on
-the table, or any move, ends that. Solo has no clock. Bots take 0.8 to 1.5 seconds a move. (My call;
-Ocho has no clock today.)
+30 for a decision, the same at every table. Yours stands at the right end of the foot. For the last
+15 seconds the ring is orange, and yours shows the number. A missed deadline plays a Normal bot's
+move for that turn. Two in a row mark the seat away, and an away seat is played after 1.5 seconds.
+"I'm back" on the table, or any move, ends that. Solo has no clock. Bots take 0.8 to 1.5 seconds a
+move. (My call; Ocho has no clock today.)
 
 - **Solo:** ✕ goes home and keeps the game for "Jump back in". Starting a new one asks "End the game
   you have running?" and the old one leaves no result.
