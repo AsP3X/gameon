@@ -320,7 +320,8 @@ describe.concurrent.each(SIZES)('who is at the table, at %i by %i', (width, heig
         expect(await contrast(page, '#oc-ask-text')).toBeGreaterThanOrEqual(4.5);
         await ask.getByRole('button', { name: 'Stay at the table' }).click();
         await ask.waitFor({ state: 'detached' });
-        expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Menu');
+        // The keyboard is back on the menu's button one frame after the question is gone.
+        await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Menu');
       } finally {
         await page.close();
       }
