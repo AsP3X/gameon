@@ -75,6 +75,9 @@ there is none of them (CI), install Playwright's own once: `npx playwright-core 
 - `pwa.e2e.ts`: the built page as an installed app. It builds the page, serves it with `vp preview`
   in front of the mock host, and takes both away: the page must still open and deal a game. Castle
   Combo's pictures, code and styles must not be among what the browser keeps.
+- `ocho.e2e.ts`: Ocho's pages in a window: the menu at the table, on the match score and on the result is
+  opened and pressed at three sizes in both themes. It answers Ocho's socket itself, so it needs no game
+  server and runs with `SKT_E2E_TARGET=mock`.
 - `castle.e2e.ts`: Castle Combo. The home on a wide window, where nothing may lie over what sets up a
   solo game; the outline of a table that is still loading, which must stand where the table then is; a
   solo game on the smallest phone by tapping only, with its count, its result and the record on the

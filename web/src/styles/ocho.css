@@ -554,8 +554,11 @@
 }
 
 /* ---------- the table ---------- */
+/* The bar lies over the page, flights and colour card included: its menu opens over them. It needs a
+   level of its own, because rising in makes it a stacking context, which keeps the menu's inside. */
 .oc-top {
   position: relative;
+  z-index: 40;
   display: flex;
   align-items: center;
   gap: 12px;

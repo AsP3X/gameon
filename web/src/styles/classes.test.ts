@@ -147,6 +147,23 @@ describe("the class names of Ocho's pages", () => {
   });
 });
 
+describe("the bar over Ocho's table", () => {
+  it('lies over all that comes after it, or its menu opens behind the table', () => {
+    // The bar rises in with `both`: a filled animation of transform or opacity makes it a stacking
+    // context for good, and the menu's own z-index counts only inside it. The felt, the match score
+    // and the colour card once lay over the menu, and "Games" could not be pressed.
+    const levels = [...sheet('ocho.css').matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, rule = '', body = '']) => {
+      const level = /(?:^|[\s;])z-index: (-?\d+);/.exec(body)?.[1];
+      return level === undefined ? [] : [{ rule: rule.trim(), level: Number(level) }];
+    });
+    const bar = levels.find(({ rule }) => rule === '.oc-top')?.level ?? 0;
+    // Inside the bar.
+    const others = levels.filter(({ rule }) => rule !== '.oc-top' && rule !== '.oc-menu');
+    expect(others.map(({ rule }) => rule)).toEqual(expect.arrayContaining(['.oc-fx', '.oc-namer']));
+    expect(others.filter(({ level }) => level >= bar)).toEqual([]);
+  });
+});
+
 /** The stylesheets a source file loads, by their file names. */
 const loadedBy = (file: string): string[] =>
   [...readFileSync(new URL(file, import.meta.url), 'utf8').matchAll(/^import '\.\.?\/styles\/([\w-]+\.css)'/gm)].map(
