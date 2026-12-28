@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - `AGENTS.md` and `docs/agent-rules/` apply in full. Work on `dev`. No branch, worktree, push or pull request unless the owner asks. Commits start with `ADD:`, `TASK:`, `FIX:`, `BUGFIX:`, `DOCS:` or `CHORE:` and credit no AI.
-- **Who builds what.** Claude builds every task, the server included, and ChatGPT makes the character pictures (Task 18). No handover is written. Before the first server task, read `docs/agent-rules/rust-quality.md` and `docs/agent-rules/api-and-migrations.md`; all other rules apply unchanged.
+- **Who builds what.** Claude builds every task, the server included, and ChatGPT makes the character pictures (Task 18). Before the first server task, read `docs/agent-rules/rust-quality.md` and `docs/agent-rules/api-and-migrations.md`; all other rules apply unchanged.
 - **Server gate** (from `server/`): `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace` with `DATABASE_URL` set. It needs Postgres, so Docker Desktop has to be running.
 - **Web gate** (from `web/`): `vp check`, `vp test`, `vp build`. On this machine `vp` is `node node_modules/vite-plus/bin/vp`.
 - The server decides everything. Never sent to anyone: the order of a deck, and the front of a face-down card.

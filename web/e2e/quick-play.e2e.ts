@@ -20,8 +20,8 @@ let late: Player;
 const LATE_MS = 4000;
 /**
  * §5.4 says `fillsAt` is the same for everyone waiting. The Rust server writes it afresh into each
- * message, off a clock it moves five times a second, and two players were told times 48 ms apart
- * (handover 114). The page draws times this close as one wait.
+ * message, off a clock it moves five times a second, and two players were told times 48 ms
+ * apart. The page draws times this close as one wait.
  */
 const SAME_MS = 250;
 

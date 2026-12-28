@@ -1,7 +1,7 @@
 /* The mock server's solo game, looked at from bare connections: what `solo.start` answers and
    seats, what stands still while the player has no socket, and what a leave does. These are the
-   replies of the Rust server (docs/protocol.md §5, `solo.start`; docs/handover/092), so the same
-   checks are what that server passes. */
+   replies of the Rust server (docs/protocol.md §5, `solo.start`), so the same checks are what that
+   server passes. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { GameSettings, GameUpdate, Me } from '../../protocol/generated';
 import type { ServerMessage } from '../messages';

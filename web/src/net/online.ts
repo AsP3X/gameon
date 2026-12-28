@@ -262,7 +262,7 @@ export class Online {
   }
 
   /**
-   * Sign up from a page that asks for no display name (docs/handover/075, the answer to 064).
+   * Sign up from a page that asks for no display name.
    * `register` upgrades the guest of the session, so a browser without one gets a guest first, and
    * the account made of that guest takes the username as its name: it was never offered another.
    * A guest who was there before keeps the name they play under.

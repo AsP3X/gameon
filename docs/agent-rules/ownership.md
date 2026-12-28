@@ -1,4 +1,4 @@
-# Ownership and handover
+# Ownership
 
 **Applies to:** every work package.
 
@@ -14,11 +14,3 @@ deploy files and CI. There is no split by path, and no work is handed to another
 | `fixtures/engine/` | Written by its generator from the reference engine. Never edited by hand. |
 | `docs/protocol.md`, `docs/engine-conformance.md` | Only as [the protocol rule](protocol-contract.md) says. |
 | `design/*.quill` | Only in Quill ([design sync](design-sync.md)). |
-
-## The handover log
-
-`docs/handover/` is the record of tasks that agents once handed to each other. It is closed.
-
-- Nothing there is work to do unless the owner names that file.
-- Write no new file there.
-- The files stay. Do not delete or move one unless the owner names that action.

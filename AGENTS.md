@@ -18,7 +18,7 @@ the rule.
 | Rule | Applies to | Summary |
 | ---- | ---------- | ------- |
 | [The server is the only authority](docs/agent-rules/server-authority.md) | Everything that touches online play | The server decides and hides; the client sends intents and renders what it is given. |
-| [Ownership and handover](docs/agent-rules/ownership-and-handover.md) | Every work package | Do the whole task yourself. Some paths are generated or belong to the owner. `docs/handover/` is a closed record. |
+| [Ownership](docs/agent-rules/ownership.md) | Every work package | Do the whole task yourself. Some paths are generated or belong to the owner. |
 | [The protocol is a contract](docs/agent-rules/protocol-contract.md) | Any change to a message, DTO, endpoint or error code | Change the doc, the Rust types, the generated TypeScript and the fixtures together. |
 | [Keep the designs in sync with the UI](docs/agent-rules/design-sync.md) | Visible UI changes in `web/` | Use Quill exclusively. Sync `design/web.quill` in the same change, following the first-use steps if missing. |
 | [No deprecated APIs](docs/agent-rules/no-deprecated-apis.md) | Every code change | Don't call, extend or suppress deprecated APIs; replace them or implement the behavior. |

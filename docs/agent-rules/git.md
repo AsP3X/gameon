@@ -23,7 +23,7 @@ owner names another one.
 - A worktree needs a branch of its own, so the same holds: no new worktree unless the owner asks
   for it.
 - Not a request for a branch: "start a new package", "try this out", a risky change, or a branch
-  named in an older handover or plan.
+  named in an older plan.
 - When the owner does ask for one, cut it from an up-to-date `dev` and name it
   `feature/<slug>`, unless the owner gives another name.
 - Branches and worktrees that already exist stay as they are until the owner says to remove them.

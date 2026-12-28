@@ -50,12 +50,12 @@ export const saveSettings = (settings: GameSettings): void => Store.set(KEY, set
 
 /**
  * What a table of friends or a public table is always opened with. The page has no control for
- * the seats or the pace (docs/handover/075, 071 question 1).
+ * the seats or the pace.
  */
 export const FIXED = { maxPlayers: 4, pace: 'standard' } as const;
 /**
- * The rules a new table is sent with. Your table sends the bots' skill the host picked (handover
- * 148). A public table's bots play at Normal, whatever the device remembers. The skill is sent for a
+ * The rules a new table is sent with. Your table sends the bots' skill the host picked.
+ * A public table's bots play at Normal, whatever the device remembers. The skill is sent for a
  * table without bots too: the settings have no place to leave it out.
  */
 export const tableSettings = (visibility: Visibility, chosen: GameSettings): GameSettings =>

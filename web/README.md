@@ -115,8 +115,7 @@ a phone and one from 1000 px up.
   (`/skull-king/solo`) and "One screen" (`/skull-king/one-screen`). Online holds "Tables"
   (`/skull-king/online`) and "Ranked" (`/skull-king/ranked`). Both are closed as the page opens and
   one is open at a time. Ranked is a plain link here: the ranked page says what it takes.
-- **Signing up** follows the answer to handover 064 (in 075). `register` upgrades the guest of the
-  session, so a browser without one gets a guest first, and the account made of that guest takes
+- **Signing up** offers no display name. `register` upgrades the guest of the session, so a browser without one gets a guest first, and the account made of that guest takes
   the username as its display name (`PATCH /me`). A guest who was already there keeps their name.
   **Signing in** makes a connection again only when there was one.
 - **The footer** of the landing, Games, the profile and the ladder keeps Games and Ladder and
@@ -170,8 +169,8 @@ page works no rating, tier, rank, place or total out.
   server does not have (`NOT_FOUND`) is not asked for again.
 - **The two servers differ today.** The mock sends `byMode` and has `GET /me/games`. The Rust
   server leaves `byMode` out and does not mount `GET /me/games`, so a profile there has five empty
-  lines, the real best score and "No finished games yet." That is Package 3 of handover 075, and
-  not a fault of the page.
+  lines, the real best score and "No finished games yet." That is not a fault of
+  the page.
 - The home's "Your stats" stay the tally on this device. The profile is the account.
 
 ## The footer's pages

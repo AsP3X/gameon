@@ -236,7 +236,7 @@ The rules exist twice: in TypeScript (`web/src/game/`, the reference, used offli
 │   └── protocol/            One JSON sample of every message
 ├── design/                  Quill designs, archived drawings, brand marks, card art
 ├── deploy/                  nginx templates and the web image
-├── docs/                    Plan, protocol, conformance, agent rules, old handovers
+├── docs/                    Plan, protocol, conformance, agent rules
 ├── legacy/                  The original single-file build, kept as the reference
 ├── docker-compose*.yml      The stack and its overlays
 ├── deploy.sh                One-command deploy with a setup screen
@@ -638,7 +638,7 @@ Every rule is one file in [`docs/agent-rules/`](docs/agent-rules/), indexed in
 | Rule | In one line |
 | ---- | ----------- |
 | [Server authority](docs/agent-rules/server-authority.md) | The server decides and hides. The client sends intents and renders what it is given. |
-| [Ownership and handover](docs/agent-rules/ownership-and-handover.md) | One agent does the whole task. Some paths are generated or belong to the owner. The handover log is closed. |
+| [Ownership](docs/agent-rules/ownership.md) | One agent does the whole task. Some paths are generated or belong to the owner. |
 | [Protocol contract](docs/agent-rules/protocol-contract.md) | The doc, the Rust types, the generated TypeScript and the samples change together. |
 | [Design sync](docs/agent-rules/design-sync.md) | Keep visible web changes in sync with the editable Quill design. |
 | [No deprecated APIs](docs/agent-rules/no-deprecated-apis.md) | Replace them. Never suppress the warning. |
@@ -694,7 +694,6 @@ Commit messages begin with exactly one of `ADD:`, `TASK:`, `FIX:`, `BUGFIX:`, `D
 | [`docs/engine-conformance.md`](docs/engine-conformance.md) | How the Rust engine is held to the reference: fixtures, views, events, rejections. |
 | [`docs/security-review.md`](docs/security-review.md) | The pre-launch review against the server-authority rule. |
 | [`docs/agent-rules/`](docs/agent-rules/) | The rules, one per file. |
-| [`docs/handover/`](docs/handover/) | The closed record of tasks that agents once handed to each other ([`README`](docs/handover/README.md)). |
 | [`web/README.md`](web/README.md) | The client in depth: addresses, screens, online behaviour, sound. |
 | [`web/e2e/README.md`](web/e2e/README.md) | The browser scripts and what they run against. |
 | [`.env.example`](.env.example) | Every configuration key, with comments. |

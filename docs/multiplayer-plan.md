@@ -5,7 +5,6 @@ randoms), casual and ranked play, and a Rust server that is the only authority.
 
 - Rules for agents: `AGENTS.md` and `docs/agent-rules/`.
 - Wire contract: `docs/protocol.md`. Engine port: `docs/engine-conformance.md`.
-- Old handovers: `docs/handover/`, a closed record ([README](handover/README.md)).
 
 ---
 
@@ -269,7 +268,7 @@ SkullKingTavern/
   fixtures/engine/                  golden games (from the reference engine)
   fixtures/protocol/                one sample per message (from skt-protocol)
   design/web.quill                  Quill only (see docs/agent-rules/design-sync.md for first use)
-  docs/  multiplayer-plan.md  protocol.md  engine-conformance.md  agent-rules/  handover/
+  docs/  multiplayer-plan.md  protocol.md  engine-conformance.md  agent-rules/
   docker-compose.yml
 ```
 
