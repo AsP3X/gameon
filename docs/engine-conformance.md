@@ -16,7 +16,7 @@ with its content unchanged, so the line numbers hold):
 | 891–931 | `LocalTable`: the timers the server now owns |
 
 **Port the behavior exactly.** Where the code and a rulebook disagree, the code wins, and the
-disagreement goes into a handover as a question. A deliberate rule change is made in the reference
+disagreement goes to the owner as a question. A deliberate rule change is made in the reference
 first, the fixtures are regenerated, and then the port follows. A fixture is never edited by hand.
 
 ### What the port changes on purpose
@@ -103,7 +103,7 @@ The set covers every player count, every format, both scoring modes, each expans
 together, every ability with every choice, both beasts in one trick, and rejected actions of every
 kind. `fixtures/engine/README.md`, written by the generator, lists the games and every coverage row
 with the files that fill it; the generator fails if a row is left open. A gap found later is filled
-by a new row and a new fixture, requested through a handover.
+by a new row and a new fixture.
 
 The generator is `web/scripts/generate-engine-fixtures.mjs`. It pins the reference file by hash and
 is deterministic, so `--check` proves the files on disk are what the reference produces.

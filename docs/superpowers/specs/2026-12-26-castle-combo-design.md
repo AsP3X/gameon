@@ -43,7 +43,7 @@ nothing here should block them.
 ## Constraints
 
 - `AGENTS.md` and `docs/agent-rules/` apply. Claude builds the page, the server and the designs; ChatGPT
-  makes the pictures. There is no Grok here (the owner, 2026-12-26).
+  makes the pictures.
 - **Name and rights.** The name, the art and the card text belong to Catch Up Games. The art here is
   original and the wording is ours. "Castle Combo" is a working title: the live site is the deployed
   `dev` build, and the publisher's permission for the name is still open. There is no switch: the game is

@@ -33,8 +33,7 @@ restart, cancellation, 15 minutes of inactivity, after 30 minutes of final score
 ## Overview
 
 The contract between `web/` and `server/`. Changing it follows
-`docs/agent-rules/protocol-contract.md`. Status: **draft until Gate 0**; Grok may propose
-corrections while building `skt-protocol`, through a handover.
+`docs/agent-rules/protocol-contract.md`. Status: **draft until Gate 0**.
 
 Types are written as TypeScript. The Rust crate `skt-protocol` is the executable form; the
 TypeScript in `web/src/protocol/generated/` is generated from it.

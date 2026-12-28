@@ -1,22 +1,12 @@
 # Skull King Tavern — instructions for coding agents
 
 This is the single source of the project rules for every coding agent. Claude Code reads it through
-`CLAUDE.md`; other agents (Grok) read it directly. The rules are adapted from `../shroud`.
+`CLAUDE.md`; any other agent reads it directly. The rules are adapted from `../shroud`.
 
-Two agents work in this repo. The owner starts one session; that agent is the initiator.
+The agent the owner starts does the whole task itself: the page, the server, the designs, the deploy files
+and CI. Nothing is handed to another agent.
 
-| Agent  | Owns                                                                 |
-| ------ | -------------------------------------------------------------------- |
-| Claude | `web/`, `design/`, `fixtures/engine/` (generated from the reference engine) |
-| Grok   | `server/`, Compose and deploy files, CI, `web/src/protocol/generated/` (generated output only) |
-
-The initiator edits only its own row. UI and client work goes to Claude through the local
-`claude` CLI. Non-UI code goes to Grok through the local `grok` CLI. The initiator does the
-other row itself only when that CLI is not installed, not available, or out of tokens, or when
-the owner says so in the current request. Read
-[Route work to the owning agent](docs/agent-rules/agent-routing.md) before the first edit.
-
-`docs/` is shared. The plan is `docs/multiplayer-plan.md`; the wire contract is `docs/protocol.md`;
+The plan is `docs/multiplayer-plan.md`; the wire contract is `docs/protocol.md`;
 the engine port is specified in `docs/engine-conformance.md`.
 
 ## Rules
@@ -28,9 +18,8 @@ the rule.
 | Rule | Applies to | Summary |
 | ---- | ---------- | ------- |
 | [The server is the only authority](docs/agent-rules/server-authority.md) | Everything that touches online play | The server decides and hides; the client sends intents and renders what it is given. |
-| [Ownership and handover](docs/agent-rules/ownership-and-handover.md) | Every work package | Stay in your own paths. A handover is the prompt you run through the other agent's local CLI, and only when that agent has a task. Close it in the log when it is done. |
-| [Route work to the owning agent](docs/agent-rules/agent-routing.md) | Every request, before any edit | UI and client work go through the local `claude` CLI. Non-UI code goes through the local `grok` CLI. Do the other side yourself only when that CLI is not installed, not available, or out of tokens. |
-| [The protocol is a contract](docs/agent-rules/protocol-contract.md) | Any change to a message, DTO, endpoint or error code | Change the doc, the Rust types, the generated TypeScript and the fixtures together, through a handover. |
+| [Ownership and handover](docs/agent-rules/ownership-and-handover.md) | Every work package | Do the whole task yourself. Some paths are generated or belong to the owner. `docs/handover/` is a closed record. |
+| [The protocol is a contract](docs/agent-rules/protocol-contract.md) | Any change to a message, DTO, endpoint or error code | Change the doc, the Rust types, the generated TypeScript and the fixtures together. |
 | [Keep the designs in sync with the UI](docs/agent-rules/design-sync.md) | Visible UI changes in `web/` | Use Quill exclusively. Sync `design/web.quill` in the same change, following the first-use steps if missing. |
 | [No deprecated APIs](docs/agent-rules/no-deprecated-apis.md) | Every code change | Don't call, extend or suppress deprecated APIs; replace them or implement the behavior. |
 | [No AI attribution](docs/agent-rules/no-ai-attribution.md) | Every commit and pull request | No `Co-Authored-By` trailer or "Generated with …" footer for an AI assistant. |

@@ -3,15 +3,13 @@
 **Applies to:** any change to a WebSocket message, a REST endpoint, a DTO, an error code, a timer
 the client displays, or the engine view.
 
-`docs/protocol.md` is what both agents build against. The Rust crate `skt-protocol` is its
-executable form, and the TypeScript in `web/src/protocol/generated/` is generated from that crate.
-The three must never disagree.
+`docs/protocol.md` is what the web client and the server build against. The Rust crate
+`skt-protocol` is its executable form, and the TypeScript in `web/src/protocol/generated/` is
+generated from that crate. The three must never disagree.
 
 ## Changing it
 
-1. Edit `docs/protocol.md` first and say what changed and why in a handover
-   ([ownership and handover](ownership-and-handover.md)). The other agent has to know before it
-   meets the change at runtime.
+1. Edit `docs/protocol.md` first, and say in the commit message what changed and why.
 2. Change `skt-protocol`, regenerate the TypeScript, and update `fixtures/protocol/` in the same
    piece of work. Never hand-edit a generated file.
 3. A change that an older client cannot read bumps `protocol` (the integer in `hello`). The server
@@ -22,7 +20,7 @@ The three must never disagree.
 
 ## What is frozen
 
-- Message names, field names and their meaning, once the other agent has built against them.
+- Message names, field names and their meaning, once the web client or the server builds against them.
 - The engine view and the event list: they are also pinned by `fixtures/engine/`.
 - Error codes. A code may be added; an existing one keeps its meaning.
 

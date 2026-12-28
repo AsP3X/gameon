@@ -128,7 +128,7 @@ Holiness's white cap, which may recall a real pope.
   against the mock server. No script plays a hand of Ocho.
 - In the design, "27 left" stands 3 px higher in the wide frames than on the page.
 - `deploy.sh --backup` (older) ignores a changed database user or name and leaves an empty file.
-- `AGENTS.md` and `docs/agent-rules/` still name Grok and the old lint command.
+- `docs/agent-rules/` still names the old lint command.
 
 ## What was tested on `de8c4b5`
 

@@ -236,7 +236,7 @@ The rules exist twice: in TypeScript (`web/src/game/`, the reference, used offli
 │   └── protocol/            One JSON sample of every message
 ├── design/                  Quill designs, archived drawings, brand marks, card art
 ├── deploy/                  nginx templates and the web image
-├── docs/                    Plan, protocol, conformance, agent rules, handovers
+├── docs/                    Plan, protocol, conformance, agent rules, old handovers
 ├── legacy/                  The original single-file build, kept as the reference
 ├── docker-compose*.yml      The stack and its overlays
 ├── deploy.sh                One-command deploy with a setup screen
@@ -609,36 +609,14 @@ source if absent, match `web/src/styles/tokens.css`, and verify saved changes al
 
 ## Working on it with AI agents
 
-This repository is built by two coding agents that never see each other's sessions. When one
-agent has a task for the other, the initiator writes a handover and runs that agent's CLI.
-The owner does not paste the prompt.
+This repository is built with coding agents. The one you start does the whole task itself: the page,
+the server, the designs, the deploy files and CI.
 
-| Agent | Owns | Never edits |
-| ----- | ---- | ----------- |
-| **Claude** | `web/`, `design/`, `fixtures/engine/` and its generator | `server/`, Compose and deploy files, CI, generated protocol files |
-| **Grok** | `server/`, `docker-compose*.yml`, `deploy.sh`, `deploy/`, `.github/`, `web/src/protocol/generated/`, `fixtures/protocol/` | `web/`, `design/*.quill`, `fixtures/engine/` |
-| **Owner** | `AGENTS.md`, `docs/agent-rules/`, every push and every merge to `master` | |
-
-`docs/` is shared. `docs/protocol.md` and `docs/engine-conformance.md` change only as the
-[protocol rule](docs/agent-rules/protocol-contract.md) says.
-
-### The loop
-
-The handover file is the prompt and the record. The commands are in
-[agent routing](docs/agent-rules/agent-routing.md). A finished task does not get another file.
-
-```mermaid
-sequenceDiagram
-  actor O as Owner
-  participant I as Initiator
-  participant R as Repository (dev)
-  participant E as The other agent's CLI
-  O->>I: Ask for the work
-  I->>R: Do the part it owns, then write docs/handover/NNN-….md only if the other agent has a task
-  I->>E: Run that CLI with the file as the prompt
-  E->>R: Do that task, run the gate, commit its own paths
-  E-->>I: CLI result. A return file only if the initiator still has a task
-```
+| Path | How it changes |
+| ---- | -------------- |
+| `AGENTS.md`, `docs/agent-rules/` | They belong to the owner, as does every push and every merge to `master`. |
+| `web/src/protocol/generated/`, `fixtures/protocol/`, `fixtures/engine/` | Generated. Never edited by hand. |
+| `docs/protocol.md`, `docs/engine-conformance.md` | Only as the [protocol rule](docs/agent-rules/protocol-contract.md) says. |
 
 ### Continuing the work
 
@@ -647,13 +625,10 @@ sequenceDiagram
    git switch dev
    git status --short
    ```
-2. **Read the log, not the newest file.** [`docs/handover/README.md`](docs/handover/README.md)
-   says which files are closed. A file there is not work to do unless you name that file.
-3. **Open the agent in the repository root** and give it the task. Claude Code reads
+2. **Open the agent in the repository root** and give it the task. Claude Code reads
    `CLAUDE.md`. Any other agent is pointed at `AGENTS.md`.
-4. **Let it finish.** It stays in its own paths, runs its gate, and commits on `dev`. If the
-   other agent has a task, it writes the handover and runs that CLI. It does not print the
-   prompt for you to paste. Push when you decide to. Agents do not push.
+3. **Let it finish.** It runs the gate and commits on `dev`. Push when you decide to. Agents do
+   not push unless you say so.
 
 ### What the rules guarantee
 
@@ -663,8 +638,7 @@ Every rule is one file in [`docs/agent-rules/`](docs/agent-rules/), indexed in
 | Rule | In one line |
 | ---- | ----------- |
 | [Server authority](docs/agent-rules/server-authority.md) | The server decides and hides. The client sends intents and renders what it is given. |
-| [Ownership and handover](docs/agent-rules/ownership-and-handover.md) | Stay in your own paths. A handover is the CLI prompt, and only when the other agent has a task. Close it in the log when it is done. |
-| [Agent routing](docs/agent-rules/agent-routing.md) | UI goes to Claude through the local CLI. Non-UI code goes to Grok the same way. |
+| [Ownership and handover](docs/agent-rules/ownership-and-handover.md) | One agent does the whole task. Some paths are generated or belong to the owner. The handover log is closed. |
 | [Protocol contract](docs/agent-rules/protocol-contract.md) | The doc, the Rust types, the generated TypeScript and the samples change together. |
 | [Design sync](docs/agent-rules/design-sync.md) | Keep visible web changes in sync with the editable Quill design. |
 | [No deprecated APIs](docs/agent-rules/no-deprecated-apis.md) | Replace them. Never suppress the warning. |
@@ -684,7 +658,7 @@ Commit messages begin with exactly one of `ADD:`, `TASK:`, `FIX:`, `BUGFIX:`, `D
 - **Review design saves.** Agents save through Quill. If unrelated unsaved work shares the
   document, resolve it before a combined save.
 - **Allow anything destructive**, by naming it: `./deploy.sh --reset`, dropping a table, a force-push.
-- **Change a rule.** An agent proposes it in a handover. To add one: a file in `docs/agent-rules/`,
+- **Change a rule.** An agent proposes it to you. To add one: a file in `docs/agent-rules/`,
   a row in `AGENTS.md` and an `@docs/agent-rules/<file>.md` line in `CLAUDE.md`.
 
 ### Tooling notes
@@ -706,10 +680,10 @@ Commit messages begin with exactly one of `ADD:`, `TASK:`, `FIX:`, `BUGFIX:`, `D
   }
   ```
 - **Design work** uses the Quill app and its MCP server. See [design sync](docs/agent-rules/design-sync.md).
-- **The mock server** (`?mock`) lets the web agent build and test an online screen before the
-  server has the endpoint. The handover then tells the server agent exactly what to build.
-- **Two agents, one checkout.** Uncommitted files in the other agent's paths are its work in
-  progress. Nobody stages, stashes or restores them.
+- **The mock server** (`?mock`) lets an online screen be built and tested before the server has
+  the endpoint.
+- **One checkout.** Uncommitted changes that an agent did not make are somebody's work in progress.
+  It never stages, stashes or restores them.
 
 ## Documentation map
 
@@ -720,7 +694,7 @@ Commit messages begin with exactly one of `ADD:`, `TASK:`, `FIX:`, `BUGFIX:`, `D
 | [`docs/engine-conformance.md`](docs/engine-conformance.md) | How the Rust engine is held to the reference: fixtures, views, events, rejections. |
 | [`docs/security-review.md`](docs/security-review.md) | The pre-launch review against the server-authority rule. |
 | [`docs/agent-rules/`](docs/agent-rules/) | The rules, one per file. |
-| [`docs/handover/`](docs/handover/) | The numbered record of tasks handed between the agents. [`README`](docs/handover/README.md) says which are closed. |
+| [`docs/handover/`](docs/handover/) | The closed record of tasks that agents once handed to each other ([`README`](docs/handover/README.md)). |
 | [`web/README.md`](web/README.md) | The client in depth: addresses, screens, online behaviour, sound. |
 | [`web/e2e/README.md`](web/e2e/README.md) | The browser scripts and what they run against. |
 | [`.env.example`](.env.example) | Every configuration key, with comments. |

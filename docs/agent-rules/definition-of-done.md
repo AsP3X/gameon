@@ -25,20 +25,13 @@ exact command or decision that unblocks it.
    ([design sync](design-sync.md)).
 10. **No deprecated APIs, no data loss** — ([deprecated](no-deprecated-apis.md),
     [data safety](data-safety.md)).
-11. **Handover** — when the other agent had a task, the initiator wrote the prompt, ran that
-    agent's local CLI, and marked the file closed in `docs/handover/README.md`
-    ([ownership and handover](ownership-and-handover.md),
-    [agent routing](agent-routing.md)). A replacement withdrew the earlier file before the CLI
-    ran. No task means no handover file and no CLI call.
-12. **Routing** — UI and client work was done by Claude, and non-UI code by Grok, each through
-    that agent's local CLI. A fallback names the exception and quotes the CLI's output.
 
 ## Verification by change type
 
 | You changed… | Required checks |
 | ------------ | --------------- |
 | Rules, reducer or view in either engine | Engine fixtures on both sides; regenerate fixtures only for an intended rule change |
-| A message, DTO, endpoint or error code | Protocol fixtures; web parse tests; the other agent told through a handover |
+| A message, DTO, endpoint or error code | Protocol fixtures; web parse tests |
 | Lobby, queue, timers, reconnect | Server integration tests with real sockets; the multi-player browser smoke |
 | Auth, sessions, ratings, SQL | `cargo test` against Postgres; new migration file; migration test from empty |
 | Table UI or animation | `vp test`; manual smoke of a full round in solo and online, light and dark, 360 px |

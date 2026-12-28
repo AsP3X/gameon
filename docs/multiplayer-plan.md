@@ -5,8 +5,7 @@ randoms), casual and ranked play, and a Rust server that is the only authority.
 
 - Rules for agents: `AGENTS.md` and `docs/agent-rules/`.
 - Wire contract: `docs/protocol.md`. Engine port: `docs/engine-conformance.md`.
-- Handovers between Claude (web) and Grok (server): `docs/handover/`. The log's
-  [README](handover/README.md) says which files are closed. A file there is a record, not a queue.
+- Old handovers: `docs/handover/`, a closed record ([README](handover/README.md)).
 
 ---
 
@@ -189,13 +188,11 @@ queue, and why casual with friends is unrated.
 
 ## 5. Phases
 
-Each phase has a Claude track and a Grok track that run in parallel, and one gate that both must
-pass together. A handover is written only when the other agent has a task
-(`ownership-and-handover.md`). The initiator runs that agent's CLI with the file as the prompt.
+Each phase has a web track and a server track, and one gate that both must pass together.
 
 ### Phase 0 — Foundations
 
-| | Claude (web) | Grok (server) |
+| | Web | Server |
 | - | ------------ | ------------- |
 | 1 | **C0** Repo: `git init`, `master` and `dev`, `.gitignore`; move the HTML to `legacy/` unchanged. | **G0** Scaffold `server/` (three crates, lints, toolchain), CI, Compose with Postgres. |
 | 2 | **C1** Fixture generator: runs the legacy engine in Node and writes `fixtures/engine/*.json`, at least 40 games covering every player count, format, expansion, ability and scoring mode, plus rejected actions. | **G1** Port rules, reducer, view and bots to `skt-engine`; conformance harness over `fixtures/engine/`; leak property tests. |
@@ -208,7 +205,7 @@ tests pass; `cargo fmt`, `clippy`, `test` pass.
 
 ### Phase 1 — One table, online (the vertical slice)
 
-| | Claude (web) | Grok (server) |
+| | Web | Server |
 | - | ------------ | ------------- |
 | 1 | **C4** `Table` interface; local seats replace "non-bot means this device"; async dispatch with reject and timeout. | **G3** Guest sessions (cookie), `/api/v1/config`, `/me`, the WebSocket with `hello`/`welcome`, heartbeat, limits. |
 | 2 | **C5** Socket client (reconnect with backoff, resume, request/ack, server-clock offset) and `RemoteTable`. Mock server speaking protocol v1. | **G4** Private lobbies: create, join by code, ready, settings, bots, kick, host migration, start. |
@@ -221,7 +218,7 @@ reloads mid-trick and returns to the same hand, and the cheat probe is rejected 
 
 ### Phase 2 — Accounts and randoms (casual)
 
-| | Claude (web) | Grok (server) |
+| | Web | Server |
 | - | ------------ | ------------- |
 | 1 | **C9** Sign-up, sign-in, guest upgrade, profile, name and colour. | **G8** Register, login, logout, guest upgrade, username rules, rate limits. |
 | 2 | **C10** Public lobby browser; quick-play queue screen. | **G9** Public lobby list; casual matchmaker with bot fill. |
@@ -232,7 +229,7 @@ time; a registered account keeps its history across devices.
 
 ### Phase 3 — Ranked
 
-| | Claude (web) | Grok (server) |
+| | Web | Server |
 | - | ------------ | ------------- |
 | 1 | **C12** Ranked queue, tier badge, rating change after the game, placement state. | **G11** Ranked queue (rating window that widens with waiting), solo-only, account-only. |
 | 2 | **C13** Ladder and season screens. | **G12** Weng-Lin ratings, seasons, ladder endpoint, all in the result transaction. |
@@ -243,9 +240,9 @@ cooled down; the other three get a normal result.
 
 ### Phase 4 — Hardening and launch
 
-- Grok: recovery of running games after a restart (replay the action log), load test, metrics,
+- Server: recovery of running games after a restart (replay the action log), load test, metrics,
   production Compose with nginx and TLS, backups, graceful drain on deploy.
-- Claude: installable PWA, offline fallback, accessibility pass, empty and error states everywhere,
+- Web: installable PWA, offline fallback, accessibility pass, empty and error states everywhere,
   "reload to update" on a protocol bump.
 - Both: security review against `server-authority.md`; report and block; optionally friends list
   and invites, spectating with a delay, and the WebAssembly engine replacing the JS one.
@@ -258,7 +255,7 @@ cooled down; the other three get a normal result.
 SkullKingTavern/
   AGENTS.md  CLAUDE.md
   legacy/Skull King Tavern.html     the original build, kept as the behavior reference
-  web/                              Claude — Vite+ app
+  web/                              Vite+ app
     src/game/        reference engine: rules, engine, bots (typed, from the legacy file)
     src/table/       Table interface, LocalTable, RemoteTable, mock server
     src/net/         REST client, socket client, server clock
@@ -266,21 +263,21 @@ SkullKingTavern/
     src/tableview/   the legacy table renderer, art, motion
     src/screens/  src/components/  src/sound/  src/styles/tokens.css
     scripts/         fixture generator
-  server/                           Grok — Rust workspace
+  server/                           Rust workspace
     crates/skt-engine/  crates/skt-protocol/  crates/skt-server/
     migrations/postgres/
   fixtures/engine/                  golden games (from the reference engine)
   fixtures/protocol/                one sample per message (from skt-protocol)
-  design/web.quill                  Claude — Quill only (see docs/agent-rules/design-sync.md for first use)
+  design/web.quill                  Quill only (see docs/agent-rules/design-sync.md for first use)
   docs/  multiplayer-plan.md  protocol.md  engine-conformance.md  agent-rules/  handover/
-  docker-compose.yml                Grok
+  docker-compose.yml
 ```
 
 ---
 
 ## 7. Decisions taken, for the owner to overrule
 
-These are settled in this plan so both agents can start. Changing one is cheap now and expensive
+These are settled in this plan so both tracks can start. Changing one is cheap now and expensive
 after Phase 1.
 
 | # | Decision | Chosen | Why | Alternative |
@@ -292,9 +289,9 @@ after Phase 1.
 | D5 | Standard ruleset | 4 players, classic scoring, base deck, classic format (1 through 10 cards) | The owner set the default deal to round 1 with 1 card, through 10 rounds of 10 | Skip to the Brawl (five rounds of 6 to 10) |
 | D6 | Chat | Emotes only | Nothing to moderate at launch | Free text with reporting and filters |
 | D7 | Rating | Weng-Lin via the `skillratings` crate | Built for more than two players | Pairwise Elo (simpler, slower to converge) |
-| D8 | Engine in the client | JS reference engine now, WebAssembly later | Unblocks both agents today | WebAssembly first (one engine sooner, blocks the web port on Grok) |
+| D8 | Engine in the client | JS reference engine now, WebAssembly later | Unblocks both tracks today | WebAssembly first (one engine sooner, blocks the web port on the server) |
 | D9 | Infrastructure | One node, Postgres, no Redis | Enough for thousands of tables | Redis and several nodes from the start |
-| D10 | Agent commits | Each agent commits on its own feature branch; no push or merge without the owner | A handover has to name a commit | shroud's stricter "commit only when asked" |
+| D10 | Agent commits | Agents commit on `dev`; no push or merge without the owner | The work is on record as it goes | shroud's stricter "commit only when asked" |
 
 Not technical, but the owner should weigh it before a public launch: "Skull King" is a trademark of
 Grandpa Beck's Games and the rules are theirs. The art here is original, but a public ranked service

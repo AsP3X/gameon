@@ -2,8 +2,7 @@
 
 Use **Quill only** for UI design and synchronization. Every visible change in `web/` belongs
 in the editable source in the same change. Design new screens before building them and retire
-removed states. Follow [agent routing](agent-routing.md) and include the screens, states and
-copy in the UI handover. Grok does not edit design files.
+removed states.
 
 ## Source and first use
 
