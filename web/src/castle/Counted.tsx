@@ -32,6 +32,8 @@ export const nameAt = (table: TableInfo, you: number, seat: number): string =>
 type Style = CSSProperties & Record<`--${string}`, string | number>;
 /** How many players share the height beside the castle (castle-count.css). */
 export const many = (players: number): Style => ({ '--n': players });
+/** Which of its kind something is, from 0: what comes in later waits longer (castle-win.css). */
+export const nth = (k: number): Style => ({ '--k': k });
 
 /** "Your castle", "Counting Anne’s castle": a name too long for the line is cut, and nothing else is. */
 export function CastleOf({ name, yours, before = '' }: { name: string; yours: boolean; before?: string }) {

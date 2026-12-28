@@ -1,0 +1,577 @@
+/* The castle game's winning screen (src/castle/Victory.tsx), on the page of the finish (castle-count.css,
+   which has its night, its titles and its buttons). Every selector has a class of its own, `cw-`; colours
+   come from tokens.css only.
+
+   Drawn as `Castle-Phone-Win` at 390 by 844 and as `Castle-Win` at 1440 by 900: one column on a phone,
+   and from 1024 px the winner stands beside the scoreboard. */
+
+/* ---------- the winner ---------- */
+.cw-hero {
+  position: relative;
+  display: grid;
+  flex: none;
+  justify-items: center;
+  margin-bottom: 14px;
+  text-align: center;
+}
+.cw-hero > * {
+  position: relative;
+}
+/* As on Skull King's end screen: a fan of light, turning slowly. */
+.cw-hero > .cw-rays {
+  --light: 300px;
+  position: absolute;
+  top: 82px;
+  left: 50%;
+  width: var(--light);
+  height: var(--light);
+  margin: calc(var(--light) / -2) 0 0 calc(var(--light) / -2);
+  border-radius: 50%;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--gold) 34%, transparent) 0 9deg, transparent 9deg 18deg);
+  mask: radial-gradient(circle, var(--ink) 25%, transparent 69%);
+}
+.cw-champions {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+.cw-champion {
+  display: grid;
+  justify-items: center;
+}
+.cw-crown {
+  width: 56px;
+  height: 56px;
+  margin-bottom: -13px;
+  fill: var(--gold);
+  filter: drop-shadow(0 2px 0 var(--gold-d));
+}
+/* Two or more of them, with smaller pictures. */
+.cw-champion:not(:only-child) .cw-crown {
+  width: 40px;
+  height: 40px;
+  margin-bottom: -9px;
+}
+.cw-realm {
+  margin-top: 6px;
+  color: var(--table-muted);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+.cw-title {
+  max-width: 100%;
+  min-width: 0;
+  font-size: 30px;
+}
+.cw-title.cw-long {
+  font-size: min(22px, 5.4vw);
+}
+.cw-points {
+  color: var(--table-muted);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 20px;
+}
+/* On a phone the scoreboard speaks for itself. */
+.cw-page .cw-final {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---------- the scoreboard ---------- */
+.cw-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.cw-places {
+  display: grid;
+  gap: 6px;
+}
+.cw-page .cw-row {
+  display: grid;
+  grid-template: 'place face who gold score go' auto 'place face made gold score go' auto / 24px 32px minmax(
+      0,
+      1fr
+    ) auto auto 18px;
+  align-content: center;
+  align-items: center;
+  column-gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  padding: 3px 12px 3px 10px;
+  border-radius: 14px;
+  background: var(--night-panel);
+  color: var(--white);
+  text-align: left;
+}
+.cw-page .cw-row.cw-you {
+  background: var(--table-felt);
+  box-shadow: inset 0 0 0 2px var(--lime);
+}
+.cw-place {
+  grid-area: place;
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--table-muted);
+  font-size: 14px;
+  font-weight: 900;
+}
+/* Gold, silver and bronze. */
+.cw-place:is([data-place='1'], [data-place='2'], [data-place='3']) {
+  background: var(--gold);
+  color: var(--ink);
+}
+.cw-place[data-place='2'] {
+  background: var(--c-blank);
+}
+.cw-place[data-place='3'] {
+  background: var(--c-bag);
+}
+.cw-row > .avatar {
+  grid-area: face;
+}
+.cw-who {
+  grid-area: who;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 21px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cw-made {
+  grid-area: made;
+  color: var(--table-muted);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.cw-gold {
+  grid-area: gold;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--table-muted);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+}
+.cw-score {
+  grid-area: score;
+  font-size: 20px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.cw-you .cw-score {
+  color: var(--lime);
+}
+.cw-row > .go-icon {
+  grid-area: go;
+  width: 18px;
+  height: 18px;
+  color: var(--table-muted);
+}
+.cw-hint {
+  display: none;
+}
+
+/* ---------- the achievements ---------- */
+.cw-page {
+  --above: 14px;
+}
+/* The frame around every page takes the margins from all lists (`#gameon ul`, gameon.css). */
+#gameon .cw-tiles {
+  margin-top: var(--above);
+}
+.cw-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  perspective: 700px;
+}
+.cw-tile {
+  display: grid;
+  grid-template: 'badge what' auto 'badge by' auto 'badge with' auto / 36px minmax(0, 1fr);
+  align-content: center;
+  column-gap: 8px;
+  min-height: 64px;
+  padding: 5px 3px 5px 9px;
+  border-radius: 14px;
+  background: var(--night-panel);
+}
+.cw-badge {
+  grid-area: badge;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--of);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--of), var(--ink) 25%);
+}
+.cw-badge svg {
+  width: 56%;
+  stroke: var(--ink);
+}
+.cw-what {
+  grid-area: what;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 18px;
+}
+/* Only names are cut. */
+.cw-by {
+  grid-area: by;
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--table-muted);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 16px;
+  white-space: pre;
+}
+.cw-with {
+  grid-area: with;
+  color: var(--table-muted);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+  text-wrap: balance;
+}
+
+/* ---------- a low or a narrow phone: the same, closer together ---------- */
+@media (max-width: 1023px) and (max-height: 843px) {
+  .cw-hero {
+    margin-bottom: 8px;
+  }
+  .cw-champion .avatar {
+    scale: 0.8;
+    margin-block: -8px;
+  }
+  .cw-crown,
+  .cw-champion:not(:only-child) .cw-crown {
+    width: 36px;
+    height: 36px;
+    margin-bottom: -4px;
+  }
+  .cw-hero > .cw-rays {
+    --light: 220px;
+    top: 58px;
+  }
+  .cw-realm {
+    margin-top: 2px;
+    line-height: 16px;
+  }
+  .cw-title {
+    font-size: 25px;
+  }
+  .cw-places {
+    gap: 5px;
+  }
+  .cw-page .cw-row {
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .cw-tiles {
+    gap: 6px;
+  }
+  .cw-page {
+    --above: 8px;
+  }
+  .cw-tile {
+    min-height: 54px;
+    padding-block: 2px;
+  }
+}
+
+/* ---------- side by side ---------- */
+@media (min-width: 1024px) {
+  .cw-page {
+    /* The winner's column. The winner's name is as large as it allows. */
+    --left: var(--nine);
+    --name: calc(var(--left) * 0.104);
+    grid-template-columns: var(--left) minmax(0, 1fr);
+  }
+  .cw-hero {
+    grid-area: 2 / 1 / 4 / 2;
+    align-content: center;
+    align-self: center;
+    margin: 0 0 8px;
+  }
+  .cw-hero > .cw-rays {
+    --light: calc(var(--left) * 1.12);
+    top: 46%;
+  }
+  .cw-champions {
+    gap: 20px;
+  }
+  .cw-crown {
+    width: 96px;
+    height: 96px;
+    margin-bottom: -22px;
+  }
+  .cw-champion:not(:only-child) .cw-crown {
+    width: 64px;
+    height: 64px;
+    margin-bottom: -15px;
+  }
+  .cw-realm {
+    margin-top: 22px;
+    font-size: 16px;
+    line-height: 26px;
+  }
+  .cw-page .cw-title {
+    font-size: var(--name);
+    line-height: 1.3;
+  }
+  .cw-page .cw-title.cw-long {
+    font-size: calc(var(--name) * 0.58);
+    line-height: 1.7;
+  }
+  .cw-title .cw-line {
+    justify-content: center;
+  }
+  .cw-points {
+    font-size: 20px;
+    line-height: 30px;
+  }
+  .cw-page .cw-final {
+    position: static;
+    grid-area: 2 / 2;
+    width: auto;
+    height: auto;
+    margin: var(--title) 0 calc(var(--title) * -1);
+    clip-path: none;
+  }
+  .cw-side {
+    grid-area: 3 / 2;
+    min-height: var(--high);
+    margin-top: calc(var(--title) + 20px);
+  }
+  .cw-places {
+    gap: 8px;
+  }
+  .cw-page .cw-row {
+    grid-template: 'place face who made gold score go' auto / 34px 44px minmax(0, 1fr) auto auto minmax(66px, auto) 24px;
+    column-gap: 18px;
+    height: clamp(44px, calc((var(--high) - 2 * var(--award) - var(--else) - (var(--n) - 1) * 8px) / var(--n)), 72px);
+    min-height: 0;
+    padding: 0 22px 0 18px;
+    border-radius: 20px;
+  }
+  .cw-place {
+    height: 34px;
+    font-size: 19px;
+  }
+  .cw-who {
+    font-size: 21px;
+    line-height: 1.3;
+  }
+  .cw-made {
+    font-size: 16px;
+  }
+  .cw-gold {
+    gap: 4px;
+    font-size: 18px;
+  }
+  .cw-score {
+    font-size: 34px;
+    text-align: right;
+  }
+  .cw-row > .go-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .cw-hint {
+    display: block;
+    flex: none;
+    height: 26px;
+    margin-top: 12px;
+    color: var(--table-muted);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 26px;
+  }
+  .cw-tiles {
+    flex: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 8px;
+  }
+  .cw-page {
+    --above: 18px;
+  }
+  .cw-tile {
+    grid-template-columns: 48px minmax(0, 1fr);
+    column-gap: 14px;
+    min-height: var(--award);
+    padding: 3px 14px 3px 16px;
+    border-radius: 20px;
+  }
+  .cw-badge {
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+  }
+  .cw-what {
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .cw-by,
+  .cw-with {
+    font-size: 15px;
+    line-height: 21px;
+  }
+}
+/* ---------- side by side in a low window ---------- */
+@media (min-width: 1024px) and (max-height: 819px) {
+  .cw-hint {
+    height: 24px;
+    margin-top: 6px;
+    line-height: 24px;
+  }
+  .cw-tiles {
+    gap: 8px;
+  }
+  .cw-page {
+    --above: 10px;
+  }
+  .cw-what {
+    font-size: 16px;
+    line-height: 21px;
+  }
+  .cw-by,
+  .cw-with {
+    font-size: 14px;
+    line-height: 18px;
+  }
+}
+@media (min-width: 1024px) and (max-height: 699px) {
+  .cw-hint {
+    display: none;
+  }
+}
+/* ---------- side by side in a narrow window ---------- */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .cw-page {
+    --left: 300px;
+  }
+  /* What the points are made of stands under the name, as on a phone. */
+  .cw-page .cw-row {
+    grid-template: 'place face who gold score go' auto 'place face made gold score go' auto / 34px 44px minmax(
+        0,
+        1fr
+      ) auto minmax(60px, auto) 24px;
+    column-gap: 14px;
+  }
+  .cw-who {
+    font-size: 17px;
+    line-height: 22px;
+  }
+  .cw-made {
+    font-size: 13px;
+    line-height: 17px;
+  }
+  .cw-tile {
+    grid-template-columns: 36px minmax(0, 1fr);
+    column-gap: 10px;
+    padding-inline: 10px 6px;
+  }
+  .cw-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+  }
+  .cw-what {
+    font-size: 15px;
+  }
+  .cw-by,
+  .cw-with {
+    font-size: 13px;
+    line-height: 17px;
+  }
+}
+
+/* ---------- what moves: the light, and after the count one thing after the other ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .cw-rays {
+    animation: cw-turn 24s linear infinite;
+  }
+  .cw-live .cw-champion .avatar {
+    animation: cw-pop 0.55s var(--spring) both;
+  }
+  .cw-live .cw-crown {
+    animation: cw-drop 0.75s 0.3s var(--spring) both;
+  }
+  .cw-live .cw-places > li {
+    animation: cw-rise 0.45s calc(0.7s + var(--k) * 0.14s) var(--ease-out) both;
+  }
+  .cw-live .cw-tile {
+    transform-origin: 50% 0;
+    animation: cw-flip 0.55s calc(1.6s + var(--k) * 0.3s) var(--spring) both;
+  }
+}
+@keyframes cw-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes cw-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes cw-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-70px) rotate(-14deg);
+  }
+}
+@keyframes cw-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+@keyframes cw-flip {
+  from {
+    opacity: 0;
+    transform: rotateX(-85deg);
+  }
+}
+
+/* ---------- forced colours (see castle.css) ---------- */
+@media (forced-colors: active) {
+  .cw-crown,
+  .cw-badge,
+  .cw-place,
+  .cw-rays {
+    forced-color-adjust: none;
+  }
+  .cw-place:not([data-place='1'], [data-place='2'], [data-place='3']) {
+    color: CanvasText;
+  }
+  .cw-page .cw-row {
+    border: 1px solid ButtonText;
+  }
+  .cw-page .cw-row.cw-you {
+    border: 3px solid Highlight;
+  }
+  .cw-tile {
+    border: 1px solid CanvasText;
+  }
+}

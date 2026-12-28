@@ -128,10 +128,12 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Phone-Rival` | 390 × 844 | Another player's castle |
 | `Castle-Count` | 1440 × 900 | The count, halfway through your castle |
 | `Castle-Phone-Counting` | 390 × 844 | The same moment on a phone |
-| `Castle-Result` | 1440 × 900 | The result on a wide screen |
-| `Castle-Phone-Count` | 390 × 844 | The result |
-| `Castle-Result-Shared`, `Castle-Phone-Result-Shared` | 1440 × 900, 390 × 844 | A shared first place: a small crown on each winner's picture |
-| `Castle-Result-Notices`, `Castle-Phone-Result-Notices` | 1784 × 416, 1236 × 328 | The end of the result without a connection, and when the others already play again. On the phone also an award in two lines, 360 wide |
+| `Castle-Win`, `Castle-Phone-Win` | 1440 × 900, 390 × 844 | The winning screen: the winner, the scoreboard and the achievements |
+| `Castle-Phone-Win-Shared` | 390 × 844 | The same with a shared first place: two winners, each with a crown |
+| `Castle-Result` | 1440 × 900 | A castle looked at from the winning screen: its cards and what its player won |
+| `Castle-Phone-Count` | 390 × 844 | The same on a phone |
+| `Castle-Result-Shared`, `Castle-Phone-Result-Shared` | 1440 × 900, 390 × 844 | A castle after a shared first place: a small crown on each winner's picture |
+| `Castle-Result-Notices`, `Castle-Phone-Result-Notices` | 1784 × 416, 1236 × 328 | The end of such a castle's page without a connection, and when the others already play again. On the phone also an achievement in two lines, 360 wide |
 | `Castle-Cards` | 1440 × 1120 | How a card reads, every sign, the rarer ones in a group of their own, every state |
 | `Castle-Deck` | 1440 × 760 | 27 of the 78 fronts and the back: the pattern for all of them, which the page builds itself |
 | `Castle-Rules`, `Castle-Phone-Rules` | 1440 × 1116, 390 × 894 | The rules in short, every sign, and all the cards under two tabs, light and dark |
@@ -304,19 +306,30 @@ move. (My call; Ocho has no clock today.)
    outlined, everything it counts is ringed with its share ("+2" on each of four crowns), and the rest
    dims. Beside the total stands "8 from the Jester" and one line of why. Then the keys. The bars move
    as it counts. A phone counts in the layout of `Castle-Phone-Count`, with the line of why where the
-   awards come later.
-3. The result follows on the same screen, on a phone as `Castle-Phone-Count`, on a wide screen as
-   `Castle-Result`: places with a crown and Skull King's confetti, the castle, and awards (two on a
-   phone, up to four on a wide screen). Picking a player shows how their castle scored. There is no
-   separate podium. Ties go to the most gold outside purses, then the win is shared.
-4. "Play again" keeps the table and its people. "Leave" goes to the home page.
+   achievements stand later.
+3. The winning screen follows, `Castle-Win` and `Castle-Phone-Win`, as after a game of Skull King; the
+   owner asked for that on 2026-12-28. The winner's picture stands before a slowly turning fan of light,
+   under a crown, with "Ruler of the realm", "You win by 9" and the points. Then the scoreboard, from
+   first to last, with gold, silver and bronze places and what the points are made of ("Cards 77 + keys
+   4"), and the achievements as tiles. Ties go to the most gold outside purses, which then stands beside
+   the points; after that the win is shared, and every winner has a crown.
+4. It comes in step by step, in about four seconds: the crown drops, the places appear from last to
+   first, and the achievements turn over one by one, each with a chime. Everybody hears the fanfare and
+   sees the confetti, not only the winner. The buttons work at once. After a reload, or with reduced
+   motion, all of it just stands there.
+5. Picking a player shows how their castle scored, on a phone as `Castle-Phone-Count`, on a wide screen
+   as `Castle-Result`: the castle, everybody's place, and what this player won (two on a phone, up to
+   four on a wide screen). "Scoreboard" leads back.
+6. "Play again" keeps the table and its people. "Leave" goes to the home page.
 
-A castle takes about 8 seconds, and "Skip the count" jumps to the result for you only. With reduced
+A castle takes about 8 seconds, and "Skip the count" jumps to the winning screen for you only. With reduced
 motion each castle appears counted, one after the other.
 
-Awards, in this order, passing over one whose winner already has an award: strongest row, best single
-card, fullest purses, most keys left, cheapest castle (the least gold paid), most shields of one
-kind. No award is given for a tie of more than two, or for a value of 0.
+There are six achievements, and every one that was earned is given, also several to one player. In this
+order: Grand hall (the strongest row), Guest of honor (the best single card), Treasurer (the fullest
+purses), Key keeper (the most keys left), Bargain hunter (the least gold paid for a castle) and Banner
+bearer (the most shields of one kind). Two who are equal share one. None is given for a tie of more than
+two, or for a value of 0. In 240 games between bots there were five or six each time.
 
 ## Cards
 

@@ -679,7 +679,7 @@ describe("the castle game's table address", () => {
     expect($('h1')?.textContent).toBe('You win by 9');
     expect(has('Play again')).toBe(false);
     await settle(60_000);
-    expect($('.cc-result')).not.toBeNull();
+    expect($('.cw-page')).not.toBeNull();
     await press('To the waiting room');
     expect($('.ch-waiting')).not.toBeNull();
     expect($('.oc-wait-head p')?.textContent).toBe('3 players · Open table');

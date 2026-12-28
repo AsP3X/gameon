@@ -256,10 +256,19 @@ describe('a solo game against four bots, on a phone of 360 by 664', () => {
     expect((await solo.page.getByRole('heading', { level: 1 }).textContent())?.startsWith('You')).toBe(
       mine?.place === 1,
     );
-    // The line under your castle adds up to your points.
+    // As after Skull King's games there are achievements, each with its winner.
+    const tiles = solo.page.locator('.cw-tile');
+    expect(await tiles.count()).toBeGreaterThan(0);
+    expect(await tiles.locator('.cw-by').allTextContents()).not.toContain('');
+
+    // From your row to your castle: the line under it adds up to your points.
+    await solo.tap(solo.page.locator('.cw-you'));
     const made = ((await solo.page.locator('.cc-made').textContent()) ?? '').match(/\d+/g)?.map(Number) ?? [];
     expect(made).toHaveLength(3);
     expect([made[0] + made[1], made[2]]).toEqual([mine?.points, mine?.points]);
+    await picture(solo, 'solo-result-castle');
+    await solo.tap(solo.button('Scoreboard'));
+    expect(await solo.places()).toEqual(places);
     expect(solo.errors).toEqual([]);
   });
 

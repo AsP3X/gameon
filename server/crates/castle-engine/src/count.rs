@@ -231,7 +231,7 @@ fn shares(scoring: Placed, player: &Player) -> Vec<CardPoints> {
         .collect()
 }
 
-// Human: One award after the other. Nobody gets two, so an award is passed over as soon as one of its winners has one. Three who are equal get none, and neither does a 0.
+// Human: Every award that somebody earned, as in Skull King: one player can have several. Three who are equal get none, and neither does a 0.
 // Agent: READS the players with the gold on purses and their counts, both by seat; RETURNS the awards given in the order of Award::ALL.
 fn awards(players: &[Player], castles: &[CastleCount]) -> Vec<AwardGiven> {
     let mut given: Vec<AwardGiven> = Vec::new();
@@ -254,11 +254,7 @@ fn awards(players: &[Player], castles: &[CastleCount]) -> Vec<AwardGiven> {
             .filter(|(other, _)| *other == value)
             .map(|(_, winner)| winner)
             .collect();
-        let has_one = |winner: &Winner| {
-            let mut earlier = given.iter().flat_map(|award| &award.winners);
-            earlier.any(|other| other.seat == winner.seat)
-        };
-        if winners.len() <= 2 && !winners.iter().any(has_one) {
+        if winners.len() <= 2 {
             given.push(AwardGiven {
                 award,
                 value,

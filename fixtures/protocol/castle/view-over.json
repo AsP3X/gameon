@@ -810,6 +810,17 @@
           ]
         },
         {
+          "award": "bestCard",
+          "value": 25,
+          "winners": [
+            {
+              "seat": 1,
+              "card": 38,
+              "shield": null
+            }
+          ]
+        },
+        {
           "award": "fullestPurses",
           "value": 7,
           "winners": [

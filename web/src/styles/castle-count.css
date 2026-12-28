@@ -1,5 +1,6 @@
-/* The castle game's finish: the count and the result (src/castle/Count.tsx, Result.tsx). Every selector
-   has a class of its own, `cc-`; colours come from tokens.css only.
+/* The castle game's finish: the count and the castles of the result (src/castle/Count.tsx, Castles.tsx).
+   The winning screen between them is in castle-win.css. Every selector has a class of its own, `cc-`;
+   colours come from tokens.css only.
 
    Drawn as `Castle-Count` and `Castle-Result` at 1440 by 900 and as `Castle-Phone-Count` at 390 by 844.
    The page is one column on a phone and two from 1024 px. In both, everything has its own height but
@@ -507,16 +508,13 @@ main.cc-page button:focus-visible {
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 50%;
-  background: var(--gold);
+  border-radius: 12px;
+  background: var(--of);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--of), var(--ink) 25%);
 }
 .cc-medal svg {
   width: 56%;
-  fill: none;
   stroke: var(--ink);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 /* ---------- what can be pressed ---------- */
@@ -566,6 +564,9 @@ main.cc-page button:focus-visible {
   margin-top: auto;
   padding: 10px 6px 22px;
   background: var(--night);
+}
+.cc-actions .cc-chip {
+  padding-inline: 6px;
 }
 .cc-refused {
   grid-column: 1 / -1;
@@ -981,6 +982,7 @@ main.cc-page button:focus-visible {
   .cc-medal {
     width: 52px;
     height: 52px;
+    border-radius: 16px;
   }
   .cc-actions {
     flex: none;

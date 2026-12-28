@@ -5,6 +5,7 @@ import '../styles/castle.css';
 import '../styles/castle-home.css';
 import '../styles/castle-table.css';
 import '../styles/castle-count.css';
+import '../styles/castle-win.css';
 import '../styles/castle-rules.css';
 
 export { CastlePage } from './CastlePage';

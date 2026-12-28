@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-/* The finish in the page: the count on its clock, then the result with places and awards. How it
-   looks is compared with the frames by eye; here is what happens when, and what is sent. */
+/* The finish in the page: the count on its clock, then the winning screen with the places and the
+   achievements, and from there each castle. How it looks is compared with the frames by eye; here is
+   what happens when, and what is sent. */
 import { act, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
@@ -98,10 +99,12 @@ const reloaded = (change?: (game: Game) => void): Game =>
     change?.(game);
   });
 const player = (seat: number): HTMLButtonElement => {
-  const found = $$('.cc-players button').find((b) => b.dataset.seat === String(seat));
+  const found = $$('button[data-seat]').find((b) => b.dataset.seat === String(seat));
   if (!found) throw new Error(`No player ${seat}`);
   return found as HTMLButtonElement;
 };
+/** From the winning screen to the castle of seat `seat`, and there to another one. */
+const look = (seat: number): void => act(() => player(seat).click());
 /** Make seat `seat` end with this many points, on this place. */
 const place = ({ view }: Game, places: Record<number, [total: number, place: number]>): void => {
   const count = view.count;
@@ -365,6 +368,13 @@ describe('the sounds of the count', () => {
     expect(play().at(-1)).toEqual(['fanfare']);
   });
 
+  it('are the same at the end for who has not won: it is the winner who is celebrated', async () => {
+    draw(over((game) => place(game, { 0: [60, 4], 1: [70, 3], 2: [90, 1], 3: [80, 2] })));
+    spy.mockClear();
+    await press('Skip the count');
+    expect(play()).toEqual([['fanfare']]);
+  });
+
   it('are only that of the end when the count is skipped', async () => {
     draw(over());
     pass(100);
@@ -381,28 +391,25 @@ describe('the sounds of the count', () => {
   });
 });
 
-describe('the result', () => {
-  const rows = (): string[] => $$('.cc-players button').map((b) => b.dataset.seat ?? '');
+describe('the winning screen', () => {
+  const rows = (): string[] => $$('.cw-places button').map((b) => b.dataset.seat ?? '');
 
-  it('lists the places from first to last on a wide screen, with a crown on the first', () => {
+  it('has the winner under a crown, with the points and by how much', () => {
     draw(reloaded());
-    expect(rows()).toEqual(['0', '1', '2', '3']);
-    expect(texts('.cc-place')).toEqual(['Place 1', 'Place 2', 'Place 3', 'Place 4']);
-    expect(player(0).querySelector('.cc-crown')).not.toBeNull();
-    expect($$('.cc-players .cc-crown')).toHaveLength(1);
+    expect(texts('.cw-champion .avatar')).toEqual(['Y']);
+    expect($$('.cw-champion .cw-crown')).toHaveLength(1);
+    expect(text('.cw-realm')).toBe('Ruler of the realm');
+    expect(text('h1')).toBe('You win by 9');
+    expect(text('.cw-points')).toBe('81 points');
   });
 
-  it('lists them from last to first on a phone', () => {
-    wide = false;
-    draw(reloaded());
-    expect(rows()).toEqual(['3', '2', '1', '0']);
-  });
-
-  it('crowns everybody on a shared first place, and names them', () => {
+  it('has everybody who shares the win there', () => {
     draw(reloaded((game) => place(game, { 0: [80, 1], 1: [80, 1], 2: [70, 3], 3: [60, 4] })));
+    expect(texts('.cw-champion .avatar')).toEqual(['Y', 'C']);
+    expect($$('.cw-champion .cw-crown')).toHaveLength(2);
+    expect(text('.cw-realm')).toBe('Rulers of the realm');
     expect(text('h1')).toBe('You and Calico share the win');
-    expect($$('.cc-players .cc-crown')).toHaveLength(2);
-    expect(texts('.cc-place')).toEqual(['Place 1', 'Place 1', 'Place 3', 'Place 4']);
+    expect(texts('.cw-place')).toEqual(['Place 1', 'Place 1', 'Place 3', 'Place 4']);
   });
 
   it.each([
@@ -418,13 +425,32 @@ describe('the result', () => {
     expect(text('h1')).toBe(title);
   });
 
+  it('is a scoreboard: from first to last, with what the points are made of, on a phone as well', () => {
+    for (wide of [true, false]) {
+      draw(reloaded());
+      expect(rows()).toEqual(['0', '1', '2', '3']);
+      expect(texts('.cw-place')).toEqual(['Place 1', 'Place 2', 'Place 3', 'Place 4']);
+      expect(texts('.cw-who')).toEqual(['You', 'Calico', 'Morgan', 'Anne']);
+      expect(texts('.cw-made')).toEqual([
+        'Cards 77 + keys 4',
+        'Cards 70 + keys 2',
+        'Cards 38 + keys 8',
+        'Cards 32 + keys 3',
+      ]);
+      expect(texts('.cw-score')).toEqual(['81 points', '72 points', '46 points', '35 points']);
+      // You find yourself in it.
+      expect($$('.cw-you').map((row) => row.dataset.seat)).toEqual(['0']);
+      act(() => root.render(null));
+    }
+  });
+
   it('shows the gold that decided between equal points, and only there', () => {
     draw(
       reloaded((game) => {
         place(game, { 0: [81, 2], 1: [81, 1], 2: [46, 3], 3: [35, 4] });
       }),
     );
-    expect($$('.cc-players button').map((b) => b.querySelector('.cc-gold')?.textContent ?? '')).toEqual([
+    expect($$('.cw-places button').map((b) => b.querySelector('.cw-gold')?.textContent ?? '')).toEqual([
       '10 gold left',
       '0 gold left',
       '',
@@ -432,30 +458,152 @@ describe('the result', () => {
     ]);
   });
 
-  it('shows your castle first, and any other when its player is picked', () => {
-    draw(reloaded());
-    expect(text('h2')).toBe('Your castle');
-    expect(player(0).getAttribute('aria-pressed')).toBe('true');
-    expect(texts('.ca-worth')).toEqual(['6', '10', '10', '4', '12', '8', '8', '7', '12']);
-    expect(text('.cc-made')).toBe('Cards 77 + Keys 4 = 81');
-    act(() => player(2).click());
-    expect(text('h2')).toBe('Morgan’s castle');
-    expect(player(0).getAttribute('aria-pressed')).toBe('false');
-    expect(player(2).getAttribute('aria-pressed')).toBe('true');
-    // Two of the nine lie face down or score nothing; the face-down one has no badge.
-    expect($$('.cc-cell .ca-down')).toHaveLength(1);
-    expect(text('.cc-made')).toBe('Cards 38 + Keys 8 = 46');
-    // The result is still the result.
-    expect(text('h1')).toBe('You win by 9');
+  it('gives every achievement of the game, on a phone as well', () => {
+    const all = ['strongestRow', 'bestCard', 'fullestPurses', 'mostKeys', 'cheapest', 'mostOfOneShield'] as const;
+    for (wide of [true, false]) {
+      draw(
+        reloaded(({ view }) => {
+          if (view.count) view.count.awards = all.map((a) => award({ award: a }));
+        }),
+      );
+      expect(texts('.cw-tile .cw-what')).toEqual([
+        'Grand hall',
+        'Guest of honor',
+        'Treasurer',
+        'Key keeper',
+        'Bargain hunter',
+        'Banner bearer',
+      ]);
+      expect($$('.cw-tile .cw-badge svg')).toHaveLength(6);
+      act(() => root.render(null));
+    }
   });
 
-  it('tells who listens that a card lies face down and gives nothing', () => {
+  it('says for each of them who won it and with what', () => {
+    const says = (given: AwardGiven): string[] => {
+      draw(
+        reloaded(({ view }) => {
+          if (view.count) view.count.awards = [given];
+        }),
+      );
+      return ['.cw-what', '.cw-by', '.cw-with'].map((s) => text(`.cw-tile ${s}`) ?? '');
+    };
+    expect(says(award({ award: 'strongestRow', value: 33, seats: [1] }))).toEqual([
+      'Grand hall',
+      'Calico',
+      '33 points, bottom row',
+    ]);
+    const bee = CARDS.findIndex((c) => c.slug === 'beekeeper');
+    expect(says(award({ award: 'bestCard', value: 18, winners: [{ seat: 2, card: bee, shield: null }] }))).toEqual([
+      'Guest of honor',
+      'Morgan',
+      `${cardName(bee)}, 18 points`,
+    ]);
+    expect(says(award({ award: 'fullestPurses', value: 7 }))).toEqual(['Treasurer', 'You', '7 gold on purses']);
+    expect(says(award({ award: 'mostKeys', value: 1 }))).toEqual(['Key keeper', 'You', '1 key left']);
+    expect(says(award({ award: 'cheapest', value: 19, seats: [3] }))).toEqual([
+      'Bargain hunter',
+      'Anne',
+      'paid only 19 gold',
+    ]);
+    expect(
+      says(award({ award: 'mostOfOneShield', value: 5, winners: [{ seat: 0, card: null, shield: 'nobility' }] })),
+    ).toEqual(['Banner bearer', 'You', '5 Nobility shields']);
+  });
+
+  it('says of two who are equal what each of them has', () => {
+    const says = (given: Parameters<typeof award>[0]): string[] => {
+      draw(
+        reloaded(({ view }) => {
+          if (view.count) view.count.awards = [award(given)];
+        }),
+      );
+      return ['.cw-by', '.cw-with'].map((s) => text(`.cw-tile ${s}`) ?? '');
+    };
+    const [bee, other] = [CARDS.findIndex((c) => c.slug === 'beekeeper'), CARDS.findIndex((c) => c.slug === 'monk')];
+    const seats = [1, 2],
+      with2 = (one: Partial<AwardGiven['winners'][number]>, two = one): AwardGiven['winners'] => [
+        { seat: 1, card: null, shield: null, ...one },
+        { seat: 2, card: null, shield: null, ...two },
+      ];
+    expect(says({ award: 'mostKeys', value: 6, seats: [0, 3] })).toEqual(['You and Anne', '6 keys left each']);
+    expect(says({ award: 'strongestRow', value: 33, seats }).at(-1)).toBe('33 points in a row each');
+    expect(says({ award: 'fullestPurses', value: 11, seats }).at(-1)).toBe('11 gold on purses each');
+    expect(says({ award: 'cheapest', value: 9, seats }).at(-1)).toBe('paid only 9 gold each');
+    expect(says({ award: 'bestCard', value: 18, winners: with2({ card: bee }) }).at(-1)).toBe(
+      `${cardName(bee)}, 18 points each`,
+    );
+    // You come first, wherever you sit.
+    expect(
+      (() => {
+        draw(
+          reloaded(({ view }) => {
+            view.you = 2;
+            if (view.count) view.count.awards = [award({ award: 'mostKeys', value: 6, seats: [1, 2] })];
+          }),
+        );
+        return [text('.cw-by'), (look(2), text('.cc-award b'))];
+      })(),
+    ).toEqual(['You and Calico', 'You and Calico']);
+    act(() => root.render(null));
+    // Beside two names there is no room for two cards, nor for two kinds of shield.
+    expect(says({ award: 'bestCard', value: 18, winners: with2({ card: bee }, { card: other }) }).at(-1)).toBe(
+      'a card of 18 points each',
+    );
+    const banners = with2({ shield: 'faith' }, { shield: 'crafts' });
+    expect(says({ award: 'mostOfOneShield', value: 4, winners: banners }).at(-1)).toBe('4 equal shields each');
+  });
+
+  it('has no place for achievements when there is none', () => {
+    draw(
+      reloaded(({ view }) => {
+        if (view.count) view.count.awards = [];
+      }),
+    );
+    expect($('.cw-tiles')).toBeNull();
+  });
+
+  it('comes in step by step after the count, and stands at once for who comes back', async () => {
+    const game = over();
+    draw(game);
+    await press('Skip the count');
+    expect($('.cw-live')).not.toBeNull();
+    // Whatever else is drawn does not stop it.
+    draw(game);
+    expect($('.cw-live')).not.toBeNull();
+    look(2);
+    await press('Scoreboard');
+    expect(text('h1')).toBe('You win by 9');
+    expect($('.cw-live')).toBeNull();
     draw(reloaded());
-    act(() => player(2).click());
-    const down = $$('.cc-cell').find((cell) => cell.querySelector('.ca-down'));
-    expect(down?.textContent).toBe('A face-down card, 0 points');
-    act(() => player(0).click());
-    expect(texts('.cc-cell .cc-sr')).toEqual([]);
+    expect($('.cw-live')).toBeNull();
+  });
+
+  it('rings for each achievement when it turns up, and for nothing in it', async () => {
+    const spy = vi.spyOn(Sound, 'play').mockImplementation(() => undefined);
+    draw(over());
+    await press('Skip the count');
+    spy.mockClear();
+    const [, second] = $$('.cw-tile');
+    // React listens for the old name where a browser has no AnimationEvent, as jsdom.
+    const starts = (el: Element | null | undefined): void =>
+      act(() => void el?.dispatchEvent(new Event('webkitAnimationStart', { bubbles: true })));
+    starts(second);
+    expect(spy.mock.calls).toEqual([['chime', 1]]);
+    starts(second?.querySelector('.cw-badge'));
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  });
+
+  it('leads to the castle of any player and back', async () => {
+    draw(reloaded());
+    look(2);
+    expect(text('h2')).toBe('Morgan’s castle');
+    expect(text('.cc-made')).toBe('Cards 38 + Keys 8 = 46');
+    await press('Scoreboard');
+    expect($('.cc-made')).toBeNull();
+    expect(rows()).toEqual(['0', '1', '2', '3']);
+    expect(sent).toEqual([]);
   });
 
   it('says that there is no connection, and asks for nothing meanwhile', () => {
@@ -465,119 +613,13 @@ describe('the result', () => {
     expect(button('Play again').disabled).toBe(true);
   });
 
-  it('shows a purse with the leftover gold on it', () => {
-    draw(reloaded());
-    expect(texts('.ca-stood .ca-scroll').filter((t) => t.includes(' of '))).toEqual(['5 of 5', '2 of 5']);
-  });
-
-  it('shows up to four awards on a wide screen and two on a phone', () => {
-    const six = (['strongestRow', 'bestCard', 'fullestPurses', 'mostKeys', 'cheapest'] as const).map((a) =>
-      award({ award: a, ...(a === 'bestCard' ? { winners: [{ seat: 1, card: 51, shield: null }] } : {}) }),
-    );
-    const game = reloaded(({ view }) => {
-      if (view.count) view.count.awards = six;
-    });
-    draw(game);
-    expect($$('.cc-award')).toHaveLength(4);
-    wide = false;
-    act(() => root.unmount());
-    root = createRoot(host);
-    draw(game);
-    expect($$('.cc-award')).toHaveLength(2);
-    expect(texts('.cc-award small')).toEqual(['Strongest row', 'Best single card']);
-  });
-
-  it('says for each award who won it and with what', () => {
-    const says = (given: AwardGiven): string[] => {
-      draw(
-        reloaded(({ view }) => {
-          if (view.count) view.count.awards = [given];
-        }),
-      );
-      return ['.cc-award small', '.cc-award b', '.cc-award .cc-with'].map((s) => text(s) ?? '');
-    };
-    expect(says(award({ award: 'strongestRow', value: 33, seats: [1] }))).toEqual([
-      'Strongest row',
-      'Calico',
-      '33 points, bottom row',
-    ]);
-    const bee = CARDS.findIndex((c) => c.slug === 'beekeeper');
-    expect(says(award({ award: 'bestCard', value: 18, winners: [{ seat: 2, card: bee, shield: null }] }))).toEqual([
-      'Best single card',
-      'Morgan',
-      `${cardName(bee)}, 18 points`,
-    ]);
-    expect(says(award({ award: 'fullestPurses', value: 7 }))).toEqual(['Fullest purses', 'You', '7 gold on purses']);
-    expect(says(award({ award: 'mostKeys', value: 1 }))).toEqual(['Most keys left', 'You', '1 key']);
-    expect(says(award({ award: 'cheapest', value: 19, seats: [3] }))).toEqual(['Cheapest castle', 'Anne', '19 gold']);
-    expect(
-      says(award({ award: 'mostOfOneShield', value: 5, winners: [{ seat: 0, card: null, shield: 'nobility' }] })),
-    ).toEqual(['Most shields of one kind', 'You', '5 Nobility shields']);
-    // Two who are equal.
-    expect(says(award({ award: 'mostKeys', value: 6, seats: [0, 3] }))).toEqual([
-      'Most keys left',
-      'You and Anne',
-      '6 keys each',
-    ]);
-    expect(
-      says(
-        award({
-          award: 'mostOfOneShield',
-          value: 4,
-          winners: [
-            { seat: 1, card: null, shield: 'faith' },
-            { seat: 2, card: null, shield: 'crafts' },
-          ],
-        }),
-      ),
-    ).toEqual(['Most shields of one kind', 'Calico and Morgan', '4 shields each']);
-    // Beside two names there is no room for two cards as well.
-    expect(
-      says(
-        award({
-          award: 'bestCard',
-          value: 18,
-          winners: [
-            { seat: 1, card: bee, shield: null },
-            { seat: 2, card: 51 === bee ? 52 : 51, shield: null },
-          ],
-        }),
-      ),
-    ).toEqual(['Best single card', 'Calico and Morgan', '18 points each']);
-    expect(says(award({ award: 'strongestRow', value: 33, seats: [1, 1] })).at(-1)).toBe('33 points each');
-    expect(says(award({ award: 'fullestPurses', value: 11, seats: [0, 1] }))).toEqual([
-      'Fullest purses',
-      'You and Calico',
-      '11 gold each',
-    ]);
-  });
-
-  it('is not fooled by somebody who calls themself You', () => {
-    draw(
-      reloaded((game) => {
-        const morgan = game.table.players[2];
-        if (morgan) morgan.name = 'You';
-        place(game, { 0: [60, 4], 1: [70, 3], 2: [90, 1], 3: [80, 2] });
-      }),
-    );
-    expect(text('h1')).toBe('You wins by 10');
-    act(() => player(2).click());
-    expect(text('h2')).toBe('You’s castle');
-  });
-
-  it('has no place for awards when none is given', () => {
-    draw(
-      reloaded(({ view }) => {
-        if (view.count) view.count.awards = [];
-      }),
-    );
-    expect($('.cc-awards')).toBeNull();
-  });
-
   it('sends castle.again once, and says why when it is refused', async () => {
     draw(reloaded());
     await press('Play again');
     expect(sent).toEqual([{ t: 'castle.again' }]);
+    expect(button('Play again').disabled).toBe(true);
+    // Nor from the castles, while the first one is on its way.
+    look(0);
     expect(button('Play again').disabled).toBe(true);
     await settle({ ok: false, code: 'OFFLINE', message: 'Not connected. Trying again…' });
     expect(text('[role=alert]')).toBe('Not connected. Trying again…');
@@ -598,6 +640,127 @@ describe('the result', () => {
     await press('Leave');
     expect(left).toBe(1);
   });
+
+  it('keeps a hostile name as text, and out of every attribute', () => {
+    const name = '<img src=x onerror=alert(1)>';
+    draw(
+      reloaded((game) => {
+        const calico = game.table.players[1];
+        if (calico) calico.name = name;
+      }),
+    );
+    expect($('img[src=x]')).toBeNull();
+    expect(texts('.cw-who')).toContain(name);
+    for (const el of $$('*')) for (const { value } of el.attributes) expect(value).not.toContain('onerror');
+  });
+});
+
+describe('a castle of the result', () => {
+  const rows = (): string[] => $$('.cc-players button').map((b) => b.dataset.seat ?? '');
+
+  it('stands beside the places, from first to last on a wide screen, with a crown on the first', () => {
+    draw(reloaded());
+    look(0);
+    expect(rows()).toEqual(['0', '1', '2', '3']);
+    expect(texts('.cc-place')).toEqual(['Place 1', 'Place 2', 'Place 3', 'Place 4']);
+    expect(player(0).querySelector('.cc-crown')).not.toBeNull();
+    expect($$('.cc-players .cc-crown')).toHaveLength(1);
+  });
+
+  it('stands under them on a phone, from last to first', () => {
+    wide = false;
+    draw(reloaded());
+    look(0);
+    expect(rows()).toEqual(['3', '2', '1', '0']);
+  });
+
+  it('is that of the player who was picked, and any other when that one is picked', () => {
+    draw(reloaded());
+    look(0);
+    expect(text('h2')).toBe('Your castle');
+    expect(player(0).getAttribute('aria-pressed')).toBe('true');
+    expect(texts('.ca-worth')).toEqual(['6', '10', '10', '4', '12', '8', '8', '7', '12']);
+    expect(text('.cc-made')).toBe('Cards 77 + Keys 4 = 81');
+    look(2);
+    expect(text('h2')).toBe('Morgan’s castle');
+    expect(player(0).getAttribute('aria-pressed')).toBe('false');
+    expect(player(2).getAttribute('aria-pressed')).toBe('true');
+    // Two of the nine lie face down or score nothing; the face-down one has no badge.
+    expect($$('.cc-cell .ca-down')).toHaveLength(1);
+    expect(text('.cc-made')).toBe('Cards 38 + Keys 8 = 46');
+    // The result is still the result.
+    expect(text('h1')).toBe('You win by 9');
+  });
+
+  it('shows the gold that decided between equal points', () => {
+    draw(reloaded((game) => place(game, { 0: [81, 2], 1: [81, 1], 2: [46, 3], 3: [35, 4] })));
+    look(0);
+    expect(texts('.cc-gold')).toEqual(['10 gold left', '0 gold left']);
+  });
+
+  it('tells who listens that a card lies face down and gives nothing', () => {
+    draw(reloaded());
+    look(2);
+    const down = $$('.cc-cell').find((cell) => cell.querySelector('.ca-down'));
+    expect(down?.textContent).toBe('A face-down card, 0 points');
+    look(0);
+    expect(texts('.cc-cell .cc-sr')).toEqual([]);
+  });
+
+  it('shows a purse with the leftover gold on it', () => {
+    draw(reloaded());
+    look(0);
+    expect(texts('.ca-stood .ca-scroll').filter((t) => t.includes(' of '))).toEqual(['5 of 5', '2 of 5']);
+  });
+
+  it('has the achievements of its player: up to four on a wide screen and two on a phone', () => {
+    const game = reloaded(({ view }) => {
+      if (view.count)
+        view.count.awards = [
+          award({ award: 'strongestRow', seats: [1] }),
+          award({ award: 'bestCard', winners: [{ seat: 0, card: 51, shield: null }] }),
+          award({ award: 'fullestPurses' }),
+          award({ award: 'mostKeys', seats: [0, 1] }),
+          award({ award: 'cheapest' }),
+          award({ award: 'mostOfOneShield' }),
+        ];
+    });
+    draw(game);
+    look(0);
+    expect(texts('.cc-award small')).toEqual(['Guest of honor', 'Treasurer', 'Key keeper', 'Bargain hunter']);
+    look(1);
+    expect(texts('.cc-award small')).toEqual(['Grand hall', 'Key keeper']);
+    expect(texts('.cc-award b')).toEqual(['Calico', 'You and Calico']);
+    // Nothing for who has none.
+    look(2);
+    expect($('.cc-awards')).toBeNull();
+    wide = false;
+    act(() => root.unmount());
+    root = createRoot(host);
+    draw(game);
+    look(0);
+    expect(texts('.cc-award small')).toEqual(['Guest of honor', 'Treasurer']);
+  });
+
+  it('is not fooled by somebody who calls themself You', () => {
+    draw(
+      reloaded((game) => {
+        const morgan = game.table.players[2];
+        if (morgan) morgan.name = 'You';
+        place(game, { 0: [60, 4], 1: [70, 3], 2: [90, 1], 3: [80, 2] });
+      }),
+    );
+    expect(text('h1')).toBe('You wins by 10');
+    look(2);
+    expect(text('h2')).toBe('You’s castle');
+  });
+
+  it('can be left for the next game at once', async () => {
+    draw(reloaded());
+    look(1);
+    await press('Play again');
+    expect(sent).toEqual([{ t: 'castle.again' }]);
+  });
 });
 
 describe('the confetti', () => {
@@ -606,12 +769,12 @@ describe('the confetti', () => {
     pass(41_000);
   };
 
-  it('falls once for a winner, when the count is over', () => {
+  it('falls once, when the count is over', () => {
     const game = over();
     finish(game);
     expect(confetti).toHaveBeenCalledTimes(1);
     // Not again for another look at a castle, nor for coming back.
-    act(() => player(2).click());
+    look(2);
     act(() => root.render(null));
     draw(game);
     expect(confetti).toHaveBeenCalledTimes(1);
@@ -623,10 +786,18 @@ describe('the confetti', () => {
     expect(confetti).toHaveBeenCalledTimes(1);
   });
 
-  it('does not fall for somebody who has not won, nor after a reload', () => {
+  it('falls for whoever has won, as at Skull King: also on the pages of the others', () => {
     finish(over((game) => place(game, { 0: [60, 4], 1: [70, 3], 2: [90, 1], 3: [80, 2] })));
-    act(() => root.render(null));
+    expect(confetti).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not fall after a reload, nor where motion is unwelcome', () => {
     finish(reloaded());
+    act(() => root.render(null));
+    still = true;
+    tables++;
+    finish(over());
+    expect(text('h1')).toBe('You win by 9');
     expect(confetti).not.toHaveBeenCalled();
   });
 });

@@ -353,7 +353,7 @@ fn the_other_sample_views_show_what_their_names_say() {
     assert_ne!(over.happened.len(), 0);
     let count = over.count.expect("the count");
     assert_eq!(count.castles.len(), 4);
-    assert!(count.awards.len() >= 4, "enough for the wide result");
+    assert_eq!(count.awards.len(), 5, "three share the shields");
     assert_eq!((count.castles[0].total, count.castles[0].place), (81, 1));
     assert_eq!((count.castles[0].keys, count.castles[0].gold), (4, 0));
     let moved: u8 = count.castles[0].moved.iter().map(|moved| moved.gold).sum();

@@ -269,7 +269,7 @@ fn ties_go_to_more_gold_outside_purses_and_then_share_the_place() {
 #[test]
 fn awards_come_in_the_designs_order() {
     let count = counted(vec![
-        // The Prince's 4 per Nob in his row: 5 × 4. He would be the best card too.
+        // The Prince's 4 per Nob in his row: 5 × 4. He is the best card too.
         paying(holding("prince queen-mother duchess", 0, 1), 50),
         // 4 + 3 gold on two purses, and one more that runs there.
         paying(holding("vicar:4 / farmhand:3", 1, 2), 60),
@@ -282,6 +282,7 @@ fn awards_come_in_the_designs_order() {
         count.awards,
         [
             award(Award::StrongestRow, 20, &[by(0)]),
+            award(Award::BestCard, 20, &[with_card(0, "prince")]),
             award(Award::FullestPurses, 8, &[by(1)]),
             award(Award::MostKeys, 9, &[by(2)]),
             award(Award::Cheapest, 3, &[by(3)]),
@@ -306,8 +307,13 @@ fn the_best_card_is_named() {
         [
             award(Award::StrongestRow, 19, &[by(0)]),
             award(Award::BestCard, 12, &[with_card(1, "prince")]),
-        ],
-        "both have an award, so there are no more"
+            award(Award::MostKeys, 2, &[by(0), by(1)]),
+            award(
+                Award::MostOfOneShield,
+                3,
+                &[with_shield(1, Shield::Nobility)]
+            ),
+        ]
     );
     // Two cards of one castle are worth the same: the first in reading order. That castle has only
     // rows of 10; the other one's row is 9 + 9.
@@ -330,15 +336,22 @@ fn two_can_share_an_award_and_three_cannot() {
             holding("witch revolutionary", 0, keys[2]),
         ])
     };
-    // Philosopher and Baron 10 each. All have 2 keys, nobody paid anything, there is no purse.
+    // Philosopher and Baron 10 each. Witch and Revolutionary are two of a shield. All have 2 keys,
+    // nobody paid anything, there is no purse.
     let best = award(
         Award::BestCard,
         10,
         &[with_card(0, "philosopher"), with_card(1, "baron")],
     );
     let row = award(Award::StrongestRow, 18, &[by(2)]);
-    assert_eq!(castles([2, 2, 2]).awards, [row.clone(), best.clone()]);
-    // The strongest rows are 10 and 10. The Witch and the Traveler are the only two of a shield.
+    let shields = award(
+        Award::MostOfOneShield,
+        2,
+        &[with_shield(2, Shield::Peasantry)],
+    );
+    assert_eq!(castles([2, 2, 2]).awards, [row, best.clone(), shields]);
+    // The strongest rows are 10 and 10, and so are the best cards. The Witch and the Traveler are the
+    // only two of a shield. Three have the most keys and paid the least.
     let count = counted(vec![
         paying(holding("philosopher", 0, 5), 4),
         paying(holding("baron", 0, 5), 4),
@@ -349,6 +362,7 @@ fn two_can_share_an_award_and_three_cannot() {
         count.awards,
         [
             award(Award::StrongestRow, 10, &[by(0), by(1)]),
+            best,
             award(
                 Award::MostOfOneShield,
                 2,
@@ -356,18 +370,24 @@ fn two_can_share_an_award_and_three_cannot() {
             ),
         ]
     );
-    // Three without an award have the most keys and paid the least. All four have one of a shield.
+    // The same three, and all four have one of a shield.
     let count = counted(vec![
         paying(holding("philosopher revolutionary", 0, 0), 9),
         paying(holding("judge", 0, 5), 4),
         paying(holding("goldsmith", 0, 5), 4),
         paying(holding("royal-guard", 0, 5), 4),
     ]);
-    assert_eq!(count.awards, [award(Award::StrongestRow, 19, &[by(0)])]);
+    assert_eq!(
+        count.awards,
+        [
+            award(Award::StrongestRow, 19, &[by(0)]),
+            award(Award::BestCard, 10, &[with_card(0, "philosopher")]),
+        ]
+    );
 }
 
 #[test]
-fn an_award_is_passed_over_when_one_of_its_winners_has_one() {
+fn who_has_an_award_can_win_another() {
     let keys_of = |keys: [u8; 3]| {
         let count = counted(vec![
             holding("philosopher revolutionary", 0, keys[0]),
@@ -378,11 +398,13 @@ fn an_award_is_passed_over_when_one_of_its_winners_has_one() {
         awards.find(|given| given.award == Award::MostKeys)
     };
     // Seat 0 has the strongest row and the best card.
-    assert_eq!(keys_of([5, 5, 1]), None);
-    assert_eq!(keys_of([5, 1, 1]), None);
     assert_eq!(
-        keys_of([1, 5, 5]),
-        Some(award(Award::MostKeys, 5, &[by(1), by(2)]))
+        keys_of([5, 5, 1]),
+        Some(award(Award::MostKeys, 5, &[by(0), by(1)]))
+    );
+    assert_eq!(
+        keys_of([5, 1, 1]),
+        Some(award(Award::MostKeys, 5, &[by(0)]))
     );
 }
 
@@ -424,6 +446,16 @@ fn the_count_reads_as_the_contract_says() {
             "awards": [
                 { "award": "strongestRow", "value": 12,
                   "winners": [{ "seat": 0, "card": null, "shield": null }] },
+                { "award": "bestCard", "value": 10,
+                  "winners": [{ "seat": 0, "card": id("vicar"), "shield": null },
+                              { "seat": 1, "card": id("philosopher"), "shield": null }] },
+                { "award": "fullestPurses", "value": 5,
+                  "winners": [{ "seat": 0, "card": null, "shield": null }] },
+                { "award": "mostKeys", "value": 1,
+                  "winners": [{ "seat": 0, "card": null, "shield": null }] },
+                { "award": "mostOfOneShield", "value": 1,
+                  "winners": [{ "seat": 0, "card": null, "shield": "nobility" },
+                              { "seat": 1, "card": null, "shield": "scholarship" }] },
             ]
         })
     );

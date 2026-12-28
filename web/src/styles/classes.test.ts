@@ -194,6 +194,7 @@ describe("the castle game's stylesheets", () => {
       'castle-home.css',
       'castle-table.css',
       'castle-count.css',
+      'castle-win.css',
       'castle-rules.css',
     ]);
     expect(first.filter((name) => name.startsWith('castle'))).toEqual(['castle-loading.css']);
@@ -245,6 +246,7 @@ const SCREENS = [
   { file: 'castle-home.css', prefix: 'ch-' },
   { file: 'castle-table.css', prefix: 'ct-' },
   { file: 'castle-count.css', prefix: 'cc-' },
+  { file: 'castle-win.css', prefix: 'cw-' },
   { file: 'castle-rules.css', prefix: 'cr-' },
   { file: 'castle-loading.css', prefix: 'cl-' },
 ];

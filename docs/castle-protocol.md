@@ -382,7 +382,7 @@ interface AwardGiven {
 | --- | --- |
 | `Count.order` | The seats in the order to count them: last place first. Those who share a place come in the order of play |
 | `Count.castles` | One count per seat, by seat number |
-| `Count.awards` | The awards given, in the order they are shown. Nobody gets two: an award is passed over when its winner, or one of its two winners, already has one |
+| `Count.awards` | The awards given, in the order they are shown: every award that was earned, up to six. One player can have several |
 | `CastleCount.seat` | Whose castle |
 | `CastleCount.moved` | The leftover gold that ran onto purses: the purse's place and the gold to add to it |
 | `CastleCount.cards` | All nine cards in reading order, top row first, left to right. `at` is a place in that seat's castle. A face-down card is listed with 0 points and nothing counted |

@@ -603,16 +603,16 @@ export class CastlePlayer {
       });
   }
 
-  /** The places of the result, by seat: the names differ from page to page, since you are "You". */
+  /** The places on the winning screen, by seat: the names differ from page to page, since you are "You". */
   places(): Promise<{ seat: number; place: number; points: number; you: boolean }[]> {
     return this.page.evaluate(() => {
       const number = (el: Element | null): number => Number(/\d+/.exec(el?.textContent ?? '')?.[0] ?? NaN);
       return [...document.querySelectorAll<HTMLElement>('ul[aria-label="Places"] button')]
         .map((row) => ({
           seat: Number(row.dataset.seat),
-          place: number(row.querySelector('.cc-place')),
-          points: number(row.querySelector('.cc-score')),
-          you: row.querySelector('.cc-who')?.textContent === 'You',
+          place: number(row.querySelector('.cw-place')),
+          points: number(row.querySelector('.cw-score')),
+          you: row.querySelector('.cw-who')?.textContent === 'You',
         }))
         .sort((a, b) => a.seat - b.seat);
     });

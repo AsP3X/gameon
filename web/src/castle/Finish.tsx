@@ -118,16 +118,26 @@ export function Finish({ view, table, send, offline = false, onLeave, onWaiting 
     if (now.at < steps.length) soundOf(steps[now.at], steps[now.at - 1]);
   }, [now.at, steps]);
 
-  const won = first.count?.castles[first.you]?.place === 1;
+  // The winner is celebrated on everybody's page, as at Skull King.
   useEffect(() => {
     if (!over || !game.unmarked) return;
     game.unmarked = false;
-    Sound.play(won ? 'fanfare' : 'roundGood');
-    if (won && !still) confetti();
-  }, [over, won, still, game]);
+    Sound.play('fanfare');
+    if (!still) confetti();
+  }, [over, still, game]);
 
   if (over)
-    return <Result view={view} table={table} send={send} offline={offline} onLeave={onLeave} onWaiting={onWaiting} />;
+    return (
+      <Result
+        view={view}
+        table={table}
+        send={send}
+        live={game.unmarked}
+        offline={offline}
+        onLeave={onLeave}
+        onWaiting={onWaiting}
+      />
+    );
   return (
     <Count
       view={first}
