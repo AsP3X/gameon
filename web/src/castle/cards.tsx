@@ -14,7 +14,7 @@ import { CARDS } from '../protocol/generated/castle';
 import type { CardInfo, Deck, Placed } from '../protocol/generated/castle';
 import { cardName } from './cardNames';
 import { spokenCard, spokenPlaced } from './sentences';
-import { endSigns, FACE_DOWN_SIGNS, HatSign, nowSigns, purseSigns, ShieldSign, SignLine } from './signs';
+import { CannotSign, endSigns, FACE_DOWN_SIGNS, HatSign, nowSigns, purseSigns, ShieldSign, SignLine } from './signs';
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
@@ -117,7 +117,10 @@ export function CardFront(p: { card: CardInfo; width: number; price?: number; pa
           <HatSign to={card.deck === 'castle' ? 'village' : 'castle'} />
         </span>
       )}
-      <span className={classes('ca-price', !payable && 'ca-poor')}>{price}</span>
+      <span className="ca-price">
+        {price}
+        {!payable && <CannotSign />}
+      </span>
       {price < card.cost && <span className="ca-off">{`−${card.cost - price}`}</span>}
       <Shields card={card} />
       <span className="ca-does">

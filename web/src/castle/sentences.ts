@@ -222,7 +222,7 @@ function shieldWords(shields: Shield[]): string {
 
 /**
  * A card in a row as it is read aloud: name, deck, the price you would pay, shields, both sentences.
- * A price you don't have the gold for (`payable` is false) is said to be one, as the red coin shows.
+ * A price you don't have the gold for (`payable` is false) is said to be one, as the cross on its coin shows.
  */
 export function spokenCard(card: CardInfo, price: number, payable = true): string {
   const facts = [

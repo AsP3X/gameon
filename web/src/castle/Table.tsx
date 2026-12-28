@@ -226,7 +226,14 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
       }
       under={
         picked && offer && within ? (
-          <Faces up={picked.up} price={offer.price} payable={offer.payable} down={downGives(view)} onTurn={hand.turn} />
+          <Faces
+            up={picked.up}
+            price={offer.price}
+            payable={offer.payable}
+            gold={view.seats[view.you]?.gold ?? 0}
+            down={downGives(view)}
+            onTurn={hand.turn}
+          />
         ) : yours ? (
           <Keys uses={busy ? [] : view.keyUses} onUse={hand.spend} />
         ) : (

@@ -5,7 +5,8 @@ import type { KeyboardEvent, RefCallback } from 'react';
 import type { CardInfo, Outcome } from '../protocol/generated/castle';
 import { CardBack, CastleCard } from './cards';
 import { purseFill } from './shape';
-import { addsWords, beside, samePlace, signed } from './sums';
+import { KeySign } from './signs';
+import { addsWords, beside, fromKeys, samePlace, signed } from './sums';
 import type { Place } from './sums';
 
 export interface Choosing {
@@ -57,12 +58,13 @@ export function Spot(p: { of: Outcome; name: string; width: number; choosing: Ch
   const { of, width, choosing } = p,
     { card, chosen } = choosing,
     here = samePlace(of, chosen),
+    keys = of.adds > 0 && fromKeys(of),
     points = of.parts.find((part) => part.kind === 'card')?.points ?? null;
   return (
     <button
       type="button"
       className="ct-put"
-      aria-label={`${p.name}, ${addsWords(of.adds, choosing.most)}`}
+      aria-label={`${p.name}, ${addsWords(of.adds, choosing.most)}${keys ? ', all from keys' : ''}`}
       aria-pressed={here}
       onClick={() => choosing.onChoose({ row: of.row, col: of.col })}
       {...p.stop}
@@ -70,6 +72,7 @@ export function Spot(p: { of: Outcome; name: string; width: number; choosing: Ch
       {!here ? (
         <span className={`ct-spot ct-open ${of.adds > 0 ? 'ct-gain' : of.adds < 0 ? 'ct-loss' : 'ct-none'}`}>
           {signed(of.adds)}
+          {keys && <KeySign light />}
         </span>
       ) : card ? (
         <CastleCard

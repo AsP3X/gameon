@@ -8,7 +8,7 @@ import { cardName, theCard } from './cardNames';
 import { endLine, nowLine } from './cardWords';
 import type { Gives } from './cardWords';
 import { gainWords } from './sentences';
-import { CoinSign, KeySign } from './signs';
+import { CoinSign, KeySign, PriceSign } from './signs';
 import { noun } from './words';
 
 /** There is room for the name and three lines. Words that need more are set a size smaller. */
@@ -18,6 +18,7 @@ const LONG_NAME = 12;
 
 /**
  * What the picked card does now and scores at the end, and the way to the card explained in full.
+ * Face down, your score still grows: by the keys, so their points are said too.
  * `down`: what any card gives face down. `letters`: how many of them fit into a line.
  */
 export function Words(p: {
@@ -31,7 +32,7 @@ export function Words(p: {
   const { card, up } = p,
     says = up
       ? { now: nowLine(card, p.gives), end: endLine(card) }
-      : { now: `${gainWords([p.down])}. It costs nothing`, end: 'No points, and its shields don’t count' },
+      : { now: `${gainWords([p.down])}. It costs nothing`, end: 'No points or shields. 1 point per key' },
     lines = Math.ceil(says.now.length / p.letters) + Math.ceil(says.end.length / p.letters),
     long = lines > LINES;
   return (
@@ -66,6 +67,8 @@ export function Faces(p: {
   up: boolean;
   price: number;
   payable: boolean;
+  /** What you hold. */
+  gold: number;
   /** What any card gives face down. */
   down: Gain;
   onTurn: (up: boolean) => void;
@@ -79,8 +82,15 @@ export function Faces(p: {
             'Free'
           ) : (
             <>
-              Pay <b>{p.price}</b> {p.payable ? <CoinSign /> : <span className="ct-red-coin" />}
-              <span className="go-sr"> gold{!p.payable && ', more than you have'}</span>
+              {p.payable && 'Pay '}
+              <b>{p.price}</b> <PriceSign payable={p.payable} />
+              <span className="go-sr"> gold{!p.payable && ','}</span>
+              {!p.payable && (
+                <span>
+                  {' '}
+                  you have <b>{p.gold}</b>
+                </span>
+              )}
             </>
           )}
         </span>

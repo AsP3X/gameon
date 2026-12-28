@@ -237,10 +237,20 @@ describe('placing the card', () => {
     expect(button('Face down').getAttribute('aria-pressed')).toBe('true');
     expect(numbers()).toEqual(['+2', '+2', '+2', '+2', '+2', '+2']);
     expect(says(one('.ct-words'))).toBe(
-      `${NAME('monk')}, face down Now 6 gold and 2 keys. It costs nothing End No points, and its shields don’t count Explain the ${NAME('monk')}`,
+      `${NAME('monk')}, face down Now 6 gold and 2 keys. It costs nothing End No points or shields. 1 point per key Explain the ${NAME('monk')}`,
     );
+    // The points are the keys', and every spot shows it.
+    expect(spots().map((s) => s.querySelector('.ct-open .ca-key') !== null)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(spots()[0]?.getAttribute('aria-label')).toMatch(/, adds 2 points, all from keys$/);
     await press(spot('Bottom left'));
-    expect(says(one('.ct-why'))).toBe('+2 = 2 keys. Face down, the card scores 0');
+    expect(says(one('.ct-why'))).toBe('+2 = 2 keys, 1 point each. The card scores 0');
     expect(says(one('.ct-castle .ct-gold'))).toBe('9 to 15 gold');
     expect(all('.ca-down.ca-picked', spot('Bottom left'))).toHaveLength(1);
     expect(says(place())).toBe('Place it face down');
@@ -270,7 +280,8 @@ describe('placing the card', () => {
     show(poor);
     await pick('monk');
     expect(button('Face up').disabled).toBe(true);
-    expect(says(button('Face up'))).toContain('more than you have');
+    expect(says(button('Face up'))).toBe('Face up 4 gold, you have 9');
+    expect(all('.ca-coin + .ca-cannot', button('Face up'))).toHaveLength(1);
     expect(button('Face down').getAttribute('aria-pressed')).toBe('true');
     expect(numbers()).toHaveLength(6);
   });
@@ -464,7 +475,7 @@ describe('a card that leaves you a decision', () => {
     // Face down there is nothing to decide.
     await press(button('Face down'));
     expect(says(one('.ct-why'))).toMatch(/^\+\d+ = /);
-    for (const label of labels()) expect(label).toMatch(/, adds \d+ points?$/);
+    for (const label of labels()) expect(label).toMatch(/, adds \d+ points?(, all from keys)?$/);
   });
 
   it('has nothing of it where only one way is left', async () => {

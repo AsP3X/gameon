@@ -57,6 +57,10 @@ function only(terms: Term[], named: Term[]): Term[] {
 const biggest = (terms: Term[], n: number): Term[] =>
   only(terms, [...terms].sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, n));
 
+/** A card that goes face down there, and all it adds are the points for its keys. */
+export const fromKeys = ({ parts }: Pick<Outcome, 'parts'>): boolean =>
+  parts.some((p) => p.kind === 'down') && parts.every((p) => p.kind === 'down' || p.kind === 'keys');
+
 const DOWN = 'Face down, the card scores 0';
 
 /**
@@ -71,6 +75,9 @@ export function sumLine({ adds, parts }: Pick<Outcome, 'adds' | 'parts'>, limit 
     bare = all.map((t) => ({ ...t, why: '' })),
     head = `${most ? 'Up to ' : ''}${signed(adds)} = `;
   if (!all.length) return `${head}${DOWN}`;
+  // That the keys are what counts is the whole reason: without it the card seems to score.
+  if (down && all.length === 1 && fromKeys({ parts }))
+    return `${head}${all[0]?.says}, 1 point${adds === 1 ? '' : ' each'}. The card scores 0`;
   const full = join(once(all)),
     lines = [
       ...(down ? [`${full}. ${DOWN}`] : []),

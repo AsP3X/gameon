@@ -577,12 +577,14 @@ describe('what a price you cannot pay looks like', () => {
     const { view } = show(poor(), size);
     for (const { card, price } of view.mine.offers) {
       const [at] = all(`[data-card="${card}"]`);
-      expect(all('.ca-poor, .ct-red-coin', at), cardName(card)).toHaveLength(price > 0 ? 1 : 0);
+      expect(all('.ca-cannot', at), cardName(card)).toHaveLength(price > 0 ? 1 : 0);
+      // It is a price in gold like any other.
+      expect(all('.ca-price, .ca-coin', at), cardName(card)).toHaveLength(1);
       const label = at?.getAttribute('aria-label') ?? '';
       expect(label).toContain(price > 0 ? `costs ${price} gold, more than you have, ` : 'costs nothing, ');
     }
     show('turn-4', size);
-    expect(all('.ct-rows :is(.ca-poor, .ct-red-coin)')).toEqual([]);
+    expect(all('.ct-rows .ca-cannot')).toEqual([]);
     expect(all('[data-card]').filter((c) => c.getAttribute('aria-label')?.includes('more than'))).toEqual([]);
   });
 });

@@ -139,6 +139,23 @@ export const CoinSign = ({ n }: { n?: number | string }) =>
       {coinAt(String(n))}
     </Svg>
   );
+/** You cannot: a red dot with a cross, at the edge of the price that is more than you have. */
+export const CannotSign = () => (
+  <svg className="ca-cannot" viewBox="0 0 12 12" aria-hidden="true">
+    <circle cx="6" cy="6" r="5.3" />
+    <path d="M4 4L8 8M8 4L4 8" />
+  </svg>
+);
+/** The gold of a price, with that dot where you have too little of it. */
+export const PriceSign = ({ payable }: { payable: boolean }) =>
+  payable ? (
+    <CoinSign />
+  ) : (
+    <span className="ca-dear">
+      <CoinSign />
+      <CannotSign />
+    </span>
+  );
 /** A coin with a number on it, on the grid of 24. */
 const coinAt = (text: string, at?: string): ReactNode => (
   <g transform={at}>

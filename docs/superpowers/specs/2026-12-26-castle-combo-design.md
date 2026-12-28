@@ -112,7 +112,8 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Away`, `Castle-Phone-Away` | 1440 × 900, 390 × 844 | Five players, two of them away, while another one decides: until then the row has two cards. Its pile is used up |
 | `Castle-Leave`, `Castle-Phone-Leave` | 1440 × 900, 390 × 844 | The question before you leave an online game. A solo game is left without one |
 | `Castle-Small-Your-turn`, `Castle-Small-Place` | 360 × 664 | The same table on a small phone, five players |
-| `Castle-Small-Too-expensive` | 360 × 664 | A card you can't pay in the row out of reach: a red coin in its line |
+| `Castle-Small-Too-expensive` | 360 × 664 | A card you can't pay in the row out of reach: a red cross on the coin in its line |
+| `Castle-Phone-Too-expensive` | 390 × 72 | The switch under a picked card you can't pay: its price, and what you have |
 | `Castle-Small-Four-rows` | 360 × 664 | A castle two by two with a card picked: four rows and four columns of spots, cards 37 px wide |
 | `Castle-Phone-Card` | 390 × 844 | One card explained in words |
 | `Castle-Choice`, `Castle-Phone-Choice` | 1440 × 900, 390 × 844 | An effect that asks you to choose: gold on your purse, or keys, with the reasons and the points under each |
@@ -191,7 +192,8 @@ button. On a wide screen the rows, your castle and the rivals' castles stand sid
   Messenger sign, and a tap opens a card. When he walks, his row opens and the other one folds, and
   they keep their order.
 - A price is shown after your discounts, with a small dark "−1" hanging on the coin.
-- A card you can't afford has a red coin. Picking it chooses "Face down" for you.
+- The price always stands on a gold coin. On a card you can't afford a small red cross sits at its edge.
+  Picking it chooses "Face down" for you, and "Face up" says what you have: "4 gold, you have 1".
 - The three cards you may take always stay bright, also while one of them is picked, so you can go on
   comparing. The picked one rises 8 px and gets a green outline. Only the other row is dimmed.
 - In a castle a card shows only its scoring sign and what it is worth now. Its effect is over. A card
@@ -259,6 +261,10 @@ and the sum itself once a spot is chosen. The sum names the card, the keys gaine
 card whose points change: "+6 = Philosopher 10 − 4 from the Vicar (2 gold spent)". A card that would
 lose points shows it on its badge in orange, "10 → 6", as soon as the loss is certain. If the sum is
 too long for the line, it names the two biggest parts and "the rest".
+
+A card face down scores nothing, but its keys do. So that its "+2" isn't taken for points of the card, a
+key stands beside each number that comes from the keys alone, and the line says "+2 = 2 keys, 1 point
+each. The card scores 0".
 
 The server works out these numbers for every seated player after every change, for all six cards in
 both rows, and sends each player their own. So you can plan while others play, with real numbers:

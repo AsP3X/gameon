@@ -521,11 +521,41 @@
     inset 0 0 0 max(2px, calc(var(--u) * 3)) var(--gold-d);
   font-size: calc(var(--coin) * 0.62);
 }
-.ca-price.ca-poor {
-  /* A coin you don't have: white, with a red ring. Red all over is the seal of the points. */
-  background: var(--white);
-  color: var(--c-seal-d);
-  box-shadow: inset 0 0 0 max(1.5px, calc(var(--u) * 3)) var(--c-key);
+/* More than you have: the coin stays gold, and gets a red dot with a cross. */
+.ca-cannot {
+  width: 0.62em;
+  height: 0.62em;
+  overflow: visible;
+}
+.ca-cannot circle {
+  fill: var(--c-seal);
+  stroke: var(--white);
+  stroke-width: 1.3;
+}
+.ca-cannot path {
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.ca-price > .ca-cannot {
+  position: absolute;
+  top: calc(var(--coin) * -0.03);
+  right: calc(var(--coin) * -0.14);
+  width: calc(var(--coin) * 0.46);
+  height: calc(var(--coin) * 0.46);
+}
+.ca-dear {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  margin-right: 0.12em;
+  line-height: 0;
+}
+.ca-dear > .ca-cannot {
+  position: absolute;
+  top: -0.2em;
+  right: -0.26em;
 }
 .ca-off {
   position: absolute;

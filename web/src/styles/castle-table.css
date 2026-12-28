@@ -491,14 +491,6 @@ body .ct-table .ct-card:focus-visible {
   margin-inline-start: 2px;
   font-size: 12px;
 }
-.ct-red-coin {
-  flex: none;
-  width: 0.95em;
-  height: 0.95em;
-  border-radius: 50%;
-  background: var(--white);
-  box-shadow: inset 0 0 0 0.16em var(--c-key);
-}
 
 /* A card can be held to have it explained: no menu of the browser's, and no text to select. */
 .ct-table [data-card] {
@@ -647,8 +639,7 @@ body .ct-table .ct-card:focus-visible {
 .ct-faces span b {
   color: var(--white);
 }
-.ct-faces [data-sign],
-.ct-faces .ct-red-coin {
+.ct-faces [data-sign] {
   font-size: 1.1em;
 }
 .ct-table .ct-faces [aria-pressed='true'] {
@@ -772,8 +763,11 @@ body .ct-table .ct-put:focus-visible {
   width: 20px;
   height: 20px;
 }
-/* What your score gains there. */
+/* What your score gains there. A key beside it: the gain is the keys', and none of it the card's. */
 .ct-put .ct-open {
+  grid-auto-flow: column;
+  place-content: center;
+  gap: 0.12em;
   font-size: calc(11.5px + var(--card) * 0.145);
   font-weight: 900;
   letter-spacing: -0.01em;
@@ -2347,7 +2341,6 @@ body .ct-table .ct-put:focus-visible {
 @media (forced-colors: active) {
   .ct-avatar,
   .ct-dot,
-  .ct-red-coin,
   .ct-messenger {
     forced-color-adjust: none;
   }

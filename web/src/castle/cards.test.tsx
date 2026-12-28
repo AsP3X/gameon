@@ -53,12 +53,15 @@ describe('a card in a row', () => {
     expect($$('.ca-now')[1]?.textContent).toMatch(/^or/);
   });
 
-  it('has the red coin only when you cannot pay for it', () => {
+  it('keeps its gold coin when you cannot pay for it, with a cross on it', () => {
     draw(<CardFront card={by('captain')} width={100} />);
     expect($('.ca-price')?.textContent).toBe('5');
-    expect($('.ca-price.ca-poor')).toBeNull();
+    expect($('.ca-cannot')).toBeNull();
+    const coin = $('.ca-price')?.className;
     draw(<CardFront card={by('captain')} width={100} payable={false} />);
-    expect($('.ca-price.ca-poor')?.textContent).toBe('5');
+    expect($('.ca-price')?.textContent).toBe('5');
+    expect($('.ca-price')?.className).toBe(coin);
+    expect($$('.ca-price > .ca-cannot')).toHaveLength(1);
   });
 
   it('shows what your discounts take off, and only then', () => {

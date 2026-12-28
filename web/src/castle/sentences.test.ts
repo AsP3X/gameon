@@ -288,7 +288,7 @@ describe('a card read aloud', () => {
     expect(spokenCard(baker, 0)).toContain('Village card, costs nothing, Peasantry shield. Now: ');
   });
 
-  it('says of a price that it is more than you have, as the red coin shows it', () => {
+  it('says of a price that it is more than you have, as the cross on its coin shows it', () => {
     expect(spokenCard(by('monk'), 4, false)).toContain('Village card, costs 4 gold, more than you have, Faith and');
     expect(spokenCard(by('monk'), 4, true)).toBe(spokenCard(by('monk'), 4));
   });

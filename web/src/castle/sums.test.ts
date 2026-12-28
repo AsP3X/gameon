@@ -95,7 +95,12 @@ describe('what a number is made of', () => {
   });
 
   it('tells of a card face down that it scores nothing', () => {
-    expect(sumLine(sum(down, keys(2)))).toBe('+2 = 2 keys. Face down, the card scores 0');
+    // Without the "1 point each" it looks as if the card scored after all.
+    expect(sumLine(sum(down, keys(2)))).toBe('+2 = 2 keys, 1 point each. The card scores 0');
+    expect(sumLine(sum(down, keys(1)))).toBe('+1 = 1 key, 1 point. The card scores 0');
+    expect(sumLine(sum(down, keys(2), other('vicar', 4)))).toBe(
+      `+6 = 2 keys + 4 from ${the('vicar')}. Face down, the card scores 0`,
+    );
     expect(sumLine(sum(down))).toBe('0 = Face down, the card scores 0');
   });
 
@@ -158,7 +163,7 @@ function total(line: string): number {
   const said = line
     .slice(line.indexOf('=') + 1)
     .replace(/\([^)]*\)/g, '')
-    .replace(/\.? ?Face down, the card scores 0/, '')
+    .replace(/(\.|, 1 point each\.)? ?(Face down, t|T)he card scores 0/, '')
     .trim();
   return (said.match(/(^|[+−] ?)[^+−]*\d+/g) ?? []).reduce((n, term) => {
     const points = Number(/\d+/.exec(term)?.[0]);

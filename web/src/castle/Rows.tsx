@@ -14,7 +14,7 @@ import { Hold } from './Hold';
 import type { Sizes } from './measures';
 import { DECK_NAME, MESSENGER } from './names';
 import { spokenCard } from './sentences';
-import { CoinSign, DeckSign, ShieldSign } from './signs';
+import { DeckSign, PriceSign, ShieldSign } from './signs';
 import { offerOf } from './taking';
 
 /** A card in a row was pressed. `near`: it lies in the row the Messenger stands at. */
@@ -93,7 +93,7 @@ function Line({ row, deck, button, gone }: { row: Row; deck: Deck; button: CardB
         card={(id) =>
           button(id, false, 'ct-chip', (card, of) => (
             <span>
-              {of?.payable === false ? <span className="ct-red-coin" /> : <CoinSign />}
+              <PriceSign payable={of?.payable !== false} />
               <b>{of?.price ?? card.cost}</b>
               <span className="go-sr"> gold </span>
               {card.shields.map((shield, i) => (
