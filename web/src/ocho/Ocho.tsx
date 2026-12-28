@@ -1184,7 +1184,7 @@ export function OchoPage({ ocho, who, teams, go, invite }: OchoPageProps) {
     if (player) ocho.open();
   }, [ocho, player]);
 
-  const { lobby, view } = state;
+  const { lobby, view, seats } = state;
   const twos = lobby?.teams ?? view?.partnerHand != null;
   // Every view the server pushes sounds once, whichever page draws it.
   useEffect(() => {
@@ -1192,8 +1192,7 @@ export function OchoPage({ ocho, who, teams, go, invite }: OchoPageProps) {
     else sounds.reset();
   }, [sounds, view, twos]);
 
-  const nameOf = (seat: number): string =>
-    view && seat === view.you ? 'You' : (lobby?.members[seat]?.name ?? `Seat ${seat + 1}`);
+  const nameOf = (seat: number): string => (view && seat === view.you ? 'You' : (seats[seat] ?? `Seat ${seat + 1}`));
 
   if (view) {
     if (view.phase === 'over')

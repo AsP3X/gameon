@@ -657,6 +657,32 @@ describe('the match won', () => {
     expect(ocho.getState().view).toBeNull();
   });
 
+  /** The lobby as the server pushes it once these players have left the result: their members are gone. */
+  const without = (...gone: string[]): ReturnType<typeof aLobby> => {
+    const lobby = aLobby({ started: true }, 3, 3);
+    return { ...lobby, members: lobby.members.filter((m) => !gone.includes(m.name)) };
+  };
+
+  it('keeps every name on its seat when players leave the result, the winner too', async () => {
+    await atTable(over, 3);
+    await push({ t: 'ocho.lobby', lobby: without('Ana') });
+    expect($('h1')?.textContent).toBe('Ben wins the match');
+    expect(texts('.oc-won-rows .oc-row-text b')).toEqual(['Ben', 'You', 'Ana']);
+    expect(texts('.oc-won-rows .avatar')).toEqual(['B', 'Y', 'A']);
+    await push({ t: 'ocho.lobby', lobby: without('Ana', 'Ben') });
+    expect($('h1')?.textContent).toBe('Ben wins the match');
+    expect(texts('.oc-won-rows .oc-row-text b')).toEqual(['Ben', 'You', 'Ana']);
+  });
+
+  it('gives no seat the name of another when the page opens on a result somebody has left', async () => {
+    // Who sat where is not in what the server still sends: Ben would stand on Ana's seat.
+    await render(page());
+    await push({ t: 'ocho.lobby', lobby: without('Ana') });
+    await push({ t: 'ocho.view', view: over });
+    expect($('h1')?.textContent).toBe('Seat 3 wins the match');
+    expect(texts('.oc-won-rows .oc-row-text b')).toEqual(['Seat 3', 'You', 'Seat 2']);
+  });
+
   it('marks both partners when a team wins, and plays the fanfare once for you', async () => {
     const teams = { ...over, counts: [0, 2, 3, 4], scores: [300, 120, 230, 90], handPoints: [77, 0, 0, 0] };
     await render(page());

@@ -46,6 +46,27 @@ describe('the Ocho connection', () => {
     expect(ocho.getState().lobby).toBeNull();
   });
 
+  it('knows who sits where from the deal on, whoever leaves and through a lost socket, until another table', async () => {
+    const fake = fakeOcho();
+    const ocho = new OchoClient(fake.transport);
+    ocho.open();
+    await tick();
+    fake.push({ t: 'ocho.lobby', lobby: aLobby({}, 3, 3) });
+    expect(ocho.getState().seats).toEqual([]);
+    const dealt = aLobby({ started: true }, 3, 3),
+      left = { ...dealt, members: dealt.members.filter((m) => m.name !== 'Ana') };
+    fake.push({ t: 'ocho.lobby', lobby: dealt });
+    expect(ocho.getState().seats).toEqual(['Remy', 'Ana', 'Ben']);
+    fake.push({ t: 'ocho.lobby', lobby: left });
+    expect(ocho.getState().seats).toEqual(['Remy', 'Ana', 'Ben']);
+    fake.drop();
+    await tick(BACKOFF_BASE_MS);
+    fake.push({ t: 'ocho.lobby', lobby: left });
+    expect(ocho.getState().seats).toEqual(['Remy', 'Ana', 'Ben']);
+    fake.push({ t: 'ocho.lobby', lobby: { ...left, id: 'l2' } });
+    expect(ocho.getState().seats).toEqual([]);
+  });
+
   it('keeps the public tables the server listed before its answer, and forgetting a table keeps them', async () => {
     const fake = fakeOcho();
     const ocho = new OchoClient(fake.transport);

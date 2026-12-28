@@ -15,6 +15,8 @@ export interface OchoState {
   link: OchoLink;
   lobby: Lobby | null;
   view: View | null;
+  /** The names at the table by seat, as the hand was dealt. Empty before that, and while they are not known. */
+  seats: string[];
   /** The public tables the server last listed. Null until it has listed them once. */
   tables: OpenTable[] | null;
 }
@@ -32,7 +34,7 @@ export class OchoClient {
   private readonly transport: Transport;
   private readonly listeners = new Set<Listener>();
   private readonly pending = new Map<number, (result: OchoResult) => void>();
-  private state: OchoState = { link: 'idle', lobby: null, view: null, tables: null };
+  private state: OchoState = { link: 'idle', lobby: null, view: null, seats: [], tables: null };
   private wire: Wire | null = null;
   private attempt = 0;
   private failures = 0;
@@ -78,7 +80,7 @@ export class OchoClient {
 
   /** Forget the lobby and the table on this page: the player has left them. The public list stays. */
   forget(): void {
-    this.set({ lobby: null, view: null });
+    this.set({ lobby: null, view: null, seats: [] });
   }
 
   /** Send one intent. The promise settles with the server's `ok` or `err`, or `OFFLINE`. */
@@ -134,6 +136,17 @@ export class OchoClient {
     for (const resolve of waiting) resolve(OFFLINE);
   }
 
+  /**
+   * Who sits where. The members are in seat order when the hand is dealt, but one who leaves the result is
+   * taken out of them, and all behind that one move up. So the names are kept from the full list. A list that
+   * was never seen full says nothing about seats.
+   */
+  private seatsOf(lobby: Lobby): string[] {
+    if (!lobby.started) return [];
+    if (lobby.members.length === lobby.players) return lobby.members.map((m) => m.name);
+    return this.state.lobby?.id === lobby.id ? this.state.seats : [];
+  }
+
   private receive(data: unknown): void {
     const frame = parseFrame(data);
     if (!frame) return;
@@ -148,7 +161,11 @@ export class OchoClient {
       }
       case 'ocho.lobby':
         // A lobby that has not dealt has no table: a view from an earlier one is not this one's.
-        this.set(frame.lobby.started ? { lobby: frame.lobby } : { lobby: frame.lobby, view: null });
+        this.set({
+          lobby: frame.lobby,
+          seats: this.seatsOf(frame.lobby),
+          ...(!frame.lobby.started && { view: null }),
+        });
         return;
       case 'ocho.tables':
         this.set({ tables: frame.tables });

@@ -84,7 +84,8 @@ export interface Lobby {
   firstTo500: boolean;
   /** The level of every bot at the table. Absent until the host picks one or the first bot sits down. */
   bots?: BotLevel;
-  /** In seat order: the first member is seat 0 once the hand is dealt. */
+  /** In seat order when the hand is dealt: the first member is seat 0. Who leaves the result is taken out, and
+      the others move up (`OchoState.seats` keeps who sat where). */
   members: Member[];
   started: boolean;
 }
