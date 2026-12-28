@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /* The playing cards in the page: what stands on them at each size and in each state. How they look
    is compared with the drawings by eye; here is what must never go missing or be given away. */
+import { statSync } from 'node:fs';
 import { act } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -404,4 +405,10 @@ describe('the signs on a card', () => {
       }
     }
   });
+});
+
+it('has a picture under 160 KB for each of the 78 cards', () => {
+  expect(CARDS).toHaveLength(78);
+  const large = CARDS.filter((card) => statSync(`public/cards/castle/${card.slug}.jpg`).size >= 160_000);
+  expect(large.map((card) => card.slug)).toEqual([]);
 });

@@ -355,9 +355,9 @@ The figures and the wall were made with ChatGPT from our own descriptions, on a 
 deck colour, the emblem behind and every sign are drawn, never part of the picture, so a price or a
 rule can't be wrong in the art. Everything is in `design/card-art/castle-combo/`: `figures/` cut out,
 `fronts/` finished at 1040 by 1456, `back.webp`, `wall.webp`, and `tools/plates.py`, which builds the
-card pictures from them. 27 of the 78 characters and the Messenger are done and set the style;
-`PROMPTS.md` there has the brief to follow for the other 51. The app gets them as small web pictures,
-about 110 KB each, loaded as needed, with the deck colour shown until then.
+card pictures from them. All 78 characters and the Messenger are done; `PROMPTS.md` there has the
+brief they were made with. The app gets them as small web pictures, at most 120 KB each, loaded
+as needed, with the deck colour shown until then.
 
 Six shields differ by picture as well as colour. `Castle-Cards` has every sign. Each card needs two
 sentences in our own words: when you place it, and at the end. Write them from the card's data so

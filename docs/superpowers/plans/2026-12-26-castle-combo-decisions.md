@@ -8,8 +8,7 @@ owner each time, and what it would cost to change it. Then what is still open. A
 
 1. **Names and rights.** The game stays off until the publisher allows its name and cards, or it gets
    its own. All names players see are in one file, `web/src/castle/names.ts`.
-2. **The other 51 pictures** are drawn, but not in the repository until the owner says yes to them.
-   Until then those cards show the colour of their pile.
+2. **The card pictures** are complete: the owner said yes to the other 51 on 2026-12-28.
 3. **Back up before the update.** After it, an older version of the server no longer starts on the
    same database. The README has the steps for the update. A tested way back exists, but it deletes
    the tables of Castle Combo, so it is not in the README.
