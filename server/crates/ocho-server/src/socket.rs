@@ -68,7 +68,6 @@ pub async fn drive(room: Arc<Room>, user: User, mut socket: WebSocket, limits: L
 
 #[cfg(test)]
 mod tests {
-    use std::net::Ipv4Addr;
     use std::sync::Arc;
     use std::time::Duration;
 
@@ -77,8 +76,8 @@ mod tests {
     use axum::extract::{Path, State};
     use axum::response::Response;
     use axum::routing::get;
+    use axum::serve::Listener as _;
     use futures_util::{SinkExt, StreamExt};
-    use tokio::net::TcpListener;
     use tokio::time::{sleep, timeout};
     use tokio_tungstenite::connect_async;
     use tokio_tungstenite::tungstenite::Message;
@@ -110,9 +109,7 @@ mod tests {
         let app = Router::new()
             .route("/{name}", get(enter))
             .with_state(Arc::clone(&room));
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-            .await
-            .expect("a port");
+        let listener = crate::listen::listen("127.0.0.1:0").await.expect("a port");
         let address = listener.local_addr().expect("address");
         tokio::spawn(async move { axum::serve(listener, app).await });
         (room, format!("ws://{address}"))

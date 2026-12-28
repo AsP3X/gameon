@@ -1,5 +1,6 @@
 //! Solo on the server: one human, bots, a pause on drop, and no stats for an abandon.
 
+use axum::serve::Listener as _;
 use std::collections::HashSet;
 use std::time::Duration;
 
@@ -75,9 +76,7 @@ fn budgets() -> Budgets {
 }
 
 async fn serve(state: AppState) -> u16 {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind");
+    let listener = crate::listen("127.0.0.1:0").await.expect("bind");
     let port = listener.local_addr().expect("port").port();
     tokio::spawn(async move {
         let _ = axum::serve(

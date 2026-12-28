@@ -10,6 +10,7 @@ mod phase3_tests;
 mod solo_tests;
 
 mod http_api;
+mod listen;
 mod logging;
 mod origin;
 mod random;
@@ -19,6 +20,7 @@ mod store;
 mod world;
 
 pub use http_api::AppState;
+pub use listen::{Port, listen};
 pub use logging::init_subscriber;
 
 use axum::Json;

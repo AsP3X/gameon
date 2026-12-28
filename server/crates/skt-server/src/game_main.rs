@@ -27,7 +27,7 @@ async fn main() -> Result<(), std::io::Error> {
         }
     });
     let address = listen_on()?;
-    let listener = tokio::net::TcpListener::bind(&address).await?;
+    let listener = skt_server::listen(&address).await?;
     tracing::info!("skull king listening on {address}");
     let draining = state.clone();
     axum::serve(

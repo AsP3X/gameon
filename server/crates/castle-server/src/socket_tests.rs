@@ -1,5 +1,6 @@
 //! The whole server with real sockets, each test against a fresh database.
 
+use axum::serve::Listener as _;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -99,7 +100,7 @@ impl Server {
 }
 
 async fn listen(router: axum::Router) -> u16 {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await;
+    let listener = crate::listen("127.0.0.1:0").await;
     let listener = listener.expect("a free port");
     let port = listener.local_addr().expect("an address").port();
     tokio::spawn(async move { axum::serve(listener, router).await });

@@ -17,7 +17,7 @@ async fn main() -> Result<(), Error> {
     tracing_subscriber::fmt().with_env_filter(filter).init();
     let address = listen_on()?;
     let router = router(connect().await?);
-    let listener = tokio::net::TcpListener::bind(&address).await?;
+    let listener = castle_server::listen(&address).await?;
     tracing::info!("castle combo listening on {address}");
     axum::serve(listener, router)
         .with_graceful_shutdown(shutdown())

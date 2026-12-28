@@ -15,7 +15,7 @@ async fn main() -> Result<(), std::io::Error> {
         .await
         .map_err(std::io::Error::other)?;
     let address = listen_on()?;
-    let listener = tokio::net::TcpListener::bind(&address).await?;
+    let listener = skt_server::listen(&address).await?;
     tracing::info!("accounts listening on {address}");
     axum::serve(
         listener,

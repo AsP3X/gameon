@@ -17,6 +17,7 @@ mod door;
 mod export;
 mod hall;
 mod line;
+mod listen;
 mod play;
 mod record;
 mod room;
@@ -32,6 +33,7 @@ pub use export::{
     ExportError, check_fixtures, export, export_typescript, fixture_dir, typescript_dir,
     write_fixtures,
 };
+pub use listen::{Port, listen};
 pub use record::StoreError;
 pub use wire::{
     BadFrame, ClientFrame, Deadline, ErrorCode, Home, Level, Lobby, Member, MessageId, OpenTable,

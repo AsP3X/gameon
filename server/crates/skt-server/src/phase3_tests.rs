@@ -1,5 +1,6 @@
 //! Ranked ratings, the ladder, and the leave penalty, against Postgres.
 
+use axum::serve::Listener as _;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
@@ -344,9 +345,7 @@ async fn account(port: u16, username: &str) -> (String, Socket) {
 }
 
 async fn serve(state: AppState) -> u16 {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind");
+    let listener = crate::listen("127.0.0.1:0").await.expect("bind");
     let port = listener.local_addr().expect("port").port();
     tokio::spawn(async move {
         let _ = axum::serve(

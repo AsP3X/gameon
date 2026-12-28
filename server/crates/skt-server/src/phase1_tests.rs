@@ -1,5 +1,6 @@
 //! Socket limits, lobby host rules, and reconnect from protocol §5, against an in-memory tavern.
 
+use axum::serve::Listener as _;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
@@ -926,9 +927,7 @@ async fn a_resign_removes_that_player_and_the_others_play_on() {
 }
 
 async fn serve(state: AppState) -> u16 {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind");
+    let listener = crate::listen("127.0.0.1:0").await.expect("bind");
     let port = listener.local_addr().expect("port").port();
     tokio::spawn(async move {
         let _ = axum::serve(

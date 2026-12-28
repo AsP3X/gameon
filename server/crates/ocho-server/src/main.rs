@@ -16,6 +16,7 @@ use axum::response::IntoResponse;
 use axum::routing::get;
 
 mod accounts;
+mod listen;
 mod room;
 mod socket;
 mod table;
@@ -60,7 +61,7 @@ async fn main() -> Result<(), std::io::Error> {
             room,
         });
     let address = listen_on()?;
-    let listener = tokio::net::TcpListener::bind(&address).await?;
+    let listener = listen::listen(&address).await?;
     tracing::info!("ocho listening on {address}");
     axum::serve(
         listener,
