@@ -124,6 +124,15 @@ describe('a move on the table', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('turns a card placed face down to the back it has in a castle, not to the one of its draw pile', () => {
+    const [before, after] = turn(1);
+    resize(DESK);
+    draw(before);
+    draw(after);
+    expect(all('.ct-moves .ca-down')).toHaveLength(1);
+    expect(all('.ct-moves :is(.ca-pile, .ca-sash, .ca-down.ca-castle, .ca-down.ca-village)')).toHaveLength(0);
+  });
+
   it('does not take the gap for a card, whatever its number', () => {
     const wrong = vi.spyOn(console, 'error').mockImplementation(() => undefined),
       [before, after] = turn(1);

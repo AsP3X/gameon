@@ -56,7 +56,7 @@ const Pile = ({ row, deck, width }: { row: Row; deck: Deck; width: number }) => 
   <div className="ct-pile" data-pile={deck}>
     <span className="ct-backs">
       {Array.from({ length: Math.min(3, row.deck) }, (_, i) => (
-        <CardBack key={i} width={width} />
+        <CardBack key={i} width={width} deck={deck} />
       ))}
     </span>
     <span className="ct-left">

@@ -202,16 +202,7 @@
   font-size: calc(var(--cr-size) * 0.54);
 }
 .cr-finished {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2px;
-}
-.cr-finished img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 5 / 7;
-  border-radius: 1px;
-  object-fit: cover;
+  --ca-gap: 2px;
 }
 
 /* With room for two columns the cards are larger and the turn stands on the page itself. */

@@ -85,7 +85,7 @@ export function Explained({ card, onClose, price = card.cost, now, end, night, c
         <div className="cr-top">
           {/* Everything on it stands beside and below it in words. */}
           <div aria-hidden="true">
-            <CardFront card={card} width={142} price={price} named />
+            <CardFront card={card} width={142} price={price} />
           </div>
           <div className="cr-facts">
             <div className="cr-title">

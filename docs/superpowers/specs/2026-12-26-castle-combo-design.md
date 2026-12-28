@@ -320,26 +320,32 @@ kind. No award is given for a tie of more than two, or for a value of 0.
 
 ## Cards
 
-Proper playing cards, 5 to 7, from the same family as Skull King's: deck colour all the way round, a
-white inner line, one large inked figure cut off cleanly at that line, a drawn stone wall across the
-foot where Skull King has waves, and an ivory ribbon with the name. Purple is Castle, teal is Village.
+Proper playing cards, 5 to 7, laid out like the printed game's, so that whoever knows those finds
+everything at its place. The owner asked for this on 2026-12-28, so that the cards are easier to read and
+to recognise. The layout follows the printed cards; figures, banner, scroll and signs are our own
+drawings. Castle is pale blue stone, Village pale wood.
 
-- **Front.** Price top left with the Messenger's hat under it if he walks, shields top right, and on
-  the wall two lines: what happens now on white, and what it scores at the end on parchment, with a red
-  seal. A card with two effects has one line for each. The ribbon shows from 130 px wide; phone-size cards leave it out, and the
-  explained card has it.
+- **Front.** The price top left, and hanging from it a banner with the name, read upwards: a blue cloth
+  cut to a swallow's tail for Castle, a split brown board for Village. If the Messenger walks, his hat
+  stands under the price in an arrow head that points to the row he goes to and has its colour: down and
+  brown to Village, up and blue to Castle. Shields top right. The figure stands before a panel in the
+  colour of its shield; two different shields quarter the panel in both colours, with a quiet outline of
+  towers or houses on it. Under it, on the card itself, what happens now, with one line for each effect.
+  At the foot a scroll with a red seal: what it scores at the end.
+- **Names** show from 95 px wide, which is every card in a row, on phones too. Longer names have smaller
+  letters. In the half-hidden row of a phone the name would be cut, so the banner is empty there.
 - **The signs read like the printed game's.** The owner asked for this on 2026-12-28. The shapes and
   colours follow the printed cards; every sign is drawn by us. The six shields: Nobility blue with a
-  crown, Faith purple with a church, Scholarship green with a leaf, Military red with crossed swords,
+  crown, Faith purple with a cross, Scholarship green with a quill, Military red with crossed swords,
   Crafts orange with a hammer, Peasantry yellow with an ear of corn. Two shields stand in the printed
   order.
 - **One sign, one meaning.** Points always stand on the same red wax seal: on the scoring line, on a
   card in a castle, in the count. Gold is always the coin with its number in it. A key is red; on a dark
-  ground it is light red. A Castle card is a purple banner with a notch, a Village card a teal one with
+  ground it is light red. A Castle card is a blue banner with a notch, a Village card a brown one with
   a slanted foot. A purse lies on its side with the most it holds written on it. Arrow heads at a shield
   say where it counts: left and right for the row, above and below for the column, all four for both. A
   discount is a gold ribbon with "−1" and the banner of its deck. The nine spots of a castle are one
-  small grid. Between signs stand short words: "per", "if", "or", "missing", "on each", "others".
+  small grid, with a map pin on each spot that counts. Between signs stand short words: "per", "if", "or", "missing", "on each", "others".
 - **Rarer signs.** Thirteen signs stand on only a few of the 78 cards. `Castle-Cards` and the rules page
   show them below the others as "Rarer signs", each with one short sentence. A small white card shows
   what a card must have to count.
@@ -348,7 +354,7 @@ foot where Skull King has waves, and an ivory ribbon with the name. Purple is Ca
   | --- | --- |
   | Different shields side by side on one white band | Each set of these shields |
   | Three brown shields with "=" on one white band | Every three shields alike |
-  | Three teal banners on one white band | Every three Village cards |
+  | Three brown banners on one white band | Every three Village cards |
   | Small card with one shield | Each card with one shield |
   | Small card with two shields | Each card with two shields |
   | Small card with a purse | Each card with a purse |
@@ -362,20 +368,23 @@ foot where Skull King has waves, and an ivory ribbon with the name. Purple is Ca
 
 - **The cards are the base game's.** 39 Castle and 39 Village cards, and nothing else: no expansion, and
   no setting for one. All 78 were compared with the printed cards on 2026-12-28.
-- **In a castle** the wall keeps only the scoring line, and the price gives way to today's points. At
-  37 px wide there is no room for that line either: the card shows its points and its shields only.
+- **In a castle** only the scroll is left, and the price gives way to today's points. Below 95 px the
+  banner goes too, for more of the figure. At 37 px there is no room for the scroll either: the card
+  shows its points and its shields only.
 - **Back.** One for both decks: gold castle, crossed keys, midnight blue, with a plain margin so that
-  the rounded corners cut nothing off. It is on the draw piles and on every card placed face down. The
-  owner can't look at such a card again.
-- **Small castles** of rivals show only the pictures.
+  the rounded corners cut nothing off. On a draw pile it has its deck's colour all round, and from 44 px
+  wide a sash across it with what a card placed face down brings: 6 gold and 2 keys. In a castle it has
+  neither: the server doesn't say which deck such a card came from. The owner can't look at it again.
+- **Small castles** of rivals show only the pictures on their panels; below 20 px, squares in the decks'
+  colours.
 
-The figures and the wall were made with ChatGPT from our own descriptions, on a transparent ground. The
-deck colour, the emblem behind and every sign are drawn, never part of the picture, so a price or a
-rule can't be wrong in the art. Everything is in `design/card-art/castle-combo/`: `figures/` cut out,
-`fronts/` 27 of them finished at 1040 by 1456, `back.webp`, `wall.webp`, and `tools/plates.py`, which builds the
-card pictures from them. All 78 characters and the Messenger are done; `PROMPTS.md` there has the
-brief they were made with. The app gets them as small web pictures, at most 120 KB each, loaded
-as needed, with the deck colour shown until then.
+The figures were made with ChatGPT from our own descriptions, on a transparent ground. The card, the
+panel, the emblem behind and every sign are drawn, never part of the picture, so a price or a rule can't
+be wrong in the art. Everything is in `design/card-art/castle-combo/`: `figures/` cut out,
+`fronts/` 27 of them finished at 1040 by 1456 in the look the cards had until 2026-12-28, `back.webp`, and
+`tools/plates.py`, which builds the pictures of the page from them. All 78 characters and the Messenger are
+done; `PROMPTS.md` there has the brief they were made with. The page gets each figure alone as a small web
+picture, at most 120 KB each, loaded as needed, with its panel shown until then.
 
 Six shields differ by picture as well as colour. `Castle-Cards` has every sign. Each card needs two
 sentences in our own words: when you place it, and at the end. Write them from the card's data so

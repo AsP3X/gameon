@@ -62,13 +62,18 @@
   --c-loot: #ffc800;
   --c-kraken: #34485e;
   --c-whale: #dde7ee;
-  /* the castle game's cards (design/web.quill, Castle-Cards); their decks are --c-purple and --c-mermaid */
+  /* the castle game's cards (design/web.quill, Castle-Cards). Their decks are pale blue stone and pale
+     wood: the ground of a card, its banner, and what is written on that */
+  --c-castle-ground: #c3d3df;
+  --c-castle: #86a4c0;
   --c-paper: #fffaf0;
   --c-paper-seam: #cbbd9d;
   --c-score: #f3dfb0;
   --c-score-edge: #d3b271;
-  --c-castle-ink: #4c1d95;
-  --c-village-ink: #0b5a52;
+  --c-castle-ink: #1d3246;
+  --c-village-ground: #ecd7b2;
+  --c-village: #bd8c53;
+  --c-village-ink: #34200b;
   --c-key: #d3342f;
   --c-key-light: #ff7a70;
   --c-seal: #cb2f35;

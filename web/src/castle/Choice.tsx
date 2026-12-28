@@ -180,7 +180,7 @@ export function Choice(p: {
         >
           {/* What it gives is its printed price, which this card shows without a word of its rules. */}
           <span aria-hidden="true">
-            <CardFront card={card} width={shown} named={sizes.wide} picked={option === chosen} />
+            <CardFront card={card} width={shown} picked={option === chosen} />
           </span>
           <Signs {...option} />{' '}
           {why(option, short(option), [

@@ -54,10 +54,9 @@ const HALF = 'M12 3.9H20.1V11.3C20.1 16.1 16.7 19.5 12 21.4Z';
 /** The pictures on the shields, as areas: lines this thin could not be told apart on a phone. */
 const EMBLEM: Record<On, string> = {
   nobility: 'M5.9 7.3 9.2 10.1 12 6 14.8 10.1 18.1 7.3 16.9 14H7.1ZM7.1 15H16.9V16.9H7.1Z',
-  faith:
-    'M11.2 4.9H12.8V6.3H14.2V7.8H12.8V9.2L15 11V12.1L17.3 13.4V17.4H13.6V15.1A1.6 1.6 0 0 0 10.4 15.1V17.4H6.7V13.4L9 12.1V11L11.2 9.2V7.8H9.8V6.3H11.2Z',
+  faith: 'M10 4.7H14V8.7H18.1V12.7H14V18.6H10V12.7H5.9V8.7H10Z',
   scholarship:
-    'M18.2 5.4C11.8 5.2 7.8 8.4 7.7 13.6L6 18.1 7.7 18.7 8.9 15.5C14.6 15.9 17.9 11.9 18.2 5.4ZM15.4 8 9.2 13.9 14.2 10.6Z',
+    'M18.6 4.6C13 4.6 9.2 7 7.9 11.4L9.8 10.6 7.5 13.9 7.8 14.6 5.4 18.7 6.9 19.5 9.2 15.5C12.6 15.7 14.9 14.5 16.1 12.6L13.7 12.8 17 10.7C17.5 9.8 17.8 8.9 18 8L15.9 8.5 18.3 6.6ZM15.6 7.4 9.4 14.3 8.7 13.9Z',
   military:
     'M6.2 5.6 8.9 6.2 12 9.4 15.1 6.2 17.8 5.6 17.2 8.3 13.6 11.9 15.4 13.7 16.6 12.5 17.7 13.6 16.4 14.9 18 16.5 16.6 17.9 15 16.3 13.7 17.6 12.6 16.5 13.8 15.3 12 13.5 10.2 15.3 11.4 16.5 10.3 17.6 9 16.3 7.4 17.9 6 16.5 7.6 14.9 6.3 13.6 7.4 12.5 8.6 13.7 10.4 11.9 6.8 8.3Z',
   crafts: 'M6.4 6.2H16.3L17.9 7.8V11H13.4V18.3H10.6V11H6.4Z',
@@ -302,14 +301,18 @@ const CardWithSign = ({
 export const FaceDownSign = () => (
   <img className="ca-sign ca-back-sign" data-sign="faceDown" src="/cards/castle/back.jpg" alt="" draggable={false} />
 );
-/** The Messenger's hat in an arrow head: with this card he walks to the other row, whose colour it has. */
+/** A wide hat with a long feather, round its middle. */
+const HAT =
+  'M-8.2 1.6C-6.4 3-3.4 3.8 0 3.8C3.4 3.8 6.4 3 8.2 1.6C6.6 2 5.4 2 4.6 1.8C4.5-.6 3.4-2.9 1.4-3.4C.2-3.7-.6-3-1.6-3C-3.6-3-4.5-.6-4.6 1.8C-5.4 2-6.6 2-8.2 1.6ZM5.3 .8C8 .2 9.4-1.8 9.2-4.6C7.4-4.4 5-3 4.4-.6Z';
+/** The Messenger's hat in an arrow head: with this card he walks to the other row. It has that row's colour
+    and points to it: down to Village, up to Castle. */
 export const HatSign = ({ to }: { to: Deck }) => (
   <Svg sign="walks" wide={1.16} high={1.04} box="0 0 29 26">
-    <path className={`ca-hat-ground ca-${to}`} d="M14.5 2 27.4 24.4H1.6Z" />
-    <g transform="translate(5.6 9.4) scale(.262 .29) translate(-25 -4)">
-      <path className="ca-hat-felt" d="M29 36C32 18 60 14 76 32L70 38Z" />
-      <path className="ca-hat-feather" d="M66 28C70 12 84 6 92 8C88 18 82 28 71 33Z" />
-    </g>
+    <path
+      className={`ca-hat-ground ca-${to}`}
+      d={to === 'village' ? 'M14.5 24.4 1.6 2H27.4Z' : 'M14.5 1.6 27.4 24H1.6Z'}
+    />
+    <path className="ca-hat-felt" d={HAT} transform={`translate(14.5 ${to === 'village' ? 8.4 : 17.4})`} />
   </Svg>
 );
 
@@ -335,6 +338,8 @@ const SPOTS: Record<Place, number[]> = {
   corner: [0, 2, 6, 8],
   edgeMiddle: [1, 3, 5, 7],
 };
+/** A pin on a map, round its middle. */
+const PIN = 'M0 5C-1 3-3.5 1.6-3.5-1.1A3.5 3.5 0 1 1 3.5-1.1C3.5 1.6 1 3 0 5Z';
 const Grid = ({ sign, spot }: { sign: string; spot: (i: number) => 'on' | 'off' | 'open' | 'full' }) => (
   <Svg sign={sign} wide={1.14} high={1.32} box="0 0 38 44">
     {Array.from({ length: 9 }, (_, i) => {
@@ -344,7 +349,7 @@ const Grid = ({ sign, spot }: { sign: string; spot: (i: number) => 'on' | 'off' 
       return (
         <g key={i}>
           <rect className={`ca-spot-${is}`} x={x} y={y} width="10.8" height="13" rx="1.8" />
-          {is === 'on' && <circle className="ca-pin" cx={x + 5.4} cy={y + 6.5} r="2.6" />}
+          {is === 'on' && <path className="ca-pin" d={PIN} transform={`translate(${x + 5.4} ${y + 6.5})`} />}
         </g>
       );
     })}
@@ -546,6 +551,9 @@ function scoreParts(s: Score, holds: number | null): Part[] {
 /** The line of signs for what a card scores at the end. */
 export const endSigns = (card: CardInfo): Part[] => scoreParts(card.score, card.purse);
 
+/** What a card placed face down brings: 6 gold and 2 keys. */
+export const FACE_DOWN_SIGNS: Part[] = [coin(6), ...much('keys', 2)];
+
 /** How full a purse is, which counts more than its rule once the card stands in a castle: "3 of 5". */
 export const purseSigns = (gold: number, holds: number): Part[] => [
   part(1.72, <PurseSign />),
@@ -553,12 +561,15 @@ export const purseSigns = (gold: number, holds: number): Part[] => [
 ];
 
 /** One line of signs, `size` px large, and smaller only when it would not fit into `room` px. */
-export function SignLine(p: { parts: Part[]; size: number; room: number; className: string }) {
+export function SignLine(p: { parts: Part[]; size: number; room: number; className?: string }) {
   const { parts, size, room } = p;
   const need = parts.reduce((n, q) => n + q.wide, 0) + 0.16 * (parts.length - 1);
   const fits = Math.min(size, room / need);
   return (
-    <span className={`ca-signs ${p.className}`} style={{ fontSize: `${Math.round(fits * 100) / 100}px` }}>
+    <span
+      className={p.className ? `ca-signs ${p.className}` : 'ca-signs'}
+      style={{ fontSize: `${Math.round(fits * 100) / 100}px` }}
+    >
       {parts.map((q, i) => (
         // The parts of a line never change places.
         <span key={i} className="ca-part">

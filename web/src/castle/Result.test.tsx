@@ -467,7 +467,7 @@ describe('the result', () => {
 
   it('shows a purse with the leftover gold on it', () => {
     draw(reloaded());
-    expect(texts('.ca-stood .ca-rule').filter((t) => t.includes(' of '))).toEqual(['5 of 5', '2 of 5']);
+    expect(texts('.ca-stood .ca-scroll').filter((t) => t.includes(' of '))).toEqual(['5 of 5', '2 of 5']);
   });
 
   it('shows up to four awards on a wide screen and two on a phone', () => {

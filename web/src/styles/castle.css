@@ -2,15 +2,20 @@
    the cards and their signs. Every class is `ca-`: tavern.css styles `.card` and much else for Skull
    King's table, and none of it is meant here. Tokens only.
 
-   A card is drawn from its width alone: `--w` comes from the component, and `--u` is the unit the
-   drawings measure in: a hundredth of a card in a row, a 165th of one with a ribbon, a 72nd of one
-   standing in a castle. */
+   A card is drawn from its width alone: `--w` comes from the component, and `--u`, a hundredth of it,
+   is the unit the drawings measure in. */
 
 /* What a sign draws without a ground of its own. A page whose ground is dark sets these for its signs. */
 :root {
   --ca-pen: var(--ink);
   --ca-spot: var(--gold);
   --ca-lack: var(--c-seal-d);
+}
+/* What another stylesheet may set for the cards on it: whether the banners show their names, and the
+   room between the cards of a small castle. */
+:root {
+  --ca-named: visible;
+  --ca-gap: 4px;
 }
 
 /* ---------- signs: as large as the text they stand in ---------- */
@@ -24,10 +29,10 @@
   vector-effect: non-scaling-stroke;
 }
 .ca-castle {
-  fill: var(--c-purple);
+  fill: var(--c-castle);
 }
 .ca-village {
-  fill: var(--c-mermaid);
+  fill: var(--c-village);
 }
 /* A shield has a white rim, so that it stands out on every ground, and a dark edge. */
 .ca-plate {
@@ -199,14 +204,8 @@
   stroke-linejoin: round;
   paint-order: stroke;
 }
-.ca-hat-felt,
-.ca-hat-feather {
-  fill: var(--green);
-  stroke: var(--ink);
-  stroke-width: max(0.6px, 0.03em);
-}
-.ca-hat-feather {
-  fill: var(--red);
+.ca-hat-felt {
+  fill: var(--ink);
 }
 /* The spots of a castle: where it has to stand, the others, one still open and one with a card. */
 .ca-sign .ca-spot-on {
@@ -254,7 +253,9 @@
 /* ---------- a card ---------- */
 .ca-card {
   --u: calc(var(--w) / 100);
-  --edge: calc(var(--w) * 0.034);
+  /* From the card's edge to the panel behind the figure, and how much of the card's foot is below that. */
+  --edge: calc(var(--u) * 5);
+  --under: calc(var(--u) * 58);
   position: relative;
   flex: none;
   display: block;
@@ -270,11 +271,28 @@
 }
 .ca-card.ca-castle,
 .ca-square.ca-castle {
-  background: var(--c-purple);
+  --ground: var(--c-castle-ground);
+  --cloth: var(--c-castle);
+  --on-cloth: var(--c-castle-ink);
 }
 .ca-card.ca-village,
 .ca-square.ca-village {
-  background: var(--c-mermaid);
+  --ground: var(--c-village-ground);
+  --cloth: var(--c-village);
+  --on-cloth: var(--c-village-ink);
+}
+.ca-card:is(.ca-castle, .ca-village),
+.ca-square:is(.ca-castle, .ca-village) {
+  background: var(--ground);
+}
+/* The edge of the paper, over everything that reaches it. */
+.ca-card:is(.ca-castle, .ca-village)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 max(1px, calc(var(--u) * 1.4)) var(--cloth);
+  pointer-events: none;
 }
 .ca-card.ca-down,
 .ca-square.ca-down {
@@ -294,14 +312,29 @@
   height: 100%;
   object-fit: cover;
 }
-/* The quiet emblem of the deck, which every picture has in its ground too: three towers, or three
-   houses. It is what a card shows until its picture is there, and when there is none. */
-.ca-card:is(.ca-castle, .ca-village)::before,
-.ca-square:is(.ca-castle, .ca-village)::before {
+/* Behind the figure: the colour of the card's shield, or quartered in the colours of its two. Its figure
+   is as large as the card and cut off by it. */
+.ca-panel {
+  --light: color-mix(in srgb, var(--one) 62%, var(--white));
+  --other: color-mix(in srgb, var(--two) 62%, var(--white));
+  position: absolute;
+  inset: var(--edge) var(--edge) var(--under);
+  overflow: hidden;
+  border-radius: calc(var(--u) * 3);
+  background: conic-gradient(var(--other) 90deg, var(--light) 0 180deg, var(--other) 0 270deg, var(--light) 0);
+}
+.ca-panel .ca-picture {
+  inset: calc(var(--edge) * -0.6) auto auto calc(var(--edge) * -0.1);
+  width: calc(var(--w) * 0.94);
+  height: calc(var(--w) * 1.316);
+}
+/* The quiet emblem of the deck on the panel: three towers, or three houses. */
+.ca-panel::before {
   content: '';
   position: absolute;
-  inset: 0 0 3.4%;
-  background: color-mix(in srgb, var(--c-purple), var(--c-castle-ink) 28%);
+  inset: 0;
+  background: var(--ink);
+  opacity: 0.13;
   clip-path: polygon(
     8.7% 100%,
     8.7% 26.4%,
@@ -341,9 +374,7 @@
     91.3% 100%
   );
 }
-.ca-card.ca-village::before,
-.ca-square.ca-village::before {
-  background: color-mix(in srgb, var(--c-mermaid), var(--c-village-ink) 34%);
+.ca-village .ca-panel::before {
   clip-path: polygon(
     6.7% 100%,
     6.7% 44%,
@@ -374,220 +405,181 @@
     93.3% 100%
   );
 }
-.ca-line {
+/* The banner hangs from the price. Its edge is the banner itself, a little larger and dark. */
+.ca-hangs {
+  --cut: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--u) * 5), 0 100%);
   position: absolute;
-  inset: calc(var(--edge) - max(0.5px, var(--w) * 0.00425));
-  border-radius: calc(var(--w) * 0.04);
-  box-shadow: inset 0 0 0 max(1px, calc(var(--w) * 0.0085)) var(--c-paper);
+  top: calc(var(--u) * 10);
+  bottom: calc(var(--scroll) + var(--u) * 5);
+  left: calc(var(--u) * 7);
+  width: calc(var(--u) * 13);
+  background: var(--ink);
+  clip-path: var(--cut);
 }
-/* The figure ends behind the wall: where a card stands between two pixels, a line of it would show
-   below the wall. */
-.ca-front .ca-picture,
-.ca-stood .ca-picture {
-  clip-path: inset(0 0 calc(var(--down, 0px) + var(--edge) + 2px));
+.ca-village .ca-hangs {
+  --cut: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    62% calc(100% - var(--u) * 3),
+    45% calc(100% - var(--u) * 2),
+    0 calc(100% - var(--u) * 6)
+  );
 }
-/* The wall reaches from the inner line, half a pixel under it so that nothing of the figure shows
-   between them, to a little above what stands on it. */
-.ca-wall {
+.ca-hangs::before {
+  content: '';
   position: absolute;
-  inset: auto calc(var(--edge) - 0.5px) calc(var(--edge) - 0.5px);
-  height: calc(var(--rule) + var(--foot) + var(--over) - var(--edge) + 0.5px);
-  border-radius: 0 0 var(--edge) var(--edge);
-  background: url('/cards/castle/wall.webp') center var(--wall-cut, 0px) / cover no-repeat;
+  inset: 0 max(0.8px, calc(var(--u) * 0.9)) calc(max(0.8px, var(--u) * 0.9) * 1.3);
+  background: var(--cloth);
+  clip-path: var(--cut);
 }
-.ca-rule {
+/* The name reads upwards, as large as the banner has room for its letters. */
+.ca-name {
   position: absolute;
-  inset: auto var(--side) var(--foot);
-  display: flex;
-  flex-direction: column;
-  height: var(--rule);
-  overflow: hidden;
-  border-radius: calc(var(--u) * 4);
-  background: var(--c-paper);
-  box-shadow: 0 0 0 max(1px, calc(var(--u) * 1.3)) var(--ink);
-}
-.ca-now {
-  flex: none;
-  height: var(--now);
-}
-.ca-end {
-  flex: none;
-  height: var(--end);
-  margin-top: auto;
-  /* A strip of parchment, rolled up at both ends. */
-  border-top: max(1px, calc(var(--u) * 0.8)) solid var(--c-score-edge);
-  background: linear-gradient(90deg, var(--c-score-edge), var(--c-score) 5%, var(--c-score) 95%, var(--c-score-edge));
+  inset: var(--name-from) 0 calc(var(--u) * 6);
+  display: grid;
+  place-items: center;
+  rotate: 180deg;
+  color: var(--on-cloth);
+  font-size: min(
+    calc(var(--u) * 8.6),
+    calc((var(--w) * 1.4 - var(--u) * 21 - var(--scroll) - var(--name-from)) / (var(--letters) * 0.56))
+  );
+  font-weight: 800;
+  white-space: nowrap;
+  visibility: var(--ca-named);
+  writing-mode: vertical-rl;
 }
 .ca-shields {
   position: absolute;
+  top: calc(var(--u) * 3);
+  right: calc(var(--u) * 3);
   display: flex;
   flex-direction: column;
+  gap: calc(var(--u) * 1.5);
   line-height: 0;
+}
+/* What the card does stands on the card itself, beside the banner. */
+.ca-does {
+  position: absolute;
+  inset: auto calc(var(--u) * 3) calc(var(--scroll) + var(--u) * 5) calc(var(--u) * 21);
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--under) - var(--scroll) - var(--u) * 5.5);
+}
+.ca-now {
+  flex: 1;
+}
+/* What it scores: a strip of parchment, rolled up at both ends. */
+.ca-scroll {
+  position: absolute;
+  inset: auto calc(var(--u) * 3) calc(var(--u) * 3.5);
+  display: grid;
+  place-items: center;
+  height: var(--scroll);
+  background: var(--c-paper);
+  box-shadow: 0 0 0 max(0.8px, calc(var(--u) * 0.9)) var(--ink);
+}
+.ca-scroll::before,
+.ca-scroll::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * -1.4) auto calc(var(--u) * -1.4) 0;
+  width: calc(var(--u) * 4);
+  border-radius: calc(var(--u) * 2);
+  background: linear-gradient(90deg, var(--c-score-edge), var(--c-score) 55%, var(--c-score-edge));
+  box-shadow: 0 0 0 max(0.8px, calc(var(--u) * 0.9)) var(--ink);
+}
+.ca-scroll::after {
+  right: 0;
+  left: auto;
 }
 
 /* ---------- a card in a row ---------- */
 .ca-front {
-  --at: calc(var(--u) * 3);
-  --coin: calc(var(--u) * 27);
-  --side: calc(var(--u) * 5);
-  --foot: calc(var(--u) * 5);
-  --over: calc(var(--u) * 7);
-  --end: calc(var(--u) * 24.5);
-  --now: var(--end);
-  --rule: calc(var(--end) * 2);
+  --coin: calc(var(--u) * 24);
+  --scroll: calc(var(--u) * 26);
+  --name-from: calc(var(--u) * 19);
 }
-.ca-front.ca-named {
-  --u: calc(var(--w) / 165);
-  --at: calc(var(--u) * 5);
-  --coin: calc(var(--u) * 38);
-  --side: calc(var(--u) * 9);
-  --foot: calc(var(--u) * 9);
-  --over: calc(var(--u) * 31);
-  --end: calc(var(--u) * 31.5);
-}
-/* Two effects are two lines, a little lower each. */
+/* Two effects are two lines. */
 .ca-front.ca-two {
-  --now: calc(var(--end) * 0.76);
-  --rule: calc(var(--end) * 2.52 + var(--u) * 2);
-}
-.ca-two .ca-rule {
-  padding-top: var(--u);
+  --under: calc(var(--u) * 69);
 }
 .ca-price {
   position: absolute;
-  top: calc(var(--at) - var(--coin) * 0.055);
-  left: calc(var(--at) - var(--coin) * 0.055);
+  top: calc(var(--u) * 1.5);
+  left: calc(var(--u) * 1.5);
   display: grid;
   place-items: center;
-  width: calc(var(--coin) * 1.11);
-  height: calc(var(--coin) * 1.11);
+  width: var(--coin);
+  height: var(--coin);
   padding-top: 0.1em;
   border-radius: 50%;
   background: var(--gold);
-  box-shadow: inset 0 0 0 max(1.5px, calc(var(--coin) / 9)) var(--gold-d);
-  font-size: calc(var(--coin) * 0.6);
+  box-shadow:
+    inset 0 0 0 max(0.8px, calc(var(--u) * 0.9)) var(--ink),
+    inset 0 0 0 max(2px, calc(var(--u) * 3)) var(--gold-d);
+  font-size: calc(var(--coin) * 0.62);
 }
 .ca-price.ca-poor {
   /* A coin you don't have: white, with a red ring. Red all over is the seal of the points. */
   background: var(--white);
   color: var(--c-seal-d);
-  box-shadow: inset 0 0 0 max(1.5px, calc(var(--coin) / 9)) var(--c-key);
+  box-shadow: inset 0 0 0 max(1.5px, calc(var(--u) * 3)) var(--c-key);
 }
 .ca-off {
   position: absolute;
-  top: calc(var(--at) + var(--coin) * 0.62);
-  left: calc(var(--at) + var(--coin) * 0.72);
-  z-index: 1;
+  top: calc(var(--u) * 17);
+  left: calc(var(--u) * 18);
   display: grid;
   place-items: center;
-  width: calc(var(--coin) * 0.62);
-  height: calc(var(--coin) * 0.46);
+  width: calc(var(--coin) * 0.68);
+  height: calc(var(--coin) * 0.5);
   padding-top: 0.1em;
   border-radius: calc(var(--coin) * 0.16);
   background: var(--ink);
   box-shadow: inset 0 0 0 max(1px, calc(var(--coin) / 28)) var(--white);
   color: var(--white);
-  font-size: calc(var(--coin) * 0.37);
+  font-size: calc(var(--coin) * 0.4);
 }
+/* Where the Messenger walks, on the banner under the price. */
 .ca-hat {
   position: absolute;
-  top: calc(var(--at) + var(--coin) + var(--u) * 2);
-  left: calc(var(--at) + var(--coin) * 0.07);
-  font-size: calc(var(--coin) * 0.9);
+  top: calc(var(--u) * 25);
+  left: calc(var(--u) * 1.4);
+  font-size: calc(var(--u) * 21);
   line-height: 0;
 }
-.ca-off + .ca-hat {
-  top: calc(var(--at) + var(--coin) + var(--u) * 4);
-}
 .ca-front .ca-shields {
-  top: calc(var(--at) + var(--u));
-  right: calc(var(--at) + var(--u));
-  gap: calc(var(--u) * 2);
-  font-size: calc(var(--u) * 27);
+  font-size: calc(var(--u) * 24);
 }
-.ca-named .ca-shields {
-  font-size: calc(var(--u) * 38);
-}
-.ca-ribbon {
-  position: absolute;
-  bottom: calc(var(--foot) + var(--rule) + var(--u) * 1.5);
-  left: 7.5%;
-  display: grid;
-  place-items: center;
-  width: 85%;
-  height: calc(var(--u) * 22);
-}
-.ca-ribbon svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.ca-ribbon-cloth {
-  fill: var(--c-paper);
-  stroke: var(--ink);
-  stroke-width: 1.3;
-}
-.ca-ribbon-seam {
-  fill: none;
-  stroke: var(--c-paper-seam);
-  stroke-linecap: round;
-}
-/* The name as large as the ribbon has room for its letters. */
-.ca-name {
-  position: relative;
-  top: 0.05em;
-  color: var(--c-castle-ink);
-  font-size: min(calc(var(--u) * 13.6), calc(var(--u) * 108 / (var(--letters) * 0.72)));
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-/* 8 px on a card 130 px wide, broken between its words. */
-.ca-name.ca-long-name {
-  top: 0.09em;
-  width: calc(var(--u) * 92);
-  font-size: calc(var(--u) * 10.4);
-  line-height: 0.92;
-  white-space: normal;
-}
-.ca-village .ca-name {
-  color: var(--c-village-ink);
+.ca-walks {
+  --name-from: calc(var(--u) * 37);
 }
 
 /* ---------- a card standing in a castle ---------- */
 .ca-stood {
-  --u: calc(var(--w) / 72);
-  --at: calc(var(--u) * 2.6);
-  --side: calc(var(--u) * 3.5);
-  --foot: calc(var(--u) * 3.5);
-  --over: calc(var(--u) * 6);
-  --end: calc(var(--u) * 21);
-  --rule: var(--end);
-  --badge: calc(var(--u) * 20);
-  --wall-cut: calc(var(--u) * -1.24);
+  --scroll: calc(var(--u) * 30);
+  --under: calc(var(--u) * 37);
+  --badge: calc(var(--u) * 27);
+  --name-from: calc(var(--u) * 22);
 }
 .ca-stood.ca-big {
-  --at: calc(var(--u) * 3);
-  --end: calc(var(--u) * 17.5);
-  --badge: calc(var(--u) * 16);
-  --wall-cut: calc(var(--u) * -2.74);
-}
-.ca-stood .ca-rule {
-  border-radius: calc(var(--u) * 3);
-  box-shadow: 0 0 0 max(1px, calc(var(--u) * 0.8)) var(--ink);
+  --scroll: calc(var(--u) * 26);
+  --under: calc(var(--u) * 33);
+  --badge: calc(var(--u) * 22);
 }
 .ca-stood .ca-shields {
-  top: var(--at);
-  right: var(--at);
-  gap: var(--u);
-  font-size: var(--end);
+  font-size: calc(var(--u) * 28);
+}
+.ca-big .ca-shields {
+  font-size: calc(var(--u) * 24);
 }
 /* Today's points, where the price was. */
 .ca-worth {
   position: absolute;
-  top: var(--at);
-  left: var(--at);
+  top: calc(var(--u) * 3.5);
+  left: calc(var(--u) * 3.5);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -597,8 +589,8 @@
   border-radius: calc(var(--badge) / 2);
   background: var(--c-seal);
   box-shadow:
-    inset 0 0 0 max(1px, var(--u)) var(--c-seal-d),
-    0 0 0 max(1px, calc(var(--u) * 0.8)) var(--white);
+    inset 0 0 0 max(1px, calc(var(--u) * 1.4)) var(--c-seal-d),
+    0 0 0 max(1px, calc(var(--u) * 1.1)) var(--white);
   color: var(--white);
   font-size: calc(var(--badge) * 0.72);
 }
@@ -634,25 +626,18 @@
   width: 0.54em;
   height: 0.54em;
 }
-/* As small as four rows of spots make it, `Castle-Small-Four-rows`: no signs, points and shields a
-   little larger for the card, and the figure lower, so that they don't cover the face. */
+/* As small as four rows of spots make it, `Castle-Small-Four-rows`: no banner and no scroll, points and
+   shields a little larger for the card, and the figure lower, so that they don't cover the face. */
 .ca-stood.ca-tiny {
-  /* Never under a pixel of deck colour outside the inner line, wherever the card stands. */
-  --edge: max(1.5px, calc(var(--w) * 0.034));
-  --at: calc(var(--u) * 2.92);
-  --badge: calc(var(--u) * 26.3);
-  --down: calc(var(--u) * 17.5);
+  --edge: max(1.5px, calc(var(--u) * 4));
+  --under: var(--edge);
+  --badge: calc(var(--u) * 36.5);
 }
-.ca-tiny::before,
-.ca-tiny .ca-picture {
-  translate: 0 var(--down);
-}
-.ca-tiny .ca-wall {
-  height: calc(var(--down) + 0.5px);
-  background-position: bottom;
+.ca-tiny .ca-panel .ca-picture {
+  top: calc(var(--u) * 21);
 }
 .ca-tiny .ca-shields {
-  font-size: calc(var(--u) * 23.35);
+  font-size: calc(var(--u) * 32.4);
 }
 .ca-tiny .ca-worth {
   font-size: calc(var(--badge) * 0.78);
@@ -661,10 +646,31 @@
   font-size: calc(var(--badge) * 0.68);
 }
 .ca-tiny.ca-falling .ca-shields {
-  top: calc(var(--at) + var(--badge) + var(--u) * 2);
+  top: calc(var(--badge) + var(--u) * 6);
 }
 .ca-tiny.ca-picked {
   outline-width: 2px;
+}
+
+/* ---------- face down on a draw pile ---------- */
+.ca-pile .ca-picture {
+  inset: calc(var(--u) * 6);
+  width: calc(var(--u) * 88);
+  height: calc(var(--u) * 128);
+  border-radius: calc(var(--u) * 2);
+}
+.ca-card.ca-pile {
+  background: var(--cloth);
+}
+/* Across its middle, what a card placed like this brings. */
+.ca-sash {
+  position: absolute;
+  inset: calc(var(--u) * 54) 0 auto;
+  display: grid;
+  place-items: center;
+  height: calc(var(--u) * 32);
+  background: var(--ground);
+  box-shadow: 0 0 0 max(0.8px, calc(var(--u) * 0.9)) var(--ink);
 }
 
 /* ---------- another player's castle, small ---------- */
@@ -672,7 +678,7 @@
   flex: none;
   display: grid;
   grid-template-columns: repeat(3, var(--w));
-  gap: 4px;
+  gap: var(--ca-gap);
   width: max-content;
 }
 .ca-square {
@@ -682,6 +688,9 @@
   height: calc(var(--w) * 1.4);
   overflow: hidden;
   border-radius: calc(var(--w) * 0.08);
+  --u: calc(var(--w) / 100);
+  --edge: max(1px, calc(var(--u) * 6));
+  --under: var(--edge);
 }
 .ca-square.ca-open {
   background: color-mix(in srgb, var(--night) 72%, var(--night-panel));
@@ -692,8 +701,8 @@
 .ca-coloured .ca-square {
   border-radius: 1.5px;
 }
-.ca-coloured .ca-square::before {
-  content: none;
+.ca-coloured .ca-square:is(.ca-castle, .ca-village) {
+  background: var(--cloth);
 }
 .ca-coloured .ca-open {
   background: color-mix(in srgb, var(--night) 80%, var(--c-sk));

@@ -639,8 +639,8 @@
 }
 
 /* ---------- three of its cards ----------
-   Pictures of the real ones, 172 px wide, with the name's ribbon left empty: src/gameon/art.tsx. The
-   numbers are those of a card of that width in castle.css. */
+   Pictures of the real ones, 172 px wide, with the banner left empty: src/gameon/art.tsx. The numbers
+   are those of the name on a card of that width in castle.css, with a hundredth of it at 1.72 px. */
 .cl-card {
   position: relative;
   display: block;
@@ -648,10 +648,10 @@
   height: 240.8px;
   overflow: hidden;
   border-radius: 10.3px;
-  background: var(--c-purple);
+  background: var(--c-castle-ground);
 }
 .cl-card.cl-village {
-  background: var(--c-mermaid);
+  background: var(--c-village-ground);
 }
 .cl-card img {
   display: block;
@@ -659,19 +659,25 @@
   height: 100%;
 }
 .cl-card b {
+  --from: 49.9px;
   position: absolute;
-  top: 151.2px;
-  left: 0;
+  top: var(--from);
+  bottom: 63.6px;
+  left: 12px;
   display: grid;
   place-items: center;
-  width: 100%;
-  height: 24.3px;
+  width: 22.4px;
+  rotate: 180deg;
   color: var(--c-castle-ink);
-  font-size: min(14.18px, 156.4px / var(--letters));
-  font-weight: 900;
+  font-size: min(14.8px, (177.2px - var(--from)) / (var(--letters) * 0.56));
+  font-weight: 800;
   line-height: 1;
-  text-transform: uppercase;
   white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+/* Under the Messenger's sign. */
+.cl-card.cl-walks b {
+  --from: 80.8px;
 }
 .cl-card.cl-village b {
   color: var(--c-village-ink);

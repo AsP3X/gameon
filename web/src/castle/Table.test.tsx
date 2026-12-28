@@ -132,10 +132,16 @@ describe('the row out of reach', () => {
       }
   });
 
+  it('has a draw pile of its own deck beside each row', () => {
+    show('turn-4', DESK);
+    expect(all('.ct-far .ct-backs .ca-pile.ca-castle')).toHaveLength(3);
+    expect(all('.ct-near .ct-backs .ca-pile.ca-village')).toHaveLength(3);
+  });
+
   it('tells how many cards are left on each pile', () => {
     const { view } = show('turn-4', DESK);
-    expect(says(one('.ct-far .ct-pile'))).toBe(`${view.rows.castle.deck} left`);
-    expect(says(one('.ct-near .ct-pile'))).toBe(`${view.rows.village.deck} left`);
+    expect(says(one('.ct-far .ct-pile .ct-left'))).toBe(`${view.rows.castle.deck} left`);
+    expect(says(one('.ct-near .ct-pile .ct-left'))).toBe(`${view.rows.village.deck} left`);
   });
 });
 

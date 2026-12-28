@@ -1137,6 +1137,10 @@ body .ct-table .ct-put:focus-visible {
   height: calc(var(--row) * 0.6);
   overflow: hidden;
 }
+/* The banners are cut off in the middle of the name. */
+.ct-phone .ct-far {
+  --ca-named: hidden;
+}
 .ct-phone .ct-near .ct-head {
   height: 25px;
 }

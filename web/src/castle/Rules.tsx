@@ -10,13 +10,13 @@ import { useTitle } from '../gameon/Frame';
 import { Icon } from '../gameon/icons';
 import type { Me } from '../protocol/generated';
 import { CARDS } from '../protocol/generated/castle';
-import type { CardInfo } from '../protocol/generated/castle';
+import type { CardInfo, Placed } from '../protocol/generated/castle';
 import { LegacyIcon, Player } from '../skullking/parts';
 import { Sound } from '../sound/sound';
 import { prefs } from '../tableview/state';
 import { AllCards, FOUR } from './AllCards';
 import { cardName } from './cardNames';
-import { CardBack, CardFront, CastleCard } from './cards';
+import { CardBack, CardFront, CastleCard, SmallCastle } from './cards';
 import { Legend } from './Legend';
 import { DECK_NAME, GAME, MESSENGER } from './names';
 import { KeySign } from './signs';
@@ -32,12 +32,14 @@ const TURN = card('monk'),
   LESS = card('princess'),
   PURSE = card('vicar');
 /** The nine of the sample game, as they lie at its end. */
-const FINISHED = 'professor vicar philosopher queen-mother princess jester monk farmer shepherd'.split(' ');
+const FINISHED = 'professor vicar philosopher queen-mother princess jester monk farmer shepherd'
+  .split(' ')
+  .map((slug, i): Placed => ({ row: Math.floor(i / 3), col: i % 3, card: card(slug).id, purse: null }));
 
 const STEPS = [
   `Take one of the three cards in the ${MESSENGER}’s row, and pay its price.`,
   'Set it on a spot beside one of your cards. No row or column grows past three.',
-  'The white line happens at once. The line with the red seal scores at the end. A card counts itself too.',
+  'What stands under the picture happens at once. The scroll with the red seal scores at the end. A card counts itself too.',
 ];
 
 interface Topic {
@@ -79,11 +81,10 @@ const TOPICS: Topic[] = [
   {
     title: 'The end',
     says: 'After nine turns your gold fills your purses. Each card scores, and each key is 1\u00a0point. A tie goes to the most gold left over.',
-    picture: () => (
+    // Two gaps of 2 px between its three cards.
+    picture: (width) => (
       <span className="cr-finished">
-        {FINISHED.map((slug) => (
-          <img key={slug} src={`/cards/castle/${slug}.jpg`} alt="" draggable={false} />
-        ))}
+        <SmallCastle castle={FINISHED} width={(width - 4) / 3} pictured />
       </span>
     ),
   },

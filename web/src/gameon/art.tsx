@@ -90,28 +90,29 @@ export function OchoFan() {
   );
 }
 
-/** Three of the castle game's cards, by their ids and slugs. The one in the middle lies on top. */
+/** Three of the castle game's cards, by their ids and slugs. The one in the middle lies on top. The name
+    of one with the Messenger's sign (`walks`) begins below that. */
 export const CASTLE_FAN = [
-  { id: 4, slug: 'jester', deck: 'castle' },
-  { id: 7, slug: 'queen-mother', deck: 'castle' },
-  { id: 73, slug: 'farmer', deck: 'village' },
+  { id: 4, slug: 'jester', deck: 'castle', walks: true },
+  { id: 7, slug: 'queen-mother', deck: 'castle', walks: false },
+  { id: 73, slug: 'farmer', deck: 'village', walks: true },
 ] as const;
 
 /**
  * The castle game's hand. It stands on pages that everybody sees, and what draws the game's cards is
  * loaded with the game (src/castle/pages.ts), so these three are pictures of them, taken 172 px wide
- * without the name, which is written over them. The stylesheet of the page the fan stands on scales it
+ * without the name, which is written on their banners. The stylesheet of the page the fan stands on scales it
  * as a whole.
  */
 export function CastleFan() {
   return (
     <div className="go-castle-fan" aria-hidden="true">
-      {CASTLE_FAN.map(({ id, slug, deck }) => {
+      {CASTLE_FAN.map(({ id, slug, deck, walks }) => {
         const name = CARD_NAME[slug] ?? '';
         return (
           <span key={id}>
             <span
-              className={`cl-card cl-${deck}`}
+              className={`cl-card cl-${deck}${walks ? ' cl-walks' : ''}`}
               style={{ '--letters': name.length } as CSSProperties & Record<'--letters', number>}
             >
               <img

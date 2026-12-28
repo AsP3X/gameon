@@ -369,10 +369,13 @@ class TableMotion {
     };
   }
 
-  /** The back of a card, this wide. Every pile shows some, until it is used up. */
+  /** The back of a card, this wide, as it lies in a castle. Every pile shows some, until it is used up: they
+      have their deck's colour and a sash besides. */
   private back(width: number): HTMLElement | null {
     const back = this.$('.ct-backs .ca-down, .ct-castle .ca-down')?.cloneNode(true);
     if (!(back instanceof HTMLElement)) return null;
+    back.classList.remove('ca-pile', 'ca-castle', 'ca-village');
+    back.querySelector('.ca-sash')?.remove();
     back.style.setProperty('--w', `${width}px`);
     return back;
   }

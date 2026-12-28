@@ -74,7 +74,7 @@ describe('the rules in short', () => {
     expect($$('ol > li').map((li) => li.querySelector('p')?.textContent)).toEqual([
       `Take one of the three cards in the ${MESSENGER}’s row, and pay its price.`,
       'Set it on a spot beside one of your cards. No row or column grows past three.',
-      'The white line happens at once. The line with the red seal scores at the end. A card counts itself too.',
+      'What stands under the picture happens at once. The scroll with the red seal scores at the end. A card counts itself too.',
     ]);
     expect($$('.cr-topic').map((t) => [t.querySelector('h2')?.textContent, t.querySelector('p')?.textContent])).toEqual(
       [
@@ -98,6 +98,12 @@ describe('the rules in short', () => {
         ],
       ],
     );
+  });
+
+  it('show the end as a full castle, with a picture on every card', () => {
+    draw(<Rules onBack={nothing} />);
+    expect($$('.cr-finished .ca-square')).toHaveLength(9);
+    expect($$('.cr-finished .ca-panel img')).toHaveLength(9);
   });
 
   it('are read aloud without the example card beside the three steps', () => {
@@ -255,7 +261,7 @@ describe('the legend', () => {
     const missing = new Map<string, string>();
     for (const card of CARDS) {
       draw(<CardFront card={card} width={164} />);
-      const used = [...signs('.ca-card'), ...words('.ca-rule').filter((w) => !plain.test(w))];
+      const used = [...signs('.ca-card'), ...words('.ca-card').filter((w) => !plain.test(w))];
       expect(used.length).toBeGreaterThan(2);
       // The card you threw away is a part of the discard's sign, and explained with it.
       for (const sign of used.filter((s) => s !== 'thrown'))

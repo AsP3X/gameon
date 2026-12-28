@@ -42,10 +42,10 @@ describe('a card in a row', () => {
   it('has one line for each effect, and one for what it scores', () => {
     draw(<CardFront card={by('monk')} width={100} />);
     expect($$('.ca-now')).toHaveLength(1);
-    expect($$('.ca-end')).toHaveLength(1);
+    expect($$('.ca-scroll')).toHaveLength(1);
     draw(<CardFront card={by('witch')} width={100} />);
     expect($$('.ca-now')).toHaveLength(2);
-    expect($$('.ca-end')).toHaveLength(1);
+    expect($$('.ca-scroll')).toHaveLength(1);
     // One or the other: the second line begins with "or".
     draw(<CardFront card={by('banker')} width={100} />);
     expect($$('.ca-now')).toHaveLength(2);
@@ -71,19 +71,32 @@ describe('a card in a row', () => {
     expect($('.ca-off')?.textContent).toBe('−2');
   });
 
-  it('has the ribbon with its name from 130 px on', () => {
-    draw(<CardFront card={by('monk')} width={129} />);
+  it('has its name on the banner from 95 px on, as a phone shows the rows, and an empty banner below', () => {
+    draw(<CardFront card={by('monk')} width={94} />);
+    expect($('.ca-hangs')).not.toBeNull();
     expect($('.ca-name')).toBeNull();
     expect(host.textContent).not.toContain(cardName(by('monk').id));
-    draw(<CardFront card={by('monk')} width={130} />);
-    expect($('.ca-name')?.textContent).toBe(cardName(by('monk').id));
+    draw(<CardFront card={by('monk')} width={95} />);
+    expect($('.ca-hangs .ca-name')?.textContent).toBe(cardName(by('monk').id));
   });
 
-  it('sets a name too long for one line in two', () => {
-    draw(<CardFront card={by('her-majesty-the-queen')} width={132} />);
-    expect($('.ca-name.ca-long-name')?.textContent).toBe(cardName(by('her-majesty-the-queen').id));
-    draw(<CardFront card={by('mother-superior')} width={132} />);
-    expect($('.ca-long-name')).toBeNull();
+  it('tells the banner how many letters it has to find room for', () => {
+    for (const slug of ['nun', 'her-majesty-the-queen']) {
+      draw(<CardFront card={by(slug)} width={100} />);
+      expect($('.ca-hangs')?.style.getPropertyValue('--letters')).toBe(`${cardName(by(slug).id).length}`);
+    }
+  });
+
+  it('stands before a panel in the colours of its shields', () => {
+    const panel = (slug: string): (string | undefined)[] => {
+      draw(<CardFront card={by(slug)} width={100} />);
+      const el = $('.ca-panel');
+      return [el?.dataset.colours, el?.style.getPropertyValue('--one'), el?.style.getPropertyValue('--two')];
+    };
+    expect(panel('knight')).toEqual(['military', 'var(--c-military)', 'var(--c-military)']);
+    // Two shields: quartered in both colours, or in one when they are the same.
+    expect(panel('monk')).toEqual(['faith peasantry', 'var(--c-faith)', 'var(--c-peasantry)']);
+    expect(panel('duchess')).toEqual(['nobility', 'var(--c-nobility)', 'var(--c-nobility)']);
   });
 
   it('shows its shields, and the hat only when the walk is on it', () => {
@@ -92,7 +105,24 @@ describe('a card in a row', () => {
     expect($('.ca-hat')).not.toBeNull();
     draw(<CardFront card={by('knight')} width={100} />);
     expect(signs('.ca-shields')).toEqual(['military']);
-    expect($('.ca-hat')).toBeNull();
+    expect($('.ca-hat, .ca-walks')).toBeNull();
+  });
+
+  it('points to the row the walk goes to: down to Village, up to Castle, in that row’s colour', () => {
+    // The y of the arrow's point, which it begins with, and of its flat side.
+    const arrow = (slug: string): [deck: string, points: string] => {
+      draw(<CardFront card={by(slug)} width={100} />);
+      const ground = $('.ca-walks .ca-hat .ca-hat-ground'),
+        [, tip, , side] = (ground?.getAttribute('d')?.match(/[\d.]+/g) ?? []).map(Number);
+      return [
+        ground?.classList.contains('ca-village') ? 'village' : 'castle',
+        (tip ?? 0) > (side ?? 0) ? 'down' : 'up',
+      ];
+    };
+    expect(by('jester').deck).toBe('castle');
+    expect(arrow('jester')).toEqual(['village', 'down']);
+    expect(by('monk').deck).toBe('village');
+    expect(arrow('monk')).toEqual(['castle', 'up']);
   });
 
   it('can be picked, and dimmed when it is out of reach', () => {
@@ -119,13 +149,13 @@ describe('a card whose picture does not load', () => {
 
   it('keeps its deck colour, price, shields and both lines', () => {
     draw(<CardFront card={by('monk')} width={164} />);
-    expect($('img')?.getAttribute('src')).toBe('/cards/castle/monk.jpg');
+    expect($('img')?.getAttribute('src')).toBe('/cards/castle/monk.webp');
     fail();
     expect($('img')).toBeNull();
     expect($('.ca-card.ca-village')).not.toBeNull();
     expect($('.ca-price')?.textContent).toBe('4');
     expect(signs('.ca-shields')).toEqual(['faith', 'peasantry']);
-    expect($$('.ca-now, .ca-end')).toHaveLength(2);
+    expect($$('.ca-now, .ca-scroll')).toHaveLength(2);
     expect($('.ca-name')).not.toBeNull();
   });
 
@@ -133,7 +163,7 @@ describe('a card whose picture does not load', () => {
     draw(<CardFront card={by('general')} width={100} />);
     fail();
     draw(<CardFront card={by('monk')} width={100} />);
-    expect($('img')?.getAttribute('src')).toBe('/cards/castle/monk.jpg');
+    expect($('img')?.getAttribute('src')).toBe('/cards/castle/monk.webp');
   });
 });
 
@@ -141,13 +171,20 @@ describe('a card standing in a castle', () => {
   it('shows today’s points and what it scores, not its price nor its effect', () => {
     draw(<CastleCard card={by('farmer')} width={67} points={7} purse={null} />);
     expect($('.ca-worth')?.textContent).toBe('7');
-    expect($$('.ca-end')).toHaveLength(1);
+    expect($$('.ca-scroll')).toHaveLength(1);
     expect($('.ca-price, .ca-now, .ca-hat')).toBeNull();
+  });
+
+  it('has the banner with its name where that can be read, and more of its figure where it cannot', () => {
+    draw(<CastleCard card={by('farmer')} width={136} points={7} purse={null} />);
+    expect($('.ca-name')?.textContent).toBe(cardName(by('farmer').id));
+    draw(<CastleCard card={by('farmer')} width={84} points={7} purse={null} />);
+    expect($('.ca-hangs')).toBeNull();
   });
 
   it('shows how full its purse is instead of the sign', () => {
     draw(<CastleCard card={by('vicar')} width={67} points={6} purse={3} />);
-    expect($('.ca-end')?.textContent).toBe('3 of 5');
+    expect($('.ca-scroll')?.textContent).toBe('3 of 5');
   });
 
   it('shows in orange what its points are about to fall to', () => {
@@ -164,14 +201,14 @@ describe('a card standing in a castle', () => {
   it('has no badge while its points are nobody’s business', () => {
     draw(<CastleCard card={by('vicar')} width={84} points={null} purse={3} />);
     expect($('.ca-worth')).toBeNull();
-    expect($('.ca-end')?.textContent).toBe('3 of 5');
+    expect($('.ca-scroll')?.textContent).toBe('3 of 5');
   });
 
   it('leaves out the line of signs where nobody could read it, and keeps points and shields', () => {
     draw(<CastleCard card={by('monk')} width={50} points={6} purse={null} />);
-    expect($$('.ca-end')).toHaveLength(1);
+    expect($$('.ca-scroll')).toHaveLength(1);
     draw(<CastleCard card={by('monk')} width={37} points={6} purse={null} />);
-    expect($('.ca-end')).toBeNull();
+    expect($('.ca-scroll, .ca-hangs')).toBeNull();
     expect($('.ca-worth')?.textContent).toBe('6');
     expect(signs('.ca-shields')).toEqual(['faith', 'peasantry']);
   });
@@ -190,13 +227,29 @@ describe('a card face down', () => {
     expect($('.ca-card')?.getAttribute('aria-hidden')).toBe('true');
     expect($('[role], [aria-label]')).toBeNull();
   });
+
+  it('shows on a draw pile which deck it is, and what a card placed like this brings', () => {
+    for (const deck of ['castle', 'village'] as const) {
+      draw(<CardBack width={84} deck={deck} />);
+      expect($(`.ca-pile.ca-${deck}`)).not.toBeNull();
+      expect(signs('.ca-sash')).toEqual(['gold', 'keys', 'keys']);
+      expect($('.ca-sash')?.textContent.trim()).toBe('6');
+    }
+    // Where the signs could not be read there is no sash either, only the deck's colour.
+    draw(<CardBack width={38} deck="village" />);
+    expect($('.ca-pile.ca-village')).not.toBeNull();
+    expect($('.ca-sash')).toBeNull();
+    // In a castle nobody is told which deck it came from.
+    draw(<CardBack width={84} />);
+    expect($('.ca-pile, .ca-sash, .ca-castle, .ca-village')).toBeNull();
+  });
 });
 
 describe('a small castle', () => {
   const at = (row: number, col: number, card: number | null): Placed => ({ row, col, card, purse: null });
   /** The nine squares in reading order: a picture's name, `back`, or nothing. */
   const squares = (): (string | null)[] =>
-    $$('.ca-square').map((el) => /castle\/([\w-]+)\.jpg/.exec(el.innerHTML)?.[1] ?? null);
+    $$('.ca-square').map((el) => /castle\/([\w-]+)\.(?:webp|jpg)/.exec(el.innerHTML)?.[1] ?? null);
 
   it('shows the pictures at their places, and the back for a card face down', () => {
     draw(<SmallCastle castle={[at(0, 0, by('monk').id), at(0, 1, null), at(-1, 0, by('judge').id)]} width={46} />);
@@ -249,6 +302,11 @@ describe('a small castle', () => {
     expect($('img')).toBeNull();
     expect($$('.ca-square.ca-village')).toHaveLength(1);
     expect($$('.ca-square.ca-down')).toHaveLength(1);
+  });
+
+  it('can be told to have its pictures however small it is', () => {
+    draw(<SmallCastle castle={[at(0, 0, by('monk').id)]} width={15} pictured />);
+    expect(squares()[4]).toBe('monk');
   });
 });
 
@@ -328,11 +386,11 @@ describe('the signs on a card', () => {
   it.each(LINES)('of the %s say what it does and scores', (slug, now, end) => {
     draw(<CardFront card={by(slug)} width={100} />);
     expect(lines('.ca-now')).toEqual(now);
-    expect(lines('.ca-end')).toEqual([end]);
+    expect(lines('.ca-scroll')).toEqual([end]);
     // In a castle only the score is left. Without a purse's gold it is the same line.
     draw(<CastleCard card={by(slug)} width={67} points={0} purse={null} />);
     expect(lines('.ca-now')).toEqual([]);
-    expect(lines('.ca-end')).toEqual([end]);
+    expect(lines('.ca-scroll')).toEqual([end]);
   });
 
   it('are checked above for every kind of effect and of score there is', () => {
@@ -399,6 +457,23 @@ describe('the signs on a card', () => {
     expect(new Set(icons).size).toBe(6);
   });
 
+  it('are drawn with whole paths: a browser leaves out what follows a wrong number', () => {
+    // How many numbers each step takes.
+    const TAKES: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 },
+      wrong = new Set<string>();
+    for (const card of CARDS) {
+      draw(<CardFront card={card} width={164} />);
+      for (const path of $$('path'))
+        for (const [step, letter = '', rest = ''] of (path.getAttribute('d') ?? '').matchAll(/([a-z])([^a-z]*)/gi)) {
+          const takes = TAKES[letter.toUpperCase()] ?? NaN,
+            // The two flags of an arc could be written without a space after them. None of ours is.
+            numbers = rest.match(/-?(?:\d*\.\d+|\d+)/g)?.length ?? 0;
+          if (takes ? numbers === 0 || numbers % takes : numbers) wrong.add(step);
+        }
+    }
+    expect([...wrong]).toEqual([]);
+  });
+
   it('are on every card, in a row and in a castle, with nothing missing', () => {
     for (const card of CARDS) {
       draw(
@@ -407,7 +482,7 @@ describe('the signs on a card', () => {
           <CastleCard card={card} width={136} points={0} purse={card.purse === null ? null : 0} />
         </>,
       );
-      for (const line of $$('.ca-now, .ca-end')) {
+      for (const line of $$('.ca-now, .ca-scroll')) {
         expect(line.querySelector('[data-sign]')).not.toBeNull();
         expect(line.textContent).not.toMatch(/undefined|null|NaN/);
       }
@@ -415,8 +490,8 @@ describe('the signs on a card', () => {
   });
 });
 
-it('has a picture under 160 KB for each of the 78 cards', () => {
+it('has a picture of at most 120 KB for each of the 78 cards', () => {
   expect(CARDS).toHaveLength(78);
-  const large = CARDS.filter((card) => statSync(`public/cards/castle/${card.slug}.jpg`).size >= 160_000);
+  const large = CARDS.filter((card) => statSync(`public/cards/castle/${card.slug}.webp`).size > 120 * 1024);
   expect(large.map((card) => card.slug)).toEqual([]);
 });

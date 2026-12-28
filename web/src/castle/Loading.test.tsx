@@ -617,8 +617,8 @@ describe('the page and the code of the castle game', () => {
 
 describe("the shelf's picture of the game", () => {
   it('is three pictures of cards that are in the game, under the names they have there', () => {
-    for (const { id, slug, deck } of CASTLE_FAN) {
-      expect(CARDS[id]).toMatchObject({ id, slug, deck });
+    for (const { id, slug, deck, walks } of CASTLE_FAN) {
+      expect(CARDS[id]).toMatchObject({ id, slug, deck, messenger: walks });
       expect(existsSync(new FileURL(`../../public/cards/castle/fan-${slug}.webp`, import.meta.url)), slug).toBe(true);
     }
   });

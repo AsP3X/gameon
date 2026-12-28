@@ -71,7 +71,7 @@ export function AllCards() {
           {CARDS_OF[deck].map((card) => (
             <li key={card.id}>
               <button type="button" className="cr-card" aria-haspopup="dialog" onClick={() => setOpen(card)}>
-                <CardFront card={card} width={width} named={four || undefined} />
+                <CardFront card={card} width={width} />
               </button>
             </li>
           ))}

@@ -231,10 +231,11 @@ describe("the class names of the castle's cards", () => {
     expect(castle.match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/gi)).toBeNull();
     const tokens = sheet('tokens.css'),
       used = new Set([...castle.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1] ?? '')),
-      // A measure castle.css or a card's own style sets is no token.
+      // What castle.css sets, or a card's own style, is no token: its width, the letters of its name and
+      // the colours of its two shields, which are tokens themselves.
       own = new Set([...castle.matchAll(/(--[\w-]+):/g)].map((m) => m[1] ?? ''));
     const unknown = [...used].filter((name) => !own.has(name) && !tokens.includes(`${name}:`));
-    expect(unknown.sort()).toEqual(['--letters', '--w']);
+    expect(unknown.sort()).toEqual(['--letters', '--one', '--two', '--w']);
   });
 });
 
