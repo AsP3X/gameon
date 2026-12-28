@@ -472,8 +472,8 @@ body .ct-table .ct-card:focus-visible {
   width: 0.95em;
   height: 0.95em;
   border-radius: 50%;
-  background: var(--red);
-  box-shadow: inset 0 0 0 0.096em var(--red-d);
+  background: var(--white);
+  box-shadow: inset 0 0 0 0.16em var(--c-key);
 }
 
 /* A card can be held to have it explained: no menu of the browser's, and no text to select. */

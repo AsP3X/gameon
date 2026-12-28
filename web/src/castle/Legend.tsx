@@ -9,13 +9,12 @@ import { DECK_NAME, MESSENGER, SHIELD_NAME } from './names';
 import {
   CoinSign,
   DeckSign,
+  DiscountSign,
   endSigns,
   FaceDownSign,
   FilledSign,
   HatSign,
   KeySign,
-  KindsSign,
-  MissingSign,
   NeighbourSign,
   nowSigns,
   OpenSign,
@@ -24,7 +23,6 @@ import {
   PointsSign,
   PurseSign,
   ShieldSign,
-  WhereSign,
 } from './signs';
 
 interface Entry {
@@ -43,28 +41,21 @@ const SHIELDS = (['nobility', 'faith', 'scholarship', 'military', 'crafts', 'pea
 const SIGNS: Entry[] = [
   entry(30.5, <CoinSign />, 'Gold'),
   entry(26, <KeySign />, 'Key'),
-  entry(24, <PointsSign n={8} />, 'Points, always in green'),
+  entry(27, <PointsSign n={8} />, 'Points, always on the red seal'),
   entry(28.3, <PurseSign holds={5} />, 'Purse, and the most it holds'),
   entry(28, <DeckSign deck="castle" />, `${DECK_NAME.castle} card`),
   entry(28, <DeckSign deck="village" />, `${DECK_NAME.village} card`),
-  entry(27, <PairSign />, `Each ${DECK_NAME.castle} and ${DECK_NAME.village} pair`),
-  entry(
-    24,
-    <>
-      <DeckSign deck="castle" />
-      <b className="cr-less">−1</b>
-    </>,
-    'They cost you 1 less',
-  ),
-  entry(32, <HatSign />, `The ${MESSENGER} walks`),
-  entry(26, <WhereSign area="row" />, 'In its row'),
-  entry(26, <WhereSign area="column" />, 'In its column'),
-  entry(26, <WhereSign area="cross" />, 'In its row and column'),
-  entry(25, <PlaceSign place="bottomRow" />, 'If it stands on these spots'),
+  entry(22, <PairSign />, `Each ${DECK_NAME.castle} and ${DECK_NAME.village} pair`),
+  entry(14.8, <DiscountSign castle village={false} />, 'They cost you 1 less'),
+  entry(32, <HatSign to="village" />, `The ${MESSENGER} walks`),
+  entry(26, <ShieldSign of="nobility" area="row" />, 'In its row'),
+  entry(26, <ShieldSign of="nobility" area="column" />, 'In its column'),
+  entry(26, <ShieldSign of="nobility" area="cross" />, 'In its row and column'),
+  entry(27, <PlaceSign place="bottomRow" />, 'If it stands on these spots'),
   entry(26, <FilledSign />, 'Each card you have placed'),
   entry(26, <OpenSign />, 'Each spot still open'),
-  entry(24, <KindsSign />, 'Each different shield'),
-  entry(30, <MissingSign />, 'Each shield you don’t have'),
+  entry(27, <ShieldSign of="any" />, 'Each different shield'),
+  entry(13.5, <b className="ca-missing">missing</b>, 'Each kind you don’t have'),
   entry(27.5, <FaceDownSign />, 'A card placed face down'),
   entry(26, <NeighbourSign />, 'The neighbour who gives more'),
   entry(17, <b>or</b>, 'You choose one'),
@@ -82,29 +73,24 @@ const countedNow = (slug: string): ReactNode => nowSigns(from(slug))[0]?.at(-1)?
 const countedAtEnd = (slug: string): ReactNode => endSigns(from(slug)).at(-1)?.node;
 
 const RARER: Entry[] = [
-  entry(19, countedAtEnd('glassblower'), 'Each set of these shields'),
-  entry(23, countedAtEnd('general'), 'Every three shields alike'),
-  entry(27, countedAtEnd('brigand'), `Every three ${DECK_NAME.village} cards`),
+  entry(18, countedAtEnd('glassblower'), 'Each set of these shields'),
+  entry(14.8, countedAtEnd('general'), 'Every three shields alike'),
+  entry(17.4, countedAtEnd('brigand'), `Every three ${DECK_NAME.village} cards`),
   entry(27, countedNow('usurper'), 'Each card with one shield'),
   entry(27, countedAtEnd('blacksmith'), 'Each card with two shields'),
   entry(27, countedNow('miraculously-cured'), 'Each card with a purse'),
+  entry(27, countedAtEnd('banker'), 'Each gold on any of your purses'),
   entry(27, countedAtEnd('alchemist'), 'Each card with a discount'),
   entry(27, countedAtEnd('pawnbroker'), 'Each card with this printed price'),
   entry(27, countedAtEnd('patron'), 'Each printed price of 5 or more'),
-  entry(
-    19.5,
-    nowSigns(from('gravedigger'))[0]
-      ?.slice(0, 2)
-      .map((part, i) => <span key={i}>{part.node}</span>),
-    'Discard a card from that row and gain its price',
-  ),
-  entry(17, <b>fill</b>, 'Fill two of your purses to the top'),
+  entry(16.6, countedNow('gravedigger'), 'Discard a card from that row and gain its price'),
+  entry(17, <b>fill 2</b>, 'Fill two of your purses to the top'),
   entry(17, <b>all</b>, 'All players get it, you too'),
 ];
 
 /* In two columns what belongs together stands side by side: a row and a column, one shield and two. */
 const SIGNS_IN_PAIRS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 17, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 19];
-const RARER_IN_PAIRS = [0, 1, 3, 4, 5, 6, 7, 8, 2, 9, 10, 11];
+const RARER_IN_PAIRS = [0, 1, 3, 4, 5, 6, 8, 9, 7, 2, 10, 11, 12];
 
 function Entries({ all, order }: { all: Entry[]; order: number[] | null }) {
   const shown = order ? order.flatMap((i) => all[i] ?? []) : all;

@@ -12,7 +12,7 @@ import type { CardInfo, Effect, Place, Placed, Score, Shield } from '../protocol
 import { cardName } from './cardNames';
 import { CardBack, CardFront, CastleCard, SmallCastle } from './cards';
 import { spokenCard } from './sentences';
-import { PlaceSign, ShieldSign, WhereSign } from './signs';
+import { PlaceSign, ShieldSign } from './signs';
 
 let host: HTMLDivElement;
 let root: Root;
@@ -46,10 +46,11 @@ describe('a card in a row', () => {
     draw(<CardFront card={by('witch')} width={100} />);
     expect($$('.ca-now')).toHaveLength(2);
     expect($$('.ca-end')).toHaveLength(1);
-    // One or the other is one line with "or" in it.
+    // One or the other: the second line begins with "or".
     draw(<CardFront card={by('banker')} width={100} />);
-    expect($$('.ca-now')).toHaveLength(1);
-    expect($('.ca-now')?.textContent).toContain('or');
+    expect($$('.ca-now')).toHaveLength(2);
+    expect($$('.ca-now')[0]?.textContent).not.toMatch(/^or/);
+    expect($$('.ca-now')[1]?.textContent).toMatch(/^or/);
   });
 
   it('has the red coin only when you cannot pay for it', () => {
@@ -255,66 +256,71 @@ describe('a small castle', () => {
    the page. A sign stands in brackets by its `data-sign`, with the number or mark that is on it. */
 const LINES: [slug: string, now: string[], end: string][] = [
   // What you gain, and each thing it counts.
-  ['judge', ['+2 [keys]'], '[points 3] × [pair]'],
-  ['monk', ['+1 [keys] × [faith]'], '[points 2] × [peasantry] [cross]'],
-  ['spice-merchant', ['+2 [gold] × [crafts]'], '[points 5] [middleRow]'],
-  ['glassblower', ['+1 [gold] × [faith] [crafts]'], '[points 4] × [set of faith crafts]'],
-  ['professor', ['+1 [gold] × [types]'], '[points 3] × [scholarship] [row]'],
-  ['carpenter', ['+1 [keys] × [missingTypes ?]'], '[points 8] if [faceDown]'],
-  ['knight', ['+1 [gold] × [castle card]'], '[points 3] × [nobility] [cross]'],
-  ['vicar', ['+1 [gold] × [village card]'], '[points 2] × [gold] in [purse 5]'],
-  ['woodcutter', ['+1 [gold] × [placed]'], '[points 5] [rightColumn]'],
-  ['shepherd', ['+1 [gold] × [empty]'], '[points 3] × [peasantry] [row]'],
-  ['chaplain', ['+1 [gold] × [oneShield]'], '[points 2] × [village card]'],
-  ['usurper', ['+1 [keys] × [oneShield]'], '[points 2] × [castle card]'],
-  ['goldsmith', ['+1 [keys] × [twoShields]'], '[points 6] [leftColumn]'],
-  ['pawnbroker', ['+1 [gold] × [cost 4]'], '[points 3] × [cost 4]'],
-  ['traveler', ['+3 [gold] × [cost 0]'], '[points 2] × [cost 0]'],
-  ['miraculously-cured', ['+1 [keys] × [purseCards]'], '[points 2] × [gold] in [purse 4]'],
+  ['judge', ['[keys] [keys]'], '[points 3] per [pair]'],
+  ['mother-superior', ['[keys] [keys] [keys] [keys]'], '[points 5] if [topRow]'],
+  ['monk', ['[keys] per [faith]'], '[points 2] per [peasantry cross]'],
+  ['spice-merchant', ['[gold 2] per [crafts]'], '[points 5] if [middleRow]'],
+  ['glassblower', ['[gold 1] per [faith]', '[gold 1] per [crafts]'], '[points 4] per [set of faith crafts]'],
+  ['professor', ['[gold 1] per [any]'], '[points 3] per [scholarship row]'],
+  ['carpenter', ['[keys] per missing [any]'], '[points 8] if any [faceDown]'],
+  ['knight', ['[gold 1] per [castle card]'], '[points 3] per [nobility cross]'],
+  ['vicar', ['[gold 1] per [village card]'], '[points 2] per [purse 5]'],
+  ['woodcutter', ['[gold 1] per full [placed]'], '[points 5] if [rightColumn]'],
+  ['shepherd', ['[gold 1] per empty [empty]'], '[points 3] per [peasantry row]'],
+  ['chaplain', ['[gold 1] per [oneShield]'], '[points 2] per [village card]'],
+  ['usurper', ['[keys] per [oneShield]'], '[points 2] per [castle card]'],
+  ['goldsmith', ['[keys] per [twoShields]'], '[points 6] if [leftColumn]'],
+  ['pawnbroker', ['[gold 1] per [cost 4]'], '[points 3] per [cost 4]'],
+  ['traveler', ['[gold 3] per [cost 0]'], '[points 2] per [cost 0]'],
+  ['miraculously-cured', ['[keys] per [purseCards]'], '[points 2] per [purse 4]'],
   // A neighbour's castle, on the one line that means it, and one or the other.
-  ['spy', ['+1 [gold] × [scholarship]', '+1 [keys] × [neighbour] [military]'], '[points 6] [middleColumn]'],
-  ['templar', ['+1 [gold] × [neighbour] [faith]', '+1 [keys] × [military]'], '[points 1] × [keys]'],
-  ['brigand', ['+1 [keys] × [neighbour] [castle card]'], '[points 7] × [three village cards]'],
-  ['barbarian', ['+1 [gold] × [neighbour] [scholarship] or +2 [keys]'], '[points 10] if no [scholarship]'],
-  ['blacksmith', ['+1 [gold] × [neighbour] [nobility] or +2 [keys]'], '[points 2] × [twoShields]'],
-  ['banker', ['+2 [gold] [purse] or +3 [keys]'], '[points 1] × [gold] in [purse]'],
+  ['spy', ['[gold 1] per [scholarship]', '[keys] per [military] of [neighbour]'], '[points 6] if [middleColumn]'],
+  ['templar', ['[gold 1] per [faith] of [neighbour]', '[keys] per [military]'], '[points 1] per [keys]'],
+  ['brigand', ['[keys] per [castle card] of [neighbour]'], '[points 7] per [three village cards]'],
+  [
+    'barbarian',
+    ['[gold 1] per [scholarship] of [neighbour]', 'or [keys] [keys]'],
+    '[points 10] if [scholarship] missing',
+  ],
+  ['blacksmith', ['[gold 1] per [nobility] of [neighbour]', 'or [keys] [keys]'], '[points 2] per [twoShields]'],
+  ['banker', ['[gold 2] on each [purseCards]', 'or [keys] [keys] [keys]'], '[points 1] per [allPurses]'],
   // Everyone, or everyone but you.
-  ['royal-guard', ['all +1 [keys]'], '[points 3] × [nobility] [column]'],
-  ['patron', ['others +2 [gold]'], '[points 5] × [costFrom 5+]'],
-  ['his-majesty', ['others +1 [gold]'], '[points 4] × [nobility] [column]'],
-  ['his-holiness', ['+3 [keys]', 'others +1 [keys]'], '[points 6] × [missingTypes ?]'],
+  ['royal-guard', ['all gain [keys]'], '[points 3] per [nobility column]'],
+  ['patron', ['others gain [gold 2]'], '[points 5] per [costFrom 5+]'],
+  ['his-majesty', ['others gain [gold 1]'], '[points 4] per [nobility column]'],
+  ['his-holiness', ['[keys] [keys] [keys]', 'others gain [keys]'], '[points 6] per missing [any]'],
   // Purses.
-  ['potter', ['+2 [gold] each [purse]'], '[points 2] × [gold] in [purse 4]'],
-  ['innkeeper', ['+2 [gold] each [purse]', 'others +2 [gold]'], '[points 2] × [gold] in [purse 6]'],
-  ['steward', ['fill [purse] [purse]'], '[points 2] × [gold] in [purse 3]'],
+  ['potter', ['[gold 2] on each [purseCards]'], '[points 2] per [purse 4]'],
+  ['innkeeper', ['[gold 2] on each [purseCards]', 'others gain [gold 2]'], '[points 2] per [purse 6]'],
+  ['steward', ['fill 2 [purseCards]'], '[points 2] per [purse 3]'],
   // A card thrown away for its price.
-  ['executioner', ['[discard a castle card ?] [then] +? [gold]'], '[points 1] × [castle card]'],
-  ['gravedigger', ['[discard a village card ?] [then] +? [gold]'], '[points 2] × [gold] in [purse 8]'],
-  ['guildmaster', ['[discard a village card ?] [then] +? [keys]'], '[points 5] [bottomRow]'],
+  ['executioner', ['[discard a castle card]', 'cost of [thrown] as [gold]'], '[points 1] per [castle card]'],
+  ['gravedigger', ['[discard a village card]', 'cost of [thrown] as [gold]'], '[points 2] per [purse 8]'],
+  ['guildmaster', ['[discard a village card]', 'cost of [thrown] as [keys]'], '[points 5] if [bottomRow]'],
   // Discounts.
-  ['princess', ['[castle card] −1 [gold]'], '[points 3] × [nobility] [row]'],
-  ['captain', ['[village card] −1 [gold]'], '[points 8] [rightColumn]'],
-  ['alchemist', ['[castle card] [village card] −1 [gold]'], '[points 4] × [discountCards −1]'],
+  ['princess', ['[discount castle −1]'], '[points 3] per [nobility row]'],
+  ['captain', ['[discount village −1]'], '[points 8] if [rightColumn]'],
+  ['alchemist', ['[discount castle village −1]'], '[points 4] per [discountCards −1]'],
   // What is left of the scores.
-  ['nun', ['+1 [gold] × [castle card]'], '[points 3] × [faith] [column]'],
-  ['architect', ['[village card] −1 [gold]'], '[points 2] × [types]'],
-  ['chatelaine', ['[castle card] −1 [gold]'], '[points 2] × [types] [row]'],
-  ['winemaker', ['+1 [gold] × [village card]'], '[points 2] × [types] [column]'],
-  ['her-majesty-the-queen', ['+1 [keys] × [nobility]'], '[points 10] × [set of nobility scholarship crafts]'],
-  ['mercenary', ['+1 [gold] × [types]'], '[points 7] × [set of faith military peasantry]'],
-  ['general', ['+1 [keys] × [types]'], '[points 6] × [threeSame =]'],
-  ['duchess', ['+2 [keys]'], '[points 8] [topRow]'],
-  ['fisherman', ['[castle card] −1 [gold]'], '[points 4] [corner]'],
-  ['baker', ['+1 [gold] × [peasantry]', '+1 [keys] × [village card]'], '[points 3] [edgeMiddle]'],
+  ['nun', ['[gold 1] per [castle card]'], '[points 3] per [faith column]'],
+  ['architect', ['[discount village −1]'], '[points 2] per [any]'],
+  ['chatelaine', ['[discount castle −1]'], '[points 2] per [any row]'],
+  ['winemaker', ['[gold 1] per [village card]'], '[points 2] per [any column]'],
+  ['her-majesty-the-queen', ['[keys] per [nobility]'], '[points 10] per [set of nobility scholarship crafts]'],
+  ['mercenary', ['[gold 1] per [any]'], '[points 7] per [set of faith military peasantry]'],
+  ['general', ['[keys] per [any]'], '[points 6] per [threeSame]'],
+  ['duchess', ['[keys] [keys]'], '[points 8] if [topRow]'],
+  ['fisherman', ['[discount castle −1]'], '[points 4] if [corner]'],
+  ['baker', ['[gold 1] per [peasantry]', '[keys] per [village card]'], '[points 3] if [edgeMiddle]'],
 ];
 
 describe('the signs on a card', () => {
   /** Each line of signs as it stands in `LINES`. */
   const lines = (selector: string): string[] =>
     $$(selector).map((line) =>
-      Array.from(line.querySelectorAll<HTMLElement>('.ca-part'), (part) => {
-        const sign = part.querySelector<HTMLElement>('[data-sign]')?.dataset.sign,
-          text = part.textContent.trim();
+      Array.from(line.querySelectorAll<HTMLElement>('.ca-word, [data-sign]'), (el) => {
+        const { sign } = el.dataset,
+          text = el.textContent.trim();
         return sign === undefined ? text : `[${[sign, text].filter(Boolean).join(' ')}]`;
       }).join(' '),
     );
@@ -362,31 +368,33 @@ describe('the signs on a card', () => {
     ['edgeMiddle', '.#. #.# .#.'],
   ])('fill the right spots for %s', (place, filled) => {
     draw(<PlaceSign place={place} />);
-    const at = (el: Element, name: string): number => Math.floor(Number(el.getAttribute(name)) / 35);
+    const at = (el: Element, name: string): number => Math.floor(Number(el.getAttribute(name)) / 12);
     const spots = Array.from({ length: 3 }, () => ['', '', '']);
     for (const spot of $$('rect'))
       spots[at(spot, 'y')]?.splice(at(spot, 'x'), 1, spot.classList.contains('ca-spot-on') ? '#' : '.');
     expect(spots.map((row) => row.join('')).join(' ')).toBe(filled);
   });
 
-  it('point along the row, along the column, or both ways', () => {
-    // Every arrow is one long line across the sign, and its heads.
-    const ways = (area: 'row' | 'column' | 'cross'): string => {
-      draw(<WhereSign area={area} />);
-      const path = $('path')?.getAttribute('d') ?? '';
-      return [path.includes('h20') && 'across', path.includes('v20') && 'down'].filter(Boolean).join(' ');
+  it('have arrow heads on the sides a row and a column go to, in the colour of the shield', () => {
+    // Each head is a closed shape of its own: left and right, above and below, or all four.
+    const heads = (area: 'castle' | 'row' | 'column' | 'cross'): number => {
+      draw(<ShieldSign of="faith" area={area} />);
+      expect($('g.ca-of-faith')).not.toBeNull();
+      const path = $('.ca-heads.ca-of-faith')?.getAttribute('d') ?? '';
+      return path.split('Z').length - 1;
     };
-    expect(ways('row')).toBe('across');
-    expect(ways('column')).toBe('down');
-    expect(ways('cross')).toBe('across down');
+    expect(heads('castle')).toBe(0);
+    expect(heads('row')).toBe(2);
+    expect(heads('column')).toBe(2);
+    expect(heads('cross')).toBe(4);
   });
 
-  it('give each of the six shields a colour and an icon of its own', () => {
+  it('give each of the six shields a colour and a picture of its own', () => {
     const shields: Shield[] = ['nobility', 'faith', 'scholarship', 'military', 'crafts', 'peasantry'];
     const icons = shields.map((of) => {
       draw(<ShieldSign of={of} />);
-      expect($(`.ca-shield.ca-of-${of}`)).not.toBeNull();
-      return $('.ca-icon')?.getAttribute('d');
+      expect($(`g.ca-of-${of}`)).not.toBeNull();
+      return $('.ca-emblem')?.getAttribute('d');
     });
     expect(new Set(icons).size).toBe(6);
   });

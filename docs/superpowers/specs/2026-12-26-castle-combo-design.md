@@ -315,32 +315,43 @@ white inner line, one large inked figure cut off cleanly at that line, a drawn s
 foot where Skull King has waves, and an ivory ribbon with the name. Purple is Castle, teal is Village.
 
 - **Front.** Price top left with the Messenger's hat under it if he walks, shields top right, and on
-  the wall two lines: what happens now, and on green what it scores at the end. A card with two effects
-  has one line for each. The ribbon shows from 130 px wide; phone-size cards leave it out, and the
+  the wall two lines: what happens now on white, and what it scores at the end on parchment, with a red
+  seal. A card with two effects has one line for each. The ribbon shows from 130 px wide; phone-size cards leave it out, and the
   explained card has it.
-- **One sign, one meaning.** Points always stand in the same green tag: on the scoring line, on a card
-  in a castle, in the count. Gold is always the coin. A purse is one bag with the most it holds written
-  on it. A Castle and Village pair is two cards joined by a plus. A shield you don't have is grey with
-  a question mark.
-- **Rarer signs.** Twelve signs stand on only a few of the 78 cards. `Castle-Cards` and the rules page
+- **The signs read like the printed game's.** The owner asked for this on 2026-12-28. The shapes and
+  colours follow the printed cards; every sign is drawn by us. The six shields: Nobility blue with a
+  crown, Faith purple with a church, Scholarship green with a leaf, Military red with crossed swords,
+  Crafts orange with a hammer, Peasantry yellow with an ear of corn. Two shields stand in the printed
+  order.
+- **One sign, one meaning.** Points always stand on the same red wax seal: on the scoring line, on a
+  card in a castle, in the count. Gold is always the coin with its number in it. A key is red; on a dark
+  ground it is light red. A Castle card is a purple banner with a notch, a Village card a teal one with
+  a slanted foot. A purse lies on its side with the most it holds written on it. Arrow heads at a shield
+  say where it counts: left and right for the row, above and below for the column, all four for both. A
+  discount is a gold ribbon with "−1" and the banner of its deck. The nine spots of a castle are one
+  small grid. Between signs stand short words: "per", "if", "or", "missing", "on each", "others".
+- **Rarer signs.** Thirteen signs stand on only a few of the 78 cards. `Castle-Cards` and the rules page
   show them below the others as "Rarer signs", each with one short sentence. A small white card shows
   what a card must have to count.
 
   | Sign | In words |
   | --- | --- |
-  | Different shields joined by a plus | Each set of these shields |
-  | Three white shields, the last with "=" | Every three shields alike |
-  | Three Village cards | Every three Village cards |
+  | Different shields side by side on one white band | Each set of these shields |
+  | Three brown shields with "=" on one white band | Every three shields alike |
+  | Three teal banners on one white band | Every three Village cards |
   | Small card with one shield | Each card with one shield |
   | Small card with two shields | Each card with two shields |
   | Small card with a purse | Each card with a purse |
-  | Small card with "−1" | Each card with a discount |
+  | A purse with a coin on it | Each gold on any of your purses |
+  | Small card with the gold ribbon "−1" | Each card with a discount |
   | Small card with a price, here 4 | Each card with this printed price |
   | Small card with the price "5+" | Each printed price of 5 or more |
-  | Card in the row's colour with a red cross and a "?" price, then an arrow | Discard a card from that row and gain its price |
-  | The word "fill" | Fill two of your purses to the top |
+  | A banner and three cards, the last with a red cross | Discard a card from that row and gain its price |
+  | The words "fill 2" | Fill two of your purses to the top |
   | The word "all" | All players get it, you too |
 
+- **The cards are the base game's.** 39 Castle and 39 Village cards, and nothing else: no expansion, and
+  no setting for one. All 78 were compared with the printed cards on 2026-12-28.
 - **In a castle** the wall keeps only the scoring line, and the price gives way to today's points. At
   37 px wide there is no room for that line either: the card shows its points and its shields only.
 - **Back.** One for both decks: gold castle, crossed keys, midnight blue, with a plain margin so that
@@ -568,7 +579,7 @@ or "pair" scores once for each complete one.
 | Monk | 4 | Fai, Pea | ⇄ | 1 key per Fai | 2 per Pea in cross |
 | Revolutionary | 4 | Pea | ⇄ | 1 key per Village card | 9 if no Nob |
 | Spy | 4 | Sch, Mil | | 1 gold per Sch; 1 key per neighbour's Mil | 6 if middle column |
-| Stable Boy | 4 | Pea, Nob | | 1 key per Nob | 3 per Pea in column |
+| Stable Boy | 4 | Nob, Pea | | 1 key per Nob | 3 per Pea in column |
 | Witch | 4 | Pea | ⇄ | 1 gold per Pea; 1 key per neighbour's Fai | 9 if no Fai |
 | Blacksmith | 5 | Mil, Cra | | 1 gold per neighbour's Nob OR 2 keys | 2 per two-shield card |
 | Doctor | 5 | Sch | ⇄ | 1 gold per Sch and per Pea | 4 per Sch + Pea set |

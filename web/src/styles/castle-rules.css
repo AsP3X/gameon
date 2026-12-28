@@ -23,7 +23,7 @@
   --cr-right: 12px;
   --cr-bar: 56px;
   /* What a sign takes from the page's colours: names of its own, or it would be made from itself. */
-  --cr-key-ink: light-dark(var(--c-key), var(--ice));
+  --cr-key-ink: light-dark(var(--c-key), var(--c-key-light));
   --cr-hole: light-dark(var(--white), transparent);
   --cr-edge: light-dark(var(--c-spot), color-mix(in srgb, var(--c-spot), var(--white) 28%));
   width: 100%;
@@ -198,7 +198,7 @@
 .cr-round.cr-key {
   --c-key: var(--cr-key-ink);
   border: 0;
-  background: light-dark(var(--blue-bg), var(--night-chip));
+  background: light-dark(var(--red-bg), var(--night-chip));
   font-size: calc(var(--cr-size) * 0.54);
 }
 .cr-finished {
@@ -328,7 +328,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  width: 44px;
+  width: 52px;
   line-height: 1;
 }
 .cr-shown > span {
@@ -337,17 +337,12 @@
 .cr-shown b {
   font-weight: 900;
 }
-.cr-shown .cr-less {
-  margin-left: 2px;
-  font-size: 17px;
-}
-/* What is drawn as a line on the ground takes the colour of the words beside it. */
+/* What is drawn without a card under it takes the colours of the ground. */
 .cr-shown {
   --c-key: var(--cr-key-ink);
-}
-.cr-shown
-  :is([data-sign='row'], [data-sign='column'], [data-sign='cross'], [data-sign='neighbour'], [data-sign='then']) {
-  --ink: var(--cr-ink);
+  --ca-pen: var(--cr-ink);
+  --ca-spot: light-dark(var(--gold), var(--night));
+  --ca-lack: light-dark(var(--c-seal-d), var(--c-key-light));
 }
 .cr-shown :is([data-sign='bottomRow'], [data-sign='empty']) {
   --ink: var(--cr-ink);
@@ -408,7 +403,7 @@
   --cr-gap: 12px;
 }
 .cr-wide .cr-entries .cr-shown {
-  width: 50px;
+  width: 58px;
 }
 .cr-wide .cr-entries .cr-sign {
   gap: 8px;

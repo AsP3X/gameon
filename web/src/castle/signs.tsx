@@ -1,12 +1,11 @@
-/* The signs on the cards, as the frame `Castle-Cards` draws them, and the two lines of signs a card
-   carries. One sign has one meaning everywhere: points wear the green tag, gold is the coin, a purse
-   is the bag with the most it holds on it. Every sign is as large as the text it stands in (`em`),
-   so it can stand on a card, in a line of text or in the legend.
-
-   The outlines inside the shields, the key, the arrows and the two people are the ones of the Lucide
-   icon set; its licence is in src/gameon/icons.tsx. */
+/* The signs on the cards, as the frame `Castle-Cards` draws them, and the lines of signs a card
+   carries. They are drawn here and say what the printed game's say, in its colours: whoever knows its
+   cards can read these. One sign has one meaning everywhere: points are the red seal, gold is the coin
+   with the number on it, a purse is the bag with the most it holds on it. Every sign is as large as
+   the text it stands in (`em`), so it can stand on a card, in a line of text or in the legend. */
 import type { CSSProperties, ReactNode } from 'react';
 import type {
+  Area,
   CardInfo,
   Deck,
   Effect,
@@ -45,214 +44,287 @@ function Box(p: { sign: string; className: string; style?: CSSProperties; childr
 
 // ---------------------------------------------------------------- shields
 
-const ICON: Record<ShieldType, string> = {
-  nobility:
-    'M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294zM5 21h14',
+/** What stands on a shield: one of the six types, "each different one", "all alike", or nothing at all. */
+type On = ShieldType | 'any' | 'same' | 'plain';
+
+/* A shield: a white rim with a dark edge, and in it the type's colour, darker on its right half. */
+const PLATE = 'M2 2H22V11.4C22 17.2 17.6 21.3 12 23.4C6.4 21.3 2 17.2 2 11.4Z';
+const FIELD = 'M3.9 3.9H20.1V11.3C20.1 16.1 16.7 19.5 12 21.4C7.3 19.5 3.9 16.1 3.9 11.3Z';
+const HALF = 'M12 3.9H20.1V11.3C20.1 16.1 16.7 19.5 12 21.4Z';
+/** The pictures on the shields, as areas: lines this thin could not be told apart on a phone. */
+const EMBLEM: Record<On, string> = {
+  nobility: 'M5.9 7.3 9.2 10.1 12 6 14.8 10.1 18.1 7.3 16.9 14H7.1ZM7.1 15H16.9V16.9H7.1Z',
   faith:
-    'M10 9h4M12 7v5M14 21v-3a2 2 0 0 0-4 0v3m8-12 3.52 2.147a1 1 0 0 1 .48.854V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6.999a1 1 0 0 1 .48-.854L6 9m0 12V7a1 1 0 0 1 .376-.782l5-3.999a1 1 0 0 1 1.249.001l5 4A1 1 0 0 1 18 7v14',
+    'M11.2 4.9H12.8V6.3H14.2V7.8H12.8V9.2L15 11V12.1L17.3 13.4V17.4H13.6V15.1A1.6 1.6 0 0 0 10.4 15.1V17.4H6.7V13.4L9 12.1V11L11.2 9.2V7.8H9.8V6.3H11.2Z',
   scholarship:
-    'M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z',
+    'M18.2 5.4C11.8 5.2 7.8 8.4 7.7 13.6L6 18.1 7.7 18.7 8.9 15.5C14.6 15.9 17.9 11.9 18.2 5.4ZM15.4 8 9.2 13.9 14.2 10.6Z',
   military:
-    'M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2',
-  crafts:
-    'm15 12-9.373 9.373a1 1 0 0 1-3.001-3L12 9M18 15l4-4M21.5 11.5l-1.914-1.914A2 2 0 0 1 19 8.172v-.344a2 2 0 0 0-.586-1.414l-1.657-1.657A6 6 0 0 0 12.516 3H9l1.243 1.243A6 6 0 0 1 12 8.485V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5',
+    'M6.2 5.6 8.9 6.2 12 9.4 15.1 6.2 17.8 5.6 17.2 8.3 13.6 11.9 15.4 13.7 16.6 12.5 17.7 13.6 16.4 14.9 18 16.5 16.6 17.9 15 16.3 13.7 17.6 12.6 16.5 13.8 15.3 12 13.5 10.2 15.3 11.4 16.5 10.3 17.6 9 16.3 7.4 17.9 6 16.5 7.6 14.9 6.3 13.6 7.4 12.5 8.6 13.7 10.4 11.9 6.8 8.3Z',
+  crafts: 'M6.4 6.2H16.3L17.9 7.8V11H13.4V18.3H10.6V11H6.4Z',
   peasantry:
-    'M2 22 16 8M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94ZM7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94ZM11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94ZM20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4ZM11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0ZM15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0ZM19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z',
+    'M11.4 9.5H12.6V18.8H11.4ZM12 4.6C13.6 6 13.6 7.9 12 9.3C10.4 7.9 10.4 6 12 4.6ZM11.5 12.2C9.2 12.1 7.9 10.8 8 8.5C10.2 8.6 11.5 9.9 11.5 12.2ZM12.5 12.2C14.8 12.1 16.1 10.8 16 8.5C13.8 8.6 12.5 9.9 12.5 12.2ZM11.5 15.9C9.2 15.8 7.9 14.5 8 12.2C10.2 12.3 11.5 13.6 11.5 15.9ZM12.5 15.9C14.8 15.8 16.1 14.5 16 12.2C13.8 12.3 12.5 13.6 12.5 15.9Z',
+  any: 'M7 8H12.7L13.6 6H15.6L14.7 8H17V10H13.8L12.9 12H17V14H12L11.1 16H9.1L10 14H7V12H10.9L11.8 10H7Z',
+  same: 'M7 7.8H17V10H7ZM7 12H17V14.2H7Z',
+  plain: '',
 };
-const SHIELD = 'M3 2H21V12C21 17.5 17 21 12 23C7 21 3 17.5 3 12Z';
-
-/** A shield's outline and icon on the grid of 24, `x` to the right. */
-const shieldAt = (of: ShieldType, x = 0): ReactNode => (
-  <g key={x} transform={x ? `translate(${x} 0)` : undefined}>
-    <path className={`ca-shield ca-of-${of}`} d={SHIELD} />
-    <path className="ca-icon" transform="translate(5.76 4.08) scale(.52)" d={ICON[of]} />
+/** A shield on the grid of 24, put where `at` says. */
+const shieldAt = (of: On, at = '', key?: number): ReactNode => (
+  <g key={key} className={`ca-of-${of}`} transform={at || undefined}>
+    <path className="ca-plate" d={PLATE} />
+    <path className="ca-field" d={FIELD} />
+    <path className="ca-half" d={HALF} />
+    {EMBLEM[of] && <path className="ca-emblem" d={EMBLEM[of]} />}
   </g>
 );
-/** A shield with a letter instead of an icon: grey, or white. */
-const blankAt = (letter: string, x = 0, className = 'ca-of-none'): ReactNode => (
-  <g key={x} transform={x ? `translate(${x} 0)` : undefined}>
-    <path className={`ca-shield ${className}`} d={SHIELD} />
-    {letter && (
-      <text className="ca-letter" x="12" y="16.2" fontSize="14.5">
-        {letter}
-      </text>
-    )}
-  </g>
-);
-
-export const ShieldSign = ({ of, size = 1 }: { of: ShieldType; size?: number }) => (
-  <Svg sign={of} wide={size} high={size} box="0 0 24 24">
-    {shieldAt(of)}
-  </Svg>
-);
-/** Each different shield. */
-export const KindsSign = () => (
-  <Svg sign="types" wide={1.5}>
-    {shieldAt('nobility')}
-    {shieldAt('scholarship', 12)}
-  </Svg>
-);
-/** Each shield you don't have. */
-export const MissingSign = () => (
-  <Svg sign="missingTypes" wide={1.05} high={1.05} box="0 0 24 24">
-    {blankAt('?')}
-  </Svg>
-);
-/** Three shields of the same kind. */
-const SameSign = () => (
-  <Svg sign="threeSame" wide={1.9}>
-    {blankAt('', 0, 'ca-of-any')}
-    {blankAt('', 10.8, 'ca-of-any')}
-    {blankAt('=', 21.6, 'ca-of-any')}
-  </Svg>
-);
-/** The plus that joins what has to come together. */
-const plusAt = (x: number, y = 12): ReactNode => (
-  <g key={`plus${x}`}>
-    <circle className="ca-plus" cx={x} cy={y} r="6" />
-    <path className="ca-icon" transform={`translate(${x - 4.6} ${y - 4.6}) scale(.383)`} d="M5 12h14M12 5v14" />
-  </g>
-);
+/** The arrow heads that lie against a shield: left and right are its row, up and down its column. */
+const POINTS = {
+  row: 'M5.6 6.4V17.2L.7 11.8ZM29.8 6.4V17.2L34.7 11.8Z',
+  column: 'M5.6 5.4H16.4L11 .7ZM5.6 27.7H16.4L11 32.4Z',
+  cross: 'M5.6 10.6V21.4L.7 16ZM29.8 10.6V21.4L34.7 16ZM12.3 5.4H23.1L17.7 .7ZM12.3 27.7H23.1L17.7 32.4Z',
+};
+/** A shield's size in text sizes, by itself and with its arrows. */
+const SHIELD_WIDE = { castle: 1.2, row: 1.7, column: 0.93, cross: 1.5 };
+/** A shield, or with an `area` the shields of its kind there: in the card's row, its column, or both. */
+export function ShieldSign({ of, size = 1, area = 'castle' }: { of: On; size?: number; area?: Area }) {
+  if (area === 'castle')
+    return (
+      <Svg sign={of} wide={size} high={size} box="0 0 24 24">
+        {shieldAt(of)}
+      </Svg>
+    );
+  const tall = area !== 'row',
+    wide = area !== 'column';
+  return (
+    <Svg
+      sign={`${of} ${area}`}
+      wide={SHIELD_WIDE[area] * size}
+      high={(tall ? 1.4 : 1.15) * size}
+      box={`0 0 ${wide ? 35.4 : 22} ${tall ? 33.1 : 24}`}
+    >
+      <path className={`ca-heads ca-of-${of}`} d={POINTS[area]} />
+      {shieldAt(of, `translate(${wide ? 5.7 : -1} ${tall ? 4.1 : 0})`)}
+    </Svg>
+  );
+}
+/** What only counts together lies on one white band. */
+function BandSign(p: { sign: string; of: ReactNode[]; step: number; each: number; children?: ReactNode }) {
+  const wide = p.step * (p.of.length - 1) + p.each + 13;
+  return (
+    <Svg sign={p.sign} wide={(wide / 24) * 1.15} high={1.15} box={`0 0 ${wide} 24`}>
+      <rect className="ca-band" x=".7" y="5.4" width={wide - 1.4} height="13.2" rx="6.6" />
+      {p.of.map((node, i) => (
+        <g key={i} transform={`translate(${6.5 + i * p.step} 0)`}>
+          {node}
+        </g>
+      ))}
+    </Svg>
+  );
+}
+/** How wide such a band is, in text sizes. */
+const bandWide = (n: number, step: number, each: number): number => ((step * (n - 1) + each + 13) / 24) * 1.15;
 /** One of each of these shields together. */
 const SetSign = ({ of }: { of: ShieldType[] }) => (
-  <Svg sign={`set of ${of.join(' ')}`} wide={of.length * 1.2 - 0.12}>
-    {of.map((s, i) => shieldAt(s, i * 28.8))}
-    {of.slice(1).map((_, i) => plusAt((i + 1) * 28.8 - 2.4, 11))}
-  </Svg>
+  <BandSign sign={`set of ${of.join(' ')}`} of={of.map((s) => shieldAt(s))} step={22} each={24} />
 );
+/** Three shields of the same kind. */
+const SameSign = () => <BandSign sign="threeSame" of={[0, 1, 2].map(() => shieldAt('same'))} step={18} each={24} />;
 
 // ---------------------------------------------------------------- gold, keys, points, purses
 
-export const CoinSign = () => <Box sign="gold" className="ca-coin" />;
+/** Gold. With a number it is that much gold, as the price of a card shows it. */
+export const CoinSign = ({ n }: { n?: number | string }) =>
+  n === undefined ? (
+    <Box sign="gold" className="ca-coin" />
+  ) : (
+    <Svg sign="gold" wide={1.15} high={1.15} box="0 0 24 24">
+      {coinAt(String(n))}
+    </Svg>
+  );
+/** A coin with a number on it, on the grid of 24. */
+const coinAt = (text: string, at?: string): ReactNode => (
+  <g transform={at}>
+    <circle className="ca-coin-on" cx="12" cy="12" r="11" />
+    <circle className="ca-coin-rim" cx="12" cy="12" r="9.2" />
+    <text className="ca-letter" x="12" y={text.length > 1 ? 16.4 : 17.4} fontSize={text.length > 1 ? 12.6 : 15.4}>
+      {text}
+    </text>
+  </g>
+);
 
-const KEY =
-  'M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z';
-/** A key: blue on a card and on light ground, `light` on the dark table. */
+const KEY = 'M7 9.6V21.4M7 16.4H11.2M7 21H11.2M10.6 6A3.6 3.6 0 1 1 3.4 6A3.6 3.6 0 1 1 10.6 6Z';
+/** A key. `light` is for the dark table. */
 export const KeySign = ({ light = false }: { light?: boolean }) => (
-  <Svg sign="keys" className={light ? 'ca-key ca-light' : 'ca-key'}>
-    <path d={KEY} />
-    <circle className="ca-hole" cx="16.5" cy="7.5" r="1" />
+  <Svg sign="keys" className={light ? 'ca-key ca-light' : 'ca-key'} wide={0.68} high={1.12} box="0 0 14.6 24">
+    {!light && <path className="ca-key-edge" d={KEY} />}
+    <path className="ca-key-line" d={KEY} />
   </Svg>
 );
-/** How wide the tag around `n` points is. */
-const tagWidth = (n: number): number => Math.max(1.3, String(n).length * 0.56 + 0.62);
-/** Points always wear this green tag. */
+const SEAL =
+  'M12 .8C14.6 .6 16 2 18 2.9C20.3 3.8 21.6 5.3 22.2 7.7C22.8 9.8 23.4 11.2 23 13.3C22.6 15.7 22 17.8 20.2 19.6C18.5 21.3 16.9 22.2 14.6 22.8C12.4 23.4 10.5 23.3 8.3 22.6C5.9 21.8 4.1 20.6 2.7 18.4C1.5 16.5 .8 14.7 .9 12.4C1 10 1.3 7.9 2.8 5.9C4.2 4 5.8 2.7 8 1.8C9.4 1.2 10.5 .9 12 .8Z';
+/** Points are always this red seal. */
 export const PointsSign = ({ n }: { n: number }) => (
-  <Box sign="points" className="ca-tag" style={{ width: em(tagWidth(n)) }}>
-    <b>{n}</b>
-  </Box>
+  <Svg sign="points" wide={1.3} high={1.3} box="0 0 24 24">
+    <path className="ca-seal" d={SEAL} />
+    <circle className="ca-seal-ring" cx="12" cy="12" r="8.7" />
+    <text className="ca-letter ca-on-seal" x="12" y={n > 9 ? 16.6 : 17.1} fontSize={n > 9 ? 13 : 14.6}>
+      {n}
+    </text>
+  </Svg>
 );
-/** A purse, with the most it holds. */
-export const PurseSign = ({ holds }: { holds?: number }) => (
-  <Svg sign="purse" wide={1.2} high={1.2} box="0 0 24 24">
-    <path
-      className="ca-bag"
-      d="M8.5 1.5H15.5L14 6C20 8.5 23 13 23 17C23 21 19 23 12 23C5 23 1 21 1 17C1 13 4 8.5 10 6Z"
-    />
+const BAG =
+  'M9.6 9.4C7 7.2 6.2 5 7.8 4C10.2 3.4 12 5.6 13.8 6.8C18 2.4 28.4 .8 34 5.6C39.4 10.4 39 19.4 34.6 23H16.8C13.4 23 11.4 19.8 11.8 16.8C9.6 18.4 7 19.2 5.6 17.8C5 15.8 7.6 13.8 9.6 13Z';
+const TIE = 'M9.6 9.4C11.4 10.2 11.4 12.2 9.6 13';
+/** A purse, with the most it holds. With `coin` its gold lies at its mouth: that is what scores. */
+export const PurseSign = ({ holds, coin = false }: { holds?: number; coin?: boolean }) => (
+  <Svg sign="purse" wide={coin ? 2.13 : 1.72} high={1.15} box={coin ? '-6.5 0 45 24.2' : '3 0 36 24.2'}>
+    <path className="ca-bag" d={BAG} />
+    <path className="ca-tie" d={TIE} />
+    {coin && <circle className="ca-coin-on" cx="1.6" cy="11.6" r="7.2" />}
     {holds !== undefined && (
-      <text className="ca-letter" x="12" y="19" fontSize="13">
+      <text className="ca-letter" x="25" y="19" fontSize="16">
         {holds}
       </text>
     )}
   </Svg>
 );
+/** All the purses you have: gold on top of one. */
+const PursesSign = () => (
+  <Svg sign="allPurses" wide={1.72} high={1.28} box="3 -3 36 27.2">
+    <path className="ca-bag" d={BAG} />
+    <path className="ca-tie" d={TIE} />
+    <circle className="ca-coin-on" cx="25" cy="8.4" r="9.4" />
+  </Svg>
+);
 
 // ---------------------------------------------------------------- cards
 
-export const DeckSign = ({ deck }: { deck: Deck }) => <Box sign={`${deck} card`} className={`ca-mini ca-${deck}`} />;
+/* A deck is its banner, in the colour of its cards: Castle's ends in a swallow's tail, Village's is a
+   split board. */
+const BANNER: Record<Deck, string> = {
+  castle: 'M1 1H15V23L8 17.4 1 23Z',
+  village: 'M1 1H15V23L10.6 19 7.2 20.6 1 15.6Z',
+};
+const bannerAt = (deck: Deck, at?: string): ReactNode => (
+  <path key={at} className={`ca-banner ca-${deck}`} d={BANNER[deck]} transform={at} />
+);
+export const DeckSign = ({ deck }: { deck: Deck }) => (
+  <Svg sign={`${deck} card`} wide={0.74} high={1.12} box="0 0 16 24.2">
+    {bannerAt(deck)}
+  </Svg>
+);
 /** A pair of one Castle and one Village card. */
 export const PairSign = () => (
-  <Svg sign="pair" wide={1.62}>
-    <rect className="ca-castle" x=".5" y=".5" width="17" height="23" rx="2" />
-    <rect className="ca-village" x="21.4" y=".5" width="17" height="23" rx="2" />
-    {plusAt(19.4)}
-  </Svg>
+  <BandSign sign="pair" of={[bannerAt('castle'), bannerAt('village')]} step={19} each={16} />
 );
 /** Three Village cards. */
 const ThreeCardsSign = ({ deck }: { deck: Deck }) => (
-  <Svg sign={`three ${deck} cards`} wide={1.62}>
-    {[0, 10.4, 20.8].map((x) => (
-      <rect key={x} className={`ca-${deck}`} x={x + 0.5} y=".5" width="17" height="23" rx="2" />
-    ))}
+  <BandSign sign={`three ${deck} cards`} of={[0, 1, 2].map(() => bannerAt(deck))} step={16.5} each={16} />
+);
+/** Towers and roofs on the gold ribbon of a discount, from 0 to 22 wide. */
+const SKYLINE: Record<Deck, string> = {
+  castle: 'M0 9V3H2V4.6H4V3H6V4.6H7.4V0H9.4V1.6H11.4V0H13.4V1.6H15V4.6H16V3H18V4.6H20V3H22V9Z',
+  village: 'M0 9V5L4 1.4 8 5V9ZM9 9V4L13.4 0 17.8 4V9ZM18.4 9V6L20.4 4.2 22.4 6V9Z',
+};
+/** Cards of these decks cost you 1 gold less from now on. */
+export const DiscountSign = ({ castle, village }: { castle: boolean; village: boolean }) => {
+  const both = castle && village,
+    only: Deck = castle ? 'castle' : 'village';
+  return (
+    <Svg sign={both ? 'discount castle village' : `discount ${only}`} wide={3.5} high={1.36} box="0 0 87.5 34">
+      <path className="ca-ribbon-gold" d="M1 12H86.5L81.5 19.5L86.5 27H1L6 19.5Z" />
+      <path
+        className="ca-skyline"
+        d={SKYLINE[castle ? 'castle' : 'village']}
+        transform="translate(9 15.6) scale(.95 1.1)"
+      />
+      <path
+        className="ca-skyline"
+        d={SKYLINE[village ? 'village' : 'castle']}
+        transform="translate(58 15.6) scale(.95 1.1)"
+      />
+      {both
+        ? [bannerAt('castle', 'translate(27.2 9)'), bannerAt('village', 'translate(44.3 9)')]
+        : bannerAt(only, 'translate(35.7 9)')}
+      {coinAt('−1', 'translate(33.3 0) scale(.87)')}
+    </Svg>
+  );
+};
+/** The first of a row of cards: the pile of its deck, face down. */
+const pileAt = (deck: Deck): ReactNode => (
+  <>
+    <rect className={`ca-${deck}`} x=".7" y="5" width="12.6" height="18" rx="2" />
+    <path
+      className="ca-emblem"
+      d={deck === 'castle' ? 'M3 18V11H5V12.6H6V11H8V12.6H9V11H11V18Z' : 'M3 18V13.4L7 9.6 11 13.4V18Z'}
+    />
+  </>
+);
+/** The card you throw away, on a card's place that is 14 wide. */
+const thrown = (
+  <g transform="rotate(10 7 12)">
+    <rect className="ca-any" x=".7" y="2.6" width="13.4" height="19" rx="2" />
+    <path className="ca-cross" d="M4.1 7.6 10.7 16.6M10.7 7.6 4.1 16.6" />
+  </g>
+);
+/** One of the three cards of a row that you throw away: the crossed one is yours to choose. */
+const DiscardSign = ({ deck }: { deck: Deck }) => (
+  <Svg sign={`discard a ${deck} card`} wide={3.1} high={1.3} box="0 0 62 26">
+    {pileAt(deck)}
+    <rect className="ca-any" x="15.7" y="5" width="12.6" height="18" rx="2" />
+    <rect className="ca-any" x="30.7" y="5" width="12.6" height="18" rx="2" />
+    <g transform="translate(45.6 0)">{thrown}</g>
   </Svg>
 );
-/** A card of the row you throw away. Its price stands where every card has it, with the mark that
-    comes back behind the arrow: "+?" is as much as that price. */
-const DiscardSign = ({ deck }: { deck: Deck }) => (
-  <Svg sign={`discard a ${deck} card`} wide={1.25} high={1.25} box="0 0 30 30">
-    <rect className={`ca-${deck}`} x="8" y=".7" width="20" height="28.6" rx="3" />
-    <path className="ca-cross-edge" d="M14 15.5l10 10M24 15.5l-10 10" />
-    <path className="ca-cross" d="M14 15.5l10 10M24 15.5l-10 10" />
-    <circle className="ca-coin-on" cx="9.2" cy="9.2" r="8.6" />
-    <text className="ca-letter" x="9.2" y="14.5" fontSize="14.6">
-      ?
-    </text>
+/** The card you threw away, whose price you gain. */
+const ThrownSign = () => (
+  <Svg sign="thrown" wide={0.95} high={1.3} box="-2 0 19 26">
+    {thrown}
   </Svg>
 );
 /** Any card that has this on it: shields, a printed price, a purse, a discount. */
-const CardWithSign = ({ sign, children }: { sign: string; children: ReactNode }) => (
-  <Svg sign={sign} wide={1.25} high={1.25} box="0 0 30 30">
-    <rect className="ca-any" x="5" y=".7" width="20" height="28.6" rx="3" />
+const CardWithSign = ({
+  sign,
+  x = 1,
+  wide = 27,
+  children,
+}: {
+  sign: string;
+  x?: number;
+  wide?: number;
+  children: ReactNode;
+}) => (
+  <Svg sign={sign} wide={(wide / 28) * 1.3} high={1.3} box={`0 0 ${wide} 28`}>
+    <rect className="ca-any" x={x} y="5" width="16" height="22" rx="2.4" />
     {children}
   </Svg>
-);
-const priceOn = (text: string): ReactNode => (
-  <>
-    <circle className="ca-coin-on" cx="15" cy="15" r="11.5" />
-    <text className="ca-letter" x="15" y="20.4" fontSize="15">
-      {text}
-    </text>
-  </>
 );
 /** A card placed face down. */
 export const FaceDownSign = () => (
   <img className="ca-sign ca-back-sign" data-sign="faceDown" src="/cards/castle/back.jpg" alt="" draggable={false} />
 );
-/** The Messenger's hat over the two arrows: with this card the Messenger walks to the other row. */
-export const HatSign = ({ size = 1 }: { size?: number }) => (
-  <Svg sign="walks" wide={size} high={size} box="0 0 100 100" className="ca-hat-sign">
-    <circle className="ca-hat-ground" cx="50" cy="50" r="50" />
-    <g transform="translate(8 3) scale(1.2286 1.3158) translate(-25 -4)">
+/** The Messenger's hat in an arrow head: with this card he walks to the other row, whose colour it has. */
+export const HatSign = ({ to }: { to: Deck }) => (
+  <Svg sign="walks" wide={1.16} high={1.04} box="0 0 29 26">
+    <path className={`ca-hat-ground ca-${to}`} d="M14.5 2 27.4 24.4H1.6Z" />
+    <g transform="translate(5.6 9.4) scale(.262 .29) translate(-25 -4)">
       <path className="ca-hat-felt" d="M29 36C32 18 60 14 76 32L70 38Z" />
       <path className="ca-hat-feather" d="M66 28C70 12 84 6 92 8C88 18 82 28 71 33Z" />
     </g>
-    <path
-      className="ca-icon"
-      transform="translate(28 49) scale(1.8333)"
-      d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"
-    />
   </Svg>
 );
 
 // ---------------------------------------------------------------- where
 
-const ARROWS = {
-  row: 'm18 8 4 4-4 4M2 12h20M6 8l-4 4 4 4',
-  column: 'M12 2v20M8 18l4 4 4-4M8 6l4-4 4 4',
-  cross: 'M12 2v20M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M5 9l-3 3 3 3M9 5l3-3 3 3',
-  onward: 'M5 12h14M12 5l7 7-7 7',
-};
-/** In its row, in its column, in both. */
-export const WhereSign = ({ area }: { area: 'row' | 'column' | 'cross' }) => (
-  <Svg sign={area}>
-    <path className="ca-icon" d={ARROWS[area]} />
-  </Svg>
-);
-const ThenSign = () => (
-  <Svg sign="then" wide={0.9} high={0.9} box="0 0 24 24">
-    <path className="ca-icon" d={ARROWS.onward} />
-  </Svg>
-);
 /** A player beside you. */
 export const NeighbourSign = () => (
-  <Svg sign="neighbour">
+  <Svg sign="neighbour" wide={0.96} high={1.05} box="0 0 22 24">
     <path
-      className="ca-icon"
-      d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.128a4 4 0 0 1 0 7.744M22 21v-2a4 4 0 0 0-3-3.87M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"
+      className="ca-person"
+      d="M11 1.4A5.2 5.2 0 1 1 11 11.8A5.2 5.2 0 1 1 11 1.4ZM1.4 22.6C1.4 16.6 5.4 13.4 11 13.4C16.6 13.4 20.6 16.6 20.6 22.6Z"
     />
   </Svg>
 );
-/** The nine spots, those it has to stand on filled. */
+/** The nine spots of a castle, those it has to stand on marked. */
 const SPOTS: Record<Place, number[]> = {
   topRow: [0, 1, 2],
   middleRow: [3, 4, 5],
@@ -263,24 +335,29 @@ const SPOTS: Record<Place, number[]> = {
   corner: [0, 2, 6, 8],
   edgeMiddle: [1, 3, 5, 7],
 };
-export const PlaceSign = ({ place }: { place: Place }) => (
-  <Svg sign={place} wide={1.12} high={1.12} box="0 0 100 100">
+const Grid = ({ sign, spot }: { sign: string; spot: (i: number) => 'on' | 'off' | 'open' | 'full' }) => (
+  <Svg sign={sign} wide={1.14} high={1.32} box="0 0 38 44">
     {Array.from({ length: 9 }, (_, i) => {
-      const x = (i % 3) * 35.7,
-        y = Math.floor(i / 3) * 35.7;
-      return SPOTS[place].includes(i) ? (
-        <rect key={i} className="ca-spot-on" x={x} y={y} width="28.6" height="28.6" rx="4" />
-      ) : (
-        <rect key={i} className="ca-spot-off" x={x + 2.2} y={y + 2.2} width="24.2" height="24.2" rx="3" />
+      const x = 1 + (i % 3) * 12.6,
+        y = 1 + Math.floor(i / 3) * 14.4,
+        is = spot(i);
+      return (
+        <g key={i}>
+          <rect className={`ca-spot-${is}`} x={x} y={y} width="10.8" height="13" rx="1.8" />
+          {is === 'on' && <circle className="ca-pin" cx={x + 5.4} cy={y + 6.5} r="2.6" />}
+        </g>
       );
     })}
   </Svg>
 );
-/** Each card you have placed; each spot still open. */
-export const FilledSign = () => <Box sign="placed" className="ca-square-on" />;
-export const OpenSign = () => <Box sign="empty" className="ca-square-off" />;
+export const PlaceSign = ({ place }: { place: Place }) => (
+  <Grid sign={place} spot={(i) => (SPOTS[place].includes(i) ? 'on' : 'off')} />
+);
+/** The spots of your castle: those with a card, those still open. */
+export const FilledSign = () => <Grid sign="placed" spot={() => 'full'} />;
+export const OpenSign = () => <Grid sign="empty" spot={() => 'open'} />;
 
-// ---------------------------------------------------------------- a card's two lines
+// ---------------------------------------------------------------- a card's lines
 
 /** One sign or word in a line, and how wide it is in text sizes. */
 interface Part {
@@ -288,147 +365,181 @@ interface Part {
   node: ReactNode;
 }
 const part = (wide: number, node: ReactNode): Part => ({ wide, node });
-/** A word or a number between the signs. `air` keeps it off a coin or a bag beside it. */
-const word = (text: string, air = false): Part =>
-  part(
-    Array.from(text).reduce((n, c) => n + (c === ' ' ? 0.28 : c === '×' ? 0.56 : 0.6), air ? 0.5 : 0),
-    <b className={air ? 'ca-word ca-air' : 'ca-word'}>{text}</b>,
-  );
-const TIMES = word('×');
-const coin = part(0.95, <CoinSign />);
-const key = part(1, <KeySign />);
-const unit = (u: Unit): Part => (u === 'gold' ? coin : key);
-const shield = (of: ShieldType): Part => part(1.08, <ShieldSign of={of} size={1.08} />);
+/** The words between the signs, and how wide the page's letters set them, in the size of `.ca-word`. */
+const WORDS = {
+  'fill 2': 1.78,
+  per: 1.26,
+  if: 0.54,
+  missing: 2.88,
+  'on each': 2.9,
+  empty: 2.38,
+  'cost of': 2.56,
+  as: 0.83,
+  all: 0.99,
+  gain: 1.63,
+  of: 0.78,
+  others: 2.44,
+  or: 0.81,
+  full: 1.33,
+  any: 1.34,
+};
+const word = (text: keyof typeof WORDS): Part =>
+  part(WORDS[text], <b className={text === 'missing' ? 'ca-word ca-missing' : 'ca-word'}>{text}</b>);
+const PER = word('per');
+const coin = (n?: number): Part => (n === undefined ? part(0.95, <CoinSign />) : part(1.15, <CoinSign n={n} />));
+/** This much of it: a number on the coin, but as many keys as they are. */
+const much = (u: Unit, n: number): Part[] =>
+  u === 'gold'
+    ? [coin(n)]
+    : [
+        part(
+          0.68 * n,
+          <span className="ca-keys">
+            {Array.from({ length: n }, (_, i) => (
+              <KeySign key={i} />
+            ))}
+          </span>,
+        ),
+      ];
+const shield = (of: On, area: Area = 'castle'): Part =>
+  area === 'castle'
+    ? part(SHIELD_WIDE.castle, <ShieldSign of={of} size={SHIELD_WIDE.castle} />)
+    : part(SHIELD_WIDE[area], <ShieldSign of={of} area={area} />);
 const deckCard = (deck: Deck): Part => part(0.74, <DeckSign deck={deck} />);
-const purse = (holds?: number): Part => part(1.2, <PurseSign holds={holds} />);
-const tag = (n: number): Part => part(tagWidth(n), <PointsSign n={n} />);
-const cardWith = (sign: string, on: ReactNode): Part => part(1.25, <CardWithSign sign={sign}>{on}</CardWithSign>);
+const purseCard: Part = part(
+  1.3,
+  <CardWithSign sign="purseCards" wide={28}>
+    <g transform="translate(5.4 13.4) scale(.58)">
+      <path className="ca-bag" d={BAG} />
+    </g>
+  </CardWithSign>,
+);
+const seal = (n: number): Part => part(1.3, <PointsSign n={n} />);
+const priced = (sign: string, text: string): Part =>
+  part(
+    1.25,
+    <CardWithSign sign={sign} x={10}>
+      {coinAt(text, 'translate(0 0) scale(.8)')}
+    </CardWithSign>,
+  );
 
-function counted(tally: Tally): Part[] {
+function counted(tally: Tally, area: Area = 'castle'): Part[] {
   switch (tally.kind) {
     case 'shields':
-      return tally.of.map(shield);
+      return tally.of.map((of) => shield(of, area));
     case 'types':
-      return [part(1.5, <KindsSign />)];
+      return [shield('any', area)];
     case 'missingTypes':
-      return [part(1.05, <MissingSign />)];
+      return [word('missing'), shield('any')];
     case 'cards':
       return [deckCard(tally.deck)];
     case 'placed':
-      return [part(0.8, <FilledSign />)];
+      return [word('full'), part(1.14, <FilledSign />)];
     case 'empty':
-      return [part(0.8, <OpenSign />)];
+      return [word('empty'), part(1.14, <OpenSign />)];
     case 'oneShield':
       return [
-        cardWith(
-          'oneShield',
-          <path className="ca-shield ca-of-none" transform="translate(6 6) scale(.75)" d={SHIELD} />,
-        ),
+        part(1.25, <CardWithSign sign="oneShield">{shieldAt('plain', 'translate(9.4 0) scale(.72)')}</CardWithSign>),
       ];
     case 'twoShields':
       return [
-        cardWith(
-          'twoShields',
-          <>
-            <path className="ca-shield ca-of-none" transform="translate(8.4 2.4) scale(.55)" d={SHIELD} />
-            <path className="ca-shield ca-of-none" transform="translate(8.4 14.6) scale(.55)" d={SHIELD} />
-          </>,
+        part(
+          1.25,
+          <CardWithSign sign="twoShields">
+            {shieldAt('plain', 'translate(9.4 10.4) scale(.72)')}
+            {shieldAt('plain', 'translate(9.4 0) scale(.72)')}
+          </CardWithSign>,
         ),
       ];
     case 'cost':
-      return [cardWith('cost', priceOn(String(tally.is)))];
+      return [priced('cost', String(tally.is))];
     case 'costFrom':
-      return [cardWith('costFrom', priceOn(`${tally.least}+`))];
+      return [priced('costFrom', `${tally.least}+`)];
     case 'purseCards':
-      return [
-        cardWith(
-          'purseCards',
-          <path
-            className="ca-bag"
-            transform="translate(5.4 5) scale(.8)"
-            d="M8.5 1.5H15.5L14 6C20 8.5 23 13 23 17C23 21 19 23 12 23C5 23 1 21 1 17C1 13 4 8.5 10 6Z"
-          />,
-        ),
-      ];
+      return [purseCard];
     case 'discountCards':
       return [
-        cardWith(
-          'discountCards',
-          <text className="ca-letter" x="14.6" y="20.4" fontSize="15">
-            −1
-          </text>,
+        part(
+          1.67,
+          <CardWithSign sign="discountCards" x={10} wide={36}>
+            <path className="ca-ribbon-gold" d="M1 10H35L31.5 16L35 22H1L4.5 16Z" />
+            {coinAt('−1', 'translate(8.4 6.4) scale(.8)')}
+          </CardWithSign>,
         ),
       ];
   }
 }
 
-function effectParts(e: Effect): Part[] {
+/** One line of signs, or two for a discard: what you throw away, and what that brings. */
+function effectParts(e: Effect): Part[][] {
   switch (e.kind) {
     case 'gain':
       return [
-        word(`+${e.amount}`),
-        unit(e.unit),
-        ...(e.per === null ? [] : [TIMES, ...(e.neighbour ? [part(1, <NeighbourSign />)] : []), ...counted(e.per)]),
+        [
+          ...much(e.unit, e.amount),
+          ...(e.per === null ? [] : [PER, ...counted(e.per)]),
+          ...(e.neighbour ? [word('of'), part(0.96, <NeighbourSign />)] : []),
+        ],
       ];
     case 'everyone':
-      return [word('all', true), word(`+${e.amount}`), unit(e.unit)];
+      return [[word('all'), word('gain'), ...much(e.unit, e.amount)]];
     case 'opponents':
-      return [word('others', true), word(`+${e.amount}`), unit(e.unit)];
+      return [[word('others'), word('gain'), ...much(e.unit, e.amount)]];
     case 'purses':
-      return [word(`+${e.gold}`), coin, word('each', true), purse()];
+      return [[coin(e.gold), word('on each'), purseCard]];
     case 'fillTwo':
-      return [word('fill', true), purse(), purse()];
+      return [[word('fill 2'), purseCard]];
     case 'discard':
-      return [part(1.25, <DiscardSign deck={e.from} />), part(0.9, <ThenSign />), word('+?'), unit(e.unit)];
+      return [
+        [part(3.1, <DiscardSign deck={e.from} />)],
+        [word('cost of'), part(0.95, <ThrownSign />), word('as'), ...(e.unit === 'gold' ? [coin()] : much('keys', 1))],
+      ];
     case 'discount':
-      return [...(e.castle ? [deckCard('castle')] : []), ...(e.village ? [deckCard('village')] : []), word('−1'), coin];
+      return [[part(3.5, <DiscountSign castle={e.castle} village={e.village} />)]];
   }
 }
+/** What counts two types of shield is said in two lines, one for each. */
+const apart = (e: Effect): Effect[] =>
+  e.kind === 'gain' && e.per?.kind === 'shields' && e.per.of.length > 1
+    ? e.per.of.map((of) => ({ ...e, per: { kind: 'shields', of: [of] } }))
+    : [e];
 
-/** The lines of signs for what a card does when it is placed: two only when both effects happen. */
-export function nowSigns(card: CardInfo): Part[][] {
-  // Side by side with "or", the word "each" has no room: the bag beside the coin says it.
-  if (card.either)
-    return [
-      card.effects.flatMap((e, i) => [
-        ...(i ? [word('or')] : []),
-        ...(e.kind === 'purses' ? [word(`+${e.gold}`), coin, purse()] : effectParts(e)),
-      ]),
-    ];
-  return card.effects.map(effectParts);
-}
+/** The lines of signs for what a card does when it is placed: one or two. The second begins with "or"
+    when only one of them happens. */
+export const nowSigns = (card: CardInfo): Part[][] =>
+  card.effects
+    .flatMap(apart)
+    .flatMap(effectParts)
+    .map((line, i) => (card.either && i ? [word('or'), ...line] : line));
 
 function scoreParts(s: Score, holds: number | null): Part[] {
   switch (s.kind) {
     case 'per':
-      return [
-        tag(s.points),
-        TIMES,
-        ...counted(s.tally),
-        ...(s.area === 'castle' ? [] : [part(1, <WhereSign area={s.area} />)]),
-      ];
+      return [seal(s.points), PER, ...counted(s.tally, s.area)];
     case 'set':
-      return [tag(s.points), TIMES, part(s.of.length * 1.2 - 0.12, <SetSign of={s.of} />)];
+      return [seal(s.points), PER, part(bandWide(s.of.length, 22, 24), <SetSign of={s.of} />)];
     case 'pair':
-      return [tag(s.points), TIMES, part(1.62, <PairSign />)];
+      return [seal(s.points), PER, part(bandWide(2, 19, 16), <PairSign />)];
     case 'three':
       return [
-        tag(s.points),
-        TIMES,
-        s.village ? part(1.62, <ThreeCardsSign deck="village" />) : part(1.9, <SameSign />),
+        seal(s.points),
+        PER,
+        s.village
+          ? part(bandWide(3, 16.5, 16), <ThreeCardsSign deck="village" />)
+          : part(bandWide(3, 18, 24), <SameSign />),
       ];
     case 'at':
-      return [tag(s.points), part(1.12, <PlaceSign place={s.place} />)];
+      return [seal(s.points), word('if'), part(1.14, <PlaceSign place={s.place} />)];
     case 'without':
-      return [tag(s.points), word('if no'), shield(s.shield)];
+      return [seal(s.points), word('if'), shield(s.shield), word('missing')];
     case 'faceDown':
-      return [tag(s.points), word('if'), part(0.8, <FaceDownSign />)];
+      return [seal(s.points), word('if'), word('any'), part(0.86, <FaceDownSign />)];
     case 'keys':
-      return [tag(s.points), TIMES, key];
+      return [seal(s.points), PER, ...much('keys', 1)];
     case 'purse':
-      return [tag(2), TIMES, coin, word('in', true), purse(holds ?? undefined)];
+      return [seal(2), PER, part(2.13, <PurseSign holds={holds ?? undefined} coin />)];
     case 'allPurses':
-      return [tag(1), TIMES, coin, word('in', true), purse()];
+      return [seal(1), PER, part(1.72, <PursesSign />)];
   }
 }
 
@@ -437,14 +548,14 @@ export const endSigns = (card: CardInfo): Part[] => scoreParts(card.score, card.
 
 /** How full a purse is, which counts more than its rule once the card stands in a castle: "3 of 5". */
 export const purseSigns = (gold: number, holds: number): Part[] => [
-  purse(),
-  part(1.9, <b className="ca-word">{`${gold} of ${holds}`}</b>),
+  part(1.72, <PurseSign />),
+  part(2.1, <b className="ca-word">{`${gold} of ${holds}`}</b>),
 ];
 
 /** One line of signs, `size` px large, and smaller only when it would not fit into `room` px. */
 export function SignLine(p: { parts: Part[]; size: number; room: number; className: string }) {
   const { parts, size, room } = p;
-  const need = parts.reduce((n, q) => n + q.wide, 0) + 0.15 * (parts.length - 1);
+  const need = parts.reduce((n, q) => n + q.wide, 0) + 0.16 * (parts.length - 1);
   const fits = Math.min(size, room / need);
   return (
     <span className={`ca-signs ${p.className}`} style={{ fontSize: `${Math.round(fits * 100) / 100}px` }}>

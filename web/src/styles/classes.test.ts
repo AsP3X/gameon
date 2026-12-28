@@ -212,6 +212,20 @@ describe("the class names of the castle's cards", () => {
       expect(styles(sheet(other), 'ca-[a-z-]+'), other).toBe(false);
   });
 
+  it('each have a rule: the arrow in "10 → 6" once lost its own and was a black smudge', () => {
+    const castle = sheet('castle.css');
+    for (const file of ['cards.tsx', 'signs.tsx']) {
+      const source = readFileSync(new URL(`../castle/${file}`, import.meta.url), 'utf8').replace(
+        /\/\*[\s\S]*?\*\//g,
+        '',
+      );
+      // A name that is put together, as `ca-${deck}`, ends in its dash.
+      const names = [...new Set([...source.matchAll(/(?<![\w-])ca-[a-z][a-z-]*/g)].map(([name]) => name))];
+      expect(names.length).toBeGreaterThan(10);
+      expect(names.filter((name) => !name.endsWith('-') && !styles(castle, name))).toEqual([]);
+    }
+  });
+
   it('take every colour from tokens.css', () => {
     const castle = sheet('castle.css');
     expect(castle.match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/gi)).toBeNull();

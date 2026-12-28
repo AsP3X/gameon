@@ -53,7 +53,7 @@ export const Crown = ({ className }: { className: string }) => (
   </svg>
 );
 
-/** What one thing gave. Points wear the green tag, as everywhere; gold is the coin. */
+/** What one thing gave. Points are red, as their seal is everywhere; gold is the coin. */
 function Share({ ring, gold }: { ring: Ring; gold: boolean }) {
   if (ring.gives === null) return null;
   return (

@@ -74,7 +74,7 @@ describe('the rules in short', () => {
     expect($$('ol > li').map((li) => li.querySelector('p')?.textContent)).toEqual([
       `Take one of the three cards in the ${MESSENGER}’s row, and pay its price.`,
       'Set it on a spot beside one of your cards. No row or column grows past three.',
-      'The white line happens at once. The green line scores at the end. A card counts itself too.',
+      'The white line happens at once. The line with the red seal scores at the end. A card counts itself too.',
     ]);
     expect($$('.cr-topic').map((t) => [t.querySelector('h2')?.textContent, t.querySelector('p')?.textContent])).toEqual(
       [
@@ -156,7 +156,9 @@ const meaning = (sign: string): string =>
       ? 'a discard'
       : PLACES.includes(sign)
         ? 'spots'
-        : sign;
+        : sign.startsWith('discount ')
+          ? 'a discount'
+          : (/ (row|column|cross)$/.exec(sign)?.[1] ?? sign);
 /** Every sign under `selector`, and every word that stands between them. */
 const signs = (selector: string): string[] => $$(`${selector} [data-sign]`).map((el) => meaning(el.dataset.sign ?? ''));
 const words = (selector: string): string[] => $$(`${selector} .ca-word`).map((el) => el.textContent ?? '');
@@ -189,7 +191,7 @@ describe('the legend', () => {
       'Peasantry',
       'Gold',
       'Key',
-      'Points, always in green',
+      'Points, always on the red seal',
       'Purse, and the most it holds',
       'Castle card',
       'Village card',
@@ -203,7 +205,7 @@ describe('the legend', () => {
       'Each card you have placed',
       'Each spot still open',
       'Each different shield',
-      'Each shield you don’t have',
+      'Each kind you don’t have',
       'A card placed face down',
       'The neighbour who gives more',
       'You choose one',
@@ -211,7 +213,7 @@ describe('the legend', () => {
     ]);
   });
 
-  it('has the twelve rarer signs in a group of their own, each beside its own words', () => {
+  it('has the thirteen rarer signs in a group of their own, each beside its own words', () => {
     draw(<Legend columns={3} />);
     expect($('.cr-rarer')?.textContent).toBe('Rarer signs');
     expect(
@@ -225,11 +227,12 @@ describe('the legend', () => {
       ['oneShield', 'Each card with one shield'],
       ['twoShields', 'Each card with two shields'],
       ['purseCards', 'Each card with a purse'],
+      ['allPurses', 'Each gold on any of your purses'],
       ['discountCards', 'Each card with a discount'],
       ['cost', 'Each card with this printed price'],
       ['costFrom', 'Each printed price of 5 or more'],
       ['a discard', 'Discard a card from that row and gain its price'],
-      ['fill', 'Fill two of your purses to the top'],
+      ['fill 2', 'Fill two of your purses to the top'],
       ['all', 'All players get it, you too'],
     ]);
   });
@@ -248,14 +251,15 @@ describe('the legend', () => {
     const explained = rows().map((r) => r.sign);
     expect(new Set(explained).size).toBe(explained.length);
     // Words and numbers that say themselves what they mean, where they stand.
-    const plain = /^(×|each|in|if|if no|\+[\d?]*)$/;
+    const plain = /^(per|if|of|any|gain|on each|full|empty|cost of|as)$/;
     const missing = new Map<string, string>();
     for (const card of CARDS) {
       draw(<CardFront card={card} width={164} />);
       const used = [...signs('.ca-card'), ...words('.ca-rule').filter((w) => !plain.test(w))];
       expect(used.length).toBeGreaterThan(2);
-      // The arrow is a part of the discard's sign, and explained with it.
-      for (const sign of used.filter((s) => s !== 'then')) if (!explained.includes(sign)) missing.set(sign, card.slug);
+      // The card you threw away is a part of the discard's sign, and explained with it.
+      for (const sign of used.filter((s) => s !== 'thrown'))
+        if (!explained.includes(sign)) missing.set(sign, card.slug);
     }
     expect([...missing]).toEqual([]);
   });

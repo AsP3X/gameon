@@ -37,7 +37,7 @@ const FINISHED = 'professor vicar philosopher queen-mother princess jester monk 
 const STEPS = [
   `Take one of the three cards in the ${MESSENGER}’s row, and pay its price.`,
   'Set it on a spot beside one of your cards. No row or column grows past three.',
-  'The white line happens at once. The green line scores at the end. A card counts itself too.',
+  'The white line happens at once. The line with the red seal scores at the end. A card counts itself too.',
 ];
 
 interface Topic {

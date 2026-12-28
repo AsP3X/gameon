@@ -88,10 +88,10 @@ export function CardFront(
   const now = nowSigns(card),
     two = now.length > 1,
     unit = width / (named ? 165 : 100),
-    size = (named ? 18 : 14) * unit,
+    size = (named ? 22.5 : 17.5) * unit,
     // The box is as wide as the card without its margins, and a line keeps a little air at both ends.
-    box = width - 2 * (named ? 12 : 7) * unit,
-    room = box - Math.max(4, box * 0.05);
+    box = width - 2 * (named ? 9 : 5) * unit,
+    room = box - Math.max(3, box * 0.04);
   return (
     <span
       className={classes('ca-card', `ca-${card.deck}`, 'ca-front', named && 'ca-named', two && 'ca-two', state(p))}
@@ -106,14 +106,14 @@ export function CardFront(
       {price < card.cost && <span className="ca-off">{`−${card.cost - price}`}</span>}
       {card.messenger && (
         <span className="ca-hat">
-          <HatSign />
+          <HatSign to={card.deck === 'castle' ? 'village' : 'castle'} />
         </span>
       )}
       <Shields card={card} />
       {named && <Ribbon name={cardName(card.id)} />}
       <span className="ca-rule">
         {now.map((parts, i) => (
-          <SignLine key={i} className="ca-now" parts={parts} size={two ? size * 0.86 : size} room={room} />
+          <SignLine key={i} className="ca-now" parts={parts} size={two ? size * 0.82 : size} room={room} />
         ))}
         <SignLine className="ca-end" parts={endSigns(card)} size={size} room={room} />
       </span>
@@ -141,7 +141,7 @@ export function CastleCard(
   const { card, width, points, purse, falls } = p;
   const big = width > 100,
     unit = width / 72,
-    box = width - 10 * unit;
+    box = width - 7 * unit;
   return (
     <span
       className={classes(
@@ -180,8 +180,8 @@ export function CastleCard(
           <SignLine
             className="ca-end"
             parts={card.purse !== null && purse !== null ? purseSigns(purse, card.purse) : endSigns(card)}
-            size={(big ? 10.5 : 12.5) * unit}
-            room={box - Math.max(4, box * 0.05)}
+            size={(big ? 12.5 : 15) * unit}
+            room={box - Math.max(3, box * 0.04)}
           />
         </span>
       )}

@@ -189,7 +189,7 @@ main.cc-page button:focus-visible {
   inset: auto calc(var(--u) * 2.4) calc(var(--u) * 2.4);
   height: calc(var(--rule) + var(--u) * 5.2);
 }
-/* What a ringed thing gave: the green tag of the points, or gold with its coin. */
+/* What a ringed thing gave: points, red as their seal, or gold with its coin. */
 .cc-share {
   position: absolute;
   top: 0.167em;
@@ -202,9 +202,9 @@ main.cc-page button:focus-visible {
   height: 1.3em;
   padding: 0.1em 0.36em 0;
   border-radius: 0.65em;
-  background: var(--lime);
-  box-shadow: inset 0 0 0 max(1px, 0.073em) var(--ink);
-  color: var(--ink);
+  background: var(--c-seal);
+  box-shadow: inset 0 0 0 max(1px, 0.073em) var(--c-seal-d);
+  color: var(--white);
   font-size: calc(var(--s) * 0.62);
   font-weight: 900;
   line-height: 1;
@@ -217,6 +217,8 @@ main.cc-page button:focus-visible {
 }
 .cc-of-gold {
   background: var(--c-paper);
+  box-shadow: inset 0 0 0 max(1px, 0.073em) var(--ink);
+  color: var(--ink);
 }
 .cc-whole .cc-share,
 .cc-purse .cc-share {
