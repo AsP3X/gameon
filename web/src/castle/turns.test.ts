@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { View } from '../protocol/generated/castle';
 import { sample } from './fake';
-import { othersOf, yourTurn } from './turns';
+import { firstOf, othersOf, yourTurn } from './turns';
 
 /** A view at this turn, with `active` to move, at a table of `seats`. */
 const at = (turn: number, active: number, you: number, seats = 4): View => {
@@ -26,6 +26,17 @@ describe('your turns', () => {
     expect(yourTurn(at(33, 1, 0))).toEqual({ number: 9, of: 9, away: null });
     expect(yourTurn(at(35, 3, 0))).toEqual({ number: 9, of: 9, away: null });
     expect(yourTurn(at(33, 1, 3))).toEqual({ number: 9, of: 9, away: 2 });
+  });
+});
+
+describe('who began', () => {
+  it('is the same seat at every turn of the game', () => {
+    // Seat 1 began, so before your second turn, the eighth, you have one card and the others two.
+    expect([0, 1, 2, 3, 4, 7, 35].map((turn) => firstOf(at(turn, (1 + turn) % 4, 0)))).toEqual(Array(7).fill(1));
+    expect(firstOf(at(0, 0, 0))).toBe(0);
+    expect(firstOf(at(3, 2, 0))).toBe(3);
+    expect(firstOf(at(6, 0, 1, 5))).toBe(4);
+    expect(firstOf(at(1, 0, 0, 2))).toBe(1);
   });
 });
 

@@ -6,6 +6,12 @@ import { DECK_NAME } from './names';
 import { gainWords } from './sentences';
 import { yourTurn } from './turns';
 
+/** Who begins, for the start of a game: nobody has done anything yet. */
+export const opening = (view: View, table: TableInfo): string[] =>
+  view.turn > 0 || view.happened.length
+    ? []
+    : [`${moverOf(view.active, view, table, false)} ${view.active === view.you ? 'begin' : 'begins'}.`];
+
 /**
  * One sentence for each thing the view tells, in order. Names are text: another player typed them.
  * `called` is the turn that was told of already, if it was yours. `forYou`: a move of yours in this view is

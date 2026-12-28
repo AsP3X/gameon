@@ -1058,6 +1058,25 @@ describe('what is said aloud', () => {
     expect(one('.ct-aloud')).toBe(region);
   });
 
+  it('starts with who begins, once', async () => {
+    resize(PHONE);
+    const start = (seat: number): Drawn => {
+      const { view, table } = sample('first');
+      return { view: { ...view, active: seat }, table };
+    };
+    draw(start(1));
+    await pass(100);
+    expect(says(one('.ct-aloud'))).toBe('Calico begins.');
+    // Somebody goes away before the first card is taken.
+    draw(start(1));
+    await pass(100);
+    expect(says(one('.ct-aloud'))).toBe('');
+    act(() => put(null));
+    draw(start(0));
+    await pass(100);
+    expect(says(one('.ct-aloud'))).toBe('You begin. Your turn, 1 of 9.');
+  });
+
   it('is not lost when another view follows at once', async () => {
     resize(PHONE);
     draw(timed(60_000, 3));

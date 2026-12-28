@@ -232,9 +232,23 @@ body .ct-table .ct-card:focus-visible {
   width: 24px;
   height: 24px;
 }
-.ct-turn {
+.ct-turns {
+  position: relative;
   flex: none;
   white-space: nowrap;
+}
+/* Who began, under your first turn. It takes no room, so nothing moves when it goes. */
+.ct-begins {
+  position: absolute;
+  top: 100%;
+  inset-inline-start: 0;
+  display: flex;
+  width: max-content;
+  color: var(--table-muted);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: pre;
 }
 .ct-bar {
   flex: 1;
@@ -1020,9 +1034,23 @@ body .ct-table .ct-put:focus-visible {
   order: 1;
   margin-inline: 8px 10px;
 }
-.ct-phone .ct-turn {
+.ct-phone .ct-turns {
   order: 2;
   width: 104px;
+}
+/* Both lines together stand in the middle of the top line. The second has room for "Guest 4877 begins", as far as
+   the progress; a longer name is cut. */
+.ct-phone .ct-turns:has(.ct-begins) {
+  padding-bottom: 15px;
+}
+.ct-phone .ct-begins {
+  top: auto;
+  bottom: 0;
+  inset-inline: auto 0;
+  min-width: 100%;
+  max-width: 112px;
+  font-size: 12.5px;
+  line-height: 15px;
 }
 .ct-phone .ct-menu {
   order: 3;
@@ -1490,7 +1518,7 @@ body .ct-table .ct-put:focus-visible {
 .ct-logo span {
   color: var(--green);
 }
-.ct-wide .ct-turn {
+.ct-wide .ct-turns {
   margin-inline: 16px calc(16px + 14px * var(--broad));
   font-size: 17px;
 }

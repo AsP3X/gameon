@@ -2,7 +2,7 @@
 
 2026-12-26. Status: approved by the owner on 2026-12-26. Nothing is built yet.
 
-Screens: the ninety-one `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
+Screens: the ninety-three `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
 Card pictures: `design/card-art/castle-combo/`.
 "My call" marks a choice the designer made that the owner has not been asked about.
 
@@ -101,6 +101,7 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Table-Five` | 1440 × 900 | The wide table with five players, nothing picked: the foot tells the last move |
 | `Castle-Phone-Your-turn` | 390 × 844 | Your turn, nothing picked: the foot tells the last move and what it gave you |
 | `Castle-Last-move`, `Castle-Phone-Last-move` | 1602 × 640, 1266 × 768 | The line of the last move: in the foot of your turn without a gain, with one, with a long name, and the instruction in its place; and in the row while others play. On the phone also 360 wide |
+| `Castle-Who-begins`, `Castle-Phone-Who-begins` | 1488 × 432, 1266 × 220 | The line under "Turn 1 of 9" that says who begins: another player, you, and a long name. On the phone also a guest, and 360 wide |
 | `Castle-Guests`, `Castle-Phone-Guests` | 1440 × 900, 390 × 844 | Four and three guests: their tiles show the number of the name |
 | `Castle-Loading`, `Castle-Phone-Loading` | 1440 × 900, 390 × 844 | The table before the first message: its own shapes, no words |
 | `Castle-Phone-Place` | 390 × 844 | A card picked, points on every open spot |
@@ -175,6 +176,10 @@ On a phone, from the top: leave, progress and turn, the rivals, the two rows, yo
 button. On a wide screen the rows, your castle and the rivals' castles stand side by side. From
 1024 px the wide layout applies; below that, the phone layout, centred.
 
+- The first player is drawn at random, so the table says who it is: "Calico begins" or "You begin", under
+  "Turn 1 of 9" (`Castle-Who-begins`). The line stands there until your first turn is over, because until
+  then the others can have a card more than you. Nothing moves when it goes. On a phone a long name is cut
+  so that "begins" stays. It is read aloud once, when the game starts.
 - The Messenger stands beside his row, next to its draw pile. That row is outlined and bright, and its
   title says so: "Messenger is here: take a card".
 - The Castle row is always above the Village row. When the Messenger walks, only he and the light around

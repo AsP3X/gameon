@@ -152,6 +152,42 @@ describe('the keys', () => {
   });
 });
 
+describe('who begins', () => {
+  /** The game of four at this turn, which seat 1 began, or `first`. */
+  const at = (turn: number, first = 1, name?: string): Drawn => {
+    const { view, table } = sample('first'),
+      [, calico] = table.players;
+    if (calico && name) calico.name = name;
+    return { view: { ...view, turn, active: (first + turn) % 4 }, table };
+  };
+  const line = (): string[] => all('.ct-top .ct-begins').map(says);
+
+  it.each(SIZES)('stands with your turns until your first one is over (%i by %i)', (...size) => {
+    // Calico, Morgan and Anne, and then you.
+    for (const turn of [0, 1, 2, 3]) {
+      show(at(turn), size);
+      expect(line(), `turn ${turn}`).toEqual(['Calico begins']);
+      expect(says(one('.ct-turn'))).toBe('Turn 1 of 9');
+    }
+    show(at(4), size);
+    expect(says(one('.ct-turn'))).toBe('Turn 2 of 9');
+    expect(line()).toEqual([]);
+  });
+
+  it('can be you', () => {
+    show(at(0, 0));
+    expect(line()).toEqual(['You begin']);
+    show(at(1, 0));
+    expect(line()).toEqual([]);
+  });
+
+  it('is text, whatever a player is called', () => {
+    show(at(0, 1, '<img src=x onerror=alert(1)>'));
+    expect(line()).toEqual(['<img src=x onerror=alert(1)> begins']);
+    expect(all('.ct-top img')).toEqual([]);
+  });
+});
+
 describe("another player's turn", () => {
   it.each(SIZES)('says who is choosing, who comes next and what was done last (%i by %i)', (...size) => {
     const { view } = show('planning', size),

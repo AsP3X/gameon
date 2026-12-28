@@ -7,6 +7,7 @@ import { Icon } from '../gameon/icons';
 import type { IconName } from '../gameon/icons';
 import { Sound } from '../sound/sound';
 import { prefs, savePrefs } from '../tableview/state';
+import { Name } from './Name';
 import { GAME } from './names';
 import type { YourTurn } from './turns';
 
@@ -114,6 +115,8 @@ function Tools({ onRules }: { onRules: () => void }) {
 export function Top(p: {
   wide: boolean;
   turn: YourTurn;
+  /** Who began the game: 'you', or somebody's name. Null once that tells nothing any more. */
+  begins: 'you' | { name: string } | null;
   leaveRef: Ref<HTMLButtonElement>;
   onLeave: () => void;
   onRules: () => void;
@@ -127,9 +130,22 @@ export function Top(p: {
       <h1 className={p.wide ? 'ct-logo' : 'go-sr'} tabIndex={-1} ref={title}>
         {GAME.first} <span>{GAME.second}</span>
       </h1>
-      <p className="ct-turn">
-        Turn {p.turn.number} of {p.turn.of}
-      </p>
+      <div className="ct-turns">
+        <p className="ct-turn">
+          Turn {p.turn.number} of {p.turn.of}
+        </p>
+        {p.begins && (
+          <p className="ct-begins">
+            {p.begins === 'you' ? (
+              'You begin'
+            ) : (
+              <>
+                <Name hugs>{p.begins.name}</Name> begins
+              </>
+            )}
+          </p>
+        )}
+      </div>
       <span className="ct-bar" aria-hidden="true">
         <span style={{ width: `${(played / p.turn.of) * 100}%` }} />
       </span>

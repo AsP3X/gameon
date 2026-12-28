@@ -31,7 +31,7 @@ import { decides, downGives, leavesOpen, losesOn, samePlace, signed, sumLine } f
 import { inRows, offerOf, useTaking } from './taking';
 import { Top } from './Top';
 import { Bar, Faces, PlaceButton, Words } from './Turn';
-import { yourTurn } from './turns';
+import { firstOf, yourTurn } from './turns';
 import { Keys, LastMove } from './Under';
 
 export interface TableProps {
@@ -128,6 +128,7 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
 
   const { picked, busy } = hand,
     turn = yourTurn(view),
+    first = firstOf(view),
     yours = view.active === view.you,
     taking = yours && view.phase === 'turn',
     // Your spots are open to plan with on other players' turns, up to your last one.
@@ -344,6 +345,8 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
           <Top
             wide={sizes.wide}
             turn={turn}
+            // Until your first turn is over the others can have a card more than you: this is why.
+            begins={turn.number > 1 ? null : first === view.you ? 'you' : { name: table.players[first]?.name ?? '' }}
             leaveRef={leave}
             onLeave={() => (table.solo ? onLeave() : setAsking(true))}
             onRules={onRules}

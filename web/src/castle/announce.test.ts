@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { CARDS } from '../protocol/generated/castle';
 import type { Happening, View } from '../protocol/generated/castle';
-import { spoken } from './announce';
+import { opening, spoken } from './announce';
 import { cardName } from './cardNames';
 import { sample } from './fake';
 import { MESSENGER } from './names';
@@ -29,6 +29,28 @@ const gain = (seat: number, gold: number, keys: number): Happening => ({
   keys,
   whose: 1,
   from: [0],
+});
+
+describe('what is said aloud when the game starts', () => {
+  const starts = (active: number, change: Partial<View> = {}): string[] =>
+    opening({ ...sample('first').view, turn: 0, active, happened: [], ...change }, table);
+
+  it('is who begins', () => {
+    expect(starts(1)).toEqual(['Calico begins.']);
+    expect(starts(0)).toEqual(['You begin.']);
+  });
+
+  it('is nothing once somebody has done something', () => {
+    expect(starts(1, { happened: [{ t: 'key', seat: 1, use: 'cards' }] })).toEqual([]);
+    expect(starts(2, { turn: 1 })).toEqual([]);
+  });
+
+  it('is one line of text whatever a player is called', () => {
+    const other = structuredClone(table),
+      [, calico] = other.players;
+    if (calico) calico.name = '\u202eevil\u2066';
+    expect(opening({ ...sample('first').view, active: 1 }, other)).toEqual(['evil begins.']);
+  });
 });
 
 describe('what is said aloud', () => {

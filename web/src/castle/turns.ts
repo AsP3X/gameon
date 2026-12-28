@@ -18,6 +18,12 @@ export function yourTurn({ turn, turns, active, you, seats }: View): YourTurn {
   return { number: Math.floor((turn + away) / n) + 1, of, away };
 }
 
+/** The seat that began the game. The server draws it and names it nowhere, but every turn since then tells it. */
+export function firstOf({ turn, active, seats }: View): number {
+  const n = seats.length;
+  return (((active - turn) % n) + n) % n;
+}
+
 /** The other seats in the order they play in, from the one after you. */
 export const othersOf = ({ you, seats }: View): number[] =>
   Array.from({ length: seats.length - 1 }, (_, i) => (you + 1 + i) % seats.length);

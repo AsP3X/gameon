@@ -2,7 +2,7 @@
    in it when the page was drawn: so the words come a moment after it. */
 import { useEffect, useRef, useState } from 'react';
 import type { TableInfo, View } from '../protocol/generated/castle';
-import { spoken } from './announce';
+import { opening, spoken } from './announce';
 
 const HEARD_MS = 100;
 
@@ -37,7 +37,10 @@ export function Aloud({ words, of, className }: { words: string; of: string | nu
 
 /** What each view of the table tells. */
 export function TableAloud({ view, table, forYou }: { view: View; table: TableInfo; forYou: boolean }) {
-  const [now, setNow] = useState({ view, of: 0, words: spoken(view, table, -1, forYou), called: -1 });
+  const [now, setNow] = useState(() => {
+    const words = [...opening(view, table), ...spoken(view, table, -1, forYou)];
+    return { view, of: 0, words, called: -1 };
+  });
   let said = now;
   if (now.view !== view) {
     const called = now.view.active === now.view.you && now.view.phase === 'turn' ? now.view.turn : now.called;

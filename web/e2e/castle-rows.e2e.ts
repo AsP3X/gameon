@@ -1,5 +1,6 @@
 /* What only a real window can tell about Castle Combo's two rows: that they stay where they are when the
-   Messenger walks from one to the other, and only he and the light around his row move.
+   Messenger walks from one to the other, and only he and the light around his row move. And about the line
+   that says who begins: that there is room for it.
 
    The page is the real one. The game's server is not needed: its socket is answered here, with the views
    that server's own types write (fixtures/protocol/castle). */
@@ -244,6 +245,76 @@ describe.each(PHONES)('a finger on a card on a phone at %i by %i', (...size) => 
     // Longer than it takes to hold a card.
     await page.clock.runFor(700);
     expect(await sheet.count()).toBe(0);
+    await page.close();
+  });
+});
+
+describe.each([...WIDE, ...PHONES])('who begins, at %i by %i', (...size) => {
+  /** The start of a game that Calico begins, whatever they are called. */
+  const start = (name: string, turn = 0): Drawn => {
+    const drawn = sample('first'),
+      [, calico] = drawn.table.players;
+    if (calico) calico.name = name;
+    Object.assign(drawn.view, { turn, active: (1 + turn) % 4 });
+    return drawn;
+  };
+
+  it('is to be read under your turns, over nothing else, and moves nothing below it', async () => {
+    const { page, say, picture } = await open(size, start('Calico')),
+      line = page.locator('.ct-begins');
+    const look = (): Promise<{ over: string[]; cut: boolean; below: number[] }> =>
+      page.evaluate(() => {
+        const boxOf = (el: Element | null | undefined): DOMRect => {
+          if (!el) throw new Error('A part is missing');
+          return el.getBoundingClientRect();
+        };
+        const el = document.querySelector('.ct-begins'),
+          last = el?.lastChild;
+        if (!el || !last) throw new Error('Nobody begins');
+        // The letters of "begins", which must be there whatever the name is.
+        const range = document.createRange();
+        range.selectNodeContents(last);
+        const letters = range.getBoundingClientRect(),
+          line = boxOf(el);
+        const others = [
+          ...document.querySelectorAll(
+            '.ct-turn, .ct-bar, .ct-top .ct-icon, .ct-top h1.ct-logo, .ct-rival, .ct-rows, .ct-castle',
+          ),
+        ];
+        const hits = (b: DOMRect): boolean =>
+          line.left < b.right - 0.5 &&
+          b.left < line.right - 0.5 &&
+          line.top < b.bottom - 0.5 &&
+          b.top < line.bottom - 0.5;
+        return {
+          over: others.filter((other) => hits(other.getBoundingClientRect())).map((other) => other.className),
+          cut: letters.right > line.right + 0.5 || line.right > window.innerWidth || line.left < 0,
+          below: [boxOf(document.querySelector('.ct-rival')).top, boxOf(document.querySelector('.ct-rows')).top],
+        };
+      });
+    await line.waitFor();
+    const seen: Record<string, Awaited<ReturnType<typeof look>>> = {};
+    for (const name of ['Calico', 'Guest 4877', 'Maximiliane Wolkensteins']) {
+      say(start(name));
+      await page.waitForFunction(
+        (name) => document.querySelector('.ct-begins')?.textContent === `${name} begins`,
+        name,
+      );
+      seen[name] = await look();
+      await picture(`begins-${name.split(' ')[0]?.toLowerCase()}`);
+      expect(seen[name], name).toMatchObject({ over: [], cut: false });
+    }
+    // Guests are told apart by the end of their names: it has to be there.
+    say(start('Guest 4877'));
+    await page.waitForFunction(() => document.querySelector('.ct-begins')?.textContent === 'Guest 4877 begins');
+    expect(await line.locator('bdi').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    // Your first turn is over.
+    say(start('Calico', 4));
+    await line.waitFor({ state: 'detached' });
+    const after = await page.evaluate(() =>
+      ['.ct-rival', '.ct-rows'].map((s) => document.querySelector(s)?.getBoundingClientRect().top),
+    );
+    expect(after).toEqual(seen.Calico?.below);
     await page.close();
   });
 });
