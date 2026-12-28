@@ -82,6 +82,7 @@ Holiness's white cap, which may recall a real pope.
 | R76 | A table that loads shows its own outline | One component |
 | R77 | The other faults of the tour are fixed; game pieces keep their colours in contrast themes | Styles |
 | R85, R87, R88, R89 | A long line gets smaller letters, then fewer words, then a second line. A name keeps at least three letters | Styles |
+| R90 | The drawing of the deck, and the large finished fronts, stay with the first 27 cards | 51 more cards in one frame |
 | R86 | A table code typed on an outdated page has to be typed again after it reloads | Carry it in the address |
 
 ### How the work was done

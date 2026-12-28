@@ -134,7 +134,7 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Result-Shared`, `Castle-Phone-Result-Shared` | 1440 × 900, 390 × 844 | A shared first place: a small crown on each winner's picture |
 | `Castle-Result-Notices`, `Castle-Phone-Result-Notices` | 1784 × 416, 1236 × 328 | The end of the result without a connection, and when the others already play again. On the phone also an award in two lines, 360 wide |
 | `Castle-Cards` | 1440 × 1120 | How a card reads, every sign, the rarer ones in a group of their own, every state |
-| `Castle-Deck` | 1440 × 760 | The 27 finished fronts and the back |
+| `Castle-Deck` | 1440 × 760 | 27 of the 78 fronts and the back: the pattern for all of them, which the page builds itself |
 | `Castle-Rules`, `Castle-Phone-Rules` | 1440 × 1116, 390 × 894 | The rules in short, every sign, and all the cards under two tabs, light and dark |
 | `Castle-Phone-Rules-Cards` | 390 × 1125 | The same page on a phone, further down: every sign, and the cards |
 
@@ -354,7 +354,7 @@ foot where Skull King has waves, and an ivory ribbon with the name. Purple is Ca
 The figures and the wall were made with ChatGPT from our own descriptions, on a transparent ground. The
 deck colour, the emblem behind and every sign are drawn, never part of the picture, so a price or a
 rule can't be wrong in the art. Everything is in `design/card-art/castle-combo/`: `figures/` cut out,
-`fronts/` finished at 1040 by 1456, `back.webp`, `wall.webp`, and `tools/plates.py`, which builds the
+`fronts/` 27 of them finished at 1040 by 1456, `back.webp`, `wall.webp`, and `tools/plates.py`, which builds the
 card pictures from them. All 78 characters and the Messenger are done; `PROMPTS.md` there has the
 brief they were made with. The app gets them as small web pictures, at most 120 KB each, loaded
 as needed, with the deck colour shown until then.

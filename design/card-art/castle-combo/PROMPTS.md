@@ -8,7 +8,7 @@ attach the published game's art.
 - `figures/`: each figure cut out, as ChatGPT returned it, except the seven named at the end of this file: six were
   mirrored and one was made smaller. The later 51 are stored as WebP at quality 95.
 - `wall.webp`, `back-art.webp`: the stone wall at the foot of every front, and the art of the back.
-- `fronts/`, `back.webp`: finished cards, 1040 by 1456. Price, shields, name and rules are drawn, never part
+- `fronts/` (27 of the 78), `back.webp`: finished cards, 1040 by 1456. Price, shields, name and rules are drawn, never part
   of the picture; the editable version is the frame `Castle-Deck` in `design/web.quill`.
 - `tools/plates.py OUT`: rebuilds the card pictures (figure on deck colour, web sizes, wall, back) from these.
 
