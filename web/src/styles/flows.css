@@ -532,7 +532,7 @@ body .game .rail,
   border: 0;
 }
 body .game .status,
-#gameon .oc-status,
+#gameon .oc-table-page .oc-status,
 body .game .rail .label {
   color: var(--lime);
 }

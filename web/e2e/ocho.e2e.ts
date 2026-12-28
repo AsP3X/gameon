@@ -1,4 +1,5 @@
-/* What only a real window can tell about Ocho's table: whether the menu can be pressed on it.
+/* What only a real window can tell about Ocho's pages: whether the menu at the table can be pressed, and
+   whether the line under the match score can be read.
 
    The page is the real one. Ocho's server is not needed: its socket is answered here, with the lobby
    and the views `src/ocho/fake.ts` builds the way the server writes them. Motion is on, as it is for
@@ -128,5 +129,48 @@ describe.concurrent.each(SIZES)("the menu on Ocho's pages at %i by %i", (width, 
         }
       }
     });
+  });
+});
+
+/** The contrast of a text to what it stands on: its own background, or that of the nearest box that has one. */
+const contrast = (page: Page, selector: string): Promise<number> =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      if (!pen) throw new Error('No canvas to read a colour with');
+      /** Red, green, blue and how opaque, of any colour the browser writes. */
+      const read = (colour: string): [number, number, number, number] => {
+        pen.clearRect(0, 0, 1, 1);
+        pen.fillStyle = colour;
+        pen.fillRect(0, 0, 1, 1);
+        const [r = 0, g = 0, b = 0, a = 0] = pen.getImageData(0, 0, 1, 1).data;
+        return [r, g, b, a];
+      };
+      const light = ([r, g, b]: [number, number, number, number]): number => {
+        const [lr = 0, lg = 0, lb = 0] = [r, g, b].map((n) =>
+          n / 255 <= 0.04045 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4,
+        );
+        return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+      };
+      let under: Element | null = el;
+      while (under && read(getComputedStyle(under).backgroundColor)[3] < 255) under = under.parentElement;
+      if (!under) throw new Error('Nothing under the text has a colour');
+      const text = light(read(getComputedStyle(el).color)),
+        ground = light(read(getComputedStyle(under).backgroundColor));
+      return (Math.max(text, ground) + 0.05) / (Math.min(text, ground) + 0.05);
+    });
+
+describe.concurrent.each(SIZES)('the line that says who deals next, at %i by %i', (width, height) => {
+  it.concurrent.each(THEMES)('can be read in the %s theme', async (theme) => {
+    const page = await open([width, height], theme, { ...ended, phase: 'between' });
+    try {
+      expect(await page.locator('.oc-score .oc-status').textContent()).toBe('Waiting for Ana to deal the next hand');
+      if (shots) await page.screenshot({ path: `${shots}/ocho-score-${width}x${height}-${theme}.png` });
+      expect(await contrast(page, '.oc-score .oc-status')).toBeGreaterThanOrEqual(4.5);
+    } finally {
+      await page.close();
+    }
   });
 });

@@ -164,6 +164,18 @@ describe("the bar over Ocho's table", () => {
   });
 });
 
+describe("the line that says what Ocho's page waits for", () => {
+  it('is lime on the dark table alone: the match score is a light page in the light theme', () => {
+    // The match score has the same line under its rows, and it was lime on almost white there: 1.21 to 1.
+    const rules = loaded.flatMap((name) =>
+      [...sheet(name).matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, rule = '', body = '']) =>
+        /(?:^|[\s;])color: var\(--lime\);/.test(body) ? rule.split(',').map((one) => one.trim()) : [],
+      ),
+    );
+    expect(rules.filter((rule) => styles(rule, 'oc-status'))).toEqual(['#gameon .oc-table-page .oc-status']);
+  });
+});
+
 /** The stylesheets a source file loads, by their file names. */
 const loadedBy = (file: string): string[] =>
   [...readFileSync(new URL(file, import.meta.url), 'utf8').matchAll(/^import '\.\.?\/styles\/([\w-]+\.css)'/gm)].map(
