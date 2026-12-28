@@ -17,6 +17,7 @@ on:
       - "docs/castle-protocol.md"
       - "docs/superpowers/specs/2026-12-26-castle-combo-design.md"
       - ".github/workflows/server.yml"
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
@@ -46,7 +47,7 @@ jobs:
         working-directory: server
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
