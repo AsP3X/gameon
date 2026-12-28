@@ -214,6 +214,12 @@ pub enum ClientMsg {
         /// Correlation id.
         id: u64,
     },
+    /// The page asks whether the server is still there. The answer is `ok`, and nothing changes.
+    #[serde(rename = "ping")]
+    Ping {
+        /// Correlation id.
+        id: u64,
+    },
     /// Somebody who was away is here again.
     #[serde(rename = "ocho.back")]
     Back {
@@ -1090,6 +1096,7 @@ fn dispatch(
         ClientMsg::Keep { id } => act(inner, user, id, Intent::Keep, now),
         ClientMsg::Opening { id, color } => act(inner, user, id, Intent::Choose { color }, now),
         ClientMsg::Next { id } => act(inner, user, id, Intent::Next, now),
+        ClientMsg::Ping { id } => Ok(done(id, None)),
         ClientMsg::Back { id } => at_table(inner, user, id, |table| Ok(table.back(&user.id, now))),
     }
 }

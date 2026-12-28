@@ -26,6 +26,7 @@ A frame is one JSON object. `t` is the kind.
 | `ocho.keep` | `id` | that seat, to decline the card just drawn |
 | `ocho.color` | `id`, `color` (`red`, `blue`, `green`, `yellow`) | that seat, when the opening card is a wild |
 | `ocho.next` | `id` | the winner, between hands |
+| `ping` | `id` | anyone, every 15 seconds. It changes nothing. The page gives the connection up when nothing at all has come after two of them, 15 seconds after the second |
 | `ocho.back` | `id` | a seat that is `away`, to be `online` again. For any other seat it changes nothing |
 
 The acting seat is the session. The message does not carry a seat or a user id.

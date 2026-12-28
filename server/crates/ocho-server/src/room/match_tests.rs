@@ -314,6 +314,35 @@ async fn who_is_away_says_that_they_are_back() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_ping_is_answered_and_is_no_move() {
+    let room = Room::new();
+    let mut pages = dealt(&room, &["Ana", "Ben"], None, 2).await;
+    pages[0].until_status(0, "online").await;
+    pages[0].read();
+    pages[1].read();
+    let before = room
+        .inner
+        .lock()
+        .await
+        .lobbies
+        .values()
+        .map(|l| l.woken)
+        .collect::<Vec<_>>();
+    pages[0].say(json!({ "t": "ping" })).await;
+    assert_eq!(kinds(&pages[0].read()).all(), ["ok"]);
+    assert_eq!(pages[1].read(), Vec::<Value>::new());
+    let after = room
+        .inner
+        .lock()
+        .await
+        .lobbies
+        .values()
+        .map(|l| l.woken)
+        .collect::<Vec<_>>();
+    assert_eq!(before, after);
+}
+
+#[tokio::test(start_paused = true)]
 async fn nobody_ever_gets_the_cards_of_another_seat() {
     let room = Room::new();
     let mut pages = dealt(&room, &["Ana", "Ben", "Cleo"], Some(BotLevel::Normal), 4).await;
