@@ -1,6 +1,8 @@
 /* What moves at the table after a move, as the design has it ("What moves"): the card flies from its row
    to its spot, gold and keys fly from the cards that earned them to the counters, the Messenger walks
-   to the other row, and then the rows close up and fill while the numbers count to what they are now.
+   to the other row, and then the light follows him there, and the rows close up and fill while the numbers
+   count to what they are now. The rows themselves stay where they are; on a phone, which has no room for
+   two whole ones, the one he comes to opens and the other folds up.
    Nothing else moves, and with reduced motion nothing does.
 
    The view that brought the move is on the page before any of it starts, and nothing waits for the end:
@@ -23,7 +25,7 @@ export type Scene = {
   | { t: 'card'; seat: number; deck: Deck; slot: number; row: number; col: number; up: boolean }
   | { t: 'gains'; gains: Gain[] }
   | { t: 'messenger'; to: Deck }
-  /** The rows close their gap and fill, and points, gold and keys count up. */
+  /** The rows close their gap and fill, the light comes to the Messenger's, and points, gold and keys count up. */
   | { t: 'rows' }
 );
 
@@ -123,7 +125,7 @@ function write(el: HTMLElement, n: number): void {
   if (text?.nodeType === Node.TEXT_NODE) text.nodeValue = String(n);
 }
 
-/** What the rows are made of, each by a name that it keeps when it changes its row. */
+/** What the rows are made of, each by a name that it keeps when it is drawn anew. */
 const PARTS = ['card', 'pile', 'head'] as const;
 
 /**
@@ -145,7 +147,7 @@ class TableMotion {
   private behind = false;
   /** Where the parts of the rows are on the screen, just before the rows are drawn anew. */
   private marks: Map<string, Box> | null = null;
-  /** The card of the rows that last had the keyboard. In the other row it is another button. */
+  /** The card of the rows that last had the keyboard. On a small phone it is another button once its row opens or folds. */
   private focused: HTMLElement | null = null;
   private view: View | null = null;
 
@@ -164,7 +166,7 @@ class TableMotion {
   private onFocus = ({ target }: Event): void => {
     this.focused = target instanceof HTMLElement ? target.closest<HTMLElement>('.ct-rows [data-card]') : null;
   };
-  /** The keyboard stays on its card when that has gone to the other row. */
+  /** The keyboard stays on its card when that has become another button. */
   private refocus(): void {
     const { focused } = this;
     if (!focused || focused.isConnected || document.activeElement !== document.body) return;
@@ -408,7 +410,7 @@ class TableMotion {
   private walk({ at, ms }: Scene): (() => void) | undefined {
     const he = this.$('.ct-near .ct-messenger'),
       from = this.box(he),
-      to = this.box(this.$('.ct-far .ct-pile') ?? this.$('.ct-far-line > .go-icon'));
+      to = this.box(this.$('.ct-far :is(.ct-vacant, .ct-pile)') ?? this.$('.ct-far-line > .go-icon'));
     if (!he || !from || !to) return;
     const [fx, fy] = middle(from),
       [tx, ty] = middle(to),
@@ -429,8 +431,11 @@ class TableMotion {
     for (const part of PARTS)
       for (const el of this.page.querySelectorAll<HTMLElement>(`.ct-rows [data-${part}]`))
         yield [`${part} ${el.dataset[part] ?? ''}`, el];
-    const he = this.$('.ct-messenger');
-    if (he) yield ['messenger', he];
+    // There is one of each, whichever row they are at.
+    for (const name of ['messenger', 'lit']) {
+      const el = this.$(`.ct-${name}`);
+      if (el) yield [name, el];
+    }
   }
 
   private mark(): void {
@@ -447,7 +452,7 @@ class TableMotion {
     this.marks = null;
     if (!marks) return;
     const timing = { duration: MS.rows };
-    // What flew has landed. The Messenger still stands where he went, and comes back with his row.
+    // What flew has landed. The Messenger is drawn where he went.
     this.clear();
     // Before any of them moves: where they lie, for the view that comes next.
     this.remember();

@@ -86,7 +86,12 @@ there is none of them (CI), install Playwright's own once: `npx playwright-core 
   solo game on the smallest phone by tapping only, with its count, its result and the record on the
   home; and five browsers at one table, where one cheats, one loses the network and one opens a second
   tab, up to the same points on all five and a second game.
-- `castlePlayer.ts`: one player of that script: the page, every frame it exchanged, the hands that
+- `castle-rows.e2e.ts`: Castle Combo's two rows. When the Messenger walks, only he and the light move: on
+  a wide window no title, pile or card may move with him, and on a phone the Castle row stays above the
+  Village row. A picked card's words must fit beside the row, for every Castle card, and a finger that
+  is on a card while the rows fold must still press it. It answers Castle's socket itself, so it needs no
+  game server and runs with `SKT_E2E_TARGET=mock`.
+- `castlePlayer.ts`: one player of `castle.e2e.ts`: the page, every frame it exchanged, the hands that
   tap, and what stands on screen.
 - `castleBoxes.ts`: where things are on its pages: the parts of a table and of its outline, what lies
   over a button, and how much room a word has.

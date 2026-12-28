@@ -300,9 +300,12 @@ body .ct-table .ct-card:focus-visible {
   background: var(--ink);
 }
 
-/* ---------- the two rows ---------- */
+/* ---------- the two rows ----------
+   Each has its place, and keeps it when the Messenger goes to the other one (Rows.tsx). */
 .ct-rows {
   position: relative;
+  /* The light lies on the felt and under the cards of both rows. */
+  isolation: isolate;
   background: radial-gradient(
     circle at 50% 45%,
     color-mix(in srgb, var(--table-felt) 93%, var(--white)),
@@ -337,29 +340,36 @@ body .ct-table .ct-card:focus-visible {
   position: relative;
   display: flex;
 }
-.ct-near .ct-line {
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--lime) 15%, transparent);
-}
-/* The outline lies over the box and takes no room from it. */
-.ct-near .ct-line::before {
-  content: '';
+/* The light around the Messenger's row. It takes no room, and moves over to the other row by itself (motion.ts). */
+.ct-lit {
   position: absolute;
   inset: 0;
+  z-index: -1;
   border: 2px solid var(--lime);
-  border-radius: inherit;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--lime) 15%, transparent);
   pointer-events: none;
 }
 .ct-side {
   flex: none;
 }
-.ct-messenger {
+.ct-messenger,
+.ct-vacant {
   --size: calc(var(--pile) + 2px);
   display: block;
   width: var(--size);
   height: var(--size);
   border: 2px solid var(--lime);
   border-radius: 50%;
+}
+/* On his way he passes over the piles. */
+.ct-messenger {
+  position: relative;
+  z-index: 1;
+}
+/* His place in the row where he is not. */
+.ct-vacant {
+  border: 2px dashed var(--spot-edge);
 }
 .ct-pile {
   flex: none;
@@ -527,7 +537,8 @@ body .ct-table .ct-card:focus-visible {
   display: inline-block;
 }
 /* The words of a picked card (`words` of Rows.tsx). On a phone they take the place of the row out of
-   reach and of the title below it, on a small one of the other players too. */
+   reach, and of the title below it where that is the upper one; on a small phone they are always on
+   top, in the place of the other players too. */
 .ct-words {
   border-radius: 14px;
   background: var(--night);
@@ -1108,7 +1119,7 @@ body .ct-table .ct-put:focus-visible {
 .ct-phone .ct-far .ct-backs {
   opacity: 0.68;
 }
-.ct-phone .ct-line > :first-child {
+.ct-phone .ct-side {
   width: 47px;
 }
 .ct-phone .ct-line > .ct-cards {
@@ -1128,7 +1139,7 @@ body .ct-table .ct-put:focus-visible {
 }
 .ct-phone .ct-far .ct-left,
 .ct-phone .ct-left-word,
-.ct-phone .ct-worded .ct-near .ct-head,
+.ct-phone .ct-words + .ct-near .ct-head,
 .ct-phone .ct-castle h2 {
   /* As .go-sr: there for a screen reader. */
   position: absolute;
@@ -1165,6 +1176,21 @@ body .ct-table .ct-put:focus-visible {
   flex: none;
   height: calc(var(--row) * 0.6 + 36px);
   margin: 6px 6px 9px;
+}
+/* Under the row in reach, whose title stays above it: a little less room, so the lines are closer. */
+.ct-phone .ct-near + .ct-words {
+  height: calc(var(--row) * 0.6 + 28px);
+  margin: 4px 6px 0;
+}
+.ct-phone .ct-near + .ct-words .ct-said {
+  padding-top: 4px;
+  line-height: 17px;
+}
+.ct-phone .ct-near + .ct-words .ct-long {
+  line-height: 14px;
+}
+.ct-phone .ct-near + .ct-words h3 {
+  line-height: 20px;
 }
 .ct-phone .ct-castle {
   height: calc(66.6px + var(--stood) * 4.2);
@@ -1311,9 +1337,11 @@ body .ct-table .ct-put:focus-visible {
 .ct-tight .ct-near .ct-line {
   height: calc(var(--row) * 1.4 + 9px);
   padding-top: 4px;
+}
+.ct-tight .ct-lit {
   border-radius: 12px;
 }
-.ct-tight .ct-line > :first-child {
+.ct-tight .ct-side {
   width: 43px;
 }
 .ct-tight .ct-near .ct-pile {
@@ -1482,12 +1510,9 @@ body .ct-table .ct-put:focus-visible {
   border-radius: 28px;
 }
 .ct-wide .ct-head {
-  height: calc(40px + 14px * var(--high));
+  height: calc(36px + 12px * var(--high));
   gap: 10px;
   padding-inline: 12px;
-}
-.ct-wide .ct-near .ct-head {
-  height: calc(40px + 16.4px * var(--high));
 }
 .ct-wide .ct-head h2 {
   font-size: min(19px, calc(var(--row) * 0.18));
@@ -1499,16 +1524,14 @@ body .ct-table .ct-put:focus-visible {
   width: 24px;
   height: 24px;
 }
+/* Both rows are the same, with room for the Messenger and the light around him: whichever of them he is at,
+   nothing in either has to move. */
 .ct-wide .ct-line {
   gap: calc(12px + 5px * var(--broad));
-  padding-inline: calc(6px + 4px * var(--broad)) calc(4px + 1px * var(--broad));
+  height: calc(var(--row) * 1.4 + 12px + 6.4px * var(--high));
+  padding: calc(7px + 4px * var(--high)) calc(4px + 1px * var(--broad)) 0 calc(6px + 4px * var(--broad));
 }
-.ct-wide .ct-far .ct-line {
-  height: calc(var(--row) * 1.4);
-}
-.ct-wide .ct-near .ct-line {
-  height: calc(var(--row) * 1.4 + 16px + 6.4px * var(--high));
-  padding-top: calc(9px + 5px * var(--high));
+.ct-wide .ct-lit {
   border-radius: 20px;
 }
 .ct-wide .ct-cards {
@@ -1517,12 +1540,14 @@ body .ct-table .ct-put:focus-visible {
 .ct-wide .ct-side {
   margin-top: -2px;
 }
-.ct-wide .ct-messenger {
+.ct-wide :is(.ct-messenger, .ct-vacant) {
   --size: calc(var(--pile) * 0.88);
   margin-inline: auto;
+}
+.ct-wide .ct-messenger {
   border-width: 3px;
 }
-.ct-wide .ct-near .ct-pile {
+.ct-wide .ct-pile {
   margin-top: calc(6px + 6px * var(--high));
 }
 .ct-wide .ct-left {

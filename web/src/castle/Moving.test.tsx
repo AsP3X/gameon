@@ -7,7 +7,24 @@ import type { Happening, View } from '../protocol/generated/castle';
 import { cardName } from './cardNames';
 import { sample } from './fake';
 import { MESSENGER } from './names';
-import { all, atTable, button, draw, fronts, one, PHONE, press, put, resize, says, send } from './onTable';
+import {
+  all,
+  atTable,
+  button,
+  DESK,
+  draw,
+  escape,
+  fronts,
+  one,
+  PHONE,
+  press,
+  put,
+  resize,
+  says,
+  send,
+  SIZES,
+  SMALL,
+} from './onTable';
 import type { Drawn } from './onTable';
 
 /** What the browser was told to animate. */
@@ -148,7 +165,7 @@ describe('a move on the table', () => {
     expect(Number(goldOf(1))).toBe(theirs - 5);
   });
 
-  it('walks to the other row before that comes to the front', () => {
+  it('walks to the other row before that is the one in reach, and neither row leaves its place', () => {
     const [before, after] = turn(1, [{ t: 'messenger', to: 'castle' }], (next) => (next.messenger = 'castle'));
     resize(PHONE);
     draw(before);
@@ -161,6 +178,52 @@ describe('a move on the table', () => {
     pass(1);
     expect(says(one('.ct-near h2'))).toBe('Castle row');
     expect(inRow('near')).toEqual(names(after, 'castle'));
+  });
+
+  it.each(SIZES)('finds the Castle row above the Village row wherever he is (%i by %i)', async (...size) => {
+    const order = (): (string | undefined)[] => all('.ct-rows [data-row]').map((row) => row.dataset.row);
+    for (const messenger of ['village', 'castle'] as const) {
+      const drawn = sample('turn-4');
+      drawn.view.messenger = messenger;
+      for (const offer of drawn.view.mine.offers) offer.reach = drawn.view.rows[messenger].cards.includes(offer.card);
+      resize(size);
+      draw(drawn);
+      expect(order()).toEqual(['castle', 'village']);
+      expect(one('.ct-near').dataset.row).toBe(messenger);
+      expect(all('.ct-messenger, .ct-lit').map((el) => el.closest<HTMLElement>('[data-row]')?.dataset.row)).toEqual([
+        messenger,
+        messenger,
+      ]);
+      // On a phone what a picked card says stands in the place of the other row, on a small one on top.
+      await press(one('.ct-near [data-card]'));
+      const parts = all('.ct-rows > :is([data-row], .ct-words)').map((el) => el.dataset.row ?? 'words');
+      expect(parts).toEqual(
+        size[0] === DESK[0]
+          ? ['castle', 'village', 'words']
+          : size[0] === PHONE[0] && messenger === 'castle'
+            ? ['castle', 'words']
+            : ['words', messenger],
+      );
+      escape(document.body);
+    }
+  });
+
+  it('takes the light with him, which slides over once he is there', () => {
+    const [before, after] = turn(1, [{ t: 'messenger', to: 'castle' }], (next) => (next.messenger = 'castle'));
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return new DOMRect(0, this.closest('[data-row="castle"]') ? 100 : 400, 300, 150);
+    });
+    resize(DESK);
+    draw(before);
+    draw(after);
+    const light = (): Told | undefined => told.find((one) => one.el.classList.contains('ct-lit'));
+    pass(819);
+    expect(light()).toBeUndefined();
+    pass(1);
+    expect(light()?.frames[0]?.transform).toBe('translate(0px, 300px) scale(1)');
+    // Nor does any card of either row, but the new one that comes from its pile.
+    const slid = told.filter((one) => one.el.matches('.ct-rows :is([data-card], [data-pile], [data-head])'));
+    expect(slid.map((one) => one.el.getAttribute('data-card'))).toEqual([String(NEW)]);
   });
 
   it('is named at the foot, too, only where he stands', () => {
@@ -183,6 +246,36 @@ describe('a move on the table', () => {
     draw(before);
     draw(after);
     expect(says_()[0]).toBe('Tap a card in the Castle row');
+  });
+
+  it('has the page go to the row you take from once he is there, where both do not fit into the window', () => {
+    const [before, after] = turn(3, [{ t: 'messenger', to: 'castle' }], (next) => {
+        next.messenger = 'castle';
+        next.turn = 12;
+      }),
+      went: (string | undefined)[] = [],
+      places: [string, number, number][] = [
+        ['[data-row="castle"]', -85, 161],
+        ['[data-row="village"]', 126, 196],
+        ['.ct-rows', -124, 612],
+        ['.ct-foot', 401, 64],
+      ];
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const [, top, height] = places.find(([part]) => this.matches(part)) ?? ['', 0, 0];
+      return new DOMRect(0, top, 300, height);
+    });
+    // jsdom has no scrolling at all.
+    Element.prototype.scrollIntoView = function (this: Element) {
+      went.push(this.getAttribute('data-row') ?? this.className);
+    };
+    resize([720, 450]);
+    draw(before);
+    draw(after);
+    pass(819);
+    expect(went).toEqual([]);
+    pass(1);
+    expect(went).toEqual(['castle']);
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
 
   it('moves with transforms and opacity only', () => {
@@ -507,13 +600,16 @@ describe('a finger on a card while the rows change', () => {
     if (!found) throw new Error('No such card');
     return found;
   };
-  /** It comes down on a card of the row in reach just before he has arrived at the other one, on your turn. */
-  function down(): { id: string; name: string; x: number; y: number } {
+  /**
+   * It comes down on a card of the row in reach just before he has arrived at the other one, on your turn.
+   * On a small phone that row then becomes one line, and the card another button.
+   */
+  function down(size = SMALL): { id: string; name: string; x: number; y: number } {
     const [before, after] = turn(3, [{ t: 'messenger', to: 'castle' }], (next) => {
       next.messenger = 'castle';
       next.turn = 12;
     });
-    resize(PHONE);
+    resize(size);
     draw(before);
     draw(after);
     pass(800);
@@ -556,6 +652,22 @@ describe('a finger on a card while the rows change', () => {
     expect(explained()).toBeUndefined();
     pass(100);
     expect(explained()).toBe(name);
+  });
+
+  it('does so too, and once, when the button is still there and has moved away from under it', () => {
+    const { id, name, x, y } = down(PHONE),
+      el = one(`[data-card="${id}"]`);
+    pass(20);
+    // Its row has folded up below the other one. It is the same button, and a browser tells it of the finger.
+    expect(one(`.ct-far [data-card="${id}"]`)).toBe(el);
+    vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 500, 100, 140));
+    at('pointerup', el, x, y, 80);
+    expect(explained()).toBeUndefined();
+    pass(100);
+    expect(explained()).toBe(name);
+    act(() => button('Close').click());
+    pass(1000);
+    expect(explained()).toBeUndefined();
   });
 
   it('presses no key that has come under it', () => {

@@ -79,7 +79,8 @@ const SEATS = 4;
 
 /**
  * The table's own shapes, where the table will have them: its sizes are the table's (measures.ts), so
- * nothing moves when it comes. Always on its dark ground.
+ * nothing moves when it comes. The Messenger is at the Village row, where he is when a game starts; on a phone
+ * the rows open and fold when that is not so. Always on its dark ground.
  */
 function TableShapes() {
   const sizes = useSizes(SEATS),
@@ -93,7 +94,10 @@ function TableShapes() {
           <>
             <div className="cl-head">{some(1)}</div>
             <div className="cl-line cl-far">
-              <div>{pile}</div>
+              <div>
+                {wide && <i className="cl-messenger cl-vacant" />}
+                {pile}
+              </div>
               {some(3)}
             </div>
           </>

@@ -18,7 +18,7 @@
    clock. What is expected on screen is the page's own words, so a check that is `soft` still fails the
    run; it only lets the game go on, since the clock does so too. */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { GAME } from '../src/castle/names';
+import { GAME, MESSENGER } from '../src/castle/names';
 import { AT } from '../src/router/addresses';
 import { apart, boxesOf, over, toArrow } from './castleBoxes';
 import { CastlePlayer, until } from './castlePlayer';
@@ -144,6 +144,11 @@ describe('the outline of a table that is still loading', () => {
     await p.tap(botsButton(p, 3));
     await p.tap(p.button(/^Start/));
     await p.arrives(1);
+    // The outline has the Messenger where a game starts, and a bot before you can have sent him away.
+    if (p.view.messenger === 'castle') {
+      await p.tap(p.button(`Move ${MESSENGER}`));
+      await until(() => p.view.messenger === 'village', 'the Messenger is back at the Village row');
+    }
 
     const word = p.keepsBack(),
       code = await p.keepsCodeBack();

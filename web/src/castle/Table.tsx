@@ -142,7 +142,9 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
     // The card, if it will ask you for a decision. Face down none does.
     asks = picked?.up && offer && decides(offer) ? offer : undefined;
 
-  useFollow(box, decision ? 'choice' : taking ? 'rows' : null, view.turn, !decision && picked !== null);
+  // While the Messenger still walks, the row you take from is not known on the page yet.
+  const walking = stand !== null && stand.messenger !== view.messenger;
+  useFollow(box, decision ? 'choice' : taking && !walking ? 'rows' : null, view.turn, !decision && picked !== null);
 
   // Escape puts the card back, wherever the keyboard is, unless something open above it takes the key.
   const { back } = hand,

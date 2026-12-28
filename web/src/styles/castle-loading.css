@@ -259,6 +259,10 @@
   height: var(--size);
   border-radius: 50%;
 }
+/* The place for him in the other row takes its room and is not drawn. */
+.cl-vacant {
+  visibility: hidden;
+}
 .cl-table .cl-under {
   height: 44px;
   border-radius: 28px;
@@ -547,11 +551,8 @@
   border-radius: 28px;
 }
 .cl-wide .cl-rows .cl-head {
-  height: calc(40px + 14px * var(--high));
+  height: calc(36px + 12px * var(--high));
   padding-inline: 12px;
-}
-.cl-wide .cl-far + .cl-head {
-  height: calc(40px + 16.4px * var(--high));
 }
 .cl-table .cl-wide .cl-head > i {
   width: 150px;
@@ -560,12 +561,8 @@
 .cl-wide .cl-line {
   --size: calc(var(--pile) * 0.88);
   gap: calc(4px + 5px * var(--broad));
-  height: calc(var(--row) * 1.4 + 16px + 6.4px * var(--high));
-  padding: calc(9px + 5px * var(--high)) calc(4px + 1px * var(--broad)) 0 calc(6px + 4px * var(--broad));
-}
-.cl-wide .cl-far {
-  height: calc(var(--row) * 1.4);
-  padding-top: 0;
+  height: calc(var(--row) * 1.4 + 12px + 6.4px * var(--high));
+  padding: calc(7px + 4px * var(--high)) calc(4px + 1px * var(--broad)) 0 calc(6px + 4px * var(--broad));
 }
 .cl-wide .cl-line > div {
   width: var(--pile);

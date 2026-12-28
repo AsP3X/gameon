@@ -7,9 +7,11 @@ const PARTS = [
   ['the bar', '.cl-top', '.ct-top'],
   ['a rival', '.cl-rivals > i', '.ct-rival'],
   ['the rows', '.cl-rows', '.ct-rows'],
-  // On a small phone it is one line, whose parts are as long as the cards' names.
-  ['the row out of reach', '.cl-far > i, .cl-line-far', '.ct-far .ct-card, .ct-far-line'],
-  ['the row in reach', '.cl-line:not(.cl-far) > i', '.ct-near .ct-card'],
+  // The outline has the Messenger at the Village row. On a small phone the other one is one line, whose parts are
+  // as long as the cards' names.
+  ['the Castle row', '.cl-far > i, .cl-line-far', '[data-row="castle"] .ct-card, .ct-far-line[data-row="castle"]'],
+  ['the Village row', '.cl-line:not(.cl-far) > i', '[data-row="village"] .ct-card'],
+  ['the piles', '.cl-pile', '.ct-rows .ct-backs'],
   ['the castle', '.cl-castle', '.ct-castle'],
   ['a spot', '.cl-grid > i', '.ct-castle .ct-spot'],
   ['the foot', '.cl-foot', '.ct-foot'],

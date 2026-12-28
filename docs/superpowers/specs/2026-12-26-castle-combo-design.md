@@ -2,7 +2,7 @@
 
 2026-12-26. Status: approved by the owner on 2026-12-26. Nothing is built yet.
 
-Screens: the ninety `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
+Screens: the ninety-one `Castle-*` frames in `design/web.quill`, listed under [Screens](#screens).
 Card pictures: `design/card-art/castle-combo/`.
 "My call" marks a choice the designer made that the owner has not been asked about.
 
@@ -106,6 +106,7 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Phone-Place` | 390 × 844 | A card picked, points on every open spot |
 | `Castle-Phone-Growing` | 390 × 844 | The same with a castle two wide: four columns to choose from, and a card that loses points |
 | `Castle-Phone-Face-down` | 390 × 844 | The same card placed face down |
+| `Castle-Phone-Castle-pick` | 390 × 844 | A card of the Castle row picked: its words stand under the row |
 | `Castle-Phone-Waiting` | 390 × 844 | Another player's turn, their clock, the last move and what it gave you, the Castle row in reach |
 | `Castle-Away`, `Castle-Phone-Away` | 1440 × 900, 390 × 844 | Five players, two of them away, while another one decides: until then the row has two cards. Its pile is used up |
 | `Castle-Leave`, `Castle-Phone-Leave` | 1440 × 900, 390 × 844 | The question before you leave an online game. A solo game is left without one |
@@ -176,9 +177,12 @@ button. On a wide screen the rows, your castle and the rivals' castles stand sid
 
 - The Messenger stands beside his row, next to its draw pile. That row is outlined and bright, and its
   title says so: "Messenger is here: take a card".
-- On a wide screen the other row lies above, dimmed but readable. On a phone it stands behind the
-  first: its price, shields and Messenger sign show, and a tap opens a card. When the Messenger
-  walks, the two rows change places.
+- The Castle row is always above the Village row. When the Messenger walks, only he and the light around
+  his row go to the other one. On a wide screen nothing else moves: the row out of reach is dimmed but
+  readable, and a dashed ring keeps his place there free.
+- A phone has no room for two whole rows. The one out of reach shows its upper part: price, shields and
+  Messenger sign, and a tap opens a card. When he walks, his row opens and the other one folds, and
+  they keep their order.
 - A price is shown after your discounts, with a small dark "−1" hanging on the coin.
 - A card you can't afford has a red coin. Picking it chooses "Face down" for you.
 - The three cards you may take always stay bright, also while one of them is picked, so you can go on
@@ -207,7 +211,8 @@ button. On a wide screen the rows, your castle and the rivals' castles stand sid
 2. **Pick a card** in the bright row. It rises, and every spot where it can go shows the points it
    would add. Two lines say in words what it does **now** and what it scores at the **end**; the "i"
    beside them opens the card in full, and so does a long press or a tap on the lifted card. On a
-   phone these words take the place of the other row, on a wide screen that of the two key buttons.
+   phone these words take the place of the other row, so they stand under a card of the Castle row
+   (`Castle-Phone-Castle-pick`); on a wide screen they take that of the two key buttons.
    "Face up: pay 4" and "Face down: free, +6 gold, +2 keys, scores 0" switch the numbers. Picking is
    only on your screen: tap another card or ✕ to put it back.
 3. **Pick a spot.** The card appears there and your points, gold and keys show before and after. One
@@ -388,8 +393,9 @@ that sentence and rule can't differ, with the current value: "Now: 2 keys."
 ## What moves
 
 A card flies from the row to its spot (420 ms, as in Ocho). Gold and keys fly to your counters
-(300 ms). The Messenger walks between the rows (400 ms). A row slides to fill a gap. The points
-count up. Nothing else moves. With reduced motion things appear in place. Sounds reuse Skull King's
+(300 ms). The Messenger walks between the rows (400 ms), and once he is there the light goes over to his
+row (300 ms). A row slides to fill a gap. The points count up. On a phone the rows open and fold with
+the light. Nothing else moves. With reduced motion things appear in place. Sounds reuse Skull King's
 for a card, coins, your turn and the win; the key needs a new one.
 
 ## Server and messages

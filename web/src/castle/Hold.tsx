@@ -44,7 +44,7 @@ const has = (el: Element | null, x: number, y: number): boolean => {
 const CLICK_MS = 100;
 
 /**
- * The rows close up and change places by themselves, perhaps while a finger is on one of their cards. A
+ * The rows close up, open and fold by themselves, perhaps while a finger is on one of their cards. A
  * browser then presses whatever has come under the finger, or nothing. With these on the table it is the
  * card that was there (`onCard`, or `onHold` after as long as that takes), and never another button.
  */

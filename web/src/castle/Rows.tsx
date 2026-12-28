@@ -1,7 +1,9 @@
 /* The two rows of cards, as the frames `Castle-Table`, `Castle-Phone-Your-turn` and
-   `Castle-Small-Your-turn` draw them: the one the Messenger stands at, outlined and bright, and the
-   one out of reach, dimmed. A wide window has that one above, a phone behind, a small phone as one
-   line. A row always has three places, also when fewer cards are left. */
+   `Castle-Small-Your-turn` draw them. The Castle row is always above the Village row: when the
+   Messenger walks, he and the light around his row go to the other one, and the rows stay. The one he
+   stands at is lit and bright, the one out of reach dimmed. On a wide window nothing else tells them
+   apart. A phone has no room for two whole rows: there the one out of reach shows its upper part, and
+   on a small phone it is one line. A row always has three places, also when fewer cards are left. */
 import type { ReactNode } from 'react';
 import { Icon } from '../gameon/icons';
 import { CARDS } from '../protocol/generated/castle';
@@ -31,9 +33,9 @@ export interface RowsProps {
   /** The card you picked. In the near row it is lifted out. */
   picked?: CardId | null;
   /** What that card says. On a phone it stands in the place of the row out of reach, on a small one
-      of the other players too, and on a wide window of the `hints`. */
+      above both rows, where the other players are, and on a wide window in that of the `hints`. */
   words?: ReactNode;
-  /** What stands under the near row: the two keys, the last move, or the switch for a picked card. */
+  /** What stands under the rows: the two keys, the last move, or the switch for a picked card. */
   under: ReactNode;
   /** Lines at the foot of a wide window's rows. */
   hints: string[];
@@ -82,7 +84,7 @@ function Places({ row, card, gone }: { row: Row; card: (id: CardId) => ReactNode
 /** The row out of reach on a small phone: price, shields and name of each card in one line. */
 function Line({ row, deck, button, gone }: { row: Row; deck: Deck; button: CardButton; gone: CardId | null }) {
   return (
-    <div className="ct-far ct-far-line">
+    <div className="ct-far ct-far-line" data-row={deck}>
       <Icon name={EMBLEM[deck]} />
       <h2 className="go-sr">{DECK_NAME[deck]} row</h2>
       <Places
@@ -151,42 +153,51 @@ export function Rows(p: RowsProps) {
         picked={id === picked}
       />
     ));
-  const strip = words !== undefined && <div className="ct-words">{words}</div>;
-  return (
-    <section className={`ct-rows${strip ? ' ct-worded' : ''}`}>
-      {strip && !sizes.wide ? (
-        strip
-      ) : sizes.tight ? (
-        <Line row={view.rows[far]} deck={far} button={button} gone={gone} />
-      ) : (
-        <div className="ct-far">
-          <Title
-            deck={far}
-            note={
-              !!off && (
-                <>
-                  <DeckSign deck={far} />
-                  {off} gold off for you
-                </>
-              )
-            }
-          />
-          <div className="ct-line">
-            <Pile row={view.rows[far]} deck={far} width={sizes.pile} />
-            <Places row={view.rows[far]} card={front(false)} gone={gone} />
-          </div>
-        </div>
-      )}
-      <div className="ct-near">
-        <Title deck={near} note={p.taking ? `${MESSENGER} is here: take a card` : `The ${MESSENGER} is here`} />
+  const strip = words !== undefined && (
+    <div key="words" className="ct-words">
+      {words}
+    </div>
+  );
+  /** What the title of a row says at its end: what is so there, or what its cards cost you less. */
+  const note = (deck: Deck): ReactNode =>
+    deck === near
+      ? p.taking
+        ? `${MESSENGER} is here: take a card`
+        : `The ${MESSENGER} is here`
+      : !!off && (
+          <>
+            <DeckSign deck={deck} />
+            {off} gold off for you
+          </>
+        );
+  const row = (deck: Deck): ReactNode => {
+    const within = deck === near;
+    if (!within && !sizes.wide && strip) return !sizes.tight && strip;
+    if (!within && sizes.tight)
+      return <Line key={deck} row={view.rows[deck]} deck={deck} button={button} gone={gone} />;
+    return (
+      <div key={deck} className={within ? 'ct-near' : 'ct-far'} data-row={deck}>
+        <Title deck={deck} note={note(deck)} />
         <div className="ct-line">
+          {within && <span className="ct-lit" />}
           <div className="ct-side">
-            <img className="ct-messenger" src="/cards/castle/messenger-head.jpg" alt="" draggable={false} />
-            <Pile row={view.rows[near]} deck={near} width={sizes.pile} />
+            {within ? (
+              <img className="ct-messenger" src="/cards/castle/messenger-head.jpg" alt="" draggable={false} />
+            ) : (
+              // His place there. On a phone the row out of reach has no room for it.
+              sizes.wide && <span className="ct-vacant" />
+            )}
+            <Pile row={view.rows[deck]} deck={deck} width={sizes.pile} />
           </div>
-          <Places row={view.rows[near]} card={front(true)} gone={gone} />
+          <Places row={view.rows[deck]} card={front(within)} gone={gone} />
         </div>
       </div>
+    );
+  };
+  return (
+    <section className={`ct-rows${strip ? ' ct-worded' : ''}`}>
+      {/* By their names: the words go to the other side when he does, and keep the keyboard. */}
+      {[sizes.tight && strip, row('castle'), row('village')]}
       <div className="ct-under">{p.under}</div>
       {sizes.wide &&
         (strip || (
