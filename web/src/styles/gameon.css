@@ -2963,7 +2963,7 @@ html:has(.go-sheet[open]) {
   }
 }
 
-/* ---------- the third live game: the castle's, there when the server has it switched on ---------- */
+/* ---------- the third live game: the castle's ---------- */
 /* Its three cards, one drawing at one size: `--s` scales it, and the page it stands on sets that. The
    queen lies on top; the other two are placed from her middle, as `Castle-Home` has them. */
 .go-castle-fan {

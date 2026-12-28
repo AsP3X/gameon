@@ -69,7 +69,7 @@ export const SOON: SoonGame[] = [
 export const showsSkullKing = (shelf: Shelf): boolean => shelf === 'all' || shelf === 'cards';
 /** Ocho is a card game too. */
 export const showsOcho = showsSkullKing;
-/** And so is the castle game, wherever it is on the shelf at all (`doors` in Landing.tsx). */
+/** And so is the castle game. */
 export const showsCastle = showsSkullKing;
 export const soonOn = (shelf: Shelf): SoonGame[] => SOON.filter((game) => shelf === 'all' || game.kind === shelf);
 

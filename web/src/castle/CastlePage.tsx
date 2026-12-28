@@ -1,7 +1,6 @@
 /* The castle game's three addresses: its home, its table and its rules. This page owns the
    connection to the game's server (docs/castle-protocol.md): it is opened here, once the player has
-   a session, and never before the server has said that the game is switched on (src/gameon/GameOn.tsx
-   asks for this page only then).
+   a session.
 
    The table's address shows whatever the server says the player's seat is: the waiting room, the
    table, or the finish. Without a seat it leads to the home. What each of them draws is a component

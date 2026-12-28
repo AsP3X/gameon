@@ -39,7 +39,7 @@ const RETRY_MS = 5000;
 const HOME = '/games/castle';
 const TABLE = '/games/castle/table';
 const CANT = `${GAME.name} can’t be reached right now.`;
-/** What the tab says once it is known that there is such a game. */
+/** What the tab says at the game's addresses. */
 const NAMED = `GameOn · ${GAME.name}`;
 
 type Ask = () => Promise<typeof pages>;
@@ -241,8 +241,7 @@ describe('the page and the code of the castle game', () => {
   let castle: CastleClient;
   let code: GameCode;
   let ask: ReturnType<typeof vi.fn<Ask>>;
-  /** Whether the account server has the game switched on, and whether it answers at all. */
-  let on: boolean;
+  /** Whether the account server answers at all. */
   let up: boolean;
   /** What its answers wait for. */
   let answers: Promise<void> | null;
@@ -300,7 +299,7 @@ describe('the page and the code of the castle game', () => {
   }
   async function openAt(at: string): Promise<void> {
     places = memoryPlaces(at);
-    const server = new MockServer({ castle: on }).browser();
+    const server = new MockServer().browser();
     const online = new Online(
       new SocketClient({ transport: () => new Promise(() => {}), build: 'test' }),
       new Api((method, path, body): Promise<RestResponse> =>
@@ -351,7 +350,6 @@ describe('the page and the code of the castle game', () => {
     castle = new CastleClient(castleServer.transport);
     ask = vi.fn<Ask>(here);
     code = new GameCode(ask);
-    on = true;
     up = true;
     answers = null;
     document.title = 'Skull King Tavern';
@@ -365,46 +363,7 @@ describe('the page and the code of the castle game', () => {
     vi.unstubAllGlobals();
   });
 
-  it('is not named in the tab before it is known that there is such a game', async () => {
-    let answer: () => void = () => {};
-    answers = new Promise<void>((resolve) => (answer = resolve));
-    // Its outline for a moment, then the notice that names nothing.
-    await openAt(HOME);
-    expect($('.cl-shapes')).not.toBeNull();
-    expect(document.title).toBe('GameOn · Loading');
-    await settle(60_000);
-    expect($('.cl-notice h1')?.textContent).toBe('This page can’t be reached right now.');
-    expect(document.title).toBe('GameOn · Not connected');
-    ask.mockImplementation(gone);
-    await act(async () => answer());
-    await settle();
-    expect($('.cl-notice h1')?.textContent).toBe(CANT);
-    expect(document.title).toBe(NAMED);
-    ask.mockImplementation(here);
-    await settle(RETRY_MS);
-    expect(document.title).toBe(NAMED);
-    await press('Games');
-    expect(document.title).toBe('GameOn · Games');
-  });
-
-  it.each(['/', '/games', HOME, TABLE, '/games/castle/cards'])(
-    'switched off, nothing at %s asks for it',
-    async (at) => {
-      on = false;
-      await openAt(at);
-      for (const el of document.querySelectorAll('#gameon *')) await hover(el);
-      if (at === '/games') {
-        await press('Look for open games');
-        for (const el of document.querySelectorAll('dialog *')) await hover(el);
-      }
-      await settle(60_000);
-      if (at.startsWith(HOME)) expect($('#left')).not.toBeNull();
-      expect(ask).not.toHaveBeenCalled();
-      expect(castleServer.opened).toBe(0);
-    },
-  );
-
-  it('switched on, looking at the landing, at Games and at the open games does not ask for it', async () => {
+  it('looking at the landing, at Games and at the open games does not ask for it', async () => {
     await openAt('/');
     expect(control(`Play ${GAME.name}`)).not.toBeNull();
     await press('Games');

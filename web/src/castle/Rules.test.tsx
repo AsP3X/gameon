@@ -353,7 +353,7 @@ describe('the page at its address', { timeout: 2 * SLOW }, () => {
     localStorage.clear();
     const places = memoryPlaces(from ?? RULES);
     if (from) places.push(RULES, { from });
-    const page = new MockServer({ castle: true }).browser();
+    const page = new MockServer().browser();
     // Who came from the table has a session. Who opened the address by itself has none, and gets none.
     if (from) await page.rest('POST', '/auth/guest');
     draw(<App backend={page} places={places} castleSocket={castle.transport} />);
@@ -379,7 +379,7 @@ describe('the page at its address', { timeout: 2 * SLOW }, () => {
     vi.stubGlobal('scrollTo', nothing);
     localStorage.clear();
     const places = memoryPlaces(HOME);
-    const page = new MockServer({ castle: true }).browser();
+    const page = new MockServer().browser();
     await page.rest('POST', '/auth/guest');
     draw(<App backend={page} places={places} castleSocket={castle.transport} />);
     const link = (): HTMLElement | undefined =>

@@ -26,13 +26,6 @@ use crate::wire::{ErrorCode, UserId};
 /// The longest message a page may send, in bytes. A longer one is never read into memory.
 const LONGEST: usize = 4096;
 
-/// Whether this value of `CASTLE_ENABLED` turns the game on. Anything but `1` leaves it off, as in
-/// the page's config.
-#[must_use]
-pub fn switched_on(value: Option<&str>) -> bool {
-    value == Some("1")
-}
-
 /// The running server.
 #[derive(Clone)]
 pub struct App(pub(crate) Arc<Inner>);
@@ -112,20 +105,16 @@ impl App {
 
 // ---------------------------------------------------------------- the routes
 
-/// The routes while the game is on.
-pub fn open_router(app: App) -> Router {
-    let socket = Router::new().route("/castle/v1/ws", get(socket));
-    closed_router().merge(socket.with_state(app))
-}
-
-/// The routes while the game is off: only the health check answers.
-pub fn closed_router() -> Router {
+/// The health check and the socket.
+pub fn router(app: App) -> Router {
     Router::new()
+        .route("/castle/v1/ws", get(socket))
         .route(
             "/castle/v1/health",
             get(async || Json(json!({ "ok": true }))),
         )
         .fallback(async || Closed(ErrorCode::NotFound, "There is nothing here."))
+        .with_state(app)
 }
 
 /// A request that is turned away, in the error shape of the other servers.
@@ -218,7 +207,7 @@ impl Inner {
 mod tests {
     use axum::http::{HeaderMap, HeaderValue, header};
 
-    use super::{may_connect, session_cookie, switched_on};
+    use super::{may_connect, session_cookie};
 
     /// The cases of `skt-server/src/origin.rs`.
     #[test]
@@ -235,14 +224,6 @@ mod tests {
         assert!(!may_connect("https://tavern.example.evil", site));
         assert!(!may_connect("https://tavern.example", None));
         assert!(!may_connect("", Some("")));
-    }
-
-    #[test]
-    fn it_is_on_for_exactly_one() {
-        assert!(switched_on(Some("1")));
-        for other in [None, Some(""), Some("0"), Some("true"), Some(" 1")] {
-            assert!(!switched_on(other), "{other:?}");
-        }
     }
 
     #[test]

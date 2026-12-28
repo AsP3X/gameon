@@ -1,6 +1,5 @@
 /* The castle game's code and styles (pages.ts). They are no part of what every visitor downloads: the
-   page asks for them when somebody opens the game or is about to, and then keeps them. Whoever asks has
-   looked whether the server has the game switched on at all (src/gameon/GameOn.tsx).
+   page asks for them when somebody opens the game or is about to, and then keeps them.
 
    They can fail to come, or hang: a request that nobody answers has no end by itself. So a try is given up
    after a while and said to have failed, and what it asked for is taken all the same when it comes later. */

@@ -17,9 +17,9 @@ import type { Backend, RestResponse } from '../net/api';
 import { connectRaw, framesOf } from '../net/mock/raw';
 import type { RawClient } from '../net/mock/raw';
 import { MockServer, STANDARD } from '../net/mock/server';
-import type { MockOptions } from '../net/mock/server';
 import { Online } from '../net/online';
 import { SocketClient } from '../net/socket';
+import { CastleClient } from '../castle/client';
 import { OchoClient } from '../ocho/client';
 import { aLobby, fakeOcho } from '../ocho/fake';
 import type { FakeOcho } from '../ocho/fake';
@@ -55,7 +55,7 @@ let server: MockServer;
 let page: Backend;
 /** Ocho's server, as the page reaches it: nothing answers until a test pushes a frame. */
 let ochoServer: FakeOcho;
-/** The castle game's server, likewise. The mock leaves the game switched off unless a test asks for it. */
+/** The castle game's server, likewise. */
 let castleServer: FakeCastle;
 
 const $ = (selector: string): HTMLElement | null => document.querySelector<HTMLElement>(selector);
@@ -101,15 +101,36 @@ async function ochoLists(tables: unknown[]): Promise<void> {
     await vi.advanceTimersByTimeAsync(0);
   });
 }
+/** Answer the page's last `castle.tables` with these rows, before its `ok`, as its server does. */
+async function castleLists(tables: unknown[]): Promise<void> {
+  const asked = castleServer.sent.findLast((frame) => frame.t === 'castle.tables');
+  if (!asked) throw new Error('The page did not ask for the castle game’s open tables');
+  await castleSays({ t: 'castle.tables', tables }, { t: 'ok', re: asked.id });
+}
+const castleSays = (...frames: unknown[]): Promise<void> =>
+  act(async () => {
+    for (const frame of frames) castleServer.push(frame);
+    await vi.advanceTimersByTimeAsync(0);
+  });
+/** What the castle game's server says first to a player who sits nowhere. */
+const noSeat = [
+  { t: 'castle.home', home: { record: null, running: null } },
+  { t: 'castle.lobby', lobby: null },
+];
 /**
  * Open the open games, by the button a wide window has or by the phone bar's Tables, and give back
- * the dialog. Ocho lists `ocho` unless it is null: then it has not answered.
+ * the dialog. Ocho lists `ocho` and the castle game lists `castle`, unless it is null: then that one
+ * has not answered.
  */
-async function openGames(ocho: unknown[] | null = []): Promise<HTMLDialogElement> {
+async function openGames(ocho: unknown[] | null = [], castle: unknown[] | null = []): Promise<HTMLDialogElement> {
   const wide = matchMedia('(min-width: 1000px)').matches;
   const dialog = await sheet(wide ? 'Look for open games' : 'Tables');
   await settle();
   if (ocho) await ochoLists(ocho);
+  if (castle) {
+    await castleSays(...noSeat);
+    await castleLists(castle);
+  }
   return dialog;
 }
 /** What each row of the open games says: what it plays, its title, and its two lines. */
@@ -194,7 +215,7 @@ const cannedOnline = (answers: Answers): Online =>
     ),
   );
 /** The frame alone, with addresses of its own. An address that is not the frame's is written out. */
-function Frame({ online, ocho, at }: { online: Online; ocho: OchoClient; at: string }) {
+function Frame({ online, ocho, castle, at }: { online: Online; ocho: OchoClient; castle: CastleClient; at: string }) {
   const state = useSyncExternalStore(online.subscribe, online.getState);
   const [router] = useState(() => createRouter(memoryPlaces(at)));
   const path = useSyncExternalStore(router.subscribe, router.getPath);
@@ -210,13 +231,21 @@ function Frame({ online, ocho, at }: { online: Online; ocho: OchoClient; at: str
       back={router.back}
       onJoin={() => {}}
       ocho={ocho}
+      castle={castle}
     />
   );
 }
 async function openFrame(answers: Answers, at: string): Promise<void> {
   root = createRoot(host);
   await act(async () => {
-    root?.render(<Frame online={cannedOnline(answers)} ocho={new OchoClient(ochoServer.transport)} at={at} />);
+    root?.render(
+      <Frame
+        online={cannedOnline(answers)}
+        ocho={new OchoClient(ochoServer.transport)}
+        castle={new CastleClient(castleServer.transport)}
+        at={at}
+      />,
+    );
     await vi.advanceTimersByTimeAsync(0);
   });
   await settle();
@@ -228,12 +257,11 @@ const ANNE_OCHO = ['Ocho', 'Anne’s table', 'Free-for-all · One hand', '1 of 4
 const aGuest = async (): Promise<Me> => (await server.browser().rest('POST', '/auth/guest')).body as Me;
 
 /** A new account server, and the page's browser at it. */
-function serve(more: MockOptions = {}): void {
+function serve(): void {
   server = new MockServer({
     random: seeded(4),
     timers: { bidMs: 300, playMs: 200, abilityMs: 200, trickEndMs: 60, roundEndMs: 100 },
     bot: { minMs: 20, maxMs: 40 },
-    ...more,
   });
   page = server.browser();
 }
@@ -344,17 +372,26 @@ describe('the landing', () => {
     expect((await session()).status).toBe(401);
   });
 
-  it('opens on two doors, Skull King then Ocho, each with its own Play', async () => {
+  it('opens on three doors, each with its own Play', async () => {
     await openAt('/');
     const doors = Array.from(document.querySelectorAll<HTMLElement>('.go-hero .go-door'));
-    expect(doors.map((door) => door.querySelector('h2')?.textContent)).toEqual(['Skull King', 'Ocho']);
+    expect(doors.map((door) => door.querySelector('h2')?.textContent)).toEqual(['Skull King', 'Ocho', GAME.name]);
     expect(doors.map((door) => door.querySelector('p')?.textContent)).toEqual([
       'The pirate trick-taking game',
       'Match the colour or the number',
+      'Build a castle in nine cards',
     ]);
-    expect(doors.map((door) => door.querySelector('a')?.textContent)).toEqual(['Play Skull King', 'Play Ocho']);
-    expect(doors.map((door) => door.querySelector('a')?.getAttribute('href'))).toEqual(['/skull-king', '/games/ocho']);
-    // Both hands are drawn, and neither is read out: the line beside it says what the game is.
+    expect(doors.map((door) => door.querySelector('a')?.textContent)).toEqual([
+      'Play Skull King',
+      'Play Ocho',
+      `Play ${GAME.name}`,
+    ]);
+    expect(doors.map((door) => door.querySelector('a')?.getAttribute('href'))).toEqual([
+      '/skull-king',
+      '/games/ocho',
+      '/games/castle',
+    ]);
+    // The hands are drawn, and none is read out: the line beside it says what the game is.
     expect(doors.every((door) => door.querySelector('.go-door-art > [aria-hidden="true"]'))).toBe(true);
     expect(texts('.go-hero .go-facts li')).toEqual(['Free to play', 'No download', 'No account needed']);
     // Nothing moves on by itself and nothing is featured over the other.
@@ -537,11 +574,11 @@ describe('Games', () => {
     expect(lib?.querySelector('.go-lib-head h1')?.classList.contains('go-sr')).toBe(false);
     expect(texts('.go-lib-head .go-shelves button')).toEqual(['All', 'Cards', 'Board', 'Dice']);
     expect(button('All').getAttribute('aria-pressed')).toBe('true');
-    expect(lib?.querySelectorAll('.go-lib-games > .go-lib-game')).toHaveLength(2);
+    expect(lib?.querySelectorAll('.go-lib-games > .go-lib-game')).toHaveLength(3);
     // The way to the open games and the seat are a wide window's. A phone has them in its bar.
     const find = lib?.querySelector('.go-lib-cols.wide-only .go-lib-find');
     expect(find?.querySelector('h2')?.textContent).toBe('Open games');
-    expect(find?.querySelector('p')?.textContent).toBe('Skull King and Ocho, in one list.');
+    expect(find?.querySelector('p')?.textContent).toBe(`Skull King, Ocho and ${GAME.name}, in one list.`);
     expect(find?.querySelector('button')?.textContent).toBe('Look for open games');
     expect(lib?.querySelector('.go-lib-cols .go-lib-seat h2')?.textContent).toBe('Your seat');
     // The page lists no table, and no dialog is open.
@@ -552,17 +589,19 @@ describe('Games', () => {
     // The bar is a phone's, with no Play in it. The footer is a wide window's.
     expect(texts('.go-lib-bar.narrow-only button')).toEqual(['Tables', 'You']);
     expect($('.go-foot')?.classList.contains('wide-only')).toBe(true);
-    // Ocho's socket waits for the dialog.
+    // The other games' sockets wait for the dialog.
     expect(ochoServer.opened).toBe(0);
+    expect(castleServer.opened).toBe(0);
   });
 
-  it('starts either live game from its row, and Back is Games again', async () => {
+  it('starts every live game from its row, and Back is Games again', async () => {
     await openAt('/games');
     const games = Array.from(document.querySelectorAll<HTMLElement>('.go-lib-game'));
-    expect(games.map((game) => game.querySelector('h2')?.textContent)).toEqual(['Skull King', 'Ocho']);
+    expect(games.map((game) => game.querySelector('h2')?.textContent)).toEqual(['Skull King', 'Ocho', GAME.name]);
     expect(games.map((game) => game.querySelector('.go-lib-text p')?.textContent)).toEqual([
       'The pirate trick-taking game',
       'Match the colour or the number',
+      'Build a castle in nine cards',
     ]);
     expect(
       games.map((game) => Array.from(game.querySelectorAll('a'), (a) => [a.textContent, a.getAttribute('href')])),
@@ -575,9 +614,17 @@ describe('Games', () => {
         ['How to play', '/games/ocho/how-to-play'],
         ['Play Ocho', '/games/ocho'],
       ],
+      [
+        ['How to play', '/games/castle/cards'],
+        [`Play ${GAME.name}`, '/games/castle'],
+      ],
     ]);
     // Each row is named by its game, and its art is not read out.
-    expect(games.map((game) => game.getAttribute('aria-labelledby'))).toEqual(['go-sk-title', 'go-ocho-title']);
+    expect(games.map((game) => game.getAttribute('aria-labelledby'))).toEqual([
+      'go-sk-title',
+      'go-ocho-title',
+      'go-castle-title',
+    ]);
     expect(games.every((game) => game.querySelector('.go-lib-art > [aria-hidden="true"]'))).toBe(true);
     // Nothing to go back to: no game is made up for the band.
     expect($('.go-jump')).toBeNull();
@@ -594,7 +641,7 @@ describe('Games', () => {
     expect($('#gameon h1')?.textContent).toBe('Games');
   });
 
-  it('says so when no table is open, and offers to open one of either game', async () => {
+  it('says so when no table is open, and offers to open one of every game', async () => {
     await openAt('/games');
     const dialog = await openGames();
     expect(dialog.querySelector('.go-tables-head .pill')?.textContent).toBe('0');
@@ -604,6 +651,7 @@ describe('Games', () => {
     expect(dialog.querySelector('.go-tables li')).toBeNull();
     expect(link('Open a Skull King table').getAttribute('href')).toBe('/skull-king/online/public/new');
     expect(button('Open an Ocho table').disabled).toBe(false);
+    expect(link(`Open a ${GAME.name} table`).getAttribute('href')).toBe('/games/castle');
   });
 
   it('lists the public tables that have room, and sits down at one through the public list', async () => {
@@ -634,6 +682,7 @@ describe('Games', () => {
     expect(Array.from(dialog.querySelectorAll('a'), (a) => a.getAttribute('href'))).toEqual([
       '/skull-king/online/join',
       '/skull-king/online/public/new',
+      '/games/castle',
     ]);
     expect($('#gameon a[href="/skull-king/online/public"]')).toBeNull();
 
@@ -734,9 +783,10 @@ describe('Games', () => {
     expect(rowsOf(dialog)).toEqual([MIRA]);
   });
 
-  it('says the tables could not be loaded when neither game answers, and asks both again', async () => {
+  it('says the tables could not be loaded when no game answers, and asks all of them again', async () => {
     const guest = await aGuest();
     let broken = true;
+    castleServer.refuse = true;
     await openFrame(
       {
         'POST /auth/guest': () => ok(guest),
@@ -744,17 +794,20 @@ describe('Games', () => {
       },
       '/games',
     );
-    const dialog = await openGames(null);
+    const dialog = await openGames(null, null);
     await act(async () => {
       ochoServer.err('INTERNAL', 'Something went wrong.');
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(texts('dialog [role="alert"]')).toEqual(['The tables could not be loaded.']);
     broken = false;
+    castleServer.refuse = false;
     await press('Try again');
     await settle();
     expect(ochoServer.sent.filter((frame) => frame.t === 'ocho.tables')).toHaveLength(2);
     await ochoLists([anneOcho]);
+    await castleSays(...noSeat);
+    await castleLists([]);
     expect(dialog.querySelector('[role="alert"]')).toBeNull();
     expect(rowsOf(dialog)).toEqual([MIRA, ANNE_OCHO]);
   });
@@ -874,6 +927,7 @@ describe('Games', () => {
       'All',
       'Skull King',
       'Ocho',
+      GAME.name,
     ]);
     expect(chip('All').getAttribute('aria-pressed')).toBe('true');
     const asked = ochoServer.sent.length;
@@ -1104,7 +1158,7 @@ describe('Games', () => {
     expect($('.go-coming-names')?.textContent).toBe('Chess, Ludo, Four in a Row');
     await press('All');
     expect($('#go-sk-title')).not.toBeNull();
-    expect(texts('.go-lib-play')).toEqual(['Play Skull King', 'Play Ocho']);
+    expect(texts('.go-lib-play')).toEqual(['Play Skull King', 'Play Ocho', `Play ${GAME.name}`]);
   });
 
   it('offers the game saved on this device, and continues it at the table', async () => {
@@ -1490,69 +1544,8 @@ describe('signing in', () => {
   });
 });
 
-describe('the switch of the castle game', () => {
+describe("the castle game's addresses", () => {
   const ADDRESSES = ['/games/castle', '/games/castle/table', '/games/castle/cards'];
-
-  it.each(ADDRESSES)('off: %s leads where an address of nobody does, and makes no player', async (at) => {
-    await openAt('/nowhere');
-    const nobodys = places.path();
-    closePage();
-    await openAt(at);
-    expect(places.entries()).toEqual({ paths: [nobodys], at: 0 });
-    expect($('.sk-home h1')?.textContent).toBe('Skull King');
-    expect((await session()).status).toBe(401);
-    expect(castleServer.opened).toBe(0);
-  });
-
-  it.each(ADDRESSES)('on: %s has a page', async (at) => {
-    serve({ castle: true });
-    await openAt(at);
-    expect(places.path()).toBe(at);
-    expect($('.ch-page, .cl-shapes')).not.toBeNull();
-  });
-
-  it.each(ADDRESSES)('%s shows only its shapes while the config is on its way', async (at) => {
-    serve({ castle: true });
-    const real = page.rest;
-    let answer = (): void => {};
-    const config = new Promise<void>((resolve) => (answer = resolve));
-    page = {
-      ...page,
-      rest: async (method, path, body) => {
-        if (path === '/config') await config;
-        return real(method, path, body);
-      },
-    };
-    await openAt(at);
-    expect(places.path()).toBe(at);
-    expect($('.cl-shapes')?.textContent).toBe('Loading');
-    // It may yet turn out that there is no such game: it is not named, and nobody is made for it.
-    expect(document.body.textContent).not.toContain(GAME.first);
-    expect((await session()).status).toBe(401);
-    expect(castleServer.opened).toBe(0);
-    await act(async () => answer());
-    await settle();
-    expect(places.path()).toBe(at);
-    // At the table's address it is still open what is there: the game's own server has not said yet.
-    expect($('.cl-shapes') !== null).toBe(at.endsWith('/table'));
-    expect(castleServer.opened).toBe(at.endsWith('/cards') ? 0 : 1);
-  });
-
-  it('asks again by itself when the config did not come', async () => {
-    serve({ castle: true });
-    const real = page.rest;
-    let down = true;
-    page = {
-      ...page,
-      rest: (method, path, body) =>
-        down && path === '/config' ? Promise.resolve(refused(503, 'INTERNAL')) : real(method, path, body),
-    };
-    await openAt('/games/castle');
-    expect($('.cl-shapes')).not.toBeNull();
-    down = false;
-    await settle(RETRY_MS);
-    expect($('.ch-play')).not.toBeNull();
-  });
 
   /** The account server answers nothing that `paths` names, until `up` is called. */
   const failing = (...paths: string[]): { up: () => void } => {
@@ -1568,71 +1561,45 @@ describe('the switch of the castle game', () => {
     return { up: () => (down = false) };
   };
 
-  it.each(ADDRESSES)('%s says so when the server does not answer, and names no game', async (at) => {
-    serve({ castle: true });
-    const answers = failing('/');
+  it.each(ADDRESSES)('%s has a page', async (at) => {
     await openAt(at);
-    expect($('.cl-notice h1')?.textContent).toBe('This page can’t be reached right now.');
-    expect($('.cl-shapes')).toBeNull();
-    expect(document.body.textContent).not.toContain(GAME.first);
-    expect(document.activeElement).toBe(button('Try again'));
-    expect(link('Games').getAttribute('href')).toBe('/games');
-    await press('Try again');
-    expect($('.cl-notice')).not.toBeNull();
-    expect(castleServer.opened).toBe(0);
-    answers.up();
-    await press('Try again');
-    await settle();
+    expect(places.path()).toBe(at);
+    expect(document.title).toContain(GAME.name);
+    // At the table's address it is still open what is there: the game's own server has not said yet.
+    expect($('.cl-shapes') !== null).toBe(at.endsWith('/table'));
+    expect(castleServer.opened).toBe(at.endsWith('/cards') ? 0 : 1);
+  });
+
+  it.each(ADDRESSES)('%s needs nothing from the config', async (at) => {
+    failing('/config');
+    await openAt(at);
     expect(places.path()).toBe(at);
     expect($('.cl-notice')).toBeNull();
-    expect(document.querySelector('.ch-page, .cl-shapes, .cr-page')).not.toBeNull();
+    expect(castleServer.opened).toBe(at.endsWith('/cards') ? 0 : 1);
   });
 
-  it('says so too when only the config does not come, and still asks again by itself', async () => {
-    serve({ castle: true });
-    const answers = failing('/config');
-    await openAt('/games/castle');
-    await settle(RETRY_MS);
-    expect($('.cl-notice')).not.toBeNull();
+  it('shows the rules while the server does not answer', async () => {
+    failing('/');
+    await openAt('/games/castle/cards');
+    expect($('.cr-page')).not.toBeNull();
+    expect(castleServer.opened).toBe(0);
+  });
+
+  it('says at the table that the server does not answer, and goes on by itself once it does', async () => {
+    const answers = failing('/');
+    await openAt('/games/castle/table');
+    expect($('.cl-notice h1')?.textContent).toBe(`${GAME.name} can’t be reached right now.`);
+    expect(document.activeElement).toBe(button('Try again'));
+    expect(link('Games').getAttribute('href')).toBe('/games');
+    expect(castleServer.opened).toBe(0);
     answers.up();
     await settle(RETRY_MS);
     expect($('.cl-notice')).toBeNull();
-    expect($('.ch-play')).not.toBeNull();
-  });
-
-  it('leads away from the notice when the answer is that there is no such game', async () => {
-    const answers = failing('/');
-    await openAt('/games/castle');
-    expect($('.cl-notice')).not.toBeNull();
-    answers.up();
-    await press('Try again');
-    await settle();
-    expect(places.path()).toBe('/skull-king');
-    expect($('.sk-home h1')?.textContent).toBe('Skull King');
-    expect(castleServer.opened).toBe(0);
+    expect(castleServer.opened).toBe(1);
   });
 });
 
 describe('three games on the shelf', () => {
-  /** Answer the page's last `castle.tables` with these rows, before its `ok`, as its server does. */
-  const castleLists = async (tables: unknown[]): Promise<void> => {
-    const asked = castleServer.sent.findLast((frame) => frame.t === 'castle.tables');
-    if (!asked) throw new Error('The page did not ask for the open tables');
-    await act(async () => {
-      castleServer.push({ t: 'castle.tables', tables });
-      castleServer.push({ t: 'ok', re: asked.id });
-      await vi.advanceTimersByTimeAsync(0);
-    });
-  };
-  const castleSays = (...frames: unknown[]): Promise<void> =>
-    act(async () => {
-      for (const frame of frames) castleServer.push(frame);
-      await vi.advanceTimersByTimeAsync(0);
-    });
-  const noSeat = [
-    { t: 'castle.home', home: { record: null, running: null } },
-    { t: 'castle.lobby', lobby: null },
-  ];
   const calico = { id: 'c1', hostName: 'Calico', seats: 5, seated: 2 };
   const CALICO = [GAME.name, 'Calico’s table', '2 of 5 seats'];
   const doors = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.go-hero .go-door'));
@@ -1642,7 +1609,6 @@ describe('three games on the shelf', () => {
   const chips = (): string[] => texts('.go-finder-chips button');
 
   it('has the castle game third on the landing and on Games, with its way in and its rules', async () => {
-    serve({ castle: true });
     await openAt('/');
     expect(heads(doors())).toEqual(['Skull King', 'Ocho', GAME.name]);
     expect(doors()[2]?.querySelector('p')?.textContent).toBe('Build a castle in nine cards');
@@ -1673,24 +1639,7 @@ describe('three games on the shelf', () => {
     expect(castleServer.opened).toBe(0);
   });
 
-  it('shows exactly the two games of today while it is switched off, and never calls its server', async () => {
-    await openAt('/');
-    expect(heads(doors())).toEqual(['Skull King', 'Ocho']);
-    expect(texts('.go-invite [role=group] button')).toEqual(['Skull King', 'Ocho']);
-    await follow('Games');
-    expect(heads(live())).toEqual(['Skull King', 'Ocho']);
-    expect($('.go-lib-players')).toBeNull();
-    expect($('.go-lib-find p')?.textContent).toBe('Skull King and Ocho, in one list.');
-    await openGames([anneOcho]);
-    await settle(60_000);
-    expect(chips()).toEqual(['All', 'Skull King', 'Ocho']);
-    expect(document.body.textContent).not.toContain(GAME.first);
-    expect(document.querySelector('a[href^="/games/castle"]')).toBeNull();
-    expect(castleServer.opened).toBe(0);
-  });
-
   it("takes a code from the landing to the castle game's home, and sits nobody down by it", async () => {
-    serve({ castle: true });
     await openAt('/');
     expect(texts('.go-invite [role=group] button')).toEqual(['Skull King', 'Ocho', GAME.name]);
     await press(GAME.name);
@@ -1715,9 +1664,8 @@ describe('three games on the shelf', () => {
   });
 
   it('lists its open tables after the others, under a filter of their own, and sits down at one', async () => {
-    serve({ castle: true });
     await openAt('/games');
-    const dialog = await openGames([anneOcho]);
+    const dialog = await openGames([anneOcho], null);
     expect(castleServer.opened).toBe(1);
     await castleSays(...noSeat);
     await castleLists([calico, { id: 'c2', hostName: 'Full', seats: 2, seated: 2 }]);
@@ -1749,9 +1697,8 @@ describe('three games on the shelf', () => {
   });
 
   it('asks about the seat the player has before it takes one from the list', async () => {
-    serve({ castle: true });
     await openAt('/games');
-    const dialog = await openGames([]);
+    const dialog = await openGames([], null);
     await castleSays(noSeat[0], { t: 'castle.view', ...sample('five') });
     await castleLists([calico]);
     await press('Join');
@@ -1779,9 +1726,8 @@ describe('three games on the shelf', () => {
   });
 
   it('opens the ways to open a table when that is what was asked for', async () => {
-    serve({ castle: true });
     await openAt('/games');
-    await openGames([]);
+    await openGames([], null);
     await castleSays(...noSeat);
     await follow(`Open a ${GAME.name} table`);
     expect(places.path()).toBe('/games/castle');
@@ -1798,9 +1744,8 @@ describe('three games on the shelf', () => {
   });
 
   it('offers no old table to join while its server is gone', async () => {
-    serve({ castle: true });
     await openAt('/games');
-    const dialog = await openGames([]);
+    const dialog = await openGames([], null);
     await castleSays(...noSeat);
     await castleLists([calico]);
     expect(button('Join').disabled).toBe(false);
@@ -1813,9 +1758,8 @@ describe('three games on the shelf', () => {
   });
 
   it('says that another tab plays, and takes the seat from it only when told to', async () => {
-    serve({ castle: true });
     await openAt('/games');
-    const dialog = await openGames([anneOcho]);
+    const dialog = await openGames([anneOcho], null);
     await castleSays(...noSeat, { t: 'castle.superseded' });
     expect(texts('dialog .go-tables [role="alert"]')).toEqual([
       `${GAME.name} is open in another tab or on another device. Only one can be used at a time.`,
@@ -1833,9 +1777,8 @@ describe('three games on the shelf', () => {
   });
 
   it('asks for a reload when the page is too old for its server, and leaves its seat out of it', async () => {
-    serve({ castle: true });
     await openAt('/games');
-    await openGames([]);
+    await openGames([], null);
     const hello = castleServer.sent.find((frame) => frame.t === 'hello');
     await castleSays({ t: 'err', re: hello?.id, code: 'PROTOCOL_UNSUPPORTED', message: 'No.' });
     expect(texts('dialog .go-tables [role="alert"]')).toEqual([
@@ -1849,9 +1792,8 @@ describe('three games on the shelf', () => {
   });
 
   it("leaves out the player's own table, which is no table to join", async () => {
-    serve({ castle: true });
     await openAt('/games');
-    const dialog = await openGames([]);
+    const dialog = await openGames([], null);
     const member = { user: 'user-1', name: 'Calico', ready: true, bot: false };
     const lobby = { ...calico, code: 'QK7M2P', host: 'user-1', open: true, level: 'normal', members: [member] };
     await castleSays(noSeat[0], { t: 'castle.lobby', lobby });
@@ -1860,9 +1802,8 @@ describe('three games on the shelf', () => {
   });
 
   it('has forgotten the question when the open games are closed over it', async () => {
-    serve({ castle: true });
     await openAt('/games');
-    let dialog = await openGames([]);
+    let dialog = await openGames([], null);
     await castleSays(noSeat[0], { t: 'castle.view', ...sample('five') });
     await castleLists([calico]);
     await press('Join');
@@ -1873,10 +1814,9 @@ describe('three games on the shelf', () => {
   });
 
   it("keeps the other games' tables when its server fails, and asks only it again", async () => {
-    serve({ castle: true });
     castleServer.refuse = true;
     await openAt('/games');
-    const dialog = await openGames([anneOcho]);
+    const dialog = await openGames([anneOcho], null);
     expect(rowsOf(dialog)).toEqual([ANNE_OCHO]);
     expect(texts('dialog .go-tables [role="alert"]')).toEqual([`${GAME.name}’s tables could not be loaded.`]);
     const ocho = ochoServer.sent.length;
@@ -1891,10 +1831,9 @@ describe('three games on the shelf', () => {
   });
 
   it('names the games whose tables did not come, and all of them in one word', async () => {
-    serve({ castle: true });
     castleServer.refuse = true;
     await openAt('/games');
-    await openGames(null);
+    await openGames(null, null);
     await act(async () => {
       ochoServer.err('INTERNAL', 'Something went wrong.');
       await vi.advanceTimersByTimeAsync(0);
@@ -1910,7 +1849,7 @@ describe('three games on the shelf', () => {
         path.startsWith('/lobbies') ? Promise.resolve(refused(500, 'INTERNAL')) : real(method, path, body),
     };
     await openAt('/games');
-    await openGames(null);
+    await openGames(null, null);
     await act(async () => {
       ochoServer.err('INTERNAL', 'Something went wrong.');
       await vi.advanceTimersByTimeAsync(0);

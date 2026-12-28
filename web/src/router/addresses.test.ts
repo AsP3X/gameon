@@ -127,7 +127,7 @@ describe('the addresses', () => {
     // Ocho's pages are the frame's too: Skull King's connection is not theirs.
     for (const path of ['/games/ocho', '/games/ocho/teams', '/games/ocho/how-to-play'])
       expect(kind(path)).toBe('frame');
-    // And the castle game's, which are told apart from the rest: they can be switched off.
+    // And the castle game's, which are told apart from the rest: their code is loaded only then.
     const castle = ['/games/castle', '/games/castle/table', '/games/castle/cards'];
     for (const path of castle) expect(kind(path)).toBe('frame');
     expect(Object.values(AT).filter((at) => isCastle(routeOf(at)))).toEqual(castle);

@@ -1,8 +1,0 @@
-#!/bin/sh
-# Sourced by the nginx image before 20-envsubst fills the templates. The value goes into the
-# configuration as it is, and a quote or a $ in it would stop nginx and with it the whole site.
-# So only exactly 1 gets through; anything else is empty, which is off.
-if [ "${CASTLE_ENABLED:-}" != "1" ]; then
-    CASTLE_ENABLED=""
-fi
-export CASTLE_ENABLED

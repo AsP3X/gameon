@@ -243,15 +243,7 @@ export interface MockOptions {
   queueFillMs?: number;
   /** Where the server keeps its state between two lives. Without one it forgets everything. */
   store?: MockStore;
-  /**
-   * The castle game is switched on (`GET /config` says `castle: true`). Without this the address
-   * decides, as it does about the mock itself: `?mock&castle`. This server has no such game: only
-   * its tile and its pages are there, and what answers at `/castle/v1/ws` is another program.
-   */
-  castle?: boolean;
 }
-const askedForCastle = (): boolean =>
-  typeof location !== 'undefined' && new URLSearchParams(location.search).has('castle');
 export interface MockStore {
   load(): string | null;
   save(data: string): void;
@@ -381,7 +373,6 @@ export class MockServer {
   private readonly bot: { minMs: number; maxMs: number };
   private readonly queueFillMs: number;
   private readonly store: MockStore | null;
-  private readonly castle: boolean;
   private readonly sessions = new Map<string, Account>();
   private readonly rooms = new Set<Room>();
   private readonly games = new Set<Game>();
@@ -407,7 +398,6 @@ export class MockServer {
     bot = { minMs: 800, maxMs: 1500 },
     queueFillMs = QUEUE_FILL_MS,
     store,
-    castle = askedForCastle(),
   }: MockOptions = {}) {
     this.now = now;
     this.random = random;
@@ -415,7 +405,6 @@ export class MockServer {
     this.bot = bot;
     this.queueFillMs = queueFillMs;
     this.store = store ?? null;
-    this.castle = castle;
     this.resume();
   }
 
@@ -844,8 +833,6 @@ export class MockServer {
       standard: STANDARD,
       season: seasonAt(this.now()),
       emotes: [],
-      // Absent when it is off, never false: that is how the server says it.
-      ...(this.castle ? { castle: true } : {}),
     };
   }
 

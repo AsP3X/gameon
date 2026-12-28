@@ -14,7 +14,7 @@ use tokio_tungstenite::tungstenite::{self, Message};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
 use crate::clock::Waits;
-use crate::door::{App, closed_router, open_router};
+use crate::door::{App, router};
 use crate::hall::House;
 use crate::socket::Limits;
 use crate::store::Store;
@@ -53,7 +53,7 @@ impl Server {
     async fn with(pool: PgPool, waits: Waits, limits: Limits) -> Self {
         let house = House::new(waits, Arc::new(Store::new(pool.clone())));
         let app = App::new(pool.clone(), house, limits, None);
-        let port = listen(open_router(app.clone())).await;
+        let port = listen(router(app.clone())).await;
         Self { port, pool, app }
     }
 
@@ -822,22 +822,13 @@ async fn a_foreign_page_cannot_connect(pool: PgPool) {
     assert_eq!(refused(late).0, 401);
 }
 
-#[tokio::test]
-async fn switched_off_only_health_answers() {
-    let port = listen(closed_router()).await;
+#[sqlx::test(migrations = "../../migrations/postgres")]
+async fn health_answers_and_nothing_else_is_there(pool: PgPool) {
+    let server = Server::new(pool).await;
     assert_eq!(
-        get(port, "/castle/v1/health").await,
+        get(server.port, "/castle/v1/health").await,
         (200, "{\"ok\":true}".to_owned())
     );
-    let socket = knock(port, Some(HERE), Some("skt_session=any")).await;
-    assert_eq!(refused(socket).0, 404);
-    assert_eq!(get(port, "/castle/v1/other").await.0, 404);
-}
-
-#[sqlx::test(migrations = "../../migrations/postgres")]
-async fn switched_on_health_answers_too(pool: PgPool) {
-    let server = Server::new(pool).await;
-    assert_eq!(get(server.port, "/castle/v1/health").await.0, 200);
     assert_eq!(get(server.port, "/castle/v1/other").await.0, 404);
 }
 
@@ -1071,7 +1062,7 @@ async fn tables_that_wait_for_the_database_keep_nobody_from_connecting(pool: PgP
     let url = pool.connect_options().to_url_lossy();
     let app = App::connect(url.as_str(), Waits::default(), None).await;
     let app = app.expect("a server");
-    let port = listen(open_router(app.clone())).await;
+    let port = listen(router(app.clone())).await;
     let server = Server { port, pool, app };
     let cookie = server.cookie("Anna").await;
     let lock = locked(&server.pool, "castle_games").await;

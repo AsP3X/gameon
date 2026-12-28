@@ -376,7 +376,6 @@ defaults and a comment for every key. `.env` is never committed.
 | `API_PORT` | `8080` | Host port of the API. `local` mode only. |
 | `WEB_PORT` | `8081` | Host port of the page. `local` mode only. |
 | `POSTGRES_PORT` | `5432` | Host port of Postgres on `127.0.0.1`. `local` mode only. |
-| `CASTLE_ENABLED` | empty | Exactly `1` turns Castle Combo on. See [Deployment](#turning-castle-combo-on-or-off). |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `skt` | Applied only when the data directory is first created. |
 | `DATABASE_URL` | `postgres://skt:skt@127.0.0.1:5432/skt` | For a server started with `cargo run`. Compose builds its own. |
 | `SKT_PUBLIC_ORIGIN` | empty | The page's origin when it is not `http://localhost` or `http://127.0.0.1`. No path. Example: `https://tavern.example`. |
@@ -404,7 +403,7 @@ an exact match of `SKT_PUBLIC_ORIGIN` after a trailing slash is removed. A reque
 | Variable | Meaning |
 | -------- | ------- |
 | `SKT_API_TARGET` | Where the dev server proxies `/api`. Default `http://127.0.0.1:8080`. |
-| `SKT_CASTLE_TARGET` | Where the dev server proxies `/castle`. Default `http://127.0.0.1:8093`, a `castle-server` started from source. The Compose stack doesn't publish that port: use `http://127.0.0.1:8081` for it, with `CASTLE_ENABLED=1` in `.env`. |
+| `SKT_CASTLE_TARGET` | Where the dev server proxies `/castle`. Default `http://127.0.0.1:8093`, a `castle-server` started from source. The Compose stack doesn't publish that port: use `http://127.0.0.1:8081` for it. |
 | `SKT_E2E=1` | Runs the browser scripts in `web/e2e/` instead of the unit tests. `npm run e2e` sets it. |
 | `SKT_E2E_TARGET` | `mock`, or the URL of a server. Unset: the Rust server on 8080 if it answers, else the mock host. |
 | `SKT_E2E_HEADED=1` | Shows the browsers. |
@@ -499,16 +498,6 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compos
 Don't use `./deploy.sh` to start TLS in the stack: it leaves out ports 80 and 443 and the
 certificates.
 
-### Turning Castle Combo on or off
-
-Castle Combo is off until you turn it on. In the file `.env`, write `CASTLE_ENABLED=1` to turn it
-on, or `CASTLE_ENABLED=` to turn it off. Then run the command for your setup:
-
-| Your setup | Command |
-| ---------- | ------- |
-| This machine, or Nginx Proxy Manager | `./deploy.sh` |
-| TLS in the stack | [the command for TLS in the stack](#the-command-for-tls-in-the-stack) |
-
 ### Updating
 
 **1. Make a backup, before you pull.**
@@ -529,15 +518,20 @@ It writes `backups/skt-<date and time>.sql` too. Check that the new file is not 
 
 **2. Pull the new version.**
 
-**3. Build and start it** with the command for your setup (above). Don't just restart the containers.
+**3. Build and start it** with the command for your setup. Don't just restart the containers.
+
+| Your setup | Command |
+| ---------- | ------- |
+| This machine, or Nginx Proxy Manager | `./deploy.sh` |
+| TLS in the stack | [the command for TLS in the stack](#the-command-for-tls-in-the-stack) |
 
 If the command ends with an error and the page is down, run `docker start gameon-web`. Then read the
 error: the page is back, but the part that failed may still be down.
 
 #### If something is wrong after an update
 
-- **Something about Castle Combo is wrong:** [turn it off](#turning-castle-combo-on-or-off). That
-  takes nothing else away.
+- **Something about Castle Combo is wrong:** the other games run without it. `docker stop gameon-castle`
+  stops that game alone, and its page then says that it can't be reached.
 - **Don't go back to an older version.** The new version updates the database when it starts. An
   older version refuses that database and does not start. The page waits for it, so all games are
   down. If you did go back, get the new version again and run your command.

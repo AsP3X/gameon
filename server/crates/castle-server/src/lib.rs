@@ -27,7 +27,7 @@ mod table;
 mod wire;
 
 pub use clock::Waits;
-pub use door::{App, StartError, closed_router, open_router, switched_on};
+pub use door::{App, StartError, router};
 pub use export::{
     ExportError, check_fixtures, export, export_typescript, fixture_dir, typescript_dir,
     write_fixtures,

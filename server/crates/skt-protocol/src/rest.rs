@@ -122,10 +122,6 @@ pub struct ServerConfig {
     pub season: Option<Season>,
     /// Emote ids this process accepts. See [`EMOTES`].
     pub emotes: Vec<String>,
-    /// `true` when the Castle Combo game is switched on. Absent otherwise, never `false`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub castle: Option<bool>,
 }
 
 /// One stored step of a finished game.

@@ -1,24 +1,23 @@
-# Castle Combo: decisions, open points, before launch
+# Castle Combo: decisions and open points
 
 What was decided while [the plan](2026-12-26-castle-combo.md) was carried out, without asking the
 owner each time, and what it would cost to change it. Then what is still open. As of commit
 `de8c4b5`, and of `6cdf7d4` for the pictures. The numbers are those of the work log.
 
-## Before the game is switched on
+## Good to know now that the game is on
 
-1. **Names and rights.** The game stays off until the publisher allows its name and cards, or it gets
-   its own. All names players see are in one file, `web/src/castle/names.ts`.
+1. **There is no switch.** The first build had a setting that kept the game off until it was turned on.
+   The owner had not asked for it, and it was taken out on 2026-12-28.
+   **Names and rights** are still open: the publisher has not been asked. All names players see are in one
+   file, `web/src/castle/names.ts`.
 2. **The card pictures** are complete: the owner said yes to the other 51 on 2026-12-28.
 3. **Back up before the update.** After it, an older version of the server no longer starts on the
    same database. The README has the steps for the update. A tested way back exists, but it deletes
    the tables of Castle Combo, so it is not in the README.
 4. **One `castle-server` per database**, and all server images are rebuilt together.
-5. **While the game is off**, nothing of it is shown or requested. But its pictures can be fetched by
-   anybody who knows the address, and its name can be found in the page's program file by somebody who
-   reads that file.
-6. **Finished games stay in the database** for good. Nothing cleans them up.
-7. There is **no limit on tables or guest accounts** (guests: as before this work).
-8. **Not tested**: Firefox, Safari, a Mac, and a real Windows contrast theme (only Edge's emulation).
+5. **Finished games stay in the database** for good. Nothing cleans them up.
+6. There is **no limit on tables or guest accounts** (guests: as before this work).
+7. **Not tested**: Firefox, Safari, a Mac, and a real Windows contrast theme (only Edge's emulation).
 
 Worth a look with your own eyes: the signs no drawing had, which were invented (they are on the rules
 page); Castle and Village signs, which differ only in colour; the Banker's "+2 gold"; and His
@@ -56,7 +55,7 @@ Holiness's white cap, which may recall a real pope.
 | R80 | A host cannot remove somebody who never presses Ready (as in Ocho). The way out is a new table | One message, one button |
 | R81 | The list shows the 100 newest open tables | One number |
 | R82 | The game's code is loaded only when it is opened | One commit |
-| R84 | Its pictures can be fetched while it is off | One nginx rule |
+| R84 | Settled itself: it was about the game's pictures while the game was switched off | None |
 
 ### What players see
 

@@ -9,8 +9,7 @@
    A player who comes here is on their way in, so a browser without a session gets a guest here, as
    it does when it connects. Everything about the player and the tables is what the servers said
    (`Me`, `GET /lobbies`, `ocho.tables`, `castle.tables`). Ocho's socket and the castle game's are
-   opened only when the dialog is, and the castle game's never while it is switched off. The game
-   saved on this device is read from where the renderer keeps it. Sitting down at a Skull King table
+   opened only when the dialog is. The game saved on this device is read from where the renderer keeps it. Sitting down at a Skull King table
    is not done here: the online screens do it. An Ocho table or a castle one is sat down at by its id,
    and that game's page takes it from there. */
 import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
@@ -24,7 +23,7 @@ import type { Online } from '../net/online';
 import type { OchoClient, OchoLink } from '../ocho/client';
 import { ChoiceButton } from '../ocho/Ocho';
 import type { OpenTable } from '../ocho/wire';
-import type { LobbyId, LobbySummary, Me, Season, ServerConfig } from '../protocol/generated';
+import type { LobbyId, LobbySummary, Me, Season } from '../protocol/generated';
 import type { OpenTable as CastleTable } from '../protocol/generated/castle';
 import { initialOf } from '../online/parts';
 import { reloadPage } from '../online/reload';
@@ -37,7 +36,7 @@ import type { Shelf } from './catalog';
 import { FootLinks, Footer, GoContext, Link, Nav, useTitle, useWide } from './Frame';
 import type { Who } from './Frame';
 import { Icon } from './icons';
-import { doors, near, Shelves } from './Landing';
+import { DOORS, near, Shelves } from './Landing';
 import type { Door, Game } from './Landing';
 import { Jump, resumeOf } from './Resume';
 import { savedGame } from './saved';
@@ -681,7 +680,7 @@ export interface GamesProps {
   online: Online;
   /** Ocho's connection, kept by the page. Games opens it only when the open games are looked at. */
   ocho: OchoClient;
-  /** The castle game's, likewise, and never while the server has the game switched off. */
+  /** The castle game's, likewise. */
   castle: CastleClient;
   /** Its code, likewise. */
   code: GameCode;
@@ -689,8 +688,6 @@ export interface GamesProps {
   /** The player sits in a lobby on the connection this page still has. */
   seated: boolean;
   season: Season | null | undefined;
-  /** What the server has switched on. Null until it has said. */
-  config: ServerConfig | null;
   /** Sit down at one of Skull King's open tables. */
   onJoin: (id: LobbyId) => void;
   /** Go to the castle game's page, to open a table there. */
@@ -701,7 +698,7 @@ export interface GamesProps {
 const joinRefusal = (code: string, message: string): string =>
   code === 'NOT_FOUND' ? 'That table is gone.' : code === 'LOBBY_FULL' ? 'That table is full.' : message;
 
-export function Games({ online, ocho, castle, code, who, seated, season, config, onJoin, onOpenCastle }: GamesProps) {
+export function Games({ online, ocho, castle, code, who, seated, season, onJoin, onOpenCastle }: GamesProps) {
   const title = useTitle('GameOn · Games');
   const wide = useWide();
   const go = useContext(GoContext);
@@ -731,13 +728,11 @@ export function Games({ online, ocho, castle, code, who, seated, season, config,
     session = me != null,
     resume = resumeOf(me, seated, saved),
     link = ochoState.link,
-    live = doors(config),
-    castleOn = live.some((door) => door.game === 'castle'),
     castleLink = castleState.link,
     // A player's own table is on the server's list too. It is not one to join.
-    castleTables = (castleOn && castleState.tables?.filter((table) => table.id !== castleState.lobby?.id)) || null,
+    castleTables = castleState.tables?.filter((table) => table.id !== castleState.lobby?.id) ?? null,
     // Trying again does nothing about these two, or takes the seat from the tab that has it.
-    castleHalt = castleOn && (castleLink === 'superseded' || castleLink === 'unsupported') ? castleLink : null,
+    castleHalt = castleLink === 'superseded' || castleLink === 'unsupported' ? castleLink : null,
     // The You sheet is a phone's: a window that grows wide closes it. The open games stay open.
     youOpen = !wide && you;
 
@@ -775,12 +770,12 @@ export function Games({ online, ocho, castle, code, who, seated, season, config,
     };
   }, [ocho, finder, link, ochoRound]);
 
-  // The castle game's socket and list, the same way, and only while there is such a game.
+  // The castle game's socket and list, the same way.
   useEffect(() => {
-    if (castleOn && finder && session) castle.open();
-  }, [castle, castleOn, finder, session]);
+    if (finder && session) castle.open();
+  }, [castle, finder, session]);
   useEffect(() => {
-    if (!castleOn || !finder || castleLink !== 'online') return;
+    if (!finder || castleLink !== 'online') return;
     let stale = false;
     void castle.send({ t: 'castle.tables' }).then((r) => {
       if (!stale) setCastleLoad(r.ok ? 'ready' : 'failed');
@@ -788,7 +783,7 @@ export function Games({ online, ocho, castle, code, who, seated, season, config,
     return () => {
       stale = true;
     };
-  }, [castle, castleOn, finder, castleLink, castleRound]);
+  }, [castle, finder, castleLink, castleRound]);
 
   const againSk = (): void => {
     setSk((was) => ({ state: 'loading', open: was.open }));
@@ -921,7 +916,7 @@ export function Games({ online, ocho, castle, code, who, seated, season, config,
             <Shelves shelf={shelf} onPick={setShelf} />
           </div>
           {resume && <Jump resume={resume} game="Skull King" />}
-          <LiveGames games={live} shelf={shelf} onNearCastle={nearCastle} />
+          <LiveGames games={DOORS} shelf={shelf} onNearCastle={nearCastle} />
           {me && !me.guest && !wide && (
             <Link to={AT.ranked} className="btn blue go-btn full go-mobile-ranked">
               Skull King · Find a ranked game
@@ -932,7 +927,7 @@ export function Games({ online, ocho, castle, code, who, seated, season, config,
               <section className="go-lib-find" aria-labelledby="go-find-title">
                 <h2 id="go-find-title">Open games</h2>
                 <div className="go-lib-find-card">
-                  <p>{listed(live.map((door) => door.name))}, in one list.</p>
+                  <p>{listed(DOORS.map((door) => door.name))}, in one list.</p>
                   <button type="button" className="btn go-btn" onClick={openFinder}>
                     <Icon name="search" />
                     Look for open games
@@ -966,7 +961,7 @@ export function Games({ online, ocho, castle, code, who, seated, season, config,
         <Sheet title="Open games" onClose={closeFinder} className="go-finder" first={search}>
           <div className="go-finder-inert" inert={sitting.ask != null}>
             <Finder
-              games={live.map((door) => door.game)}
+              games={DOORS.map((door) => door.game)}
               sk={sk}
               ochoTables={ochoState.tables}
               ochoLoad={ochoLoad}

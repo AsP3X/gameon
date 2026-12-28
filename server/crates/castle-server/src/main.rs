@@ -2,12 +2,10 @@
 //!
 //! Listens on `CASTLE_HOST`:`CASTLE_PORT`, or `127.0.0.1:8093`. This process does not serve
 //! accounts: a player signs in on the API, and this server reads the same `skt_session` cookie.
-//! With `CASTLE_ENABLED` set to anything but `1` only the health check answers, and no database is
-//! needed.
 
 use std::io::{Error, ErrorKind};
 
-use castle_server::{App, Waits, closed_router, open_router, switched_on};
+use castle_server::{App, Waits, router};
 use tracing_subscriber::EnvFilter;
 
 /// What is logged when `RUST_LOG` says nothing.
@@ -18,12 +16,7 @@ async fn main() -> Result<(), Error> {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(LOG));
     tracing_subscriber::fmt().with_env_filter(filter).init();
     let address = listen_on()?;
-    let router = if switched_on(setting("CASTLE_ENABLED").as_deref()) {
-        open_router(connect().await?)
-    } else {
-        tracing::info!("castle combo is switched off: only the health check answers");
-        closed_router()
-    };
+    let router = router(connect().await?);
     let listener = tokio::net::TcpListener::bind(&address).await?;
     tracing::info!("castle combo listening on {address}");
     axum::serve(listener, router)

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /* The castle game's home, its waiting room and its three addresses, on the whole page: the account
-   server is the mock with the game switched on, and the game's own server is a fake the test speaks
+   server is the mock, and the game's own server is a fake the test speaks
    for (./fake.ts). What a player presses, what the page sends, and what it shows of the answers. */
 import { act, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -177,7 +177,7 @@ beforeEach(() => {
   reload.mockClear();
   document.body.innerHTML = '<div id="root"></div>';
   host = document.querySelector<HTMLDivElement>('#root') ?? document.createElement('div');
-  server = new MockServer({ castle: true });
+  server = new MockServer();
   page = server.browser();
   castle = fakeCastle();
   myId = '';

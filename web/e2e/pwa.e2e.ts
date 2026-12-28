@@ -9,6 +9,7 @@ import { readdir } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { GAME } from '../src/castle/names';
 import { startMockHost } from './mockHost';
 import { freePort, launch, stopChild, viteCommand, WEB } from './stage';
 
@@ -197,9 +198,9 @@ describe('the built page as an app', () => {
     await page.getByRole('heading', { name: 'Games', exact: true }).waitFor();
     await page.getByText('Not connected. Trying again…').waitFor();
     expect(new URL(page.url()).pathname).toBe('/games');
-    // Castle Combo is there only when the server says so, and nobody does: its address names no game.
+    // Castle Combo's code is not in the kept page, which says so in the game's place.
     await page.goto(`${url}/games/castle`);
-    await page.getByRole('heading', { name: 'This page can’t be reached right now.' }).waitFor();
+    await page.getByRole('heading', { name: `${GAME.name} can’t be reached right now.` }).waitFor();
     expect(new URL(page.url()).pathname).toBe('/games/castle');
     await page.goto(url);
     await page.getByRole('heading', { name: 'Game night, switched on.' }).waitFor();

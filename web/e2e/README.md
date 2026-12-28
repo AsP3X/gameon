@@ -28,12 +28,12 @@ a free one: a server that checks the `Origin` of the upgrade has to allow the pa
 ### Castle Combo
 
 `castle.e2e.ts` plays against `castle-server`, which has no mock. It needs both real servers on one
-database, with the game switched on, and the game's server at its fast pace:
+database, and the game's server at its fast pace:
 
-| Server          | Start it with                       | The run looks for it at                                   |
-| --------------- | ----------------------------------- | --------------------------------------------------------- |
-| `skt-server`    | `CASTLE_ENABLED=1`                  | `http://127.0.0.1:8080`, or what `SKT_E2E_TARGET` says    |
-| `castle-server` | `CASTLE_ENABLED=1`, `CASTLE_FAST=1` | `http://127.0.0.1:8093`, or what `SKT_CASTLE_TARGET` says |
+| Server          | Start it with   | The run looks for it at                                   |
+| --------------- | --------------- | --------------------------------------------------------- |
+| `skt-server`    | nothing more    | `http://127.0.0.1:8080`, or what `SKT_E2E_TARGET` says    |
+| `castle-server` | `CASTLE_FAST=1` | `http://127.0.0.1:8093`, or what `SKT_CASTLE_TARGET` says |
 
 Start `skt-server` first. Use a database for tests only: every run leaves new guests and games in it.
 Then, from `web/`:

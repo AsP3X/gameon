@@ -261,7 +261,6 @@ impl World {
             standard: skt_protocol::GameSettings::standard(),
             season: Some(rating::season_at(identity::unix_now().get())),
             emotes: skt_protocol::emote_ids(),
-            castle: castle_switch(std::env::var("CASTLE_ENABLED").ok().as_deref()),
         }
     }
 
@@ -1655,13 +1654,6 @@ pub(crate) fn message_id(text: &str) -> Option<MessageId> {
     u32::try_from(id).ok().map(MessageId::new)
 }
 
-/// What `ServerConfig.castle` says for this value of `CASTLE_ENABLED`.
-// Human: The same switch turns castle-server on, so the page offers the game only where its server answers. Anything but exactly 1 is off.
-// Agent: READS the value of CASTLE_ENABLED; RETURNS Some(true) for "1", otherwise None, which leaves the field out of the config.
-fn castle_switch(value: Option<&str>) -> Option<bool> {
-    (value == Some("1")).then_some(true)
-}
-
 /// `queue.join` whose `mode` is neither casual nor ranked.
 fn queue_mode_rejected(text: &str) -> bool {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
@@ -1774,25 +1766,3 @@ fn free_color(members: &[Member]) -> TableColor {
 }
 
 use rand::Rng;
-
-#[cfg(test)]
-mod castle_switch_tests {
-    use super::castle_switch;
-
-    #[test]
-    fn castle_is_only_on_for_exactly_one() {
-        assert_eq!(castle_switch(Some("1")), Some(true));
-        for other in ["", "0", "true", "on", " 1", "1 ", "11"] {
-            assert_eq!(castle_switch(Some(other)), None, "{other:?}");
-        }
-        assert_eq!(castle_switch(None), None);
-    }
-
-    #[test]
-    fn a_config_without_castle_does_not_name_it() {
-        let mut config = super::World::config();
-        config.castle = None;
-        let text = serde_json::to_string(&config).expect("json");
-        assert!(!text.contains("castle"), "{text}");
-    }
-}

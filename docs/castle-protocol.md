@@ -598,8 +598,3 @@ type Score =
 - Another player's `mine` numbers or choice options.
 
 Shuffles use the operating system's randomness. Bots get the view a player in that seat gets.
-
-## The switch
-
-`CASTLE_ENABLED=1` turns the game on. With anything else, only `/castle/v1/health` answers,
-and no database is used.

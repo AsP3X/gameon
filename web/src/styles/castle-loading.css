@@ -95,8 +95,7 @@
 
 /* ---------- a page in outline ----------
    A wait that is over within the moment shows nothing at all; after it the outline comes, and breathes
-   when the wait goes on. One wait has several parts: whether there is such a game, its code, its server's
-   first word. Each part draws its own outline, so the clock runs at the root and not at any of them. */
+   when the wait goes on. One wait has several parts: its code, its server's first word. Each part draws its own outline, so the clock runs at the root and not at any of them. */
 @property --cl-shown {
   syntax: '<number>';
   inherits: true;

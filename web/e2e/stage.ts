@@ -83,8 +83,8 @@ export function freePort(): Promise<number> {
   });
 }
 
-/** The game's server, once it answers and the account server says that the game is switched on. */
-async function castleServer(api: string, target: Stage['target']): Promise<string> {
+/** The game's server, once it answers. */
+async function castleServer(target: Stage['target']): Promise<string> {
   if (target === 'mock')
     throw new Error(
       'Castle Combo needs the real servers: there is no account server to play it against (e2e/README.md)',
@@ -94,8 +94,6 @@ async function castleServer(api: string, target: Stage['target']): Promise<strin
     throw new Error(
       `${castle} does not answer GET /castle/v1/health: start castle-server, or name it in SKT_CASTLE_TARGET`,
     );
-  const config = (await (await fetch(`${api}/api/v1/config`)).json()) as { castle?: boolean };
-  if (config.castle !== true) throw new Error(`${api} has Castle Combo switched off: start it with CASTLE_ENABLED=1`);
   return castle;
 }
 
@@ -183,7 +181,7 @@ export async function openStage({ castle = false }: { castle?: boolean } = {}): 
       closers.push(() => host.close());
       [api, target] = [host.url, 'mock'];
     }
-    const dev = await startDevServer(api, target, castle ? await castleServer(api, target) : null);
+    const dev = await startDevServer(api, target, castle ? await castleServer(target) : null);
     closers.push(() => dev.stop());
     const browser = await launch();
     closers.push(() => browser.close());

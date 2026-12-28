@@ -31,8 +31,7 @@ export const AT = {
   ochoTeams: '/games/ocho/teams',
   ochoRules: '/games/ocho/how-to-play',
   /** The castle game's home, the one address of its waiting room, table and finish, and its rules with
-      all the cards (src/castle). Not under `/castle/`: that is its server. They have a page only while
-      the server has the game switched on; until then they lead where nobody's address does. */
+      all the cards (src/castle). Not under `/castle/`: that is its server. */
   castle: '/games/castle',
   castleTable: '/games/castle/table',
   castleRules: '/games/castle/cards',
@@ -90,7 +89,7 @@ export type Route =
   | { page: 'ocho' }
   | { page: 'ochoTeams' }
   | { page: 'ochoRules' }
-  /* The castle game: likewise, and only while it is switched on. */
+  /* The castle game: likewise. */
   | { page: 'castle' }
   | { page: 'castleTable' }
   | { page: 'castleRules' }

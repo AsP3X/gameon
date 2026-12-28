@@ -35,11 +35,8 @@ export function Bar({ to, label, onBack, me }: { to: string; label: string; onBa
   );
 }
 
-/**
- * What the tab says. The game's name is in it only when it is `known` that there is such a game: until the
- * server has said so, it says `otherwise`.
- */
-const tab = (known: boolean, otherwise: string): string => `GameOn · ${known ? GAME.name : otherwise}`;
+/** What the tab says while the game is not here yet. */
+const TAB = `GameOn · ${GAME.name}`;
 
 /* ---------- something to do first ---------- */
 
@@ -51,8 +48,8 @@ export const UNREACHED = {
 };
 
 /** Something the player has to do before the game goes on here, in the page's place. */
-export function Notice(props: { title: string; text: string; action: string; onAct: () => void; known?: boolean }) {
-  useTitle(tab(props.known ?? true, 'Not connected'));
+export function Notice(props: { title: string; text: string; action: string; onAct: () => void }) {
+  useTitle(TAB);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     button.current?.focus({ preventScroll: true });
@@ -160,12 +157,11 @@ function TableShapes() {
 }
 
 /**
- * A page in outline while it is not known what it shows, or while its code is on the way. It names
- * nothing, and neither does the tab before it is `known` that there is such a game: the server may yet say
- * there is none. Nothing of it is seen before the wait is long enough to notice (castle-loading.css).
+ * A page in outline while it is not known what it shows, or while its code is on the way. Nothing of it
+ * is seen before the wait is long enough to notice (castle-loading.css).
  */
-export function Shapes({ page, known = true }: { page: CastlePage; known?: boolean }) {
-  useTitle(tab(known, 'Loading'));
+export function Shapes({ page }: { page: CastlePage }) {
+  useTitle(TAB);
   const table = page === 'castleTable';
   return (
     <div className={table ? 'cl-shapes cl-table' : 'cl-shapes cl-home'} role="status">

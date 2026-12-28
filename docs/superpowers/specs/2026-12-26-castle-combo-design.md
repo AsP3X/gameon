@@ -46,12 +46,9 @@ nothing here should block them.
   makes the pictures. There is no Grok here (the owner, 2026-12-26).
 - **Name and rights.** The name, the art and the card text belong to Catch Up Games. The art here is
   original and the wording is ours. "Castle Combo" is a working title: the live site is the deployed
-  `dev` build, so before the game is switched on there the owner needs the publisher's permission or
-  a name of our own. Until then it is off there: no tile, its addresses lead where every unknown
-  address leads today, Skull King's home (the app has no "not found" page), and the proxy doesn't
-  pass `/castle/`. It runs locally and in tests. The switch is one server-side setting. The game's
-  name, the Messenger's name and all card names sit in one data file, so a change of names touches
-  nothing else. Don't use code or images from the Game Park or Board Game Arena versions.
+  `dev` build, and the publisher's permission for the name is still open. There is no switch: the game is
+  always on (the owner, 2026-12-28). The game's name, the Messenger's name and all card names sit in one
+  data file, so a change of names touches nothing else. Don't use code or images from the Game Park or Board Game Arena versions.
 - **Green.** Every green button, the picked half of a switch and every progress bar is Duolingo's green,
   `--green` (`#58cc02`); main buttons have the `--green-d` (`#58a700`) edge. The paler `--lime` is only
   for points and for outlining what is in reach or picked, never the fill of a button. Labels on
@@ -454,7 +451,7 @@ clever each bot level is (Easy may miss things, Normal plays the best points for
 looks at what the next player gets), exact easing, and test layout.
 
 Build order: rules, then server and messages, then the shelf for three games, then the table, then
-the finish. The tile is switched on last.
+the finish. The tile comes last.
 
 ---
 

@@ -56,9 +56,6 @@ export interface GameOnProps {
   behind?: boolean;
 }
 
-/** How long the page waits before it asks again for what the server has switched on. */
-const CONFIG_RETRY_MS = 5000;
-
 export function GameOn({
   online,
   state,
@@ -84,10 +81,7 @@ export function GameOn({
   const ocho = given ?? own;
   const [ownCastle] = useState(() => givenCastle ?? new CastleClient(castleTransport));
   const castle = givenCastle ?? ownCastle;
-  // The castle game is there only when the server says so. Null until it has said anything.
-  const { config } = state,
-    castleOn = config && config.castle === true,
-    atCastle = isCastle(route);
+  const atCastle = isCastle(route);
   // At Games and at a game's table the player is on their way in: a browser without a session gets
   // its guest there. The games' own servers read that session and make none of their own.
   const who = useWho(
@@ -96,35 +90,14 @@ export function GameOn({
     route.page === 'games' ||
       route.page === 'ocho' ||
       route.page === 'ochoTeams' ||
-      (castleOn === true && (route.page === 'castle' || route.page === 'castleTable')),
+      route.page === 'castle' ||
+      route.page === 'castleTable',
   );
   const season = state.config ? state.config.season : undefined;
   const account = accountOf(who) != null;
 
-  // Switched off, the castle game's addresses are nobody's.
-  useEffect(() => {
-    if (atCastle && castleOn === false) go(AT.home, { replace: true });
-  }, [atCastle, castleOn, go]);
-  const [configFailed, setConfigFailed] = useState(false);
-  // A page that cannot know yet whether it is there asks again by itself.
-  useEffect(() => {
-    if (!atCastle || castleOn !== null) return;
-    const timer = setInterval(() => {
-      setConfigFailed(true);
-      void online.identify(false);
-    }, CONFIG_RETRY_MS);
-    return () => clearInterval(timer);
-  }, [online, atCastle, castleOn]);
-  // An outline is for a moment. When the server did not answer, or only this answer is missing by the
-  // time it is asked for again, the page says so, and goes on asking.
-  const missing = atCastle && castleOn === null,
-    unanswered = missing && who.is === 'unknown';
-  useEffect(() => {
-    if (unanswered) setConfigFailed(true);
-  }, [unanswered]);
-
-  // Its code is asked for when one of its pages is, and not before the server says there is such a game.
-  const { pages, failed: codeFailed } = usePages(code, atCastle && castleOn === true);
+  // The castle game's code is asked for when one of its pages is.
+  const { pages, failed: codeFailed } = usePages(code, atCastle);
   /** Whether the page says that it did not come. */
   const without = useRef(false);
   useEffect(() => {
@@ -171,7 +144,7 @@ export function GameOn({
         ) : route.page === 'ochoRules' ? (
           <OchoRules />
         ) : isCastle(route) ? (
-          castleOn && pages ? (
+          pages ? (
             <pages.CastlePage
               castle={castle}
               who={who}
@@ -182,19 +155,10 @@ export function GameOn({
               invite={invite?.game === 'castle' ? invite.code : null}
               onAgain={() => void online.identify(true)}
             />
-          ) : castleOn && codeFailed ? (
+          ) : codeFailed ? (
             <Notice {...UNREACHED} onAct={() => void againCode()} />
-          ) : missing && configFailed ? (
-            // It names no game: there may be none here.
-            <Notice
-              known={false}
-              title="This page can’t be reached right now."
-              text="It keeps trying."
-              action="Try again"
-              onAct={() => void online.identify(false)}
-            />
           ) : (
-            <Shapes page={route.page} known={castleOn === true} />
+            <Shapes page={route.page} />
           )
         ) : route.page === 'games' ? (
           <Games
@@ -205,7 +169,6 @@ export function GameOn({
             who={who}
             seated={state.lobby != null}
             season={season}
-            config={config}
             onJoin={onJoin}
             onOpenCastle={() => {
               setInvite({ game: 'castle', code: '' });
@@ -256,7 +219,6 @@ export function GameOn({
             online={online}
             who={who}
             season={season}
-            config={config}
             onNearCastle={nearCastle}
           />
         )}
