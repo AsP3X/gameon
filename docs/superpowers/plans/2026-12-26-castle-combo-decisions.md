@@ -2,7 +2,7 @@
 
 What was decided while [the plan](2026-12-26-castle-combo.md) was carried out, without asking the
 owner each time, and what it would cost to change it. Then what is still open. As of commit
-`de8c4b5`. The numbers are those of the work log.
+`de8c4b5`, and of `6cdf7d4` for the pictures. The numbers are those of the work log.
 
 ## Before the game is switched on
 
@@ -126,12 +126,15 @@ Holiness's white cap, which may recall a real pope.
 - Two browser checks could be stricter: whether the code was really held back, and whether something
   lies over the edge of a button.
 - Older browser scripts: `score.e2e.ts` fails in one place at two sizes, and the ranked script fails
-  against the mock server. No script plays Ocho.
+  against the mock server. No script plays a hand of Ocho.
 - In the design, "27 left" stands 3 px higher in the wide frames than on the page.
 - `deploy.sh --backup` (older) ignores a changed database user or name and leaves an empty file.
 - `AGENTS.md` and `docs/agent-rules/` still name Grok and the old lint command.
 
 ## What was tested on `de8c4b5`
+
+The page's check, tests and build ran once more on `b74d6c7`, with all pictures and three fixes for
+Ocho: 1837 passed, no errors.
 
 | What | Result |
 | ---- | ------ |

@@ -451,8 +451,7 @@ Farmer 7, Shepherd 12, keys 4. **81 points.**
 
 The inside of the engine and the server, table names, how the page is split into components, how
 clever each bot level is (Easy may miss things, Normal plays the best points for now, Hard also
-looks at what the next player gets), the order in which the remaining 51 pictures are made,
-exact easing, and test layout.
+looks at what the next player gets), exact easing, and test layout.
 
 Build order: rules, then server and messages, then the shelf for three games, then the table, then
 the finish. The tile is switched on last.
