@@ -170,6 +170,17 @@ fn card_data_reads_as_the_contract_says() {
     );
 }
 
+/// The upper shield of a printed card is always the one that comes first in this order.
+#[test]
+fn two_shields_stand_in_the_printed_order() {
+    for info in cards() {
+        if let [first, second] = info.shields {
+            let at = |shield| Shield::ALL.iter().position(|other| other == shield);
+            assert!(at(first) <= at(second), "{}", info.slug);
+        }
+    }
+}
+
 // ---------------------------------------------------------------- the shape of a castle
 
 #[test]

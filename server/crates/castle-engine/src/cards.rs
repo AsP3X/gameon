@@ -1015,7 +1015,7 @@ static CARDS: [CardInfo; 78] = [
         69,
         "stable-boy",
         4,
-        &[Peasantry, Nobility],
+        &[Nobility, Peasantry],
         &[each(1, Keys, NOBILITY)],
         per(3, PEASANTRY, Area::Column),
     ),
