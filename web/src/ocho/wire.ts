@@ -1,8 +1,8 @@
 /* Ocho's wire, as docs/ocho-protocol.md writes it and `ocho-server` sends it. Ocho is not in
    `skt-protocol`, so there is nothing generated for it: these types follow the server's serde
-   shapes (server/crates/ocho-server/src/room.rs, server/crates/ocho-engine/src/game.rs).
+   shapes (server/crates/ocho-server/src/room.rs and table.rs, server/crates/ocho-engine/src/game.rs).
 
-   A frame from the server is checked before the page uses it. A frame that is not one of the five
+   A frame from the server is checked before the page uses it. A frame that is not one of these
    kinds, or that lacks what its kind must carry, is dropped: the page draws only what it can read. */
 
 export type Color = 'red' | 'blue' | 'green' | 'yellow';
@@ -82,12 +82,32 @@ export interface Lobby {
   players: number;
   teams: boolean;
   firstTo500: boolean;
-  /** The level of every bot at the table. Absent until the host picks one or the first bot sits down. */
+  /** The level of every bot. Absent at a table without bots, where nobody plays for a player who is gone. */
   bots?: BotLevel;
-  /** In seat order when the hand is dealt: the first member is seat 0. Who leaves the result is taken out, and
-      the others move up (`OchoState.seats` keeps who sat where). */
+  /** In seat order when the hand is dealt: the first member is seat 0. Who leaves is taken out, and the others
+      move up. `ocho.seats` says who sat where. */
   members: Member[];
   started: boolean;
+}
+
+/**
+ * Whether a seat's player is there. `away`: connected, and has missed two turns in a row. `out`: the seat is
+ * given up or lost, and a bot plays it. `gone`: the same, and nobody plays it.
+ */
+export type SeatStatus = 'online' | 'offline' | 'away' | 'bot' | 'out' | 'gone';
+const STATUSES: SeatStatus[] = ['online', 'offline', 'away', 'bot', 'out', 'gone'];
+
+export interface SeatInfo {
+  /** Another player typed it. */
+  name: string;
+  status: SeatStatus;
+}
+
+/** The table waits for a person: for whom, how long still when this was sent, and how long in all, in ms. */
+export interface Clock {
+  seat: number;
+  left: number;
+  of: number;
 }
 
 /** How long a match runs: one hand, or until somebody has 500. */
@@ -124,6 +144,8 @@ export type ServerFrame =
   | { t: 'err'; re: number; code: string; message: string }
   | { t: 'ocho.lobby'; lobby: Lobby }
   | { t: 'ocho.tables'; tables: OpenTable[] }
+  | { t: 'ocho.seats'; seats: SeatInfo[]; clock: Clock | null }
+  | { t: 'ocho.lost' }
   | { t: 'ocho.view'; view: View };
 
 /** A frame to the server, without its correlation id. */
@@ -137,12 +159,13 @@ export type Intent =
   | { t: 'ocho.start' }
   | { t: 'ocho.addBot' }
   | { t: 'ocho.removeBot'; index: number }
-  | { t: 'ocho.bots'; bots: BotLevel }
+  | { t: 'ocho.bots'; bots: BotLevel | null }
   | { t: 'ocho.play'; card: number; color?: Color }
   | { t: 'ocho.draw' }
   | { t: 'ocho.keep' }
   | { t: 'ocho.color'; color: Color }
-  | { t: 'ocho.next' };
+  | { t: 'ocho.next' }
+  | { t: 'ocho.back' };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -327,6 +350,20 @@ export function parseTables(v: unknown): OpenTable[] | null {
   return out;
 }
 
+function parseSeats(v: unknown): SeatInfo[] | null {
+  if (!Array.isArray(v)) return null;
+  const out: SeatInfo[] = [];
+  for (const seat of v) {
+    const status = isObj(seat) ? STATUSES.find((s) => s === seat.status) : undefined;
+    if (status === undefined || !isObj(seat) || !isStr(seat.name)) return null;
+    out.push({ name: seat.name, status });
+  }
+  return out;
+}
+
+const parseClock = (v: unknown): Clock | null =>
+  isObj(v) && isInt(v.seat) && isInt(v.left) && isInt(v.of) ? { seat: v.seat, left: v.left, of: v.of } : null;
+
 /** One text frame from the server, or null when it is not one the page can read. */
 export function parseFrame(data: unknown): ServerFrame | null {
   if (typeof data !== 'string') return null;
@@ -352,6 +389,13 @@ export function parseFrame(data: unknown): ServerFrame | null {
       const tables = parseTables(v.tables);
       return tables && { t: 'ocho.tables', tables };
     }
+    case 'ocho.seats': {
+      const seats = parseSeats(v.seats),
+        clock = optional(v.clock, parseClock);
+      return seats && clock !== undefined ? { t: 'ocho.seats', seats, clock } : null;
+    }
+    case 'ocho.lost':
+      return { t: 'ocho.lost' };
     case 'ocho.view': {
       const view = parseView(v.view);
       return view && { t: 'ocho.view', view };

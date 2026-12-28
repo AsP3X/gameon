@@ -77,7 +77,9 @@ there is none of them (CI), install Playwright's own once: `npx playwright-core 
   Combo's pictures, code and styles must not be among what the browser keeps.
 - `ocho.e2e.ts`: Ocho's pages in a window: the menu at the table, on the match score and on the result is
   opened and pressed at three sizes in both themes, and the contrast of the line under the match score is
-  measured. It answers Ocho's socket itself, so it needs no game server and runs with
+  measured. Its second group is who is at the table: players who are offline, away, out or gone, the ring
+  of the clock, the question before a match is left, a lost connection, a lost seat, a match nobody wins
+  and the host's choice of bots, each at the three sizes in both themes. It answers Ocho's socket itself, so it needs no game server and runs with
   `SKT_E2E_TARGET=mock`.
 - `castle.e2e.ts`: Castle Combo. The home on a wide window, where nothing may lie over what sets up a
   solo game; the outline of a table that is still loading, which must stand where the table then is; a

@@ -13,10 +13,10 @@ import type { Me } from '../protocol/generated';
 import { Sound } from '../sound/sound';
 import { OchoClient } from './client';
 import { TableMotion } from './motion';
-import { aLobby, aView, card, fakeOcho } from './fake';
+import { aLobby, aView, card, fakeOcho, theSeats } from './fake';
 import type { FakeOcho } from './fake';
 import { OchoPage, OchoRules } from './Ocho';
-import type { View } from './wire';
+import type { Lobby, View } from './wire';
 
 let host: HTMLDivElement;
 let root: Root | null = null;
@@ -82,9 +82,10 @@ async function render(node: React.ReactNode): Promise<void> {
 }
 const page = (teams = false) => <OchoPage ocho={ocho} who={who} teams={teams} go={(path) => went.push(path)} />;
 /** At the table: seated as Remy (seat 0) in a full, dealt lobby, with this view. */
-async function atTable(view: View, players = 8): Promise<void> {
+async function atTable(view: View, players = 8, change: Partial<Lobby> = {}): Promise<void> {
   await render(page());
-  await push({ t: 'ocho.lobby', lobby: aLobby({ started: true }, players, players) });
+  await push({ t: 'ocho.lobby', lobby: aLobby({ started: true, ...change }, players, players) });
+  await push(theSeats({}, null, players));
   await push({ t: 'ocho.view', view });
 }
 
@@ -197,16 +198,44 @@ describe('the table waiting', () => {
     expect(sent()[1]).toEqual({ t: 'ocho.removeBot', index: 2 });
   });
 
-  it('shows Normal until the host picks a skill, and sends the one picked', async () => {
+  it('is a table without bots until the host picks a skill, and can be one again', async () => {
     await render(page());
     await push({ t: 'ocho.lobby', lobby: aLobby({ players: 4 }, 1, 4) });
-    const skill = $$('.oc-levels .oc-choice');
-    expect(skill.map((b) => b.textContent)).toEqual(['EasyMakes mistakes', 'NormalSolid play', 'HardReads the table']);
-    expect(button('Normal').getAttribute('aria-pressed')).toBe('true');
-    await press('Normal');
+    const pressed = (): string[] =>
+      $$('.oc-levels .oc-choice')
+        .filter((b) => b.getAttribute('aria-pressed') === 'true')
+        .map((b) => b.querySelector('b')?.textContent ?? '');
+    expect(texts('.oc-levels .oc-choice')).toEqual([
+      'No botsPeople only',
+      'EasyMakes mistakes',
+      'NormalSolid play',
+      'HardReads the table',
+    ]);
+    expect(pressed()).toEqual(['No bots']);
+    await press('No bots');
     expect(sent()).toEqual([]);
     await press('Hard');
     expect(sent()).toEqual([{ t: 'ocho.bots', bots: 'hard' }]);
+    await answer();
+    await push({ t: 'ocho.lobby', lobby: aLobby({ players: 4, bots: 'hard' }, 1, 4) });
+    expect(pressed()).toEqual(['Hard']);
+    await press('No bots');
+    expect(sent()[1]).toEqual({ t: 'ocho.bots', bots: null });
+  });
+
+  it('says before the deal what happens when a player drops out', async () => {
+    await render(page());
+    const line = (): string | undefined => $('.oc-drops')?.textContent ?? undefined;
+    await push({ t: 'ocho.lobby', lobby: aLobby({ players: 4 }, 2, 4) });
+    expect(line()).toBe('If a player drops out, the match goes on without them. With one player left, it ends.');
+    await push({ t: 'ocho.lobby', lobby: aLobby({ players: 4, teams: true }, 2, 4) });
+    expect(line()).toBe('If a player drops out, the match ends.');
+    await push({ t: 'ocho.lobby', lobby: aLobby({ players: 4, teams: true, bots: 'easy' }, 2, 4) });
+    expect(line()).toBe('If a player drops out, a bot plays on for them.');
+    // A guest reads the same.
+    await push({ t: 'ocho.lobby', lobby: aLobby({ players: 2, host: 'u1' }, 2, 2) });
+    expect($('.oc-skill-text')?.textContent).toBe('No bots');
+    expect(line()).toBe('If a player drops out, the match ends.');
   });
 
   it('shows a guest the skill as words, with no Add, Remove or Start', async () => {
@@ -222,7 +251,7 @@ describe('the table waiting', () => {
     expect(labels).not.toContain('Add a bot');
     expect(labels).not.toContain('Remove Luz');
     expect(labels).not.toContain('Start');
-    expect($('.oc-panel .oc-field > p.oc-muted')).toBeNull();
+    expect(texts('p')).not.toContain('Add a bot, or give them the code.');
   });
 
   it('puts the team on each seat of a teams table, bots too', async () => {
@@ -582,6 +611,229 @@ describe('the table', () => {
   });
 });
 
+describe('who is there', () => {
+  const theirs = (seat: number, change: Partial<View> = {}): View =>
+    aView({ must: 'none', legal: [], turn: seat, ...change });
+  const status = (): string | null => $('.oc-status')?.textContent ?? null;
+  const dialog = (): HTMLElement | null => $('[role="alertdialog"]');
+  const pass = (ms: number): Promise<void> => act(() => vi.advanceTimersByTimeAsync(ms).then(() => {}));
+
+  it('marks the seats whose player is not simply there, and shows no cards on a seat that is gone', async () => {
+    await atTable(aView());
+    expect(texts('.oc-seat .presence')).toEqual([]);
+    await push(theSeats({ 1: 'offline', 2: 'away', 3: 'out', 4: 'gone', 5: 'bot' }));
+    expect(texts('.oc-seat .presence')).toEqual(['Offline', 'Away', 'Out', 'Gone']);
+    expect(texts('.oc-seat.oc-gone .oc-seat-name')).toEqual(['Dev']);
+    expect($('[data-seat="4"] .oc-count')).toBeNull();
+    expect($('[data-seat="3"] .oc-count')).not.toBeNull();
+    expect(texts('.oc-match-rail li small').filter((line) => line === 'Gone')).toHaveLength(1);
+  });
+
+  it('says what happens on the turn of a player who is not there', async () => {
+    await atTable(theirs(1), 8, { bots: 'easy' });
+    expect(status()).toBe('Ana to play');
+    await push(theSeats({ 1: 'offline' }));
+    expect(status()).toBe('Ana has lost the connection · their time runs on');
+    await push(theSeats({ 1: 'away' }));
+    expect(status()).toBe('Ana is away · a bot plays for them');
+    await push(theSeats({ 1: 'out' }));
+    expect(status()).toBe('Ana is out · a bot plays for them');
+    await push(theSeats({ 1: 'bot' }));
+    expect(status()).toBe('Ana to play');
+    await push({ t: 'ocho.lobby', lobby: aLobby({ started: true }) });
+    await push(theSeats({ 1: 'away' }));
+    expect(status()).toBe('Ana is away · their turn is missed');
+  });
+
+  it('runs a ring round the seat the table waits for, and does not start it again for the same wait', async () => {
+    await atTable(theirs(3));
+    expect($('.ring')).toBeNull();
+    await push(theSeats({}, { seat: 3, left: 20_000, of: 40_000 }));
+    expect($$('.ring')).toHaveLength(1);
+    const ring = $('[data-seat="3"] .ring');
+    expect(ring?.style.getPropertyValue('--gone')).toBe('50');
+    expect(ring?.style.getPropertyValue('--left')).toBe('20000ms');
+    await pass(2000);
+    await push(theSeats({ 5: 'offline' }, { seat: 3, left: 17_990, of: 40_000 }));
+    expect($('[data-seat="3"] .ring')).toBe(ring);
+    expect(ring?.style.getPropertyValue('--left')).toBe('20000ms');
+    // They moved, and it is their turn once more.
+    await push(theSeats({}, { seat: 3, left: 40_000, of: 40_000 }));
+    expect($('[data-seat="3"] .ring')).not.toBe(ring);
+    expect($('[data-seat="3"] .ring')?.style.getPropertyValue('--left')).toBe('40000ms');
+  });
+
+  it('counts your own last ten seconds in figures, and tells them once', async () => {
+    await atTable(aView());
+    await push(theSeats({}, { seat: 0, left: 12_000, of: 30_000 }));
+    const pill = (): string | null => $('.oc-you .pill.gold')?.textContent ?? null,
+      aloud = (): string | null => $('.oc-you [role="status"]')?.textContent ?? null;
+    expect($('.oc-you .ring')).not.toBeNull();
+    expect($$('.ring')).toHaveLength(1);
+    await pass(1000);
+    expect(pill()).toBe('Your turn');
+    expect(aloud()).toBe('');
+    await pass(1000);
+    expect(pill()).toBe('Your turn · 10 s');
+    expect(aloud()).toBe('10 seconds left');
+    await pass(3000);
+    expect(pill()).toBe('Your turn · 7 s');
+    expect(aloud()).toBe('10 seconds left');
+    await push(theSeats({}, { seat: 0, left: 30_000, of: 30_000 }));
+    expect(pill()).toBe('Your turn');
+    expect(aloud()).toBe('');
+  });
+
+  it('keeps the card you lifted when somebody else comes or goes', async () => {
+    await atTable(aView());
+    await press('Yellow 7');
+    expect($$('.oc-hand-card.oc-on')).toHaveLength(1);
+    await push(theSeats({ 2: 'offline' }, { seat: 0, left: 9000, of: 30_000 }));
+    expect($$('.oc-hand-card.oc-on')).toHaveLength(1);
+  });
+
+  it('tells you that you are away, and takes your word that you are back', async () => {
+    await atTable(theirs(1), 8, { bots: 'normal' });
+    await push(theSeats({ 0: 'away' }));
+    expect($('.oc-away-note p')?.textContent).toBe('You are away. A bot plays your turns.');
+    await press('I’m back');
+    expect(sent()).toEqual([{ t: 'ocho.back' }]);
+    await answer();
+    await push({ t: 'ocho.lobby', lobby: aLobby({ started: true }) });
+    expect($('.oc-away-note p')?.textContent).toBe('You are away. Your turns are missed.');
+    await push(theSeats());
+    expect($('.oc-away-note')).toBeNull();
+  });
+
+  it('covers the table while there is no connection, and says what that costs', async () => {
+    const text = (): string | null => $('#oc-ask-text')?.textContent ?? null;
+    await atTable(aView(), 8, { bots: 'normal' });
+    expect(dialog()).toBeNull();
+    await act(async () => fake.drop());
+    expect(dialog()?.querySelector('h2')?.textContent).toBe('Connection lost');
+    expect(text()).toBe(
+      'Getting you back to the table. A bot plays for you when your time runs out. Miss two turns in a row and you lose your seat.',
+    );
+    expect($('.oc-table')?.closest('[inert]')).not.toBeNull();
+    expect(document.activeElement?.textContent).toBe('Try now');
+    await press('Try now');
+    expect(fake.opened).toBe(2);
+    expect(dialog()).toBeNull();
+    expect($('.oc-table')?.closest('[inert]')).toBeNull();
+    await push({ t: 'ocho.lobby', lobby: aLobby({ started: true }) });
+    await act(async () => fake.drop());
+    expect(text()).toBe(
+      'Getting you back to the table. Your turn is missed when your time runs out, and you draw. Miss two turns in a row and you lose your seat.',
+    );
+  });
+
+  it('says that a table of bots waits for you, and covers no match that is over', async () => {
+    await atTable(aView({}, 3), 3, { bots: 'normal' });
+    await push(theSeats({ 1: 'bot', 2: 'bot' }, null, 3));
+    await act(async () => fake.drop());
+    expect($('#oc-ask-text')?.textContent).toBe(
+      'Getting you back to the table. It waits for you: no card is played while you are away.',
+    );
+    await press('Try now');
+    await push({ t: 'ocho.view', view: aView({ phase: 'over', must: 'none', matchWinner: 1 }, 3) });
+    await act(async () => fake.drop());
+    expect(dialog()).toBeNull();
+  });
+
+  it('leaves a running match only after asking, and keeps the seat when you stay', async () => {
+    await atTable(aView());
+    await press('Menu');
+    await press('Leave the match');
+    expect($('.oc-menu')).toBeNull();
+    expect(dialog()?.querySelector('h2')?.textContent).toBe('Leave the match?');
+    expect($('.oc-table')?.closest('[inert]')).not.toBeNull();
+    expect(document.activeElement?.textContent).toBe('Stay at the table');
+    await press('Stay at the table');
+    expect(dialog()).toBeNull();
+    await press('Menu');
+    await press('Leave the match');
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    expect(dialog()).toBeNull();
+    expect(sent()).toEqual([]);
+    await press('Menu');
+    await press('Leave the match');
+    await press('Leave the match');
+    expect(sent()).toEqual([{ t: 'ocho.leave' }]);
+    await answer();
+    expect(ocho.getState().lobby).toBeNull();
+    expect($('.oc-sit')).not.toBeNull();
+    expect(dialog()).toBeNull();
+  });
+
+  it('says what your leaving does to the match', async () => {
+    const asked = async (players: number, change: Partial<Lobby>, seats: object): Promise<string | null> => {
+      await push({ t: 'ocho.lobby', lobby: aLobby({ started: true, ...change }, players, players) });
+      await push(seats);
+      await push({ t: 'ocho.view', view: aView({}, players) });
+      await press('Menu');
+      await press('Leave the match');
+      const text = $('#oc-ask-text')?.textContent ?? null;
+      await press('Stay at the table');
+      return text;
+    };
+    await render(page());
+    expect(await asked(4, { bots: 'easy' }, theSeats({ 3: 'bot' }, null, 4))).toBe(
+      'A bot plays your cards to the end of the match. You can’t come back to it.',
+    );
+    expect(await asked(4, { bots: 'easy' }, theSeats({ 1: 'bot', 2: 'out', 3: 'bot' }, null, 4))).toBe(
+      'You are the only player at the table, so the match ends here.',
+    );
+    expect(await asked(4, {}, theSeats({}, null, 4))).toBe(
+      'The others play on without you. You can’t come back to this match.',
+    );
+    expect(await asked(4, {}, theSeats({ 1: 'gone', 3: 'gone' }, null, 4))).toBe(
+      'Then only Ben is left. The match ends, and nobody wins.',
+    );
+    expect(await asked(4, { teams: true }, theSeats({}, null, 4))).toBe(
+      'A team can’t play on with one. The match ends for everybody, and nobody wins.',
+    );
+  });
+
+  it('stays at the table when the server refuses to let you go, and says so', async () => {
+    await atTable(aView());
+    await press('Menu');
+    await press('Leave the match');
+    await press('Leave the match');
+    await act(async () => {
+      fake.err('INTERNAL', 'Something went wrong.');
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(dialog()?.querySelector('.alert')?.textContent).toBe('Something went wrong.');
+    expect(ocho.getState().view).not.toBeNull();
+  });
+
+  it('can be left between two hands, and is over without a question', async () => {
+    const between = aView({ phase: 'between', must: 'none', hand: [], legal: [], handWinner: 1 });
+    await atTable(between);
+    await press('Menu');
+    await press('Leave the match');
+    expect(dialog()).not.toBeNull();
+    // The match ends while the question is up: there is nothing left to ask.
+    await push({ t: 'ocho.view', view: { ...between, phase: 'over', matchWinner: 1 } });
+    expect(dialog()).toBeNull();
+    await press('Menu');
+    expect(texts('.oc-menu-item')).toEqual(['How to play', 'Games']);
+  });
+
+  it('tells you on the sit-down page that you lost your seat', async () => {
+    await atTable(aView());
+    await push({ t: 'ocho.lost' });
+    expect($('.oc-sit')).not.toBeNull();
+    expect($('.oc-lost')?.textContent).toBe(
+      'You lost your seatYour connection was gone for two turns in a row. That match no longer waits for you.',
+    );
+    await push({ t: 'ocho.lobby', lobby: aLobby({ id: 'l2', players: 4 }, 1, 4) });
+    expect($('.oc-lost')).toBeNull();
+  });
+});
+
 describe('the match score', () => {
   const between = aView({
     phase: 'between',
@@ -609,9 +861,31 @@ describe('the match score', () => {
     expect(sent()).toEqual([{ t: 'ocho.next' }]);
   });
 
-  it('waits for the one who went out to deal', async () => {
-    await atTable({ ...between, must: 'none', handWinner: 1, handPoints: [0, 77, 0] }, 3);
+  it('waits for the one who has to deal, with their clock, and for nobody who is not there', async () => {
+    const theirs = { ...between, must: 'none' as const, handWinner: 1, handPoints: [0, 77, 0] };
+    await atTable(theirs, 3);
+    await push(theSeats({}, { seat: 1, left: 20_000, of: 20_000 }, 3));
     expect($('.oc-score-actions')?.textContent).toBe('Waiting for Ana to deal the next hand');
+    expect(texts('.oc-row:has(.ring) .oc-row-text b')).toEqual(['Ana']);
+    await push(theSeats({ 1: 'offline' }, null, 3));
+    expect($('.oc-score-actions')?.textContent).toBe('The next hand comes in a moment');
+    expect($('.ring')).toBeNull();
+    expect(texts('.oc-score-rows .oc-row-text small')).toEqual([
+      '1st place',
+      '2nd place',
+      'Went out · +77 this hand · Offline',
+    ]);
+    // Ana does not deal any more: the next seat does.
+    await push(theSeats({ 1: 'gone' }, { seat: 2, left: 20_000, of: 20_000 }, 3));
+    expect($('.oc-score-actions')?.textContent).toBe('Waiting for Ben to deal the next hand');
+  });
+
+  it('says that the next hand is dealt without you when you have a clock', async () => {
+    await atTable(between, 3);
+    expect($('.oc-score-actions')?.textContent).toBe('Next hand');
+    await push(theSeats({}, { seat: 0, left: 20_000, of: 20_000 }, 3));
+    expect($('.oc-score-actions')?.textContent).toBe('Next handIt is dealt without you when your time is up.');
+    expect(texts('.oc-row:has(.ring) .oc-row-text b')).toEqual(['You']);
   });
 
   it('sounds the sheet once for the hand: good when you went out', async () => {
@@ -674,19 +948,37 @@ describe('the match won', () => {
     expect(texts('.oc-won-rows .oc-row-text b')).toEqual(['Ben', 'You', 'Ana']);
   });
 
-  it('gives no seat the name of another when the page opens on a result somebody has left', async () => {
-    // Who sat where is not in what the server still sends: Ben would stand on Ana's seat.
+  it('gives every seat its name when the page opens on a result somebody has left', async () => {
     await render(page());
     await push({ t: 'ocho.lobby', lobby: without('Ana') });
+    await push(theSeats({}, null, 3));
     await push({ t: 'ocho.view', view: over });
-    expect($('h1')?.textContent).toBe('Seat 3 wins the match');
-    expect(texts('.oc-won-rows .oc-row-text b')).toEqual(['Seat 3', 'You', 'Seat 2']);
+    expect($('h1')?.textContent).toBe('Ben wins the match');
+    expect(texts('.oc-won-rows .oc-row-text b')).toEqual(['Ben', 'You', 'Ana']);
+  });
+
+  it('says who is gone when the match could not go on, and gives nobody a place', async () => {
+    const ended = { ...over, scores: [77, 0, 120], matchWinner: null, handWinner: null, handPoints: null };
+    await atTable(ended, 3);
+    await push(theSeats({ 1: 'gone' }, null, 3));
+    expect($('h1')?.textContent).toBe('The match is over');
+    expect($('.oc-won-why')?.textContent).toBe('Ana is gone, so nobody wins. The points stay as they were.');
+    expect(texts('.oc-won-rows .oc-row')).toEqual(['BBen120', 'YYou77', 'AAnaGone0']);
+    // What a match runs to says nothing about one that stopped.
+    expect($('.oc-score-meta')).toBeNull();
+    await push(theSeats({ 1: 'gone', 2: 'gone' }, null, 3));
+    expect($('.oc-won-why')?.textContent).toBe('Ana and Ben are gone, so nobody wins. The points stay as they were.');
+    await push(theSeats({ 1: 'gone', 2: 'gone', 3: 'gone' }, null, 4));
+    expect($('.oc-won-why')?.textContent).toBe(
+      'Ana, Ben and Cleo are gone, so nobody wins. The points stay as they were.',
+    );
   });
 
   it('marks both partners when a team wins, and plays the fanfare once for you', async () => {
     const teams = { ...over, counts: [0, 2, 3, 4], scores: [300, 120, 230, 90], handPoints: [77, 0, 0, 0] };
     await render(page());
     await push({ t: 'ocho.lobby', lobby: aLobby({ started: true, teams: true }, 4, 4) });
+    await push(theSeats({}, null, 4));
     await push({ t: 'ocho.view', view: teams });
     expect($('h1')?.textContent).toBe('Ben and You win the match');
     expect(texts('.oc-won-rows .oc-lead .oc-row-text b')).toEqual(['You', 'Ben']);
@@ -713,7 +1005,7 @@ describe('how to play Ocho', () => {
   it('is the page in the drawing, with its two ways', async () => {
     await render(<OchoRules />);
     expect($('h1')?.textContent).toBe('How to play');
-    expect(texts('.oc-rule h2')).toEqual(['A hand', 'A turn', 'The score', 'The specials']);
+    expect(texts('.oc-rule h2')).toEqual(['A hand', 'A turn', 'The score', 'The clock', 'The specials']);
     expect(texts('.oc-specials b')).toEqual([
       'Skip',
       'Reverse',

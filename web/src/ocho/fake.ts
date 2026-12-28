@@ -2,7 +2,7 @@
    lets the test push the frames `ocho-server` would. The views are built the way the server's serde
    writes them (server/crates/ocho-engine/src/game.rs). */
 import type { Transport, Wire } from '../net/socket';
-import type { Card, Lobby, View } from './wire';
+import type { Card, Clock, Lobby, SeatStatus, View } from './wire';
 
 export interface FakeOcho {
   transport: Transport;
@@ -15,8 +15,9 @@ export interface FakeOcho {
   err(code: string, message: string): void;
   /** Drop the socket, as a lost network would. */
   drop(): void;
-  /** How many sockets were opened. */
+  /** How many sockets were opened, and how many the page closed. */
   opened: number;
+  closed: number;
 }
 
 export function fakeOcho(): FakeOcho {
@@ -24,11 +25,12 @@ export function fakeOcho(): FakeOcho {
   const fake: FakeOcho = {
     sent: [],
     opened: 0,
+    closed: 0,
     transport: () => {
       fake.opened++;
       const made: Wire = {
         send: (data) => fake.sent.push(JSON.parse(data) as Record<string, unknown>),
-        close: () => {},
+        close: () => void fake.closed++,
         onmessage: null,
         onclose: null,
       };
@@ -83,6 +85,15 @@ export function aView(change: Partial<View> = {}, players = 8): View {
 }
 
 const NAMES = ['Remy', 'Ana', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus'];
+
+/** Who sits at a table of `players`, all of them there but those `status` names by seat. Nobody is waited for. */
+export function theSeats(status: Record<number, SeatStatus> = {}, clock: Clock | null = null, players = 8): object {
+  return {
+    t: 'ocho.seats',
+    seats: NAMES.slice(0, players).map((name, seat) => ({ name, status: status[seat] ?? 'online' })),
+    clock,
+  };
+}
 
 /** A lobby of `players` seats with the first `seated` of NAMES in it. Remy (user u0) is the host. */
 export function aLobby(change: Partial<Lobby> = {}, seated = 8, players = 8): Lobby {

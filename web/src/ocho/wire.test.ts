@@ -52,6 +52,26 @@ describe("Ocho's wire", () => {
     ).toBeNull();
   });
 
+  it('reads who is there and whom the table waits for, and drops what it does not know', () => {
+    const seats = [
+      { name: 'Remy', status: 'online' },
+      { name: '<b>Ana</b>', status: 'gone' },
+    ];
+    const clock = { seat: 0, left: 12_000, of: 30_000 };
+    expect(parseFrame(frame({ t: 'ocho.seats', seats, clock }))).toEqual({ t: 'ocho.seats', seats, clock });
+    expect(parseFrame(frame({ t: 'ocho.seats', seats, clock: null }))).toEqual({ t: 'ocho.seats', seats, clock: null });
+    expect(parseFrame(frame({ t: 'ocho.lost' }))).toEqual({ t: 'ocho.lost' });
+    for (const status of ['online', 'offline', 'away', 'bot', 'out', 'gone'])
+      expect(parseFrame(frame({ t: 'ocho.seats', seats: [{ name: 'A', status }], clock: null }))).not.toBeNull();
+    for (const bad of [
+      { t: 'ocho.seats', seats: [{ name: 'A', status: 'asleep' }], clock: null },
+      { t: 'ocho.seats', seats: [{ status: 'online' }], clock: null },
+      { t: 'ocho.seats', seats, clock: { seat: 0, left: '12' } },
+      { t: 'ocho.seats', clock: null },
+    ])
+      expect(parseFrame(frame(bad))).toBeNull();
+  });
+
   it('reads the public tables, an empty list too, and drops a row that lacks what a row carries', () => {
     const anne = { id: 'l7', hostName: 'Anne', players: 4, seated: 1, teams: false, match: 'one' };
     const full = { id: 'l8', hostName: '<b>Teo</b>', players: 4, seated: 4, teams: true, match: 'to500' };

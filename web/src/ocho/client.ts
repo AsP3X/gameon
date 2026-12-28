@@ -6,17 +6,28 @@
    Nothing is decided on this side: an intent goes out, and the next `ocho.view` is the answer. */
 import type { Transport, Wire } from '../net/socket';
 import { parseFrame } from './wire';
-import type { Intent, Lobby, OpenTable, View } from './wire';
+import type { Clock, Intent, Lobby, OpenTable, SeatInfo, View } from './wire';
 
 /** idle: not asked to connect. connecting: the first attempt. online: open. offline: lost, trying again. */
 export type OchoLink = 'idle' | 'connecting' | 'online' | 'offline';
+
+/** Whom the table waits for, and until when on this page's own clock (`performance.now`). */
+export interface RunningClock {
+  seat: number;
+  ends: number;
+  /** The whole wait, in ms. */
+  of: number;
+}
 
 export interface OchoState {
   link: OchoLink;
   lobby: Lobby | null;
   view: View | null;
-  /** The names at the table by seat, as the hand was dealt. Empty before that, and while they are not known. */
-  seats: string[];
+  /** Who sits where, and whether they are there. Empty before the first hand. Who has left keeps their name. */
+  seats: SeatInfo[];
+  clock: RunningClock | null;
+  /** The player missed two turns without a connection, and the seat is gone. Until they sit down again. */
+  lost: boolean;
   /** The public tables the server last listed. Null until it has listed them once. */
   tables: OpenTable[] | null;
 }
@@ -27,6 +38,15 @@ export type OchoResult = { ok: true } | { ok: false; code: string; message: stri
 const OFFLINE: OchoResult = { ok: false, code: 'OFFLINE', message: 'Not connected. Trying again…' };
 export const BACKOFF_BASE_MS = 500;
 export const BACKOFF_MAX_MS = 15_000;
+/** The page asks this often whether the server is still there, as Skull King's does. */
+export const PING_MS = 15_000;
+/** So many questions in a row without a sign of life: the connection is gone, and nobody told the page. */
+export const UNANSWERED = 2;
+/** How far the ends of one wait may lie apart when it is told again. */
+const SAME_MS = 1000;
+
+/** What a page without a table knows of one. */
+const NO_TABLE = { lobby: null, view: null, seats: [], clock: null };
 
 type Listener = () => void;
 
@@ -34,12 +54,16 @@ export class OchoClient {
   private readonly transport: Transport;
   private readonly listeners = new Set<Listener>();
   private readonly pending = new Map<number, (result: OchoResult) => void>();
-  private state: OchoState = { link: 'idle', lobby: null, view: null, seats: [], tables: null };
+  private state: OchoState = { link: 'idle', ...NO_TABLE, lost: false, tables: null };
   private wire: Wire | null = null;
   private attempt = 0;
   private failures = 0;
   private nextId = 1;
-  private retry: ReturnType<typeof setTimeout> | null = null;
+  private again: ReturnType<typeof setTimeout> | null = null;
+  private asking: ReturnType<typeof setInterval> | null = null;
+  /** How often the page has asked since it last heard anything. They are counted, not timed: a page in the
+      background asks late, and is not cut off for that. */
+  private asked = 0;
 
   constructor(transport: Transport) {
     this.transport = transport;
@@ -66,13 +90,22 @@ export class OchoClient {
     this.connect();
   }
 
+  /** Try again now instead of at the end of the wait. Does nothing while there is a connection. */
+  retry(): void {
+    if (this.state.link !== 'offline') return;
+    if (this.again) clearTimeout(this.again);
+    this.again = null;
+    this.connect();
+  }
+
   /** Drop the socket and stop trying. What the server last said is kept. */
   close(): void {
     this.attempt++;
-    if (this.retry) clearTimeout(this.retry);
-    this.retry = null;
+    if (this.again) clearTimeout(this.again);
+    this.again = null;
     const wire = this.wire;
     this.wire = null;
+    this.stopAsking();
     this.settleAll();
     wire?.close();
     if (this.state.link !== 'idle') this.set({ link: 'idle' });
@@ -80,7 +113,7 @@ export class OchoClient {
 
   /** Forget the lobby and the table on this page: the player has left them. The public list stays. */
   forget(): void {
-    this.set({ lobby: null, view: null, seats: [] });
+    this.set(NO_TABLE);
   }
 
   /** Send one intent. The promise settles with the server's `ok` or `err`, or `OFFLINE`. */
@@ -105,12 +138,15 @@ export class OchoClient {
         this.wire = wire;
         this.failures = 0;
         wire.onmessage = (data) => {
-          if (attempt === this.attempt) this.receive(data);
+          if (attempt !== this.attempt) return;
+          this.asked = 0;
+          this.receive(data);
         };
         wire.onclose = () => {
           if (attempt === this.attempt) this.lost();
         };
         wire.send(JSON.stringify({ t: 'hello', id: this.nextId++ }));
+        this.asking = setInterval(() => this.ask(), PING_MS);
         this.set({ link: 'online' });
       },
       () => {
@@ -119,13 +155,35 @@ export class OchoClient {
     );
   }
 
+  /** A network can go without a word: then the socket stays open, and nothing comes. */
+  private ask(): void {
+    const wire = this.wire;
+    if (!wire) return;
+    if (this.asked >= UNANSWERED) {
+      // What this socket still says is not listened to any more.
+      this.attempt++;
+      this.lost();
+      wire.close();
+      return;
+    }
+    this.asked++;
+    wire.send(JSON.stringify({ t: 'ping', id: this.nextId++ }));
+  }
+
+  private stopAsking(): void {
+    if (this.asking) clearInterval(this.asking);
+    this.asking = null;
+    this.asked = 0;
+  }
+
   private lost(): void {
     this.wire = null;
+    this.stopAsking();
     this.settleAll();
     this.set({ link: 'offline' });
     const wait = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** this.failures++);
-    this.retry = setTimeout(() => {
-      this.retry = null;
+    this.again = setTimeout(() => {
+      this.again = null;
       this.connect();
     }, wait);
   }
@@ -136,15 +194,13 @@ export class OchoClient {
     for (const resolve of waiting) resolve(OFFLINE);
   }
 
-  /**
-   * Who sits where. The members are in seat order when the hand is dealt, but one who leaves the result is
-   * taken out of them, and all behind that one move up. So the names are kept from the full list. A list that
-   * was never seen full says nothing about seats.
-   */
-  private seatsOf(lobby: Lobby): string[] {
-    if (!lobby.started) return [];
-    if (lobby.members.length === lobby.players) return lobby.members.map((m) => m.name);
-    return this.state.lobby?.id === lobby.id ? this.state.seats : [];
+  /** The same wait can be told twice, a little apart: the clock that runs already runs on. */
+  private clockOf(clock: Clock | null): RunningClock | null {
+    if (!clock) return null;
+    const ends = performance.now() + clock.left,
+      was = this.state.clock;
+    if (was && was.seat === clock.seat && was.of === clock.of && Math.abs(was.ends - ends) < SAME_MS) return was;
+    return { seat: clock.seat, ends, of: clock.of };
   }
 
   private receive(data: unknown): void {
@@ -160,15 +216,21 @@ export class OchoClient {
         return;
       }
       case 'ocho.lobby':
-        // A lobby that has not dealt has no table: a view from an earlier one is not this one's.
+        // A lobby that has not dealt has no table, and what is known of another one is not this one's.
         this.set({
+          ...((!frame.lobby.started || this.state.lobby?.id !== frame.lobby.id) && NO_TABLE),
           lobby: frame.lobby,
-          seats: this.seatsOf(frame.lobby),
-          ...(!frame.lobby.started && { view: null }),
+          lost: false,
         });
         return;
       case 'ocho.tables':
         this.set({ tables: frame.tables });
+        return;
+      case 'ocho.seats':
+        this.set({ seats: frame.seats, clock: this.clockOf(frame.clock) });
+        return;
+      case 'ocho.lost':
+        this.set({ ...NO_TABLE, lost: true });
         return;
       case 'ocho.view':
         this.set({ view: frame.view });

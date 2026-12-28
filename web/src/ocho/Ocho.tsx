@@ -9,7 +9,7 @@
 
    Player names are text React escapes. Nothing a player typed is put into a class, a style or an
    address. */
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { Link, useTitle } from '../gameon/Frame';
 import type { Who } from '../gameon/Frame';
@@ -28,12 +28,14 @@ import {
   MiniCard,
   WheelSign,
 } from './cards';
-import type { OchoClient, OchoResult } from './client';
+import type { OchoClient, OchoResult, RunningClock } from './client';
 import { pileLayers, TableMotion } from './motion';
 import type { Box } from './motion';
+import { AwayNote, Face, LeaveMatch, Lost, tagOf, useLastSeconds } from './Presence';
+import type { Company } from './Presence';
 import { OchoSounds, winnersOf } from './sounds';
 import { COLORS } from './wire';
-import type { BotLevel, Card, Color, Intent, Lobby, View } from './wire';
+import type { BotLevel, Card, Color, Intent, Lobby, SeatInfo, View } from './wire';
 
 /** A seat's avatar colour, by seat: the server sends no colours for Ocho. Tokens only. */
 const SEAT_TONES = ['purple', 'orange', 'blue', 'green', 'red', 'gold', 'cpurple', 'cgreen'];
@@ -197,6 +199,12 @@ function SitDown({
       <BackHeader />
       <main className="oc-sit">
         <Offline who={who} link={state.link} />
+        {state.lost && (
+          <div className="notice gold oc-lost" role="status">
+            <b>You lost your seat</b>
+            <p>Your connection was gone for two turns in a row. That match no longer waits for you.</p>
+          </div>
+        )}
         <section className="oc-panel" aria-labelledby="oc-sit-title">
           <h1 id="oc-sit-title" tabIndex={-1} ref={title}>
             Ocho
@@ -273,16 +281,26 @@ function SitDown({
 
 /* ---------- waiting for the players ---------- */
 
-/** The bot skills, as Skull King words them. */
-const LEVELS: [BotLevel, string, string][] = [
+/** Whether there are bots, and their skill as Skull King words it. */
+const LEVELS: [BotLevel | null, string, string][] = [
+  [null, 'No bots', 'People only'],
   ['easy', 'Easy', 'Makes mistakes'],
   ['normal', 'Normal', 'Solid play'],
   ['hard', 'Hard', 'Reads the table'],
 ];
-const LEVEL_NAME: Record<BotLevel, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 const settingsLine = (lobby: Lobby): string =>
   `${lobby.teams ? 'Teams' : 'Free-for-all'} · ${lobby.players} players · ${lobby.firstTo500 ? 'First to 500' : 'One hand'}`;
+
+/** What becomes of the match when somebody is gone, before anybody has sat down to it. */
+const dropsLine = (lobby: Lobby): string =>
+  `If a player drops out, ${
+    lobby.bots
+      ? 'a bot plays on for them.'
+      : lobby.teams || lobby.players === 2
+        ? 'the match ends.'
+        : 'the match goes on without them. With one player left, it ends.'
+  }`;
 
 /** The small line under a member: Host, Bot, or Player, and the team when there are teams. */
 function memberLine(lobby: Lobby, seat: number, user: string, bot: boolean): string {
@@ -300,9 +318,8 @@ function Waiting({ ocho, lobby, meId }: { ocho: OchoClient; lobby: Lobby; meId: 
   const missing = lobby.players - lobby.members.length;
   const allReady = missing === 0 && lobby.members.every((m) => m.ready);
   const empty = Array.from({ length: Math.max(0, missing) }, (_, i) => i);
-  // Until the host picks one, the first bot plays Normal: the server says so (docs/ocho-protocol.md).
-  const level = lobby.bots ?? 'normal';
-  const hasBots = lobby.members.some((m) => m.bot);
+  // Without a level the table has no bots. The first one added plays Normal: the server says so.
+  const level = lobby.bots ?? null;
   return (
     <div className="oc-page">
       <BackHeader />
@@ -373,15 +390,15 @@ function Waiting({ ocho, lobby, meId }: { ocho: OchoClient; lobby: Lobby; meId: 
             <b className="oc-code-value">{lobby.code}</b>
             <p className="oc-muted">Give this code to the others. They join from Ocho&rsquo;s sit-down page.</p>
           </div>
-          {host ? (
-            <div className="oc-field">
-              <h2 className="oc-label" id="oc-skill">
-                Bot skill
-              </h2>
+          <div className="oc-field">
+            <h2 className="oc-label" id="oc-skill">
+              Bots
+            </h2>
+            {host ? (
               <div className="oc-choices oc-levels" role="group" aria-labelledby="oc-skill">
                 {LEVELS.map(([value, label, sub]) => (
                   <ChoiceButton
-                    key={value}
+                    key={label}
                     label={label}
                     sub={sub}
                     on={level === value}
@@ -392,17 +409,14 @@ function Waiting({ ocho, lobby, meId }: { ocho: OchoClient; lobby: Lobby; meId: 
                   />
                 ))}
               </div>
-            </div>
-          ) : (
-            hasBots && (
-              <div className="oc-field">
-                <h2 className="oc-label">Bot skill</h2>
-                <p className="oc-skill-text">
-                  <b>{LEVEL_NAME[level]}</b> · {LEVELS.find(([v]) => v === level)?.[2]}
-                </p>
-              </div>
-            )
-          )}
+            ) : (
+              <p className="oc-skill-text">
+                <b>{LEVELS.find(([v]) => v === level)?.[1]}</b>
+                {level && ` · ${LEVELS.find(([v]) => v === level)?.[2]}`}
+              </p>
+            )}
+            <p className="oc-muted oc-drops">{dropsLine(lobby)}</p>
+          </div>
           <p className="oc-muted" role="status">
             {missing > 0
               ? `Waiting for ${missing} more ${missing === 1 ? 'player' : 'players'}`
@@ -477,7 +491,18 @@ function others(view: View): number[] {
 /** The partner in 2v2: the seat across the table. */
 const partnerOf = (view: View): number | null => (view.partnerHand != null ? (view.you + 2) % 4 : null);
 
-function TopBar({ hand, onMenu, menu }: { hand: number; onMenu: () => void; menu: boolean }) {
+function TopBar({
+  hand,
+  onMenu,
+  menu,
+  onLeave,
+}: {
+  hand: number;
+  onMenu: () => void;
+  menu: boolean;
+  /** Leave the match for good. Not there once it is over: `Won` has its own way out. */
+  onLeave?: () => void;
+}) {
   return (
     <header className="oc-top">
       <span className="oc-brand">OCHO</span>
@@ -502,30 +527,69 @@ function TopBar({ hand, onMenu, menu }: { hand: number; onMenu: () => void; menu
           <Link to={AT.games} className="oc-menu-item">
             Games
           </Link>
+          {onLeave && (
+            <button
+              type="button"
+              className="oc-menu-item"
+              onClick={() => {
+                onMenu();
+                onLeave();
+              }}
+            >
+              Leave the match
+            </button>
+          )}
         </nav>
       )}
     </header>
   );
 }
 
-function Seat({ view, seat, name, slot }: { view: View; seat: number; name: string; slot: string }) {
+/** What the pages of a running match know beside the view: who is there, whom the table waits for. */
+interface Sitting {
+  seats: SeatInfo[];
+  clock: RunningClock | null;
+  company: Company;
+  onLeave: () => void;
+}
+
+function Seat({
+  view,
+  seat,
+  name,
+  slot,
+  info,
+  clock,
+}: {
+  view: View;
+  seat: number;
+  name: string;
+  slot: string;
+  info: SeatInfo | undefined;
+  clock: RunningClock | null;
+}) {
   const shown = view.xray.find((x) => x.seat === seat);
   const partner = partnerOf(view) === seat;
   const turn = view.turn === seat && view.phase !== 'between' && view.phase !== 'over';
   const count = view.counts[seat] ?? 0;
+  const gone = info?.status === 'gone';
   return (
-    <li className={turn ? 'oc-seat oc-turn' : 'oc-seat'} data-slot={slot} data-seat={seat}>
-      <span className={`avatar oc-tone-${toneOf(seat)}`} aria-hidden="true">
-        {initialOf(name)}
-      </span>
-      <b className="oc-seat-name">{name}</b>
-      <span className="oc-count">
-        <CardBack size="sm" />
-        <span data-n={count}>
-          {count}
-          <span className="oc-sr"> {count === 1 ? 'card' : 'cards'}</span>
+    <li className={`oc-seat${turn ? ' oc-turn' : ''}${gone ? ' oc-gone' : ''}`} data-slot={slot} data-seat={seat}>
+      <Face seat={seat} clock={clock} info={info}>
+        <span className={`avatar oc-tone-${toneOf(seat)}`} aria-hidden="true">
+          {initialOf(name)}
         </span>
-      </span>
+      </Face>
+      <b className="oc-seat-name">{name}</b>
+      {!gone && (
+        <span className="oc-count">
+          <CardBack size="sm" />
+          <span data-n={count}>
+            {count}
+            <span className="oc-sr"> {count === 1 ? 'card' : 'cards'}</span>
+          </span>
+        </span>
+      )}
       {turn && <span className="oc-sr">Their turn</span>}
       {partner && <span className="pill blue oc-tag">Partner</span>}
       {shown && (
@@ -687,12 +751,24 @@ function fanOf(i: number, n: number): CSSProperties {
   return { rotate: `${k * step}deg`, translate: `0 ${Math.round(k * k * step * 0.35)}px` };
 }
 
+/** Whose turn it is, and what becomes of it when they are not there. */
+function turnLine(view: View, name: string, status: SeatInfo['status'] | undefined, bots: boolean): string {
+  if (status === 'offline') return `${name} has lost the connection · their time runs on`;
+  if (status === 'out') return `${name} is out · a bot plays for them`;
+  if (status === 'away') return `${name} is away · ${bots ? 'a bot plays for them' : 'their turn is missed'}`;
+  return view.phase === 'chooseColor' ? `${name} names the opening color` : `${name} to play`;
+}
+
 function Table({
   ocho,
   view,
   nameOf,
   sounds,
-}: {
+  seats: people,
+  clock,
+  company,
+  onLeave,
+}: Sitting & {
   ocho: OchoClient;
   view: View;
   nameOf: (seat: number) => string;
@@ -719,6 +795,7 @@ function Table({
   const seats = others(view);
   const slots = SLOTS[seats.length] ?? [];
   const partner = partnerOf(view);
+  const seconds = useLastSeconds(clock?.seat === view.you ? clock : null);
 
   const page = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -892,15 +969,14 @@ function Table({
         );
       break;
     default:
-      status =
-        view.phase === 'chooseColor' ? `${nameOf(view.turn)} names the opening color` : `${nameOf(view.turn)} to play`;
+      status = turnLine(view, nameOf(view.turn), people[view.turn]?.status, company.bots);
   }
   if (naming) status = `You played ${cardName(naming)} · name the next color`;
   if (naming) actions = null;
 
   return (
     <div ref={page} className="oc-page oc-table-page">
-      <TopBar hand={view.handNo} menu={menu} onMenu={() => setMenu((m) => !m)} />
+      <TopBar hand={view.handNo} menu={menu} onMenu={() => setMenu((m) => !m)} onLeave={onLeave} />
       <main className="oc-table">
         <h1 className="oc-sr" tabIndex={-1} ref={title}>
           Ocho · Hand {view.handNo}
@@ -908,7 +984,15 @@ function Table({
         <div className="oc-felt">
           <ul className="oc-seats" aria-label="The table">
             {seats.map((seat, i) => (
-              <Seat key={seat} view={view} seat={seat} name={nameOf(seat)} slot={slots[i] ?? 't2'} />
+              <Seat
+                key={seat}
+                view={view}
+                seat={seat}
+                name={nameOf(seat)}
+                slot={slots[i] ?? 't2'}
+                info={people[seat]}
+                clock={clock}
+              />
             ))}
           </ul>
           <Centre view={view} top={pending ?? view.top} tap={naming ? null : pile} />
@@ -925,15 +1009,24 @@ function Table({
           )}
         </div>
         {view.xray.length > 0 && <p className="oc-xray-note">X-Ray · one card from each hand. Only you see them.</p>}
+        {people[view.you]?.status === 'away' && (
+          <AwayNote bots={company.bots} busy={busy} onBack={() => void send({ t: 'ocho.back' })} />
+        )}
         <div className="oc-you">
-          <span className={`avatar sm oc-tone-${toneOf(view.you)}`} aria-hidden="true">
-            Y
-          </span>
+          <Face seat={view.you} clock={clock}>
+            <span className={`avatar sm oc-tone-${toneOf(view.you)}`} aria-hidden="true">
+              Y
+            </span>
+          </Face>
           <b>You</b>
           <span className="oc-muted">
             {view.hand.length} {view.hand.length === 1 ? 'card' : 'cards'}
           </span>
-          {mine && <span className="pill gold">Your turn</span>}
+          {mine && <span className="pill gold">Your turn{seconds != null && ` · ${seconds} s`}</span>}
+          {/* Once, however often the figures change. */}
+          <span className="oc-sr" role="status">
+            {seconds != null && '10 seconds left'}
+          </span>
           {partner != null && <span className="pill blue">Team with {nameOf(partner)}</span>}
         </div>
         <div className="oc-play">
@@ -987,7 +1080,9 @@ function Table({
             <li key={seat} className={seat === view.you ? 'oc-self' : ''}>
               <span>{seat === view.you ? 'You' : nameOf(seat)}</span>
               <small>
-                {view.counts[seat]} {view.counts[seat] === 1 ? 'card' : 'cards'}
+                {people[seat]?.status === 'gone'
+                  ? 'Gone'
+                  : `${view.counts[seat]} ${view.counts[seat] === 1 ? 'card' : 'cards'}`}
               </small>
               <strong>{score}</strong>
             </li>
@@ -1040,7 +1135,11 @@ function Score({
   view,
   nameOf,
   sounds,
-}: {
+  seats,
+  clock,
+  company,
+  onLeave,
+}: Sitting & {
   ocho: OchoClient;
   view: View;
   nameOf: (seat: number) => string;
@@ -1053,7 +1152,7 @@ function Score({
   const [menu, setMenu] = useState(false);
   return (
     <div className="oc-page">
-      <TopBar hand={view.handNo} menu={menu} onMenu={() => setMenu((m) => !m)} />
+      <TopBar hand={view.handNo} menu={menu} onMenu={() => setMenu((m) => !m)} onLeave={onLeave} />
       <main className="oc-score">
         <div className="oc-score-head">
           <h1 tabIndex={-1} ref={title}>
@@ -1064,12 +1163,18 @@ function Score({
         <ol className="oc-rows oc-score-rows" aria-label="Match score">
           {ranked(view).map(({ seat, score }, i) => (
             <li key={seat} className={i === 0 ? 'oc-row oc-lead' : 'oc-row'}>
-              <span className={`avatar oc-tone-${toneOf(seat)}`} aria-hidden="true">
-                {initialOf(nameOf(seat))}
-              </span>
+              <Face seat={seat} clock={clock}>
+                <span className={`avatar oc-tone-${toneOf(seat)}`} aria-hidden="true">
+                  {initialOf(nameOf(seat))}
+                </span>
+              </Face>
               <span className="oc-row-text">
                 <b>{nameOf(seat)}</b>
-                <small>{seat === out ? `Went out · +${gained} this hand` : `${ordinal(i + 1)} place`}</small>
+                <small>
+                  {[seat === out ? `Went out · +${gained} this hand` : `${ordinal(i + 1)} place`, tagOf(seats[seat])]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
               </span>
               {i === 0 && <span className="pill gold">Leader</span>}
               <b className="oc-total">{score}</b>
@@ -1081,22 +1186,29 @@ function Score({
             {error}
           </p>
         )}
+        {seats[view.you]?.status === 'away' && (
+          <AwayNote bots={company.bots} busy={busy} onBack={() => void send({ t: 'ocho.back' })} />
+        )}
         <div className="oc-score-actions">
           {view.must === 'nextHand' ? (
-            <button
-              type="button"
-              className="btn"
-              disabled={busy}
-              onClick={() => {
-                sounds.tap();
-                void send({ t: 'ocho.next' });
-              }}
-            >
-              Next hand
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => {
+                  sounds.tap();
+                  void send({ t: 'ocho.next' });
+                }}
+              >
+                Next hand
+              </button>
+              {clock?.seat === view.you && <p className="oc-muted">It is dealt without you when your time is up.</p>}
+            </>
           ) : (
+            // The clock says who has to deal. Without one nobody is waited for, and the server deals.
             <p className="oc-status" role="status">
-              {out != null ? `Waiting for ${nameOf(out)} to deal the next hand` : 'Waiting for the next hand'}
+              {clock ? `Waiting for ${nameOf(clock.seat)} to deal the next hand` : 'The next hand comes in a moment'}
             </p>
           )}
         </div>
@@ -1105,20 +1217,27 @@ function Score({
   );
 }
 
+/** "Ana", "Ana and Ben", "Ana, Ben and Cleo". */
+const listed = (names: string[]): string => [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' and ');
+
 /** The match is over: who won it is the page, with every total under it. */
 function Won({
   view,
   nameOf,
   teams,
+  seats,
   onHome,
 }: {
   view: View;
+  seats: SeatInfo[];
   nameOf: (seat: number) => string;
   /** 2v2: the match is won by both partners. */
   teams: boolean;
   onHome: () => void;
 }) {
   const winners = winnersOf(view, teams);
+  // Too few were left to play on: nobody has won, and the page says who is gone.
+  const gone = winners.length === 0 ? seats.filter((seat) => seat.status === 'gone').map((seat) => seat.name) : [];
   const heading =
     winners.length === 0
       ? 'The match is over'
@@ -1133,11 +1252,18 @@ function Won({
           <h1 tabIndex={-1} ref={title}>
             {heading}
           </h1>
-          <HandLine view={view} nameOf={nameOf} />
+          {gone.length > 0 ? (
+            <p className="oc-won-why">
+              {listed(gone)} {gone.length === 1 ? 'is' : 'are'} gone, so nobody wins. The points stay as they were.
+            </p>
+          ) : (
+            <HandLine view={view} nameOf={nameOf} />
+          )}
         </div>
         <ol className="oc-rows oc-won-rows" aria-label="Match score">
           {ranked(view).map(({ seat, score }, i) => {
             const won = winners.includes(seat);
+            const place = winners.length > 0 ? `${ordinal(i + 1)} place` : tagOf(seats[seat]);
             return (
               <li key={seat} className={won ? 'oc-row oc-lead oc-won-row' : 'oc-row'}>
                 <span className={`avatar oc-tone-${toneOf(seat)}`} aria-hidden="true">
@@ -1145,7 +1271,7 @@ function Won({
                 </span>
                 <span className="oc-row-text">
                   <b>{nameOf(seat)}</b>
-                  <small>{ordinal(i + 1)} place</small>
+                  {place && <small>{place}</small>}
                 </span>
                 {won && <span className="pill gold">Winner</span>}
                 <b className="oc-total">{score}</b>
@@ -1184,7 +1310,19 @@ export function OchoPage({ ocho, who, teams, go, invite }: OchoPageProps) {
     if (player) ocho.open();
   }, [ocho, player]);
 
-  const { lobby, view, seats } = state;
+  const { lobby, view, seats, clock } = state;
+  const [leaving, setLeaving] = useState(false);
+  const behind = useRef<HTMLDivElement>(null);
+  const stay = useCallback((): void => {
+    setLeaving(false);
+    // The question took the keyboard from the menu, and gives it back.
+    requestAnimationFrame(() => behind.current?.querySelector<HTMLElement>('.oc-menu-btn')?.focus());
+  }, []);
+  // The question is about this match: it does not outlive it.
+  const running = view != null && view.phase !== 'over';
+  useEffect(() => {
+    if (!running) setLeaving(false);
+  }, [running]);
   const twos = lobby?.teams ?? view?.partnerHand != null;
   // Every view the server pushes sounds once, whichever page draws it.
   useEffect(() => {
@@ -1192,7 +1330,8 @@ export function OchoPage({ ocho, who, teams, go, invite }: OchoPageProps) {
     else sounds.reset();
   }, [sounds, view, twos]);
 
-  const nameOf = (seat: number): string => (view && seat === view.you ? 'You' : (seats[seat] ?? `Seat ${seat + 1}`));
+  const nameOf = (seat: number): string =>
+    view && seat === view.you ? 'You' : (seats[seat]?.name ?? `Seat ${seat + 1}`);
 
   if (view) {
     if (view.phase === 'over')
@@ -1201,6 +1340,7 @@ export function OchoPage({ ocho, who, teams, go, invite }: OchoPageProps) {
           view={view}
           nameOf={nameOf}
           teams={twos}
+          seats={seats}
           onHome={() => {
             sounds.tap();
             // The match is over: the seat is given up, and the page forgets the table.
@@ -1210,8 +1350,21 @@ export function OchoPage({ ocho, who, teams, go, invite }: OchoPageProps) {
           }}
         />
       );
-    if (view.phase === 'between') return <Score ocho={ocho} view={view} nameOf={nameOf} sounds={sounds} />;
-    return <Table ocho={ocho} view={view} nameOf={nameOf} sounds={sounds} />;
+    const company: Company = { you: view.you, seats, bots: lobby?.bots != null, teams: twos };
+    const lost = state.link !== 'online';
+    const table = { ocho, view, nameOf, sounds, seats, clock, company, onLeave: () => setLeaving(true) };
+    return (
+      <>
+        <div ref={behind} inert={lost || leaving}>
+          {view.phase === 'between' ? <Score {...table} /> : <Table {...table} />}
+        </div>
+        {lost ? (
+          <Lost company={company} onRetry={() => ocho.retry()} />
+        ) : (
+          leaving && <LeaveMatch ocho={ocho} company={company} onStay={stay} />
+        )}
+      </>
+    );
   }
   if (lobby) return <Waiting ocho={ocho} lobby={lobby} meId={meId} />;
   return <SitDown invite={invite} ocho={ocho} who={who} teams={teams} />;
@@ -1273,6 +1426,14 @@ export function OchoRules() {
               <p>
                 A number is its face value. Skip, Reverse, and Draw 2 are 20. A wild or a special is 50. A match is one
                 hand, or first to 500.
+              </p>
+            </Block>
+            <Block title="The clock">
+              <p>
+                You have 30 seconds for a turn, unless you play alone with bots. Miss two turns in a row without a
+                connection and you lose your seat. At a table with bots, a bot plays for whoever is gone. Without bots
+                the match goes on without them. It ends when only one player is left, or when a team has lost one of its
+                two.
               </p>
             </Block>
           </div>

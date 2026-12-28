@@ -271,7 +271,7 @@
   margin: 0 auto;
   padding: 8px 16px 40px;
 }
-.oc-sit > .oc-banner {
+.oc-sit > :is(.oc-banner, .oc-lost) {
   grid-column: 1 / -1;
 }
 .oc-wait-head {
@@ -280,7 +280,7 @@
   gap: 6px;
 }
 .oc-levels {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .oc-levels .oc-choice {
   padding: 10px;
@@ -478,7 +478,8 @@
   border-radius: 12px;
   background: var(--card);
 }
-.oc-row > .avatar {
+.oc-row > .avatar,
+.oc-row > .oc-face > .avatar {
   width: 32px;
   height: 32px;
   font-size: 14px;
@@ -602,8 +603,11 @@
   align-items: center;
   min-height: 44px;
   padding: 0 12px;
+  border: 0;
   border-radius: 10px;
+  background: none;
   color: var(--fg);
+  font-size: inherit;
   font-weight: 800;
 }
 #gameon .oc-menu-item:hover {
@@ -669,6 +673,58 @@
 }
 .oc-seat.oc-turn .avatar {
   outline-color: var(--gold);
+}
+/* A picture with what lies round it: the ring of the clock and the tag (`.ring` and `.presence` in
+   online.css). The ring takes the place of the gold outline: the seat itself is gold on its turn. */
+.oc-face {
+  position: relative;
+  flex: none;
+  display: grid;
+}
+.oc-face .ring {
+  inset: -4px;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+.oc-face .ring circle {
+  stroke-width: 3;
+}
+.oc-seat.oc-turn .oc-timed .avatar {
+  outline-color: transparent;
+  animation: none;
+}
+/* The tag lies on the picture's lower edge, and leaves the name under it free. */
+.oc-face .presence {
+  top: auto;
+  bottom: -8px;
+}
+.oc-seat .oc-face:has(.presence) {
+  margin-bottom: 8px;
+}
+.oc-seat.oc-gone {
+  color: var(--muted);
+}
+.oc-seat.oc-gone .avatar {
+  opacity: 0.5;
+}
+/* You are away: over your own row, with the way back beside it. */
+.oc-away-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--gold-bg);
+  font-size: 14px;
+  font-weight: 800;
+}
+.oc-away-note .btn {
+  width: auto;
+  min-height: 44px;
+  padding: 8px 18px;
 }
 .oc-seat-name {
   max-width: 100%;
@@ -939,7 +995,10 @@
 }
 .oc-score-actions {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
 }
 
 /* ---------- the match won ---------- */
