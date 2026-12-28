@@ -1,6 +1,6 @@
 //! Public scoreboard.
 use crate::{GameId, TableColor};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use ts_rs::TS;
 /// Public display seat.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -118,7 +118,7 @@ pub struct DisplaySnapshot {
 }
 /// Public display phase.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 #[ts(rename_all = "camelCase", export_to = "DisplayPhase.ts")]
 pub enum DisplayPhase {
     Bidding,
@@ -128,8 +128,7 @@ pub enum DisplayPhase {
     Final,
 }
 /// Public display request.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Debug, Clone, PartialEq, Eq, TS)]
 #[ts(tag = "op", rename_all = "camelCase", export_to = "DisplayRequest.ts")]
 pub enum DisplayRequest {
     Open {
@@ -150,12 +149,118 @@ pub enum DisplayRequest {
         viewer: String,
     },
 }
+// Human: How a request is read and written: a field that is no part of it is refused. ts-rs cannot
+// read `deny_unknown_fields` on an enum and warns in every build, so the setting stands on this twin.
+// Agent: serde `remote` twin of DisplayRequest, no TS. A variant missing here does not compile.
+#[derive(Serialize, Deserialize)]
+#[serde(
+    remote = "DisplayRequest",
+    tag = "op",
+    rename_all = "camelCase",
+    deny_unknown_fields
+)]
+enum StrictRequest {
+    Open {
+        game: GameId,
+    },
+    Local {
+        board: DisplayBoard,
+    },
+    Update {
+        writer: String,
+        sequence: u32,
+        board: DisplayBoard,
+    },
+    Revoke {
+        writer: String,
+    },
+    Read {
+        viewer: String,
+    },
+}
+impl Serialize for DisplayRequest {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        StrictRequest::serialize(self, serializer)
+    }
+}
+impl<'de> Deserialize<'de> for DisplayRequest {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        StrictRequest::deserialize(deserializer)
+    }
+}
 /// Public display reply.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
+#[serde(tag = "op", rename_all = "camelCase")]
 #[ts(tag = "op", rename_all = "camelCase", export_to = "DisplayReply.ts")]
 pub enum DisplayReply {
     Opened { viewer: String, writer: String },
     Snapshot { snapshot: DisplaySnapshot },
     Ok,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn requests() -> Vec<Value> {
+        let board = json!({
+            "round": 1, "rounds": 10, "cards": 1, "dealer": 0, "destroyed": 0,
+            "phase": "bidding", "seats": [],
+        });
+        vec![
+            json!({"op": "open", "game": "g1"}),
+            json!({"op": "local", "board": board}),
+            json!({"op": "update", "writer": "w", "sequence": 2, "board": board}),
+            json!({"op": "revoke", "writer": "w"}),
+            json!({"op": "read", "viewer": "v"}),
+        ]
+    }
+
+    #[test]
+    fn a_request_is_read_as_it_was_written() {
+        for sent in requests() {
+            let read: DisplayRequest = serde_json::from_value(sent.clone()).unwrap();
+            assert_eq!(serde_json::to_value(read).unwrap(), sent);
+        }
+    }
+
+    #[test]
+    fn a_request_with_a_field_that_is_no_part_of_it_is_refused() {
+        for mut sent in requests() {
+            sent["hand"] = json!([42]);
+            assert!(
+                serde_json::from_value::<DisplayRequest>(sent.clone()).is_err(),
+                "{sent}"
+            );
+        }
+    }
+
+    /// ts-rs reads this setting on a struct. On an enum it prints a warning into every build.
+    #[test]
+    fn no_exported_enum_has_the_serde_setting_ts_rs_cannot_read() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut settings = 0;
+        for file in std::fs::read_dir(folder).unwrap() {
+            let path = file.unwrap().path();
+            if path.extension().is_none_or(|kind| kind != "rs") {
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).unwrap();
+            let mut lines = source.lines();
+            while let Some(line) = lines.next() {
+                if !(line.starts_with("#[serde(") && line.contains("deny_unknown_fields")) {
+                    continue;
+                }
+                settings += 1;
+                let item = lines.by_ref().find(|line| !line.starts_with('#'));
+                assert!(
+                    item.is_none_or(|item| !item.starts_with("pub enum")),
+                    "{item:?} in {}",
+                    path.display()
+                );
+            }
+        }
+        assert!(settings > 0);
+    }
 }
