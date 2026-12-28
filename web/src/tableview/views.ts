@@ -789,7 +789,7 @@ export function soundSheet(): string {
         <input type="range" id="vol" min="0" max="100" step="5" value="${vol}" aria-valuetext="${vol}%" ${prefs.muted ? 'disabled' : ''}>
         ${sliderFace(vol, VOLUME_STOPS)}
       </div></div>
-    ${tg('ambience', !!prefs.ambience, 'Sea ambience', 'Gentle waves in the background.')}
+    ${stage.elsewhere ? '' : tg('ambience', !!prefs.ambience, 'Sea ambience', 'Gentle waves in the background.')}
     ${canBuzz ? tg('haptics', prefs.haptics !== false, 'Vibration', 'A short buzz when you play a card or win a trick.') : ''}`,
   });
 }

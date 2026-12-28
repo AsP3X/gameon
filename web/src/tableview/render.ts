@@ -78,7 +78,8 @@ export function resetMenuMusic(): void {
 /**
  * The theme plays after the welcome, through the menus, and stops when a game
  * is on screen. The end screen stays quiet. The home screen brings it back.
- * A background tab pauses it.
+ * A background tab pauses it. The screen is "home" under every other page of
+ * the site too: that those are quiet is the mixer's to see to (Sound.tavern).
  */
 function menuOn(): boolean {
   if (!stage.app || !menuArmed || document.hidden) return false;

@@ -322,6 +322,8 @@ export const stage: {
   online: (() => void) | null;
   moved: ((place: Place) => void) | null;
   covered: boolean;
+  /** The page is not one of Skull King's (atSkullKing): what is this game's alone is left out. */
+  elsewhere: boolean;
   /** The page draws the home screen itself: the renderer draws nothing there but its sheets. */
   pageHome: boolean;
   /** Told when a sheet or the curtain opens or closes, so the page can take what is behind it out of reach. */
@@ -337,6 +339,7 @@ export const stage: {
   online: null,
   moved: null,
   covered: false,
+  elsewhere: false,
   pageHome: false,
   dialog: null,
   soloAgain: null,

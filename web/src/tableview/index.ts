@@ -58,11 +58,22 @@ export interface TavernHooks {
 
 /**
  * Tell the renderer that the page shows something else in its place (the online screens), or that
- * it is back. What it drew stays as it was. The theme stops while a game is on screen.
+ * it is back. What it drew stays as it was. The theme stops while a game is on screen, and at a page
+ * that is not Skull King's (`atSkullKing`).
  */
 export function coverTavern(covered: boolean): void {
   stage.covered = covered;
   tuneMenu();
+}
+
+/**
+ * Tell the renderer whether the page is one of Skull King's, or one of GameOn's own or another game's.
+ * The renderer is "at home" under those too, so it can't tell by itself: the music and the sea are
+ * heard at Skull King only, and only there do the sound settings have the sea.
+ */
+export function atSkullKing(here: boolean): void {
+  stage.elsewhere = !here;
+  Sound.tavern(here);
 }
 
 /** How long the one-time "swipe to cancel" hint takes to play: its delay plus its animation (swipeHint in tavern.css). */

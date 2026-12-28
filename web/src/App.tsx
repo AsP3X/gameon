@@ -24,6 +24,7 @@ import { browserPlaces } from './router/places';
 import type { Places } from './router/places';
 import { createRouter } from './router/router';
 import {
+  atSkullKing,
   closeOnlineTable,
   coverTavern,
   mountTavern,
@@ -225,6 +226,9 @@ export function App({
   // They take the renderer's place: its home screen is still there, but not to be seen.
   const covered = screens || framed != null || soloLeft;
   useEffect(() => coverTavern(covered), [covered]);
+  // The frame's pages, the other games' among them, are not Skull King's: its music is not heard there.
+  const elsewhere = framed != null;
+  useEffect(() => atSkullKing(!elsewhere), [elsewhere]);
   // A sheet of the renderer's own, opened from the bar of an online screen or of the castle game (the
   // sound settings), shows over that screen: the renderer is at home underneath, and has nothing else
   // to draw.

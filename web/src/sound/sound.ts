@@ -738,9 +738,16 @@ function startMusic(r: Rig): void {
   prefetch();
 }
 
+/**
+ * Whether the page is one of Skull King's. The tunes and the sea belong to that game: this holds them
+ * back everywhere else, whatever asks for them there (a tap, the settings, a window that comes back).
+ */
+let atTavern = true;
+const seaOn = (): boolean => atTavern && !prefs.muted && prefs.ambience;
+
 /** Start or stop the music, so that a tune plays exactly while it is wanted and sound is on. */
 function syncMusic(): void {
-  const on = musicWanted && !prefs.muted;
+  const on = musicWanted && atTavern && !prefs.muted;
   // Start as soon as the tune is wanted. A browser that blocks autoplay leaves
   // the context suspended; the next tap begins the tune inside that gesture.
   if (on && !rig && browserMayPlayNow()) boot();
@@ -841,10 +848,20 @@ export const Sound = {
   },
   setLevel(): void {
     if (rig) rig.master.gain.setTargetAtTime(level(), rig.ctx.currentTime, 0.05);
-    ambience(!prefs.muted && prefs.ambience);
+    ambience(seaOn());
     syncMusic();
   },
   ambience,
+  /**
+   * Say whether the page is one of Skull King's. Its music and its sea stop when the player leaves the
+   * game, and go on when they are back. Asking again for what already is changes nothing.
+   */
+  tavern(here: boolean): void {
+    atTavern = here;
+    // A graph that is not there yet has nothing to stop, and starting it is the next tap's.
+    if (rig && seaOn() !== (amb !== null)) ambience(seaOn());
+    syncMusic();
+  },
   /** Stop the ambience and the music without waking the audio graph: for when the table leaves the page. */
   hush(): void {
     if (rig && amb) ambience(false);
@@ -875,10 +892,10 @@ export const Sound = {
     if (r.ctx.state !== 'running') poke(r.ctx);
     // No await before resume: it has to be called in the gesture itself.
     void r.ctx.resume().then(() => {
-      if (prefs.ambience && !prefs.muted) ambience(true);
+      if (seaOn()) ambience(true);
       syncMusic();
     });
-    if (prefs.ambience && !prefs.muted && r.ctx.state === 'running') ambience(true);
+    if (seaOn() && r.ctx.state === 'running') ambience(true);
     syncMusic();
     return r.ctx.state === 'running';
   },
