@@ -9,20 +9,25 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::get;
-use tokio::sync::mpsc;
 
+mod accounts;
 mod room;
+mod socket;
+mod table;
 
-use room::{ClientMsg, Room};
+use accounts::Accounts;
+use room::Room;
+use socket::{Limits, drive};
 
-/// Shared room.
+/// What every connection shares.
 #[derive(Clone)]
 struct App {
+    accounts: Arc<Accounts>,
     room: Arc<Room>,
 }
 
@@ -34,9 +39,10 @@ async fn main() -> Result<(), std::io::Error> {
     let database = std::env::var("DATABASE_URL").map_err(|_| {
         std::io::Error::new(std::io::ErrorKind::InvalidInput, "DATABASE_URL is required")
     })?;
-    let room = Room::connect(&database)
+    let accounts = Accounts::connect(&database)
         .await
         .map_err(std::io::Error::other)?;
+    let room = Room::new();
     let ticking = room.clone();
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(30));
@@ -49,7 +55,10 @@ async fn main() -> Result<(), std::io::Error> {
     let app = Router::new()
         .route("/ocho/v1/health", get(health))
         .route("/ocho/v1/ws", get(socket))
-        .with_state(App { room });
+        .with_state(App {
+            accounts: Arc::new(accounts),
+            room,
+        });
     let address = listen_on()?;
     let listener = tokio::net::TcpListener::bind(&address).await?;
     tracing::info!("ocho listening on {address}");
@@ -75,37 +84,11 @@ async fn socket(
 ) -> Result<impl IntoResponse, StatusCode> {
     let token = session_cookie(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
     let user = app
-        .room
+        .accounts
         .user(&token)
         .await
         .map_err(|()| StatusCode::UNAUTHORIZED)?;
-    Ok(ws.on_upgrade(move |socket| drive(app.room, user, socket)))
-}
-
-async fn drive(room: Arc<Room>, user: room::User, mut socket: WebSocket) {
-    let (tx, mut rx) = mpsc::unbounded_channel::<String>();
-    let generation = room.attach(user.id.clone(), tx).await;
-    loop {
-        tokio::select! {
-            outgoing = rx.recv() => {
-                let Some(text) = outgoing else { break };
-                if socket.send(Message::Text(text.into())).await.is_err() {
-                    break;
-                }
-            }
-            incoming = socket.recv() => {
-                let Some(Ok(message)) = incoming else { break };
-                let Message::Text(text) = message else { continue };
-                let Ok(msg) = serde_json::from_str::<ClientMsg>(&text) else {
-                    let bad = r#"{"t":"err","re":0,"code":"VALIDATION","message":"bad message"}"#;
-                    let _ = socket.send(Message::Text(bad.into())).await;
-                    continue;
-                };
-                room.handle(&user, msg).await;
-            }
-        }
-    }
-    room.detach(&user.id, generation).await;
+    Ok(ws.on_upgrade(move |socket| drive(app.room, user, socket, Limits::default())))
 }
 
 fn session_cookie(headers: &HeaderMap) -> Option<String> {

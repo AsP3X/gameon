@@ -1,17 +1,19 @@
 //! Lobbies and the one table each lobby plays.
 //!
-//! Accounts stay on the API. This room only checks the session cookie against `sessions`.
+//! A frame is sent while the room is locked. Sending only queues it for that socket's task, so
+//! nobody waits for a slow page, and everybody gets the frames in the order things happened.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ocho_engine::{BotLevel, Color, Game, Intent, Must, Phase, PlayerView, Rng, choose};
+use ocho_engine::{BotLevel, Color, Game, Intent, PlayerView, Rng, StepError};
 use rand::Rng as _;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use tokio::sync::{Mutex, mpsc};
-use tokio_postgres::NoTls;
+use tokio::time::Instant;
+
+use crate::table::{Change, Refused, Sitting, Standing, Table};
 
 /// A signed-in player.
 #[derive(Debug, Clone)]
@@ -23,8 +25,8 @@ pub struct User {
 }
 
 /// The process-wide Ocho room.
+#[derive(Default)]
 pub struct Room {
-    db: tokio_postgres::Client,
     inner: Mutex<Inner>,
 }
 
@@ -33,6 +35,7 @@ struct Socket {
     generation: u64,
 }
 
+#[derive(Default)]
 struct Inner {
     sockets: HashMap<String, Socket>,
     next_socket: u64,
@@ -41,6 +44,8 @@ struct Inner {
     lobbies: HashMap<String, Lobby>,
     codes: HashMap<String, String>,
     seated: HashMap<String, String>,
+    /// Who lost a seat, and when. They are told at their next `hello`.
+    lost: HashMap<String, Instant>,
 }
 
 struct Lobby {
@@ -54,14 +59,12 @@ struct Lobby {
     open: bool,
     /// When the table was opened. The public list sorts by this, oldest first.
     opened: u64,
-    /// Set when the host asked for bots. Every other seat is one.
+    /// The level of every bot. `None` is a table without bots: nobody plays for a player who is gone.
     bots: Option<BotLevel>,
-    /// Hand number a bot is waiting to deal, so a second pause does not deal twice.
-    bot_deal: Option<u32>,
-    /// Bumps when a person acts, so a bot pause from an earlier play does not move.
-    bot_seq: u64,
     members: Vec<Member>,
     table: Option<Table>,
+    /// When the table is woken next. A task is already waiting for that moment.
+    woken: Option<Instant>,
 }
 
 struct Member {
@@ -71,28 +74,8 @@ struct Member {
     bot: Option<BotLevel>,
 }
 
-struct Table {
-    game: Game,
-    seats: Vec<String>,
-    /// `None` is a person. The index is the seat.
-    bots: Vec<Option<BotLevel>>,
-}
-
-/// How long a bot waits on the score before dealing the next hand.
-const BOT_DEAL_PAUSE: Duration = Duration::from_secs(4);
-/// How long a played card stays on the discard before a bot plays over it.
-/// The flight onto the discard is 420ms (`FLIGHT` in `web/src/ocho/motion.ts`). The rest is time to read the card.
-const BOT_PLAY_PAUSE: Duration = Duration::from_millis(1500);
-
-/// What one delayed bot step should do after it looks at the table.
-enum BotStep {
-    /// Nobody for this pause to play.
-    Stop,
-    /// A bot has to deal. The between view is already published.
-    Deal(u32),
-    /// A bot played. Publish that card, then deal or wait for the next bot.
-    Played { deal: Option<u32>, again: bool },
-}
+/// How long somebody who lost a seat may stay away and is still told.
+const REMEMBER_LOST: Duration = Duration::from_hours(24);
 
 struct OsRng;
 
@@ -187,13 +170,13 @@ pub enum ClientMsg {
         /// Index in the member list.
         index: u32,
     },
-    /// Host sets the skill of every bot at the table.
+    /// Host sets the skill of every bot at the table, or a table without bots.
     #[serde(rename = "ocho.bots")]
     SetBots {
         /// Correlation id.
         id: u64,
-        /// `easy`, `normal`, or `hard`.
-        bots: BotLevel,
+        /// `easy`, `normal`, or `hard`. `null` is a table without bots.
+        bots: Option<BotLevel>,
     },
     /// Play a card. `color` is required for a wild.
     #[serde(rename = "ocho.play")]
@@ -228,6 +211,12 @@ pub enum ClientMsg {
     /// Deal the next hand.
     #[serde(rename = "ocho.next")]
     Next {
+        /// Correlation id.
+        id: u64,
+    },
+    /// Somebody who was away is here again.
+    #[serde(rename = "ocho.back")]
+    Back {
         /// Correlation id.
         id: u64,
     },
@@ -269,6 +258,12 @@ pub enum ServerMsg {
         /// The lobby.
         lobby: LobbyView,
     },
+    /// Who is at the table, and whom it waits for.
+    #[serde(rename = "ocho.seats")]
+    Seats(Standing),
+    /// The player missed two turns in a row without a connection. The seat is not theirs any more.
+    #[serde(rename = "ocho.lost")]
+    Lost,
     /// This seat's table.
     #[serde(rename = "ocho.view")]
     View {
@@ -318,7 +313,7 @@ pub struct LobbyView {
     pub teams: bool,
     /// First to 500 when true. One hand when false.
     pub first_to_500: bool,
-    /// The bots' level, when the host filled the other seats with bots.
+    /// The bots' level. Absent at a table without bots.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bots: Option<BotLevel>,
     /// Who has sat down.
@@ -350,57 +345,10 @@ impl ServerMsg {
 }
 
 impl Room {
-    /// Connect to the account database. The connection is driven on its own task.
-    ///
-    /// # Errors
-    ///
-    /// The database rejected the URL or the connection.
-    pub async fn connect(url: &str) -> Result<Arc<Self>, tokio_postgres::Error> {
-        let (client, connection) = tokio_postgres::connect(url, NoTls).await?;
-        tokio::spawn(async move {
-            if let Err(err) = connection.await {
-                tracing::error!("postgres connection closed: {err}");
-            }
-        });
-        Ok(Arc::new(Self {
-            db: client,
-            inner: Mutex::new(Inner {
-                sockets: HashMap::new(),
-                next_socket: 0,
-                next_opened: 0,
-                lobbies: HashMap::new(),
-                codes: HashMap::new(),
-                seated: HashMap::new(),
-            }),
-        }))
-    }
-
-    /// The account for this session cookie.
-    ///
-    /// # Errors
-    ///
-    /// The cookie is unknown, expired, or the database failed.
-    pub async fn user(&self, token: &str) -> Result<User, ()> {
-        let hash = hash_token(token);
-        let user_id: Option<String> = self
-            .db
-            .query_opt(
-                "UPDATE sessions SET last_used = now(), expires_at = now() + interval '30 days' WHERE token_hash = $1 AND expires_at > now() RETURNING user_id",
-                &[&hash.as_slice()],
-            )
-            .await
-            .map_err(|_| ())?
-            .map(|row| row.get(0));
-        let Some(user_id) = user_id else {
-            return Err(());
-        };
-        let name: String = self
-            .db
-            .query_one("SELECT name FROM users WHERE id = $1", &[&user_id])
-            .await
-            .map_err(|_| ())?
-            .get(0);
-        Ok(User { id: user_id, name })
+    /// An empty room.
+    #[must_use]
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self::default())
     }
 
     /// Remember where to push frames for `user`. A newer socket replaces an older one.
@@ -412,15 +360,32 @@ impl Room {
         generation
     }
 
-    /// Forget the socket, but only if it is still the current one.
-    pub async fn detach(&self, user: &str, generation: u64) {
+    /// Forget the socket, but only if it is still the current one. The others at the table are told
+    /// that the player is offline.
+    pub async fn detach(self: &Arc<Self>, user: &str, generation: u64) {
         let mut inner = self.inner.lock().await;
-        detach_socket(&mut inner, user, generation);
+        if !detach_socket(&mut inner, user, generation) {
+            return;
+        }
+        let now = Instant::now();
+        let Some(at) = inner.seated.get(user).cloned() else {
+            return;
+        };
+        let change =
+            table_of(&mut inner, &at).map_or(Change::Nothing, |table| table.disconnect(user, now));
+        publish(&inner, &at, change, None, now);
+        self.schedule(&mut inner, &at);
+    }
+
+    #[cfg(test)]
+    pub async fn is_connected(&self, user: &str) -> bool {
+        self.inner.lock().await.sockets.contains_key(user)
     }
 
     /// Drop lobbies whose members are all disconnected and that have not dealt.
     pub async fn sweep(&self) {
         let mut inner = self.inner.lock().await;
+        inner.lost.retain(|_, at| at.elapsed() < REMEMBER_LOST);
         let gone: Vec<String> = inner
             .lobbies
             .iter()
@@ -445,46 +410,100 @@ impl Room {
 
     /// Handle one command. The seat is `user`, never a field of the message.
     pub async fn handle(self: &Arc<Self>, user: &User, msg: ClientMsg) {
-        self.step_and_publish(user, msg).await;
+        let mut inner = self.inner.lock().await;
+        let now = Instant::now();
+        let step = match dispatch(&mut inner, user, msg, now) {
+            Ok(step) => step,
+            Err((re, code, message)) => {
+                send(&inner, &user.id, &ServerMsg::err(re, code, message));
+                return;
+            }
+        };
+        if let Some(tables) = step.tables {
+            send(&inner, &user.id, &ServerMsg::Tables { tables });
+        }
+        send(&inner, &user.id, &ServerMsg::Ok { re: step.re });
+        if step.lost {
+            send(&inner, &user.id, &ServerMsg::Lost);
+        }
+        if let Some(lobby) = step.lobby {
+            push_lobby(&inner, lobby);
+        }
+        if let Some(at) = step.at {
+            let asker = step.everything.then_some(user.id.as_str());
+            publish(&inner, &at, step.change, asker, now);
+            self.schedule(&mut inner, &at);
+        }
     }
 
-    async fn send(&self, user: &str, msg: &ServerMsg) {
-        let Some(text) = serde_json::to_string(msg).ok() else {
+    /// Wakes the table of this lobby when it is due, once for every moment it is due at.
+    fn schedule(self: &Arc<Self>, inner: &mut Inner, at: &str) {
+        // Human: One small task sleeps until the table has something to do. A move in the meantime gives the table a new moment and a new task, and the old one finds nothing to do.
+        // Agent: READS Table::due; WRITES Lobby::woken; SPAWNS a task that ends after one Room::wake. Table::wake checks the time again, so a task that is too early changes nothing.
+        let Some(lobby) = inner.lobbies.get_mut(at) else {
             return;
         };
-        let tx = self
-            .inner
-            .lock()
-            .await
-            .sockets
-            .get(user)
-            .map(|socket| socket.tx.clone());
-        if let Some(tx) = tx {
-            let _ = tx.send(text);
+        let due = lobby.table.as_ref().and_then(Table::due);
+        if due == lobby.woken {
+            return;
         }
+        lobby.woken = due;
+        let Some(due) = due else { return };
+        let room = Arc::clone(self);
+        let at = at.to_owned();
+        tokio::spawn(async move {
+            tokio::time::sleep_until(due).await;
+            room.wake(&at).await;
+        });
+    }
+
+    /// The time of a table is up: a bot moves, a turn was missed, or the next hand is dealt.
+    async fn wake(self: &Arc<Self>, at: &str) {
+        let mut inner = self.inner.lock().await;
+        let now = Instant::now();
+        let Some(woke) = table_of(&mut inner, at).and_then(|table| table.wake(now, &mut OsRng))
+        else {
+            return;
+        };
+        if let Some(user) = woke.lost {
+            inner.seated.remove(&user);
+            let lobby = unseat(&mut inner, at, &user);
+            inner.lost.insert(user, now);
+            if let Some(lobby) = lobby {
+                push_lobby(&inner, lobby);
+            }
+        }
+        publish(&inner, at, Change::Game, None, now);
+        self.schedule(&mut inner, at);
     }
 }
 
+/// What a command did, and who has to hear of it.
 struct StepOk {
     re: u64,
+    /// The new lobby, for everybody in it.
     lobby: Option<LobbyView>,
     /// Waiting public tables, when this command asked for them.
     tables: Option<Vec<OpenTable>>,
-    publish: bool,
-    /// A bot went out on this hand and should deal after [`BOT_DEAL_PAUSE`].
-    bot_deal: Option<u32>,
-    /// A bot's turn should be played after [`BOT_PLAY_PAUSE`], if this is still `Lobby::bot_seq`.
-    bot_play: Option<u64>,
+    /// The player who asked has lost a seat since they were last here.
+    lost: bool,
+    /// The lobby whose match this was about.
+    at: Option<String>,
+    /// What everybody at that match has to hear.
+    change: Change,
+    /// The player who asked gets the whole table, whatever has changed.
+    everything: bool,
 }
 
-fn done(re: u64, lobby: Option<LobbyView>, publish: bool) -> StepOk {
+fn done(re: u64, lobby: Option<LobbyView>) -> StepOk {
     StepOk {
         re,
         lobby,
         tables: None,
-        publish,
-        bot_deal: None,
-        bot_play: None,
+        lost: false,
+        at: None,
+        change: Change::Nothing,
+        everything: false,
     }
 }
 
@@ -500,7 +519,8 @@ struct NewTable {
 
 type StepErr = (u64, &'static str, &'static str);
 
-fn detach_socket(inner: &mut Inner, user: &str, generation: u64) {
+/// Forgets the socket if it is still the current one. False when a newer one has taken its place.
+fn detach_socket(inner: &mut Inner, user: &str, generation: u64) -> bool {
     let current = inner
         .sockets
         .get(user)
@@ -508,17 +528,25 @@ fn detach_socket(inner: &mut Inner, user: &str, generation: u64) {
     if current {
         inner.sockets.remove(user);
     }
+    current
 }
 
-fn hello(inner: &Inner, user: &str, id: u64) -> StepOk {
-    let Some(lobby_id) = inner.seated.get(user) else {
-        return done(id, None, false);
+fn hello(inner: &mut Inner, user: &str, id: u64, now: Instant) -> StepOk {
+    let Some(at) = inner.seated.get(user).cloned() else {
+        let mut step = done(id, None);
+        step.lost = inner.lost.remove(user).is_some();
+        return step;
     };
-    let Some(lobby) = inner.lobbies.get(lobby_id) else {
-        return done(id, None, false);
+    let Some(lobby) = inner.lobbies.get_mut(&at) else {
+        return done(id, None);
     };
-    let started = lobby.table.is_some();
-    done(id, Some(lobby_view(lobby)), started)
+    let mut step = done(id, Some(lobby_view(lobby)));
+    if let Some(table) = &mut lobby.table {
+        step.change = table.connect(user, now);
+        step.everything = true;
+        step.at = Some(at);
+    }
+    step
 }
 
 fn create(inner: &mut Inner, user: &User, id: u64, table: NewTable) -> Result<StepOk, StepErr> {
@@ -567,16 +595,15 @@ fn create(inner: &mut Inner, user: &User, id: u64, table: NewTable) -> Result<St
         open: table.open,
         opened,
         bots: table.bots,
-        bot_deal: None,
-        bot_seq: 0,
         members,
         table: None,
+        woken: None,
     };
     inner.codes.insert(code, lobby_id.clone());
     inner.seated.insert(user.id.clone(), lobby_id.clone());
     let view = lobby_view(&lobby);
     inner.lobbies.insert(lobby_id, lobby);
-    Ok(done(id, Some(view), false))
+    Ok(done(id, Some(view)))
 }
 
 fn join(inner: &mut Inner, user: &User, id: u64, code: &str) -> Result<StepOk, StepErr> {
@@ -595,7 +622,7 @@ fn join(inner: &mut Inner, user: &User, id: u64, code: &str) -> Result<StepOk, S
     sit(lobby, user);
     inner.seated.insert(user.id.clone(), lobby_id);
     let view = lobby_view(lobby);
-    Ok(done(id, Some(view), false))
+    Ok(done(id, Some(view)))
 }
 
 // Human: A public table can be sat by its id. A private id answers as if no such table exists, so the id does not confirm a friends table.
@@ -616,7 +643,7 @@ fn join_open(inner: &mut Inner, user: &User, id: u64, lobby_id: &str) -> Result<
     sit(lobby, user);
     inner.seated.insert(user.id.clone(), lobby_id.to_owned());
     let view = lobby_view(lobby);
-    Ok(done(id, Some(view), false))
+    Ok(done(id, Some(view)))
 }
 
 fn sit(lobby: &mut Lobby, user: &User) {
@@ -661,47 +688,43 @@ fn open_row(lobby: &Lobby) -> Option<OpenTable> {
 }
 
 fn list_open(inner: &Inner, id: u64) -> StepOk {
-    StepOk {
-        re: id,
-        lobby: None,
-        tables: Some(listed(inner)),
-        publish: false,
-        bot_deal: None,
-        bot_play: None,
-    }
+    let mut step = done(id, None);
+    step.tables = Some(listed(inner));
+    step
 }
 
-fn leave(inner: &mut Inner, user: &User, id: u64) -> Result<StepOk, StepErr> {
-    let Some(lobby_id) = inner.seated.remove(&user.id) else {
+fn leave(inner: &mut Inner, user: &User, id: u64, now: Instant) -> Result<StepOk, StepErr> {
+    let Some(at) = inner.seated.remove(&user.id) else {
         return Err((id, "NOT_SEATED", "You are not at a table."));
     };
-    let Some(lobby) = inner.lobbies.get_mut(&lobby_id) else {
-        return Ok(done(id, None, false));
-    };
-    let still_playing = lobby
-        .table
-        .as_ref()
-        .is_some_and(|table| !table.game.is_over());
-    if still_playing {
-        inner.seated.insert(user.id.clone(), lobby_id);
-        return Err((id, "GAME_RUNNING", "The hand is still going."));
-    }
-    lobby.members.retain(|member| member.user != user.id);
-    let no_human = lobby.members.iter().all(|member| member.bot.is_some());
-    let code = lobby.code.clone();
-    if no_human {
-        inner.lobbies.remove(&lobby_id);
+    // Human: You can always leave. During a match the seat is given up for good, and the table goes on or ends without you.
+    // Agent: CALLS Table::leave; WRITES seated and members; RETURNS the lobby for those who stay. The leaver gets `ok` and nothing else of this table.
+    let change = table_of(inner, &at).map_or(Change::Nothing, |table| table.leave(&user.id, now));
+    let mut step = done(id, unseat(inner, &at, &user.id));
+    step.change = change;
+    step.at = Some(at);
+    Ok(step)
+}
+
+/// Takes a player out of the lobby's members. A host who goes hands the table on. A lobby without a
+/// person is gone, and its match with it. Returns what is left of it.
+fn unseat(inner: &mut Inner, at: &str, user: &str) -> Option<LobbyView> {
+    let lobby = inner.lobbies.get_mut(at)?;
+    lobby.members.retain(|member| member.user != user);
+    let Some(next) = lobby.members.iter().find(|member| member.bot.is_none()) else {
+        let code = lobby.code.clone();
+        inner.lobbies.remove(at);
         inner.codes.remove(&code);
-        return Ok(done(id, None, false));
-    }
-    if let Some(lobby) = inner.lobbies.get_mut(&lobby_id)
-        && lobby.host == user.id
-        && let Some(next) = lobby.members.iter().find(|member| member.bot.is_none())
-    {
+        return None;
+    };
+    if lobby.host == user {
         lobby.host = next.user.clone();
     }
-    let view = inner.lobbies.get(&lobby_id).map(lobby_view);
-    Ok(done(id, view, false))
+    Some(lobby_view(lobby))
+}
+
+fn table_of<'a>(inner: &'a mut Inner, at: &str) -> Option<&'a mut Table> {
+    inner.lobbies.get_mut(at)?.table.as_mut()
 }
 
 fn set_ready(inner: &mut Inner, user: &User, id: u64, ready: bool) -> Result<StepOk, StepErr> {
@@ -718,7 +741,7 @@ fn set_ready(inner: &mut Inner, user: &User, id: u64, ready: bool) -> Result<Ste
     };
     member.ready = ready;
     let view = lobby_view(lobby);
-    Ok(done(id, Some(view), false))
+    Ok(done(id, Some(view)))
 }
 
 /// The open lobby this host is in, before the deal.
@@ -756,7 +779,7 @@ fn add_bot(inner: &mut Inner, user: &User, id: u64) -> Result<StepOk, StepErr> {
         bot: Some(level),
     });
     let view = lobby_view(lobby);
-    Ok(done(id, Some(view), false))
+    Ok(done(id, Some(view)))
 }
 
 fn remove_bot(inner: &mut Inner, user: &User, id: u64, index: u32) -> Result<StepOk, StepErr> {
@@ -773,23 +796,31 @@ fn remove_bot(inner: &mut Inner, user: &User, id: u64, index: u32) -> Result<Ste
     }
     lobby.members.remove(index);
     let view = lobby_view(lobby);
-    Ok(done(id, Some(view), false))
+    Ok(done(id, Some(view)))
 }
 
-fn set_bots(inner: &mut Inner, user: &User, id: u64, level: BotLevel) -> Result<StepOk, StepErr> {
+fn set_bots(
+    inner: &mut Inner,
+    user: &User,
+    id: u64,
+    level: Option<BotLevel>,
+) -> Result<StepOk, StepErr> {
     let lobby = host_open(inner, user, id)?;
-    // Human: Changing the skill moves every bot already sitting, and the people ready again.
-    // Agent: WRITES lobby.bots, every Member.bot, and human ready = false.
-    lobby.bots = Some(level);
+    // Human: Changing the skill moves every bot already sitting, and the people ready again. A table without bots has none sitting either.
+    // Agent: WRITES lobby.bots, every Member.bot, and human ready = false; REMOVES the bots when level is None.
+    lobby.bots = level;
+    if level.is_none() {
+        lobby.members.retain(|member| member.bot.is_none());
+    }
     for member in &mut lobby.members {
         if member.bot.is_some() {
-            member.bot = Some(level);
+            member.bot = level;
         } else {
             member.ready = false;
         }
     }
     let view = lobby_view(lobby);
-    Ok(done(id, Some(view), false))
+    Ok(done(id, Some(view)))
 }
 
 fn next_bot_id(lobby: &Lobby) -> String {
@@ -806,18 +837,19 @@ fn next_bot_id(lobby: &Lobby) -> String {
     }
 }
 
-fn start(inner: &mut Inner, user: &User, id: u64) -> Result<StepOk, StepErr> {
-    let lobby_id =
-        inner
-            .seated
-            .get(&user.id)
-            .cloned()
-            .ok_or((id, "NOT_SEATED", "You are not at a table."))?;
-    let lobby =
-        inner
-            .lobbies
-            .get_mut(&lobby_id)
-            .ok_or((id, "NOT_SEATED", "You are not at a table."))?;
+fn start(inner: &mut Inner, user: &User, id: u64, now: Instant) -> Result<StepOk, StepErr> {
+    let Inner {
+        sockets,
+        lobbies,
+        seated,
+        ..
+    } = inner;
+    let at = seated
+        .get(&user.id)
+        .ok_or((id, "NOT_SEATED", "You are not at a table."))?;
+    let lobby = lobbies
+        .get_mut(at)
+        .ok_or((id, "NOT_SEATED", "You are not at a table."))?;
     if lobby.host != user.id {
         return Err((id, "NOT_HOST", "Only the host can deal."));
     }
@@ -829,88 +861,72 @@ fn start(inner: &mut Inner, user: &User, id: u64) -> Result<StepOk, StepErr> {
     {
         return Err((id, "NOT_READY", "Every seat has to be filled and ready."));
     }
-    let mut game = Game::create(lobby.players, lobby.teams, lobby.first_to_500, &mut OsRng)
+    let game = Game::create(lobby.players, lobby.teams, lobby.first_to_500, &mut OsRng)
         .map_err(|_| (id, "VALIDATION", "Those settings cannot be dealt."))?;
-    let seats: Vec<String> = lobby
+    let sitting = lobby
         .members
         .iter()
-        .map(|member| member.user.clone())
+        .map(|member| Sitting {
+            user: member.user.clone(),
+            name: member.name.clone(),
+            bot: member.bot,
+            connected: sockets.contains_key(&member.user),
+        })
         .collect();
-    let bots: Vec<Option<BotLevel>> = lobby.members.iter().map(|member| member.bot).collect();
-    let pause = bots_until_a_player(&mut game, &bots, &mut OsRng);
-    lobby.bot_deal = pause;
-    lobby.table = Some(Table { game, seats, bots });
-    let view = lobby_view(lobby);
-    let mut step = done(id, Some(view), true);
-    step.bot_deal = pause;
+    lobby.table = Some(Table::deal(
+        game,
+        sitting,
+        lobby.bots.is_some(),
+        now,
+        &mut OsRng,
+    ));
+    let mut step = done(id, Some(lobby_view(lobby)));
+    step.change = Change::Game;
+    step.at = Some(at.clone());
     Ok(step)
 }
 
-fn act(inner: &mut Inner, user: &User, id: u64, intent: Intent) -> Result<StepOk, StepErr> {
-    let lobby = lobby_of(inner, &user.id).ok_or((id, "NOT_SEATED", "You are not at a table."))?;
-    let pause = {
-        let table = lobby
-            .table
-            .as_mut()
-            .ok_or((id, "NOT_STARTED", "The hand has not started."))?;
-        let Some(seat) = table.seats.iter().position(|seated| seated == &user.id) else {
-            return Err((id, "NOT_SEATED", "You are not at a table."));
-        };
-        let seat = u8::try_from(seat).map_err(|_| (id, "VALIDATION", "Seat is out of range."))?;
+fn act(
+    inner: &mut Inner,
+    user: &User,
+    id: u64,
+    intent: Intent,
+    now: Instant,
+) -> Result<StepOk, StepErr> {
+    // Human: The card just played is the discard the table shows. Bots move only after that view has gone out.
+    // Agent: WRITES the match via Table::act; does not play a bot in this call.
+    at_table(inner, user, id, |table| {
         table
-            .game
-            .act(seat, intent, &mut OsRng)
+            .act(&user.id, intent, now, &mut OsRng)
             .map_err(|err| match err {
-                ocho_engine::StepError::Rejected(rejection) => {
+                Refused::NotSeated => (id, "NOT_SEATED", "You are not at a table."),
+                Refused::Step(StepError::Rejected(rejection)) => {
                     (id, rejection.code(), "That move is not legal.")
                 }
-                ocho_engine::StepError::Broken => (id, "INTERNAL", "The hand could not continue."),
+                Refused::Step(StepError::Broken) => {
+                    (id, "INTERNAL", "The hand could not continue.")
+                }
             })?;
-        // Human: The card just played is the discard the table shows. Bots move only after that view has gone out.
-        // Agent: WRITES game via act; READS the next seat; does not play a bot in this call.
-        let deal = bot_must_deal(table);
-        let play = deal.is_none() && bot_must_play(table);
-        (deal, play)
-    };
-    let (deal, play) = pause;
-    lobby.bot_deal = deal;
-    lobby.bot_seq = lobby.bot_seq.wrapping_add(1);
-    let mut step = done(id, None, true);
-    step.bot_deal = deal;
-    if play {
-        step.bot_play = Some(lobby.bot_seq);
-    }
+        Ok(Change::Game)
+    })
+}
+
+/// Does something at the match this player is in.
+fn at_table(
+    inner: &mut Inner,
+    user: &User,
+    id: u64,
+    does: impl FnOnce(&mut Table) -> Result<Change, StepErr>,
+) -> Result<StepOk, StepErr> {
+    let lobby = lobby_of(inner, &user.id).ok_or((id, "NOT_SEATED", "You are not at a table."))?;
+    let table = lobby
+        .table
+        .as_mut()
+        .ok_or((id, "NOT_STARTED", "The hand has not started."))?;
+    let mut step = done(id, None);
+    step.change = does(table)?;
+    step.at = Some(lobby.id.clone());
     Ok(step)
-}
-
-/// A bot is the seat that must deal the next hand.
-fn bot_must_deal(table: &Table) -> Option<u32> {
-    let probe = table.game.view(0).ok()?;
-    let view = table.game.view(probe.turn).ok()?;
-    if view.must != Must::NextHand {
-        return None;
-    }
-    table.bots.get(usize::from(probe.turn)).copied().flatten()?;
-    Some(view.hand_no)
-}
-
-/// A bot has a turn to play. Dealing the next hand is not one of those turns.
-fn bot_must_play(table: &Table) -> bool {
-    let Ok(probe) = table.game.view(0) else {
-        return false;
-    };
-    let Ok(view) = table.game.view(probe.turn) else {
-        return false;
-    };
-    if view.must == Must::None || view.must == Must::NextHand {
-        return false;
-    }
-    table
-        .bots
-        .get(usize::from(probe.turn))
-        .copied()
-        .flatten()
-        .is_some()
 }
 
 fn lobby_of<'a>(inner: &'a mut Inner, user: &str) -> Option<&'a mut Lobby> {
@@ -941,43 +957,62 @@ fn lobby_view(lobby: &Lobby) -> LobbyView {
     }
 }
 
-fn sockets_for(
-    inner: &Inner,
-    lobby: Option<&LobbyView>,
-) -> Vec<(String, mpsc::UnboundedSender<String>)> {
-    let Some(lobby) = lobby else {
-        return Vec::new();
-    };
-    lobby
-        .members
-        .iter()
-        .filter_map(|member| {
-            inner
-                .sockets
-                .get(&member.user)
-                .map(|socket| (member.user.clone(), socket.tx.clone()))
-        })
-        .collect()
-}
-
-fn push_lobby(sockets: &[(String, mpsc::UnboundedSender<String>)], lobby: &LobbyView) {
-    let msg = ServerMsg::Lobby {
-        lobby: lobby.clone(),
-    };
-    let Some(text) = serde_json::to_string(&msg).ok() else {
+/// Queues a frame for this player, if they have a connection.
+fn send(inner: &Inner, user: &str, msg: &ServerMsg) {
+    let Some(socket) = inner.sockets.get(user) else {
         return;
     };
-    for (_, tx) in sockets {
-        let _ = tx.send(text.clone());
+    match serde_json::to_string(msg) {
+        // A socket that is closing takes no more. Its page asks for everything when it is back.
+        Ok(text) => drop(socket.tx.send(text)),
+        Err(err) => tracing::error!("ocho could not write a frame: {err}"),
     }
 }
 
-/// SHA-256 of the cookie, the same bytes `sessions.token_hash` stores.
-fn hash_token(token: &str) -> [u8; 32] {
-    let digest = Sha256::digest(token.as_bytes());
-    let mut hash = [0u8; 32];
-    hash.copy_from_slice(&digest);
-    hash
+fn push_lobby(inner: &Inner, lobby: LobbyView) {
+    let members: Vec<String> = lobby
+        .members
+        .iter()
+        .map(|member| member.user.clone())
+        .collect();
+    let msg = ServerMsg::Lobby { lobby };
+    for user in members {
+        send(inner, &user, &msg);
+    }
+}
+
+/// Tells everybody at the match what has changed, and `asker` everything there is.
+fn publish(inner: &Inner, at: &str, change: Change, asker: Option<&str>, now: Instant) {
+    // Human: Who is there comes before the cards, so a page that draws the end of a match already knows who has left. When only that changed, no view is sent, and nobody loses the card they had picked.
+    // Agent: READS lobby.members, so whoever has left gets nothing; SENDS the same ocho.seats to each, and to each seat only its own Table::view.
+    let Some(lobby) = inner.lobbies.get(at) else {
+        return;
+    };
+    let Some(table) = &lobby.table else {
+        return;
+    };
+    let seats = ServerMsg::Seats(table.standing(now));
+    for member in lobby.members.iter().filter(|member| member.bot.is_none()) {
+        let change = if asker == Some(member.user.as_str()) {
+            Change::Game
+        } else {
+            change
+        };
+        if change == Change::Nothing {
+            continue;
+        }
+        send(inner, &member.user, &seats);
+        if change != Change::Game {
+            continue;
+        }
+        let Some(seat) = table.seat_of(&member.user) else {
+            continue;
+        };
+        match table.view(seat) {
+            Ok(view) => send(inner, &member.user, &ServerMsg::View { view }),
+            Err(err) => tracing::error!("ocho could not show a seat its hand: {err}"),
+        }
+    }
 }
 
 fn fresh_id() -> String {
@@ -1005,239 +1040,14 @@ fn fresh_code(used: &HashMap<String, String>) -> String {
     }
 }
 
-// Views after a deal or a move are sent by a second pass so the lock is not held while writing.
-impl Room {
-    /// Push each seated player's view. Called from [`Room::handle`] after a successful start or move.
-    async fn publish_views(&self, user: &str) {
-        let snapshot = {
-            let inner = self.inner.lock().await;
-            let Some(lobby_id) = inner.seated.get(user) else {
-                return;
-            };
-            let Some(lobby) = inner.lobbies.get(lobby_id) else {
-                return;
-            };
-            let Some(table) = &lobby.table else {
-                return;
-            };
-            let mut views = Vec::new();
-            for (index, user_id) in table.seats.iter().enumerate() {
-                let Ok(seat) = u8::try_from(index) else {
-                    continue;
-                };
-                let Ok(view) = table.game.view(seat) else {
-                    continue;
-                };
-                if let Some(socket) = inner.sockets.get(user_id) {
-                    views.push((socket.tx.clone(), view));
-                }
-            }
-            views
-        };
-        for (tx, view) in snapshot {
-            if let Ok(text) = serde_json::to_string(&ServerMsg::View { view }) {
-                let _ = tx.send(text);
-            }
-        }
-    }
-}
-
-// `step` cannot call `publish_views` while it holds the lock. `handle` does, when the flag is set.
-impl Room {
-    async fn step_and_publish(self: &Arc<Self>, user: &User, msg: ClientMsg) {
-        let views = {
-            let mut inner = self.inner.lock().await;
-            match dispatch(&mut inner, user, msg) {
-                Ok(step) => {
-                    let sockets = sockets_for(&inner, step.lobby.as_ref());
-                    (
-                        step.re,
-                        step.lobby,
-                        step.tables,
-                        sockets,
-                        step.publish,
-                        step.bot_deal,
-                        step.bot_play,
-                        None,
-                    )
-                }
-                Err((re, code, message)) => (
-                    re,
-                    None,
-                    None,
-                    Vec::new(),
-                    false,
-                    None,
-                    None,
-                    Some(ServerMsg::err(re, code, message)),
-                ),
-            }
-        };
-        let (re, lobby, tables, sockets, publish, bot_deal, bot_play, err) = views;
-        if let Some(err) = err {
-            self.send(&user.id, &err).await;
-            return;
-        }
-        if let Some(tables) = tables {
-            self.send(&user.id, &ServerMsg::Tables { tables }).await;
-        }
-        self.send(&user.id, &ServerMsg::Ok { re }).await;
-        if let Some(lobby) = lobby {
-            push_lobby(&sockets, &lobby);
-        }
-        if publish {
-            self.publish_views(&user.id).await;
-        }
-        if let Some(hand_no) = bot_deal {
-            self.schedule_bot_deal(&user.id, hand_no);
-        }
-        if let Some(seq) = bot_play {
-            self.schedule_bot_play(&user.id, seq);
-        }
-    }
-
-    fn schedule_bot_deal(self: &Arc<Self>, user_id: &str, hand_no: u32) {
-        let room = Arc::clone(self);
-        let user_id = user_id.to_owned();
-        tokio::spawn(async move {
-            tokio::time::sleep(BOT_DEAL_PAUSE).await;
-            room.deal_for_bot(&user_id, hand_no).await;
-        });
-    }
-
-    /// One bot plays after the card has flown to the discard and sat there long enough to read.
-    fn schedule_bot_play(self: &Arc<Self>, user_id: &str, seq: u64) {
-        let room = Arc::clone(self);
-        let user_id = user_id.to_owned();
-        tokio::spawn(async move {
-            tokio::time::sleep(BOT_PLAY_PAUSE).await;
-            room.play_one_bot(&user_id, seq).await;
-        });
-    }
-
-    /// Play a single bot seat, publish that card, then wait again if another bot is next.
-    async fn play_one_bot(self: &Arc<Self>, user_id: &str, seq: u64) {
-        // Human: Bots take turns one card at a time, so a person's card stays on the discard before the next one.
-        // Agent: READS bot_seq and one seat's PlayerView; WRITES one Intent; does not hold the lock across the pause.
-        let step = {
-            let mut inner = self.inner.lock().await;
-            let Some(lobby_id) = inner.seated.get(user_id).cloned() else {
-                return;
-            };
-            let Some(lobby) = inner.lobbies.get_mut(&lobby_id) else {
-                return;
-            };
-            if lobby.bot_seq != seq {
-                return;
-            }
-            let acted = {
-                let Some(table) = lobby.table.as_mut() else {
-                    return;
-                };
-                let Ok(probe) = table.game.view(0) else {
-                    tracing::error!("ocho bot could not see the table");
-                    return;
-                };
-                let Some(level) = table.bots.get(usize::from(probe.turn)).copied().flatten() else {
-                    return;
-                };
-                let Ok(view) = table.game.view(probe.turn) else {
-                    tracing::error!("ocho bot could not see its seat");
-                    return;
-                };
-                if view.must == Must::NextHand {
-                    BotStep::Deal(view.hand_no)
-                } else if view.must == Must::None {
-                    BotStep::Stop
-                } else {
-                    let Ok(intent) = choose(&view, level, &mut OsRng) else {
-                        tracing::error!("ocho bot could not choose");
-                        return;
-                    };
-                    if table.game.act(probe.turn, intent, &mut OsRng).is_err() {
-                        tracing::error!("ocho bot could not move");
-                        return;
-                    }
-                    let deal = bot_must_deal(table);
-                    let again = deal.is_none() && bot_must_play(table);
-                    BotStep::Played { deal, again }
-                }
-            };
-            let hand_no = match &acted {
-                BotStep::Deal(hand_no)
-                | BotStep::Played {
-                    deal: Some(hand_no),
-                    ..
-                } => Some(*hand_no),
-                BotStep::Stop | BotStep::Played { deal: None, .. } => None,
-            };
-            if let Some(hand_no) = hand_no {
-                lobby.bot_deal = Some(hand_no);
-            }
-            acted
-        };
-        match step {
-            BotStep::Stop => {}
-            BotStep::Deal(hand_no) => self.schedule_bot_deal(user_id, hand_no),
-            BotStep::Played { deal, again } => {
-                self.publish_views(user_id).await;
-                if let Some(hand_no) = deal {
-                    self.schedule_bot_deal(user_id, hand_no);
-                } else if again {
-                    self.schedule_bot_play(user_id, seq);
-                }
-            }
-        }
-    }
-
-    /// Deal the next hand for a bot who went out, then play bots up to a person.
-    async fn deal_for_bot(self: &Arc<Self>, user_id: &str, hand_no: u32) {
-        // Human: The score stays up briefly. Then the bot deals, and bots play until a person must act.
-        // Agent: READS bot_deal and the per-seat view; WRITES the next hand; does not hold the lock across the pause.
-        let next = {
-            let mut inner = self.inner.lock().await;
-            let Some(lobby_id) = inner.seated.get(user_id).cloned() else {
-                return;
-            };
-            let Some(lobby) = inner.lobbies.get_mut(&lobby_id) else {
-                return;
-            };
-            if lobby.bot_deal != Some(hand_no) {
-                return;
-            }
-            let dealt = (|| {
-                let table = lobby.table.as_mut()?;
-                let probe = table.game.view(0).ok()?;
-                if probe.phase != Phase::Between || probe.hand_no != hand_no {
-                    return None;
-                }
-                let turn = probe.turn;
-                table.bots.get(usize::from(turn)).copied().flatten()?;
-                table.game.act(turn, Intent::Next, &mut OsRng).ok()?;
-                Some(bots_until_a_player(
-                    &mut table.game,
-                    &table.bots,
-                    &mut OsRng,
-                ))
-            })();
-            let Some(pause) = dealt else {
-                tracing::error!("ocho bot could not deal");
-                lobby.bot_deal = None;
-                return;
-            };
-            lobby.bot_deal = pause;
-            pause
-        };
-        self.publish_views(user_id).await;
-        if let Some(hand_no) = next {
-            self.schedule_bot_deal(user_id, hand_no);
-        }
-    }
-}
-
-fn dispatch(inner: &mut Inner, user: &User, msg: ClientMsg) -> Result<StepOk, StepErr> {
+fn dispatch(
+    inner: &mut Inner,
+    user: &User,
+    msg: ClientMsg,
+    now: Instant,
+) -> Result<StepOk, StepErr> {
     match msg {
-        ClientMsg::Hello { id } => Ok(hello(inner, &user.id, id)),
+        ClientMsg::Hello { id } => Ok(hello(inner, &user.id, id, now)),
         ClientMsg::Create {
             id,
             players,
@@ -1260,9 +1070,9 @@ fn dispatch(inner: &mut Inner, user: &User, msg: ClientMsg) -> Result<StepOk, St
         ClientMsg::Join { id, code } => join(inner, user, id, &code),
         ClientMsg::Tables { id } => Ok(list_open(inner, id)),
         ClientMsg::JoinOpen { id, lobby } => join_open(inner, user, id, &lobby),
-        ClientMsg::Leave { id } => leave(inner, user, id),
+        ClientMsg::Leave { id } => leave(inner, user, id, now),
         ClientMsg::Ready { id, ready } => set_ready(inner, user, id, ready),
-        ClientMsg::Start { id } => start(inner, user, id),
+        ClientMsg::Start { id } => start(inner, user, id, now),
         ClientMsg::AddBot { id } => add_bot(inner, user, id),
         ClientMsg::RemoveBot { id, index } => remove_bot(inner, user, id, index),
         ClientMsg::SetBots { id, bots } => set_bots(inner, user, id, bots),
@@ -1274,52 +1084,14 @@ fn dispatch(inner: &mut Inner, user: &User, msg: ClientMsg) -> Result<StepOk, St
                 card: ocho_engine::CardId::new(card),
                 color,
             },
+            now,
         ),
-        ClientMsg::Draw { id } => act(inner, user, id, Intent::Draw),
-        ClientMsg::Keep { id } => act(inner, user, id, Intent::Keep),
-        ClientMsg::Opening { id, color } => act(inner, user, id, Intent::Choose { color }),
-        ClientMsg::Next { id } => act(inner, user, id, Intent::Next),
+        ClientMsg::Draw { id } => act(inner, user, id, Intent::Draw, now),
+        ClientMsg::Keep { id } => act(inner, user, id, Intent::Keep, now),
+        ClientMsg::Opening { id, color } => act(inner, user, id, Intent::Choose { color }, now),
+        ClientMsg::Next { id } => act(inner, user, id, Intent::Next, now),
+        ClientMsg::Back { id } => at_table(inner, user, id, |table| Ok(table.back(&user.id, now))),
     }
-}
-
-/// Play bot seats until a person must act, or a bot has to deal the next hand.
-fn bots_until_a_player(
-    game: &mut Game,
-    bots: &[Option<BotLevel>],
-    rng: &mut impl Rng,
-) -> Option<u32> {
-    // Human: Bots play through their turns. A bot who went out leaves the score up instead of dealing at once.
-    // Agent: READS one seat's PlayerView; CALLS choose and Game::act; never reads another seat's hand. RETURNS that hand number, or None.
-    for _ in 0..1_024 {
-        if game.is_over() {
-            return None;
-        }
-        let Ok(probe) = game.view(0) else {
-            tracing::error!("ocho bot could not see the table");
-            return None;
-        };
-        let level = bots.get(usize::from(probe.turn)).copied().flatten()?;
-        let Ok(view) = game.view(probe.turn) else {
-            tracing::error!("ocho bot could not see its seat");
-            return None;
-        };
-        if view.must == Must::None {
-            return None;
-        }
-        if view.must == Must::NextHand {
-            return Some(view.hand_no);
-        }
-        let Ok(intent) = choose(&view, level, rng) else {
-            tracing::error!("ocho bot could not choose");
-            return None;
-        };
-        if game.act(probe.turn, intent, rng).is_err() {
-            tracing::error!("ocho bot could not move");
-            return None;
-        }
-    }
-    tracing::error!("ocho bots did not reach a player");
-    None
 }
 
 fn bot_name(used: &[String]) -> String {
@@ -1331,25 +1103,21 @@ fn bot_name(used: &[String]) -> String {
 }
 
 #[cfg(test)]
+mod match_tests;
+
+#[cfg(test)]
 mod tests {
     use super::{
-        ClientMsg, Inner, MatchKind, NewTable, ServerMsg, Socket, Table, User, act, add_bot,
-        bots_until_a_player, create, detach_socket, hello, join, join_open, leave, list_open,
-        remove_bot, set_bots, set_ready, start,
+        Change, ClientMsg, Inner, MatchKind, NewTable, ServerMsg, Sitting, Socket, Table, User,
+        add_bot, create, detach_socket, hello, join, join_open, leave, list_open, remove_bot,
+        set_bots, set_ready, start,
     };
-    use ocho_engine::{BotLevel, Color, Game, Intent, Kind, Must, Phase};
-    use std::collections::HashMap;
+    use ocho_engine::{BotLevel, Game, Phase};
     use tokio::sync::mpsc;
+    use tokio::time::Instant;
 
     fn empty() -> Inner {
-        Inner {
-            sockets: HashMap::new(),
-            next_socket: 0,
-            next_opened: 0,
-            lobbies: HashMap::new(),
-            codes: HashMap::new(),
-            seated: HashMap::new(),
-        }
+        Inner::default()
     }
 
     fn closed(players: u8, bots: Option<BotLevel>) -> NewTable {
@@ -1382,9 +1150,10 @@ mod tests {
     fn hello_repeats_a_lobby_that_has_not_dealt() {
         let mut inner = empty();
         create(&mut inner, &user("host"), 1, closed(2, None)).expect("create");
-        let step = hello(&inner, "host", 2);
+        let step = hello(&mut inner, "host", 2, Instant::now());
         assert!(step.lobby.is_some());
-        assert!(!step.publish);
+        assert!(!step.everything);
+        assert_eq!(step.at, None);
     }
 
     #[test]
@@ -1413,22 +1182,6 @@ mod tests {
     }
 
     #[test]
-    fn leave_refuses_a_live_hand() {
-        let mut inner = empty();
-        let host = user("host");
-        create(&mut inner, &host, 1, closed(2, None)).expect("create");
-        let lobby_id = inner.seated[&host.id].clone();
-        inner.lobbies.get_mut(&lobby_id).expect("lobby").table = Some(Table {
-            game: Game::create(2, false, true, &mut Seq(0)).expect("game"),
-            seats: vec!["host".to_owned(), "other".to_owned()],
-            bots: vec![None, None],
-        });
-        let err = leave(&mut inner, &host, 4);
-        assert!(err.is_err());
-        assert!(inner.seated.contains_key("host"));
-    }
-
-    #[test]
     fn bots_fill_every_other_seat_and_play_up_to_the_host() {
         let mut inner = empty();
         let host = user("host");
@@ -1454,16 +1207,14 @@ mod tests {
         let err = join(&mut inner, &user("guest"), 2, &lobby.code);
         assert!(err.is_err());
         set_ready(&mut inner, &host, 3, true).expect("ready");
-        let started = start(&mut inner, &host, 4).expect("start");
-        assert!(started.publish);
+        let started = start(&mut inner, &host, 4, Instant::now()).expect("start");
+        assert_eq!(started.change, Change::Game);
         let lobby_id = inner.seated[&host.id].clone();
         let table = inner.lobbies[&lobby_id].table.as_ref().expect("table");
-        let view = table.game.view(0).expect("view");
+        let view = table.view(0).expect("view");
         match view.phase {
             Phase::Between | Phase::Over => {}
-            Phase::ChooseColor | Phase::Turn | Phase::Drawn => {
-                assert!(table.bots[usize::from(view.turn)].is_none());
-            }
+            Phase::ChooseColor | Phase::Turn | Phase::Drawn => assert_eq!(view.turn, 0),
         }
         assert!(view.partner_hand.is_some());
     }
@@ -1473,7 +1224,7 @@ mod tests {
         let mut inner = empty();
         let host = user("host");
         create(&mut inner, &host, 1, closed(3, Some(BotLevel::Easy))).expect("create");
-        leave(&mut inner, &host, 2).expect("leave");
+        leave(&mut inner, &host, 2, Instant::now()).expect("leave");
         assert!(inner.seated.is_empty());
         assert!(inner.lobbies.is_empty());
     }
@@ -1494,7 +1245,7 @@ mod tests {
         add_bot(&mut inner, &host, 3).expect("second");
         let err = add_bot(&mut inner, &user("guest"), 4);
         assert!(err.is_err());
-        let skilled = set_bots(&mut inner, &host, 5, BotLevel::Hard).expect("skill");
+        let skilled = set_bots(&mut inner, &host, 5, Some(BotLevel::Hard)).expect("skill");
         let lobby = skilled.lobby.expect("lobby");
         assert_eq!(lobby.bots, Some(BotLevel::Hard));
         assert!(lobby.members.iter().skip(1).all(|member| member.bot));
@@ -1517,71 +1268,6 @@ mod tests {
         add_bot(&mut inner, &host, 9).expect("full");
         let err = add_bot(&mut inner, &host, 10);
         assert!(err.is_err());
-    }
-
-    #[test]
-    fn a_play_stays_on_the_discard_until_the_bot_is_due() {
-        let mut inner = empty();
-        let host = user("host");
-        create(&mut inner, &host, 1, closed(2, Some(BotLevel::Easy))).expect("create");
-        let lobby_id = inner.seated[&host.id].clone();
-        let bots = vec![None, Some(BotLevel::Easy)];
-        let mut dealt = None;
-        for seed in 0..40 {
-            let mut game = Game::create(2, false, false, &mut Seq(seed)).expect("game");
-            let _ = bots_until_a_player(&mut game, &bots, &mut Seq(seed.wrapping_add(9)));
-            let mut view = game.view(0).expect("view");
-            if view.must == Must::ChooseColor {
-                game.act(0, Intent::Choose { color: Color::Red }, &mut Seq(3))
-                    .expect("color");
-                view = game.view(0).expect("view");
-            }
-            let Some(card) = view
-                .hand
-                .iter()
-                .find(|card| view.legal.contains(&card.id) && matches!(card.kind, Kind::Number(_)))
-            else {
-                continue;
-            };
-            dealt = Some((game, card.id, view.counts[1]));
-            break;
-        }
-        let (game, card, bot_cards) = dealt.expect("a seeded deal with a number to play");
-        inner.lobbies.get_mut(&lobby_id).expect("lobby").table = Some(Table {
-            game,
-            seats: vec![host.id.clone(), "bot".to_owned()],
-            bots,
-        });
-        let step = act(&mut inner, &host, 2, Intent::Play { card, color: None }).expect("play");
-        assert!(step.publish);
-        assert!(step.bot_play.is_some());
-        assert!(step.bot_deal.is_none());
-        let after = inner.lobbies[&lobby_id]
-            .table
-            .as_ref()
-            .expect("table")
-            .game
-            .view(0)
-            .expect("view");
-        assert_eq!(after.top.id, card);
-        assert_eq!(after.counts[1], bot_cards);
-    }
-
-    #[test]
-    fn bots_stop_on_the_human_for_a_pair_and_for_eight() {
-        for players in [2u8, 8] {
-            let mut game = Game::create(players, false, false, &mut Seq(4)).expect("game");
-            let bots: Vec<Option<BotLevel>> = (0..players)
-                .map(|seat| (seat > 0).then_some(BotLevel::Normal))
-                .collect();
-            let pause = bots_until_a_player(&mut game, &bots, &mut Seq(8));
-            let view = game.view(0).expect("view");
-            if pause.is_some() {
-                assert_eq!(view.phase, Phase::Between);
-            } else if view.phase != Phase::Over {
-                assert_eq!(view.turn, 0);
-            }
-        }
     }
 
     #[test]
@@ -1669,11 +1355,18 @@ mod tests {
         }
         let err = join_open(&mut inner, &user("extra"), 30, &later);
         assert!(matches!(err, Err((_, "LOBBY_FULL", _))));
-        inner.lobbies.get_mut(&anne).expect("row").table = Some(Table {
-            game: Game::create(4, false, false, &mut Seq(1)).expect("game"),
-            seats: vec!["Anne".to_owned()],
-            bots: vec![None],
-        });
+        inner.lobbies.get_mut(&anne).expect("row").table = Some(Table::deal(
+            Game::create(4, false, false, &mut Seq(1)).expect("game"),
+            vec![Sitting {
+                user: "Anne".to_owned(),
+                name: "Anne".to_owned(),
+                bot: None,
+                connected: true,
+            }],
+            false,
+            Instant::now(),
+            &mut Seq(1),
+        ));
         let waiting = list_open(&inner, 31).tables.expect("tables");
         assert!(waiting.iter().all(|row| row.id != anne));
         assert!(waiting.iter().any(|row| row.id == later && row.seated == 4));
