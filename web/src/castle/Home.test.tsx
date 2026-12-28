@@ -196,8 +196,8 @@ describe("the castle game's home", () => {
     expect(castle.opened).toBe(1);
     expect($('h1')?.textContent).toBe(GAME.name);
     expect(document.title).toBe(`GameOn · ${GAME.name}`);
-    expect($('.ch-name p')?.textContent).toBe(GAME.line);
-    expect(texts('.ch-how li')).toEqual([
+    expect($('.gh-name p')?.textContent).toBe(GAME.line);
+    expect(texts('.gh-how li')).toEqual([
       `Take a card from the ${MESSENGER}’s row, and pay its price.`,
       'Set it beside a card you have. Its effect happens at once.',
       'After nine turns, every card in your castle scores.',
@@ -213,18 +213,18 @@ describe("the castle game's home", () => {
   it('starts a solo game with 3 Normal bots, or what the player picks', async () => {
     await openAt(HOME);
     await greet();
-    expect(texts('.ch-solo .ch-numbers button')).toEqual(['1', '2', '3', '4']);
-    expect(texts('.ch-solo .ch-numbers [aria-pressed=true]')).toEqual(['3']);
-    expect(texts('.ch-skill option')).toEqual(['Easy', 'Normal', 'Hard']);
-    expect(document.querySelector<HTMLSelectElement>('.ch-skill select')?.value).toBe('normal');
+    expect(texts('.gh-solo .gh-numbers button')).toEqual(['1', '2', '3', '4']);
+    expect(texts('.gh-solo .gh-numbers [aria-pressed=true]')).toEqual(['3']);
+    expect(texts('.gh-pick option')).toEqual(['Easy', 'Normal', 'Hard']);
+    expect(document.querySelector<HTMLSelectElement>('.gh-pick select')?.value).toBe('normal');
     await press('Start');
     expect(sent()).toEqual([{ t: 'castle.solo', bots: 3, level: 'normal' }]);
     await refuse('castle.solo', 'RATE_LIMITED', 'Slow down a little.');
-    expect($('.ch-solo [role=alert]')?.textContent).toBe('Slow down a little.');
+    expect($('.gh-solo [role=alert]')?.textContent).toBe('Slow down a little.');
     expect(places.path()).toBe(HOME);
 
     await press('1');
-    await type('.ch-skill select', 'hard');
+    await type('.gh-pick select', 'hard');
     await press('Start');
     expect(sent().at(-1)).toEqual({ t: 'castle.solo', bots: 1, level: 'hard' });
     // While it is asked, nothing is asked twice.
@@ -257,7 +257,7 @@ describe("the castle game's home", () => {
     await openAt(HOME);
     await greet();
     await way('Online');
-    expect(texts('.ch-part .ch-numbers button')).toEqual(['2', '3', '4', '5']);
+    expect(texts('.gh-part .gh-numbers button')).toEqual(['2', '3', '4', '5']);
     expect(texts('.oc-choice b')).toEqual(['Open', 'Private']);
     await press('Open the table');
     expect(sent().at(-1)).toEqual({ t: 'castle.open', seats: 4, open: true });
@@ -277,19 +277,19 @@ describe("the castle game's home", () => {
     expect(sent()).toEqual([]);
     await way('Online');
     expect(sent()).toEqual([{ t: 'castle.tables' }]);
-    expect($('.ch-tables-wait')).not.toBeNull();
+    expect($('.gh-tables-wait')).not.toBeNull();
     await list([
       { id: 't1', hostName: 'Calico', seats: 5, seated: 2 },
       { id: 't2', hostName: 'Full', seats: 3, seated: 3 },
       { id: 't3', hostName: '<img src=x onerror=alert(1)>', seats: 2, seated: 1 },
     ]);
-    expect(texts('.ch-tables .sk-way-text b')).toEqual(['Calico’s table', '<img src=x onerror=alert(1)>’s table']);
-    expect(texts('.ch-tables .sk-way-text > span')).toEqual(['2 of 5 seats', '1 of 2 seats']);
-    expect($('.ch-tables img')).toBeNull();
+    expect(texts('.gh-tables .sk-way-text b')).toEqual(['Calico’s table', '<img src=x onerror=alert(1)>’s table']);
+    expect(texts('.gh-tables .sk-way-text > span')).toEqual(['2 of 5 seats', '1 of 2 seats']);
+    expect($('.gh-tables img')).toBeNull();
     // Nothing a player typed is in an attribute.
     expect(all('#gameon *').some((el) => [...el.attributes].some((a) => a.value.includes('onerror')))).toBe(false);
 
-    await clickOn(all('.ch-tables a')[0]);
+    await clickOn(all('.gh-tables a')[0]);
     expect(sent().at(-1)).toEqual({ t: 'castle.joinOpen', table: 't1' });
     await accept('castle.joinOpen');
     expect(places.path()).toBe(TABLE);
@@ -303,15 +303,15 @@ describe("the castle game's home", () => {
       { id: 't1', hostName: '\u202eoclaC', seats: 5, seated: 2 },
       { id: 't2', hostName: '\u0623\u062d\u0645\u062f', seats: 2, seated: 1 },
     ]);
-    expect(texts('.ch-tables .sk-way-text b')).toEqual(['oclaC’s table', '\u0623\u062d\u0645\u062f’s table']);
-    expect(texts('.ch-tables .sk-way-text b > bdi')).toEqual(['oclaC', '\u0623\u062d\u0645\u062f']);
+    expect(texts('.gh-tables .sk-way-text b')).toEqual(['oclaC’s table', '\u0623\u062d\u0645\u062f’s table']);
+    expect(texts('.gh-tables .sk-way-text b > bdi')).toEqual(['oclaC', '\u0623\u062d\u0645\u062f']);
     // Back from another tab, they are there before the connection is, and cannot be followed.
     castle.hang = true;
     await pushed({ t: 'castle.superseded' });
     await press('Play here');
     await way('Online');
-    expect(all('.ch-tables a')).toHaveLength(0);
-    expect(texts('.ch-tables [aria-disabled=true] b')).toHaveLength(2);
+    expect(all('.gh-tables a')).toHaveLength(0);
+    expect(texts('.gh-tables [aria-disabled=true] b')).toHaveLength(2);
   });
 
   it('says when nothing is open, when a table is gone or full, and when the list does not come', async () => {
@@ -319,36 +319,36 @@ describe("the castle game's home", () => {
     await greet();
     await way('Online');
     await list([]);
-    expect($('p.ch-tables-note')?.textContent).toBe('No open tables right now. Open one and others can sit down.');
+    expect($('p.gh-tables-note')?.textContent).toBe('No open tables right now. Open one and others can sit down.');
 
-    await type('.ch-code input', 'qk7m2p');
+    await type('.gh-code input', 'qk7m2p');
     await press('Join');
     expect(sent().at(-1)).toEqual({ t: 'castle.join', code: 'QK7M2P' });
     await refuse('castle.join', 'NOT_FOUND', 'No.');
-    expect($('#ch-online [role=alert]')?.textContent).toBe('That table is gone.');
+    expect($('#gh-online [role=alert]')?.textContent).toBe('That table is gone.');
     // The list may have changed with it: it is read again.
     expect(sent().at(-1)).toEqual({ t: 'castle.tables' });
     await list([]);
     await press('Join');
     await refuse('castle.join', 'LOBBY_FULL', 'No.');
-    expect($('#ch-online [role=alert]')?.textContent).toBe('That table is full.');
+    expect($('#gh-online [role=alert]')?.textContent).toBe('That table is full.');
 
     await refuse('castle.tables', 'INTERNAL', 'No.');
-    expect($('div.ch-tables-note p')?.textContent).toBe('The open tables could not be loaded.');
+    expect($('div.gh-tables-note p')?.textContent).toBe('The open tables could not be loaded.');
     await press('Try again');
     await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 2 }]);
-    expect(texts('.ch-tables .sk-way-text b')).toEqual(['Calico’s table']);
+    expect(texts('.gh-tables .sk-way-text b')).toEqual(['Calico’s table']);
     // A code is six letters or numbers.
-    await type('.ch-code input', 'QK7M2');
+    await type('.gh-code input', 'QK7M2');
     expect(off('Join')).toBe(true);
   });
 
   it('shows the record once there is one', async () => {
     await openAt(HOME);
     await greet();
-    expect($('.ch-record')).toBeNull();
+    expect($('.gh-stats')).toBeNull();
     await pushed({ t: 'castle.home', home: { record: { games: 12, wins: 5, best: 81 }, running: null } });
-    expect(all('.ch-record dl > div').map((el) => Array.from(el.children, (part) => part.textContent))).toEqual([
+    expect(all('.gh-stats dl > div').map((el) => Array.from(el.children, (part) => part.textContent))).toEqual([
       ['Games', '12'],
       ['Wins', '5'],
       ['Best castle', '81'],
@@ -356,13 +356,13 @@ describe("the castle game's home", () => {
   });
 
   it('offers the way back into a game that runs, and into a waiting room', async () => {
-    const line = (): string | null | undefined => $('.go-jump .go-jump-text > span')?.textContent;
+    const line = (): string | null | undefined => $('.gh-jump-text > span')?.textContent;
     await openAt(HOME);
     // Before the server has said where the player sits, its `castle.home` is what is known.
     await pushed({ t: 'ok', re: idOf('hello') }, { t: 'castle.home', home: NEW });
-    expect($('.go-jump')).toBeNull();
+    expect($('.gh-jump')).toBeNull();
     await pushed({ t: 'castle.home', home: SOLO });
-    expect($('.go-jump h2')?.textContent).toBe('Jump back in');
+    expect($('.gh-jump h2')?.textContent).toBe('Jump back in');
     expect(line()).toBe('Solo · turn 4 of 9 · 3 bots');
     await pushed({ t: 'castle.home', home: { record: null, running: { solo: true, turn: 9, bots: 1, people: 1 } } });
     expect(line()).toBe('Solo · turn 9 of 9 · 1 bot');
@@ -380,14 +380,14 @@ describe("the castle game's home", () => {
     // A game that is over is nothing to jump back into.
     await act(async () => places.back());
     await pushed(table('over'), { t: 'castle.home', home: NEW });
-    expect($('.go-jump')).toBeNull();
+    expect($('.gh-jump')).toBeNull();
   });
 
   it('offers no way back once there is no seat, whatever the last home said', async () => {
     await openAt(HOME);
     await greet(SOLO);
-    expect($('.ch-play')).not.toBeNull();
-    expect($('.go-jump')).toBeNull();
+    expect($('.gh-play')).not.toBeNull();
+    expect($('.gh-jump')).toBeNull();
   });
 
   it('asks before it ends the solo game that runs, and starts the new one after', async () => {
@@ -399,7 +399,7 @@ describe("the castle game's home", () => {
     expect(sent()).toEqual([]);
     const ask = $('[role=alertdialog]');
     expect(ask?.querySelector('h2')?.textContent).toBe('End the game you have running?');
-    expect($('.ch-home')?.hasAttribute('inert')).toBe(true);
+    expect($('.gh-home')?.hasAttribute('inert')).toBe(true);
     // The answer that loses nothing has the keyboard, and Escape is it.
     expect(document.activeElement?.textContent).toBe('Keep it');
     await act(async () => {
@@ -433,7 +433,7 @@ describe("the castle game's home", () => {
     await press('Keep my seat', '[role=alertdialog]');
     expect(sent()).toEqual([{ t: 'castle.tables' }]);
 
-    await clickOn(all('.ch-tables a')[0]);
+    await clickOn(all('.gh-tables a')[0]);
     expect(asked()).toEqual(['Keep my seat', 'Give up my seat']);
     await press('Give up my seat', '[role=alertdialog]');
     expect(sent().at(-1)).toEqual({ t: 'castle.leave' });
@@ -446,8 +446,8 @@ describe("the castle game's home", () => {
     await greet(NEW, lobby());
     await way('Online');
     await list([{ id: 'l1', hostName: 'Remy', seats: 4, seated: 1 }]);
-    expect($('.ch-tables')).toBeNull();
-    await type('.ch-code input', 'ABCDEF');
+    expect($('.gh-tables')).toBeNull();
+    await type('.gh-code input', 'ABCDEF');
     await press('Join');
     expect(texts('[role=alertdialog] button')).toEqual(['Keep my seat', 'Give up my seat']);
     await press('Give up my seat', '[role=alertdialog]');
@@ -461,15 +461,15 @@ describe("the castle game's home", () => {
     await greet(NEW, lobby());
     await way('Online');
     await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 4 }]);
-    await clickOn(all('.ch-tables a')[0]);
+    await clickOn(all('.gh-tables a')[0]);
     await press('Give up my seat', '[role=alertdialog]');
     await accept('castle.leave');
     await pushed({ t: 'castle.lobby', lobby: null });
     await refuse('castle.joinOpen', 'LOBBY_FULL', 'No.');
-    const said = (): string | null | undefined => $('#ch-online [role=alert]')?.textContent;
+    const said = (): string | null | undefined => $('#gh-online [role=alert]')?.textContent;
     expect(said()).toBe('That table is full. Your old seat is given up as well.');
     // Without a seat there is nothing more to say.
-    await clickOn(all('.ch-tables a')[0]);
+    await clickOn(all('.gh-tables a')[0]);
     await refuse('castle.joinOpen', 'LOBBY_FULL', 'No.');
     expect(said()).toBe('That table is full.');
 
@@ -487,7 +487,7 @@ describe("the castle game's home", () => {
     await greet(NEW, lobby({ code: 'QK7M2P' }));
     await way('Online');
     await list([]);
-    await type('.ch-code input', 'qk7m2p');
+    await type('.gh-code input', 'qk7m2p');
     await press('Join');
     expect($('[role=alertdialog]')).toBeNull();
     expect(sent()).toEqual([{ t: 'castle.tables' }]);
@@ -497,7 +497,7 @@ describe("the castle game's home", () => {
     await act(async () => places.back());
     await pushed(table('five'));
     await way('Online');
-    await type('.ch-code input', sample('five').table.code ?? '');
+    await type('.gh-code input', sample('five').table.code ?? '');
     await press('Join');
     expect(places.path()).toBe(TABLE);
     for (const frame of sent()) expect(frame).toEqual({ t: 'castle.tables' });
@@ -509,7 +509,7 @@ describe("the castle game's home", () => {
       return {
         box: ask?.className,
         // Under each other in the box, and not in a row that was made for shorter words.
-        buttons: Array.from(ask?.querySelectorAll('.ch-ask-box > button') ?? [], (el) => [
+        buttons: Array.from(ask?.querySelectorAll('.gh-ask-box > button') ?? [], (el) => [
           el.className,
           el.textContent,
         ]),
@@ -518,13 +518,13 @@ describe("the castle game's home", () => {
       };
     };
     const asks = (keep: string, give: string): unknown => ({
-      box: 'ch-ask',
+      box: 'gh-ask',
       buttons: [
-        ['ch-ask-keep', keep],
-        ['ch-ask-give', give],
+        ['gh-ask-keep', keep],
+        ['gh-ask-give', give],
       ],
       borrowed: 0,
-      keyboard: 'ch-ask-keep',
+      keyboard: 'gh-ask-keep',
     });
     await openAt(HOME);
     await greet(SOLO, soloTable());
@@ -587,14 +587,14 @@ describe("the castle game's home", () => {
     await greet();
     await way('Online');
     await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 2 }]);
-    expect(all('.ch-tables a')).toHaveLength(1);
+    expect(all('.gh-tables a')).toHaveLength(1);
     // Another tab took the seat, and this one asks for it back on a line that does not come up.
     await pushed({ t: 'castle.superseded' });
     stuck = true;
     await press('Play here');
     await way('Online');
-    expect(texts('.ch-tables .sk-way-text b')).toEqual(['Calico’s table']);
-    expect(all('.ch-tables a')).toHaveLength(0);
+    expect(texts('.gh-tables .sk-way-text b')).toEqual(['Calico’s table']);
+    expect(all('.gh-tables a')).toHaveLength(0);
   });
 
   it('gives up the seat at a finished game without asking', async () => {
@@ -606,19 +606,19 @@ describe("the castle game's home", () => {
     // A leave that fails keeps the player where they are, and nothing is started on top of it.
     await refuse('castle.leave', 'INTERNAL', 'Something went wrong.');
     expect(sent()).toEqual([{ t: 'castle.leave' }]);
-    expect($('.ch-solo [role=alert]')?.textContent).toBe('Something went wrong.');
+    expect($('.gh-solo [role=alert]')?.textContent).toBe('Something went wrong.');
   });
 
   it('says so when the server cannot be reached, and tries again when asked', async () => {
     castle.refuse = true;
     await openAt(HOME);
-    expect($('.ch-down p')?.textContent).toBe(`${GAME.name} can’t be reached right now.`);
+    expect($('.gh-down p')?.textContent).toBe(`${GAME.name} can’t be reached right now.`);
     expect(all('.sk-way').map((el) => el.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
     expect(has('Start')).toBe(false);
     castle.refuse = false;
     await press('Try again');
     await greet();
-    expect($('.ch-down')).toBeNull();
+    expect($('.gh-down')).toBeNull();
     expect(off('Start')).toBe(false);
   });
 
@@ -647,7 +647,7 @@ describe("the castle game's table address", () => {
     await greet();
     expect(places.entries()).toEqual({ paths: [HOME], at: 0 });
     expect($('h1')?.textContent).toBe(GAME.name);
-    expect($('.ch-play')).not.toBeNull();
+    expect($('.gh-play')).not.toBeNull();
   });
 
   it('is the waiting room, the table or the finish, as the server says', async () => {
@@ -705,7 +705,7 @@ describe("the castle game's table address", () => {
     await pushed(table('over', 'elsewhere'));
     await pushed(lobby());
     await act(async () => places.back());
-    expect($('.go-jump-text > span')?.textContent).toBe('Waiting to start · 1 of 4 seats');
+    expect($('.gh-jump-text > span')?.textContent).toBe('Waiting to start · 1 of 4 seats');
     await press('Continue');
     expect($('.ch-waiting')).not.toBeNull();
     // A game that starts is the table, whatever was to be seen of the last one.
@@ -877,7 +877,7 @@ describe('the waiting room', () => {
     await press(GAME.name);
     expect(places.path()).toBe(HOME);
     expect(sent()).toEqual([]);
-    expect($('.go-jump')).not.toBeNull();
+    expect($('.gh-jump')).not.toBeNull();
   });
 });
 
@@ -888,7 +888,7 @@ describe('another account', () => {
     await openAt(HOME);
     const last = myId;
     await greet({ record: { games: 12, wins: 5, best: 81 }, running: null }, table('turn-4'));
-    expect($('.ch-record')).not.toBeNull();
+    expect($('.gh-stats')).not.toBeNull();
     await pushed({ t: 'castle.superseded' });
     expect($('h1')?.textContent).toBe('Playing in another tab');
 
@@ -907,12 +907,12 @@ describe('another account', () => {
     expect(((await page.rest('GET', '/me')).body as Me).user.id).not.toBe(last);
     expect($('h1')?.textContent).toBe(GAME.name);
     expect(castle.opened).toBe(2);
-    expect($('.ch-record')).toBeNull();
-    expect($('.go-jump')).toBeNull();
+    expect($('.gh-stats')).toBeNull();
+    expect($('.gh-jump')).toBeNull();
     expect(off('Start')).toBe(true);
     // A late word to the last account is not heard.
     await act(async () => castle.push({ t: 'castle.lobby', lobby: lobby().lobby }, 0));
-    expect($('.go-jump')).toBeNull();
+    expect($('.gh-jump')).toBeNull();
     await greet();
     expect(off('Start')).toBe(false);
   });

@@ -21,7 +21,7 @@ import { useSitting } from '../castle/sitting';
 import { plain } from '../castle/words';
 import type { Online } from '../net/online';
 import type { OchoClient, OchoLink } from '../ocho/client';
-import { ChoiceButton } from '../ocho/Ocho';
+import { ChoiceButton } from './GameHome';
 import type { OpenTable } from '../ocho/wire';
 import type { LobbyId, LobbySummary, Me, Season } from '../protocol/generated';
 import type { OpenTable as CastleTable } from '../protocol/generated/castle';
@@ -36,8 +36,9 @@ import type { Shelf } from './catalog';
 import { FootLinks, Footer, GoContext, Link, Nav, useTitle, useWide } from './Frame';
 import type { Who } from './Frame';
 import { Icon } from './icons';
-import { DOORS, near, Shelves } from './Landing';
-import type { Door, Game } from './Landing';
+import { DOORS } from './doors';
+import type { Door, Game } from './doors';
+import { near, Shelves } from './Landing';
 import { Jump, resumeOf } from './Resume';
 import { savedGame } from './saved';
 
@@ -415,7 +416,7 @@ function PlayerSlider({ value, locked, onChange }: { value: number; locked: bool
   );
 }
 
-/** Ocho's short form: the choices of Ocho's own sit-down, for a table anybody may join. */
+/** Ocho's short form: the choices of Ocho's own home, for a table anybody may join. */
 function NewOcho(props: {
   link: OchoLink;
   busy: boolean;
@@ -869,7 +870,7 @@ export function Games({ online, ocho, castle, code, who, seated, season, onJoin,
     const r = await ocho.send({ t: 'ocho.joinOpen', lobby: id });
     setBusy(false);
     if (r.ok) {
-      go(AT.ocho);
+      go(AT.ochoTable);
       return;
     }
     setRefused(joinRefusal(r.code, r.message));
@@ -886,7 +887,7 @@ export function Games({ online, ocho, castle, code, who, seated, season, onJoin,
       setFailed(ready.message);
       return;
     }
-    go(AT.ocho);
+    go(AT.ochoTable);
   };
 
   const tablesHere = who.is !== 'unknown';

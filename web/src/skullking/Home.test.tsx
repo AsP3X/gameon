@@ -65,7 +65,7 @@ const said = (el: Element): { name: string; line: string } => ({
 });
 /** The two cards, as the page has them: what each says, and whether it is open (null where it cannot be opened). */
 const cards = (): { name: string; line: string; open: boolean | null }[] =>
-  Array.from(document.querySelectorAll<HTMLElement>('.sk-way'), (card) => ({
+  Array.from(document.querySelectorAll<HTMLElement>('.gh-ways > li > .sk-way'), (card) => ({
     ...said(card),
     open: card.hasAttribute('aria-expanded') ? card.getAttribute('aria-expanded') === 'true' : null,
   }));
@@ -84,18 +84,15 @@ const way = (name: string): HTMLElement => {
   return el;
 };
 /** Open the card of that name, or close it. */
-const press = (name: string): Promise<void> => click(`.sk-way[aria-controls="sk-${name.toLowerCase()}-ways"]`);
-const jump = (): { title: string; line: string; button: string; to: string | null } | null => {
-  const el = $('.sk-jump');
-  return (
-    el && {
-      title: el.querySelector('.sk-jump-text b')?.textContent ?? '',
-      line: el.querySelector('.sk-jump-text > span')?.textContent ?? '',
-      button: el.querySelector('a.btn')?.textContent ?? '',
-      to: el.querySelector('a.btn')?.getAttribute('href') ?? null,
-    }
-  );
-};
+const press = (name: string): Promise<void> => click(`.sk-way[aria-controls="gh-${name.toLowerCase()}"]`);
+/** The ways back into a game, the server's first: what each says and where it leads. */
+const jumps = (): { title: string; line: string; to: string | null }[] =>
+  Array.from(document.querySelectorAll<HTMLElement>('.gh-jump'), (row) => ({
+    title: row.querySelector('h2')?.textContent ?? '',
+    line: row.querySelector('.gh-jump-text > span')?.textContent ?? '',
+    to: row.querySelector('.gh-jump-go')?.getAttribute('href') ?? null,
+  }));
+const FORGET = 'button[aria-label="Forget this game"]';
 
 /* ---------- answers written by hand ---------- */
 
@@ -231,21 +228,21 @@ afterEach(() => {
 });
 
 describe('the two ways to play', () => {
-  it('offers Solo and Online, closed, and Ranked is not a card beside them', async () => {
+  it('offers Solo, open, and Online, and Ranked is not a card beside them', async () => {
     const me = await anAccount();
     await openHome({ 'GET /me': () => ok(me), 'GET /config': async () => ok(await config()) });
     expect($('.sk-home h1')?.textContent).toBe('Skull King');
-    expect(document.title).toBe('Skull King · GameOn');
+    expect(document.title).toBe('GameOn · Skull King');
     expect(cards()).toEqual([
-      { name: 'Solo', line: 'Against bots, or one screen for the crew.', open: false },
-      { name: 'Online', line: 'Tables with friends or strangers, and ranked.', open: false },
+      { name: 'Solo', line: 'Bots, or one screen for the crew', open: true },
+      { name: 'Online', line: 'Open tables, a friend’s code, or ranked', open: false },
     ]);
-    // A card is a button that opens. It leads nowhere by itself.
-    expect(texts('.sk-way').length).toBe(2);
+    // A card is a button that opens. It leads nowhere by itself. The scoresheet has a page: its card is a link.
     expect(document.querySelectorAll('button.sk-way').length).toBe(2);
-    expect(shown()).toEqual([]);
-    expect($('.sk-jump')).toBeNull();
-    expect($('.sk-back')?.getAttribute('href')).toBe('/games');
+    expect(texts('a.sk-way b')).toEqual(['Score a real game']);
+    expect(shown()).toEqual(['Against bots', 'One screen']);
+    expect(jumps()).toEqual([]);
+    expect($('.gh-back')?.getAttribute('href')).toBe('/games');
     expect($('.go-chip')?.getAttribute('href')).toBe('/profile');
     expect($('.go-chip-text small')?.textContent).toBe('Bosun');
   });
@@ -253,27 +250,26 @@ describe('the two ways to play', () => {
   it('opens a card in place on its two ways, each with its own address, one card at a time', async () => {
     const me = await anAccount();
     await openHome({ 'GET /me': () => ok(me), 'GET /config': async () => ok(await config()) });
-    await press('Solo');
-    expect(cards().map((c) => c.open)).toEqual([true, false]);
-    expect(shown()).toEqual(['Against bots', 'One screen']);
-    expect(places.path()).toBe('/skull-king');
     // The button names the list it opens.
-    expect($('#sk-solo-ways')?.getAttribute('aria-label')).toBe('Solo');
+    expect($('#gh-solo')?.getAttribute('aria-label')).toBe('Solo');
 
     await press('Online');
     expect(cards().map((c) => c.open)).toEqual([false, true]);
     expect(shown()).toEqual(['Tables', 'Ranked']);
+    expect(places.path()).toBe('/skull-king');
     await press('Online');
     expect(cards().map((c) => c.open)).toEqual([false, false]);
     expect(shown()).toEqual([]);
+    await press('Solo');
+    expect(shown()).toEqual(['Against bots', 'One screen']);
 
     expect(ways()).toEqual([
-      { name: 'Against bots', line: 'Any time. Saved to your account.', to: '/skull-king/solo' },
+      { name: 'Against bots', line: '1 to 7 bots. Saved to your account.', to: '/skull-king/solo' },
       // One line for a phone and one for a wide window: only one of the two words is ever shown.
       { name: 'One screen', line: 'Pass one phonedevice around. 2 to 8 pirates.', to: '/skull-king/one-screen' },
       {
         name: 'Tables',
-        line: 'Quick play, public tables, a table of your own, or a code.',
+        line: 'Quick play, open tables, a table of your own, or a code.',
         to: '/skull-king/online',
       },
       { name: 'Ranked', line: 'This quarter. The standard rules. No bots.', to: '/skull-king/ranked' },
@@ -284,7 +280,6 @@ describe('the two ways to play', () => {
 
   it('opens the screen of each way, and Back is the home again', async () => {
     await openAt('/skull-king');
-    await press('Solo');
     await click('.sk-opt[href="/skull-king/solo"]');
     expect(places.path()).toBe('/skull-king/solo');
     expect($('.sk-solo h1')?.textContent).toBe('Solo game');
@@ -292,7 +287,6 @@ describe('the two ways to play', () => {
     await back();
     expect($('.sk-home')).not.toBeNull();
 
-    await press('Solo');
     await click('.sk-opt[href="/skull-king/one-screen"]');
     expect(places.path()).toBe('/skull-king/one-screen');
     expect($('#app h2')?.textContent).toBe('New game');
@@ -333,8 +327,8 @@ describe('the two ways to play', () => {
     expect(sent).toEqual([]);
     expect($('.go-chip')).toBeNull();
     // Neither does the setup of a solo game, until "Start": the home itself starts nothing.
-    await press('Solo');
     await press('Online');
+    await press('Solo');
     await click('.sk-opt[href="/skull-king/solo"]');
     await settle(3000);
     expect((await page.rest('GET', '/me')).status).toBe(401);
@@ -343,33 +337,27 @@ describe('the two ways to play', () => {
 
   it('leads to the scoresheet for a real table, and back', async () => {
     await openAt('/skull-king');
-    expect($('.sk-real b')?.textContent).toBe('Score a real game');
-    expect($('.sk-real small')?.textContent).toBe('Playing with physical cards? Track bids, tricks and bonuses.');
-    await click('.sk-real');
+    const sheet = (): string[] => [...texts('.gh-way-link b'), ...texts('.gh-way-link .sk-way-text > span')];
+    expect(sheet()).toEqual(['Score a real game', 'Real cards? Keep the score here.']);
+    await click('.gh-way-link a');
     expect(places.path()).toBe('/skull-king/score');
     expect($('#app h2')?.textContent).toBe('Score a real game');
     await click('[data-act="trkStart"]');
     await click('[data-act="home"]');
-    expect($('.sk-real b')?.textContent).toBe('Continue scoring');
-    expect($('.sk-real small')?.textContent).toMatch(/^Round 1 of \d+ · \d players$/);
+    expect(sheet()[0]).toBe('Continue scoring');
+    expect(sheet()[1]).toMatch(/^Round 1 of \d+ · \d players$/);
   });
 });
 
 describe('the way back into a game', () => {
   it("says a solo game in the server's own numbers, and Against bots is the way back to it", async () => {
     await openHome(await seated({ kind: 'game', id: 'game-1', table: 'solo', bots: 2, round: 3, rounds: 5 }));
-    expect(jump()).toEqual({
-      title: 'Solo against 2 bots',
-      line: 'Round 3 of 5 · saved to your account',
-      button: 'Continue',
-      to: '/skull-king/table',
-    });
+    expect(jumps()).toEqual([{ title: 'Jump back in', line: 'Solo · round 3 of 5 · 2 bots', to: '/skull-king/table' }]);
     expect(ways()[0]).toEqual({ name: 'Against bots', line: 'Round 3 of 5 is waiting.', to: '/skull-king/table' });
-    expect(way('Against bots').querySelector('.pill')?.textContent).toBe('Back to your game');
+    expect(way('Against bots').querySelector('.pill')?.textContent).toBe('Go on');
     // Both ask for the seat the server keeps. Neither starts a game.
-    await click('.sk-jump a.btn');
+    await click('.gh-jump-go');
     expect(rejoined).toBe(1);
-    await press('Solo');
     await click('.sk-opt[href="/skull-king/table"]');
     expect(rejoined).toBe(2);
     expect(places.path()).toBe('/skull-king');
@@ -377,51 +365,43 @@ describe('the way back into a game', () => {
 
   it('says one bot as one bot', async () => {
     await openHome(await seated({ kind: 'game', id: 'game-1', table: 'solo', bots: 1, round: 10, rounds: 10 }));
-    expect(jump()?.title).toBe('Solo against 1 bot');
-    expect(jump()?.line).toBe('Round 10 of 10 · saved to your account');
+    expect(jumps()[0]?.line).toBe('Solo · round 10 of 10 · 1 bot');
   });
 
   it("says any other game is the player's table, with no name in it, and leaves Against bots as it rests", async () => {
     for (const table of ['friends', 'public', 'casual', 'ranked'] as const) {
       await openHome(await seated({ kind: 'game', id: 'game-1', table }));
-      expect(jump()).toEqual({
-        title: 'Skull King · your table',
-        line: 'Game running · your seat is kept',
-        button: 'Rejoin',
-        to: '/skull-king/table',
-      });
-      expect(ways()[0].line).toBe('Any time. Saved to your account.');
+      expect(jumps()).toEqual([
+        { title: 'Jump back in', line: 'Your table · your seat is kept', to: '/skull-king/table' },
+      ]);
+      expect(ways()[0].line).toBe('1 to 7 bots. Saved to your account.');
       closePage();
     }
     // A reply that names no table, or a solo game without its numbers, is a game like any other.
     await openHome(await seated({ kind: 'game', id: 'game-1' }));
-    expect(jump()?.title).toBe('Skull King · your table');
+    expect(jumps()[0]?.line).toBe('Your table · your seat is kept');
     closePage();
     await openHome(await seated({ kind: 'game', id: 'game-1', table: 'solo' }));
-    expect(jump()?.title).toBe('Skull King · your table');
+    expect(jumps()[0]?.line).toBe('Your table · your seat is kept');
     expect(ways()[0].to).toBe('/skull-king/solo');
   });
 
-  it('has no panel for a lobby or a queue: the frames draw none', async () => {
+  it('has no way back into a lobby or a queue', async () => {
     await openHome(await seated({ kind: 'lobby', id: 'lobby-1' }));
-    expect($('.sk-jump')).toBeNull();
+    expect(jumps()).toEqual([]);
     closePage();
     await openHome(await seated({ kind: 'queue', id: 'casual' }));
-    expect($('.sk-jump')).toBeNull();
+    expect(jumps()).toEqual([]);
   });
 
   it('offers the game saved on this device when the server keeps none', async () => {
     saveOnDevice(1, 2, 2, 7);
     await openHome({ 'GET /me': async () => ok(await anAccount()) });
-    expect(jump()).toEqual({
-      title: 'Solo against 2 bots',
-      line: 'Round 2 of 7 · offline, on this device only',
-      button: 'Continue',
-      to: '/skull-king/table',
-    });
-    expect($('.sk-jump-also')).toBeNull();
+    expect(jumps()).toEqual([
+      { title: 'Jump back in', line: 'Solo on this device · round 2 of 7 · 2 bots', to: '/skull-king/table' },
+    ]);
     // That game is the device's: the way to it asks the server for nothing.
-    await click('.sk-jump a.btn');
+    await click('.gh-jump-go');
     expect(rejoined).toBe(0);
     expect(places.path()).toBe('/skull-king/table');
   });
@@ -429,28 +409,24 @@ describe('the way back into a game', () => {
   it('says a game for several at one screen as what it is', async () => {
     saveOnDevice(3, 0, 1, 10);
     await openHome({ 'GET /me': () => refused(401, 'UNAUTHENTICATED') });
-    expect(jump()?.title).toBe('One screen with 3 pirates');
-    expect(jump()?.line).toBe('Round 1 of 10 · offline, on this device only');
+    expect(jumps()[0]?.line).toBe('One screen · round 1 of 10 · 3 pirates');
   });
 
-  it('shows the server game first when both exist, and the device game as a second line under it', async () => {
+  it('shows the server game first when both exist, and the device game as a second row under it', async () => {
     saveOnDevice(1, 3, 2, 10);
     await openHome(await seated({ kind: 'game', id: 'game-1', table: 'solo', bots: 4, round: 6, rounds: 8 }));
-    expect(jump()).toEqual({
-      title: 'Solo against 4 bots',
-      line: 'Round 6 of 8 · saved to your account',
-      button: 'Continue',
-      to: '/skull-king/table',
-    });
-    expect($('.sk-jump-also')?.textContent).toBe('Round 2 of 10 · offline, on this device only');
+    expect(jumps()).toEqual([
+      { title: 'Jump back in', line: 'Solo · round 6 of 8 · 4 bots', to: '/skull-king/table' },
+      { title: 'Or go on here', line: 'Solo on this device · round 2 of 10 · 3 bots', to: '/skull-king/table' },
+    ]);
     expect(ways()[0].line).toBe('Round 6 of 8 is waiting.');
 
-    // "Continue" and "Back to your game" are the server game.
-    await click('.sk-jump a.btn');
+    // The first row and "Go on" are the server game.
+    await click('.gh-jump-go');
     expect(rejoined).toBe(1);
     expect(places.path()).toBe('/skull-king');
-    // The second line is the device game, at the table, with nothing asked of the server.
-    await click('.sk-jump-also');
+    // The second row is the device game, at the table, with nothing asked of the server.
+    await click('.gh-jump + .gh-jump .gh-jump-go');
     expect(rejoined).toBe(1);
     expect(places.path()).toBe('/skull-king/table');
   });
@@ -459,28 +435,28 @@ describe('the way back into a game', () => {
     saveOnDevice(1, 2, 2, 7);
     const before = localStorage.getItem(GAME_KEY);
     await openHome({ 'GET /me': async () => ok(await anAccount()) });
-    expect($('.sk-jump-forget')?.textContent).toBe('Forget this game');
+    expect($(FORGET)).not.toBeNull();
     expect($('[role="alertdialog"]')).toBeNull();
-    await click('.sk-jump-forget');
+    await click(FORGET);
     const ask = $('[role="alertdialog"]');
     expect(ask?.querySelector('h2')?.textContent).toBe('Forget this game?');
     expect(ask?.querySelector('p')?.textContent).toBe('It is only on this device.');
     expect(Array.from(ask?.querySelectorAll('button') ?? [], (b) => b.textContent)).toEqual(['Keep it', 'Forget']);
     // The question has the keyboard, on the answer that loses nothing, and the home behind it takes no input.
     expect(document.activeElement?.textContent).toBe('Keep it');
-    expect($('.sk-home')?.hasAttribute('inert')).toBe(true);
+    expect($('.gh-home')?.hasAttribute('inert')).toBe(true);
     // Nothing is gone before the answer.
     expect(localStorage.getItem(GAME_KEY)).toBe(before);
 
-    await click('[role="alertdialog"] .btn.ghost');
+    await click('[role="alertdialog"] .gh-ask-keep');
     expect($('[role="alertdialog"]')).toBeNull();
-    expect($('.sk-home')?.hasAttribute('inert')).toBe(false);
+    expect($('.gh-home')?.hasAttribute('inert')).toBe(false);
     expect(localStorage.getItem(GAME_KEY)).toBe(before);
-    expect(jump()?.title).toBe('Solo against 2 bots');
-    expect(document.activeElement).toBe($('.sk-jump-forget'));
+    expect(jumps()).toHaveLength(1);
+    expect(document.activeElement).toBe($(FORGET));
 
     // Escape keeps it too.
-    await click('.sk-jump-forget');
+    await click(FORGET);
     await act(async () => {
       $('[role="alertdialog"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       await vi.advanceTimersByTimeAsync(0);
@@ -489,7 +465,7 @@ describe('the way back into a game', () => {
     expect(localStorage.getItem(GAME_KEY)).toBe(before);
   });
 
-  it('forgets a device game: the line is gone, the save is gone, and the server is told nothing', async () => {
+  it('forgets a device game: the row is gone, the save is gone, and the server is told nothing', async () => {
     saveOnDevice(1, 2, 2, 7);
     const calls: string[] = [];
     const account = await anAccount();
@@ -500,11 +476,10 @@ describe('the way back into a game', () => {
       },
     });
     const asked = calls.length;
-    await click('.sk-jump-forget');
-    await click('[role="alertdialog"] .btn.red');
+    await click(FORGET);
+    await click('[role="alertdialog"] .gh-ask-give');
     expect($('[role="alertdialog"]')).toBeNull();
-    expect($('.sk-jump')).toBeNull();
-    expect($('.sk-jump-forget')).toBeNull();
+    expect(jumps()).toEqual([]);
     expect(localStorage.getItem(GAME_KEY)).toBeNull();
     // The button that asked is gone with the game: the keyboard is on the first way to play.
     expect(document.activeElement).toBe($('.sk-way'));
@@ -516,7 +491,7 @@ describe('the way back into a game', () => {
     // A page that opens later has nothing to offer either.
     closePage();
     await openHome({ 'GET /me': () => ok(account) });
-    expect($('.sk-jump')).toBeNull();
+    expect(jumps()).toEqual([]);
   });
 
   it('leaves the server game and its way back in place when the device game under it is forgotten', async () => {
@@ -531,48 +506,40 @@ describe('the way back into a game', () => {
       },
     });
     const asked = calls.length;
-    expect($('.sk-jump-also')?.textContent).toBe('Round 2 of 10 · offline, on this device only');
-    // One way to forget, and it is the device line's: the server game has none.
-    expect(texts('.sk-jump-forget')).toEqual(['Forget this game']);
-    expect($('.sk-jump-device .sk-jump-forget')).not.toBeNull();
+    expect(jumps()).toHaveLength(2);
+    // One way to forget, and it is in the device game's row: the server game has none.
+    expect(document.querySelectorAll(FORGET)).toHaveLength(1);
+    expect($(`.gh-jump + .gh-jump ${FORGET}`)).not.toBeNull();
 
-    await click('.sk-jump-forget');
-    await click('[role="alertdialog"] .btn.red');
-    // The device line is gone, and nothing else is.
-    expect($('.sk-jump-also')).toBeNull();
-    expect($('.sk-jump-forget')).toBeNull();
+    await click(FORGET);
+    await click('[role="alertdialog"] .gh-ask-give');
+    // Its row is gone, and nothing else is.
+    expect($(FORGET)).toBeNull();
     expect(localStorage.getItem(GAME_KEY)).toBeNull();
-    expect(jump()).toEqual({
-      title: 'Solo against 4 bots',
-      line: 'Round 6 of 8 · saved to your account',
-      button: 'Continue',
-      to: '/skull-king/table',
-    });
-    await press('Solo');
+    expect(jumps()).toEqual([{ title: 'Jump back in', line: 'Solo · round 6 of 8 · 4 bots', to: '/skull-king/table' }]);
     expect(ways()[0].line).toBe('Round 6 of 8 is waiting.');
-    expect(way('Against bots').querySelector('.sk-way-button')?.textContent).toBe('Back to your game');
     // `Me.active` is the server's: the page asked for nothing and sent nothing.
     expect(calls.length).toBe(asked);
     expect(rejoined).toBe(0);
     // The server game is still the way back.
-    await click('.sk-jump a.btn');
+    await click('.gh-jump-go');
     expect(rejoined).toBe(1);
   });
 
   it('forgets on the whole page too: the table has nothing to open, and no frame goes out', async () => {
     saveOnDevice(1, 2, 2, 7);
     await openAt('/skull-king');
-    expect($('.sk-jump-forget')).not.toBeNull();
-    await click('.sk-jump-forget');
-    await click('[role="alertdialog"] .btn.red');
-    expect($('.sk-jump')).toBeNull();
+    expect($(FORGET)).not.toBeNull();
+    await click(FORGET);
+    await click('[role="alertdialog"] .gh-ask-give');
+    expect(jumps()).toEqual([]);
     expect(sent).toEqual([]);
     expect((await page.rest('GET', '/me')).status).toBe(401);
     // The address of the table has no game behind it now: it leads home.
     closePage();
     await openAt('/skull-king/table');
     expect(places.path()).toBe('/skull-king');
-    expect($('.sk-jump')).toBeNull();
+    expect(jumps()).toEqual([]);
   });
 
   it('brings the seat back at the table through the connection, and starts no game to do it', async () => {
@@ -590,14 +557,11 @@ describe('the way back into a game', () => {
     sent = [];
     await openAt('/skull-king');
     expect(sent).toEqual([]);
-    expect(jump()).toEqual({
-      title: 'Skull King · your table',
-      line: 'Game running · your seat is kept',
-      button: 'Rejoin',
-      to: '/skull-king/table',
-    });
+    expect(jumps()).toEqual([
+      { title: 'Jump back in', line: 'Your table · your seat is kept', to: '/skull-king/table' },
+    ]);
 
-    await click('.sk-jump a.btn');
+    await click('.gh-jump-go');
     await settle(100);
     expect(places.path()).toBe('/skull-king/table');
     expect($('.sk-home')).toBeNull();
@@ -667,16 +631,15 @@ describe('without a connection', () => {
     const me = await anAccount();
     let down = true;
     await openHome({ 'GET /me': () => (down ? Promise.reject(new Error('No network')) : ok(me)) });
-    expect($('.go-banner')?.textContent).toBe('Not connected. Solo still works.');
+    expect($('.gh-down p')?.textContent).toBe('Skull King can’t be reached right now. Solo still works.');
     expect(cards()).toEqual([
-      { name: 'Solo', line: 'Against bots, or one screen for the crew.', open: false },
+      { name: 'Solo', line: 'Bots, or one screen for the crew', open: true },
       // Online is there and cannot be opened: it holds nothing.
-      { name: 'Online', line: 'Needs a connection.', open: null },
+      { name: 'Online', line: 'Open tables, a friend’s code, or ranked', open: null },
     ]);
-    const online = document.querySelectorAll<HTMLElement>('.sk-way')[1];
+    const online = document.querySelectorAll<HTMLElement>('.gh-ways > li > .sk-way')[1];
     expect(online.tagName).toBe('DIV');
     expect(online.getAttribute('aria-disabled')).toBe('true');
-    await press('Solo');
     expect(ways()).toEqual([
       {
         name: 'Against bots',
@@ -690,7 +653,7 @@ describe('without a connection', () => {
 
     down = false;
     await settle(RETRY_MS);
-    expect($('.go-banner')).toBeNull();
+    expect($('.gh-down')).toBeNull();
     // The card that was open stays open, and Online can be opened again.
     expect(cards().map((c) => c.open)).toEqual([true, false]);
     expect(ways().map((w) => w.to)).toEqual([
@@ -700,41 +663,52 @@ describe('without a connection', () => {
       '/skull-king/ranked',
     ]);
   });
+
+  it('tries again at once when it is asked to', async () => {
+    const me = await anAccount();
+    let down = true;
+    await openHome({ 'GET /me': () => (down ? Promise.reject(new Error('No network')) : ok(me)) });
+    expect($('.gh-down')?.getAttribute('role')).toBe('alert');
+    down = false;
+    await click('.gh-down button');
+    expect($('.gh-down')).toBeNull();
+    expect($('.go-chip')).not.toBeNull();
+  });
 });
 
 describe("this device's stats", () => {
   it('shows none before the first game, and the four numbers after it', async () => {
     await openHome({ 'GET /me': () => refused(401, 'UNAUTHENTICATED') });
-    expect($('.sk-stats')).toBeNull();
+    expect($('.gh-stats')).toBeNull();
     closePage();
     Object.assign(stats, { games: 5, wins: 2, made: 9, bids: 20, streak: 3 });
     await openHome({ 'GET /me': () => refused(401, 'UNAUTHENTICATED') });
-    expect(texts('.sk-stats .stat b')).toEqual(['3', '5', '2', '45%']);
-    expect(texts('.sk-stats .stat small')).toEqual(['Day streak', 'Games', 'Wins', 'Bids made']);
+    expect(texts('.gh-stats dt')).toEqual(['Games', 'Wins', 'Bids made', 'Day streak']);
+    expect(texts('.gh-stats dd')).toEqual(['5', '2', '45%', '3']);
   });
 });
 
 describe("the renderer's sheets over the home", () => {
   it('opens the rules and the sound settings, and takes the home out of reach while one is open', async () => {
     await openAt('/skull-king');
-    const rules = $('.sk-rules');
+    const rules = $('.gh-rules');
     rules?.focus();
-    await click('.sk-rules');
+    await click('.gh-rules');
     expect($('#app .sheet')?.getAttribute('role')).toBe('dialog');
     expect($('#app .sheet h2')?.textContent).toBe('How to play');
-    expect($('.sk-home')?.hasAttribute('inert')).toBe(true);
+    expect($('.gh-home')?.hasAttribute('inert')).toBe(true);
     expect($('#app')?.hidden).toBe(false);
 
     // Closed, the home takes input again, and the keyboard is back on what opened the sheet.
     await click('#app .sheet [data-act="closeSheet"]');
     await settle(300);
     expect($('#app .sheet')).toBeNull();
-    expect($('.sk-home')?.hasAttribute('inert')).toBe(false);
+    expect($('.gh-home')?.hasAttribute('inert')).toBe(false);
     expect(document.activeElement).toBe(rules);
 
-    await click('.sk-bar [data-act="soundSheet"]');
+    await click('.gh-bar [data-act="soundSheet"]');
     expect($('#app .sheet')?.getAttribute('aria-label')).toBe('Sound settings');
-    expect($('.sk-home')?.hasAttribute('inert')).toBe(true);
+    expect($('.gh-home')?.hasAttribute('inert')).toBe(true);
   });
 
   it('greets a page that opens on the home, and no page that opens anywhere else', async () => {
@@ -742,10 +716,10 @@ describe("the renderer's sheets over the home", () => {
     vi.spyOn(Sound, 'asksToStart').mockReturnValue(true);
     await openAt('/skull-king');
     expect($('#app .sheet')?.getAttribute('aria-label')).toBe('Welcome back');
-    expect($('.sk-home')?.hasAttribute('inert')).toBe(true);
+    expect($('.gh-home')?.hasAttribute('inert')).toBe(true);
     await click('[data-act="welcomeIn"]');
     expect($('#app .sheet')).toBeNull();
-    expect($('.sk-home')?.hasAttribute('inert')).toBe(false);
+    expect($('.gh-home')?.hasAttribute('inert')).toBe(false);
     closePage();
 
     vi.stubGlobal('fetch', () => Promise.reject(new Error('No server in this test')));

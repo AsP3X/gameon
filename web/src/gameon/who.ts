@@ -10,9 +10,10 @@ const RETRY_MS = 5000;
 
 /**
  * `me` is what the session state knows (`OnlineState.me`). `create` says the player is on their
- * way in: a browser without a session then gets a guest, as a connection would give it.
+ * way in: a browser without a session then gets a guest, as a connection would give it. Another number for
+ * `again` asks at once, for a player who does not want to wait for the next time.
  */
-export function useWho(online: Online, me: Me | null, create: boolean): Who {
+export function useWho(online: Online, me: Me | null, create: boolean, again = 0): Who {
   const [asked, setAsked] = useState<Identity | 'asking'>('asking');
   /** Counts the times the player this page knew was gone: each one is asked about again. */
   const [round, setRound] = useState(0);
@@ -32,7 +33,7 @@ export function useWho(online: Online, me: Me | null, create: boolean): Who {
       stale = true;
       clearTimeout(timer);
     };
-  }, [online, create, round]);
+  }, [online, create, round, again]);
 
   // The player the server named is gone from the page (they signed out): who this browser is now
   // is the server's to say again.

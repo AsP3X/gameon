@@ -171,7 +171,7 @@ describe('a solo game on the server', () => {
     expect(me.stats.games).toBe(0);
     await solo.page.locator('.sk-left-actions .btn.ghost').click();
     await solo.page.locator('.sk-home .logo').waitFor();
-    expect(await solo.page.locator('.sk-jump').count()).toBe(0);
+    expect(await solo.page.locator('.gh-jump').count()).toBe(0);
     expect(solo.errors).toEqual([]);
   }, 120_000);
 });

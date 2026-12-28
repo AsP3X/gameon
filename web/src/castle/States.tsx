@@ -4,6 +4,7 @@
    no input until the server has said what is so. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from '../gameon/Frame';
+import { HomeNote } from '../gameon/GameHome';
 import { reloadPage } from '../online/reload';
 import { AT } from '../router/addresses';
 import { Sound } from '../sound/sound';
@@ -131,23 +132,16 @@ const NOTE: Record<Note, string> = {
   signedOut: 'You were signed out. Sign in to go on.',
   guestEnded: 'Your guest session has ended, so you start anew.',
 };
-export function HomeNote({ note }: { note: Note }) {
-  const box = useRef<HTMLDivElement>(null);
-  // On the way back to the home the browser scrolls it to where it was left, once it is drawn.
-  useEffect(() => {
-    // jsdom draws nothing, so it has no such method.
-    const frame = requestAnimationFrame(() => box.current?.scrollIntoView?.({ block: 'center' }));
-    return () => cancelAnimationFrame(frame);
-  }, []);
+export function NoteOf({ note }: { note: Note }) {
   return (
-    <div ref={box} className="ch-note" role="status">
+    <HomeNote>
       <p>{NOTE[note]}</p>{' '}
       {note === 'signedOut' && (
         <Link to={AT.signIn} className="btn ghost">
           Sign in
         </Link>
       )}
-    </div>
+    </HomeNote>
   );
 }
 

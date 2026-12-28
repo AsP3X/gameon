@@ -306,7 +306,7 @@
   #gameon .go-who :is(h1, p) {
     color: var(--white);
   }
-  #gameon :is(.oc-back-bar, .sk-bar),
+  #gameon .sk-bar,
   .on-bar {
     background: var(--card);
     border-bottom: 1px solid var(--line);

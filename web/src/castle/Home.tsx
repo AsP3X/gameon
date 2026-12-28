@@ -1,42 +1,44 @@
-/* The castle game's home, as the frames `Castle-Home` and `Castle-Phone-Home` draw it: the name, the
-   way back into a game that is running, the player's record and the rules in three lines on the left,
-   the cards and the two ways to play on the right. A phone reads the same in one column.
+/* The castle game's home, as the frames `Castle-Home` and `Castle-Phone-Home` draw it. Where everything is, and
+   how it looks, it shares with the other games (src/gameon/GameHome.tsx); what is here is the game's own: its
+   ways to play, and what it says of a game that runs.
 
    Every number here is the server's (`castle.home`), and so are the open tables. The page asks for a
    seat and goes to the table's address when it has one; what is there is the server's to say. One
    account has one seat: before it takes another, the page asks what becomes of the one it has. */
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import type { FormEvent, ReactNode } from 'react';
-import { CastleFan, IconKey } from '../gameon/art';
-import { Link, useTitle, useWide } from '../gameon/Frame';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useWide } from '../gameon/Frame';
 import type { Go, Who } from '../gameon/Frame';
-import { Icon } from '../gameon/icons';
-import { Jump } from '../gameon/Resume';
-import type { Resume } from '../gameon/Resume';
-import { ChoiceButton } from '../ocho/Ocho';
-import type { Level, OpenTable } from '../protocol/generated/castle';
+import {
+  ChoiceButton,
+  GameHome,
+  JoinCode,
+  JumpRow,
+  Numbers,
+  OpenTables,
+  Pick,
+  Refused,
+  StartButton,
+  Stats,
+} from '../gameon/GameHome';
+import type { Level } from '../protocol/generated/castle';
 import { AT } from '../router/addresses';
 import { Choice } from '../skullking/parts';
-import { Sound } from '../sound/sound';
 import type { CastleClient, CastleState } from './client';
-import { Bar, UNREACHED } from './Loading';
-import { GAME, MESSENGER } from './names';
+import { MESSENGER } from './names';
 import { Name } from './Name';
 import { useSitting } from './sitting';
-import { HomeNote } from './States';
+import { NoteOf } from './States';
 import type { Note } from './States';
 import { amount } from './words';
 
 const TURNS = 9;
 const BOTS = [1, 2, 3, 4];
 const SEATS = [2, 3, 4, 5];
-const LEVELS: [Level, string][] = [
+const LEVELS = [
   ['easy', 'Easy'],
   ['normal', 'Normal'],
   ['hard', 'Hard'],
-];
-/** A code as it can be typed. Whether a table has it is the server's to say. */
-const CODE = /^[A-Z0-9]{6}$/;
+] as const;
 
 /* ---------- the seat the player has ---------- */
 
@@ -46,94 +48,21 @@ const turnLine = (solo: boolean, turn: number, bots: number, people: number): st
   }`;
 
 /**
- * The way back to that seat. The view the page holds is newer than the server's last `castle.home`,
+ * What there is to come back to. The view the page holds is newer than the server's last `castle.home`,
  * which is not sent again when a game starts. A game that is over is nothing to come back to.
  */
-function resumeOf({ seated, home, lobby, view, table }: CastleState): Resume | null {
-  const to = AT.castleTable;
+function resumeLine({ seated, home, lobby, view, table }: CastleState): string | null {
   // Newer than the last `castle.home`, which may still speak of a game that ran.
   if (seated === false) return null;
   if (view && table) {
     if (view.phase === 'over') return null;
     const bots = table.players.filter((player) => player.bot).length,
       placed = view.seats[view.you]?.castle.length ?? 0;
-    return { to, line: turnLine(table.solo, Math.min(TURNS, placed + 1), bots, table.players.length - bots) };
+    return turnLine(table.solo, Math.min(TURNS, placed + 1), bots, table.players.length - bots);
   }
-  if (lobby) return { to, line: `Waiting to start · ${lobby.members.length} of ${lobby.seats} seats` };
+  if (lobby) return `Waiting to start · ${lobby.members.length} of ${lobby.seats} seats`;
   const running = home?.running;
-  return running ? { to, line: turnLine(running.solo, running.turn, running.bots, running.people) } : null;
-}
-
-/* ---------- pieces ---------- */
-
-/** One number out of a few, as a row of pills. */
-function Numbers(props: { label: string; from: number[]; value: number; onPick: (n: number) => void }) {
-  const id = useId();
-  return (
-    <div className="ch-field">
-      <span className="ch-label" id={id}>
-        {props.label}
-      </span>
-      <span className="ch-numbers" role="group" aria-labelledby={id}>
-        {props.from.map((n) => (
-          <button key={n} type="button" aria-pressed={n === props.value} onClick={() => props.onPick(n)}>
-            {n}
-          </button>
-        ))}
-      </span>
-    </div>
-  );
-}
-
-/**
- * An open table: a row as `Option` draws one (src/skullking/parts.tsx), whose name can only be a text. The
- * host's runs its own way in it, and is cut before the words behind it. Without `onJoin` the row is there
- * and cannot be followed.
- */
-function OpenRow({ table, onJoin }: { table: OpenTable; onJoin: (() => void) | null }) {
-  const inside = (
-    <>
-      <IconKey icon="users" tone="purple" />
-      <span className="sk-way-text">
-        <b>
-          <Name className="ch-player" hugs>
-            {table.hostName}
-          </Name>
-          ’s table
-        </b>
-        <span>
-          {table.seated} of {table.seats} seats
-        </span>
-      </span>
-      <span className="pill green">Join</span>
-      <span className="sk-way-go">
-        <Icon name="chevronRight" />
-      </span>
-    </>
-  );
-  if (!onJoin)
-    return (
-      <li>
-        <div className="sk-opt" aria-disabled="true">
-          {inside}
-        </div>
-      </li>
-    );
-  return (
-    <li onClickCapture={() => Sound.play('tap')}>
-      <Link to={AT.castleTable} className="sk-opt" onFollow={onJoin}>
-        {inside}
-      </Link>
-    </li>
-  );
-}
-
-function Refused({ children }: { children: ReactNode }) {
-  return (
-    <p className="alert ch-refused" role="alert">
-      {children}
-    </p>
-  );
+  return running ? turnLine(running.solo, running.turn, running.bots, running.people) : null;
 }
 
 /* ---------- the page ---------- */
@@ -153,7 +82,6 @@ export interface HomeProps {
 type Way = 'solo' | 'online';
 
 export function Home({ castle, who, go, invite, onAgain, note = null }: HomeProps) {
-  const title = useTitle(`GameOn · ${GAME.name}`);
   const wide = useWide();
   const state = useSyncExternalStore(castle.subscribe, castle.getState);
   /** The way that is open. One at a time: opening the other closes this one. */
@@ -172,10 +100,10 @@ export function Home({ castle, who, go, invite, onAgain, note = null }: HomeProp
   const me = who.is === 'player' ? who.me : null,
     down = who.is === 'unknown' || state.link === 'offline',
     ready = me != null && state.link === 'online' && state.seated !== null,
-    resume = resumeOf(state),
+    resume = resumeLine(state),
     record = state.home?.record ?? null,
     /** The card the refused wish was made on. */
-    refusedOn: Way | null = refused && (refused.intent.t === 'castle.solo' ? 'solo' : 'online');
+    refusedOn: Way | null = refused && (refused.wish.t === 'castle.solo' ? 'solo' : 'online');
 
   useEffect(() => {
     if (invite) codeField.current?.focus();
@@ -214,203 +142,109 @@ export function Home({ castle, who, go, invite, onAgain, note = null }: HomeProp
     setOpen(open === way ? null : way);
   };
 
-  const typed = code.trim().toUpperCase();
-  const join = (e: FormEvent): void => {
-    e.preventDefault();
-    if (CODE.test(typed)) take({ t: 'castle.join', code: typed });
-  };
   // A player's own table is on the server's list too. It is not one to join.
   const tables = (state.tables ?? []).filter((table) => table.seated < table.seats && table.id !== state.lobby?.id);
 
   return (
     <>
-      <div className="ch-page ch-home" inert={ask != null}>
-        <Bar to={AT.games} label="Games" me={me} />
-        <main className="ch-body">
-          <div className="ch-side">
-            <div className="ch-name">
-              <h1 className="logo" tabIndex={-1} ref={title}>
-                {GAME.first} <span>{GAME.second}</span>
-              </h1>
-              <p>{GAME.line}</p>
+      <GameHome
+        game="castle"
+        me={me}
+        note={note && <NoteOf note={note} />}
+        jump={resume && <JumpRow line={resume} to={AT.castleTable} />}
+        stats={
+          record && (
+            <Stats
+              from={[
+                ['Games', record.games],
+                ['Wins', record.wins],
+                ['Best castle', record.best],
+              ]}
+            />
+          )
+        }
+        steps={[
+          <>Take a card from the {MESSENGER}&rsquo;s row, and pay its price.</>,
+          'Set it beside a card you have. Its effect happens at once.',
+          'After nine turns, every card in your castle scores.',
+        ]}
+        rules={{ label: 'Rules and all the cards', to: AT.castleRules }}
+        down={down ? { onAgain } : null}
+        behind={ask != null}
+      >
+        <Choice
+          id="gh-solo"
+          name="Solo"
+          icon="user"
+          tone="green"
+          line="Against 1 to 4 bots"
+          open={open === 'solo'}
+          onToggle={toggle('solo')}
+          dim={down}
+        >
+          <li className="gh-solo gh-solo-short">
+            <Numbers label="Bots" from={BOTS} value={bots} onPick={setBots} />
+            <Pick label="Bot skill" from={LEVELS} value={level} onPick={setLevel} />
+            {refusedOn === 'solo' && <Refused>{refused?.text}</Refused>}
+            <StartButton ready={ready} busy={busy} onStart={() => take({ t: 'castle.solo', bots, level })}>
+              {wide ? 'Start' : `Start with ${amount(bots, 'bot')}`}
+            </StartButton>
+          </li>
+        </Choice>
+        <Choice
+          id="gh-online"
+          name="Online"
+          icon="users"
+          tone="purple"
+          line="Open tables, or a friend’s code"
+          open={open === 'online'}
+          onToggle={toggle('online')}
+          dim={down}
+        >
+          {refusedOn === 'online' && (
+            <li>
+              <Refused>{refused?.text}</Refused>
+            </li>
+          )}
+          <OpenTables
+            rows={tables.map((table) => ({
+              id: table.id,
+              host: (
+                <Name className="ch-player" hugs>
+                  {table.hostName}
+                </Name>
+              ),
+              line: `${table.seated} of ${table.seats} seats`,
+              onJoin: ready ? () => take({ t: 'castle.joinOpen', table: table.id }) : null,
+            }))}
+            load={load}
+            tone="purple"
+            to={AT.castleTable}
+            onAgain={listAgain}
+          />
+          <JoinCode
+            code={code}
+            onCode={setCode}
+            field={codeField}
+            ready={ready}
+            busy={busy}
+            onJoin={(typed) => take({ t: 'castle.join', code: typed })}
+          />
+          <li className="gh-part">
+            <h3 tabIndex={-1} ref={opener}>
+              Open a table
+            </h3>
+            <Numbers label="Seats" from={SEATS} value={seats} onPick={setSeats} />
+            <div className="oc-choices" role="group" aria-label="Who can join">
+              <ChoiceButton label="Open" sub="Anyone can sit down" on={listed} onPick={() => setListed(true)} />
+              <ChoiceButton label="Private" sub="By code only" on={!listed} onPick={() => setListed(false)} />
             </div>
-            {note && <HomeNote note={note} />}
-            {resume && <Jump resume={resume} game={GAME.name} home />}
-            {record && (
-              <section className="ch-record" aria-labelledby="ch-record-title">
-                <h2 id="ch-record-title">Your castles</h2>
-                <dl>
-                  <div>
-                    <dt>Games</dt>
-                    <dd>{record.games}</dd>
-                  </div>
-                  <div>
-                    <dt>Wins</dt>
-                    <dd>{record.wins}</dd>
-                  </div>
-                  <div>
-                    <dt>Best castle</dt>
-                    <dd>{record.best}</dd>
-                  </div>
-                </dl>
-              </section>
-            )}
-            <section className="ch-how" aria-labelledby="ch-how-title">
-              <h2 id="ch-how-title" className="wide-only">
-                How to play
-              </h2>
-              <ol className="wide-only">
-                <li>Take a card from the {MESSENGER}&rsquo;s row, and pay its price.</li>
-                <li>Set it beside a card you have. Its effect happens at once.</li>
-                <li>After nine turns, every card in your castle scores.</li>
-              </ol>
-              <Link to={AT.castleRules} className="ch-rules">
-                <Icon name="book" />
-                <span>Rules and all the cards</span>
-                <Icon name="chevronRight" />
-              </Link>
-            </section>
-          </div>
-          <div className="ch-felt">
-            <CastleFan />
-          </div>
-          <section className="ch-play" aria-labelledby="ch-play-title">
-            <h2 id="ch-play-title">Play</h2>
-            {down && (
-              <div className="ch-down" role="alert">
-                <p>{UNREACHED.title}</p>
-                <button type="button" className="btn ghost" onClick={onAgain}>
-                  Try again
-                </button>
-              </div>
-            )}
-            <ul className="ch-ways">
-              <Choice
-                id="ch-solo"
-                name="Solo"
-                icon="user"
-                tone="green"
-                line="Against 1 to 4 bots"
-                open={open === 'solo'}
-                onToggle={toggle('solo')}
-                dim={down}
-              >
-                <li className="ch-solo">
-                  <Numbers label="Bots" from={BOTS} value={bots} onPick={setBots} />
-                  <label className="ch-skill">
-                    <span className="ch-skill-name">Bot skill:</span>
-                    <select value={level} onChange={(e) => setLevel(LEVELS[e.target.selectedIndex]?.[0] ?? 'normal')}>
-                      {LEVELS.map(([value, name]) => (
-                        <option key={value} value={value}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                    <Icon name="chevronDown" />
-                  </label>
-                  {refusedOn === 'solo' && <Refused>{refused?.text}</Refused>}
-                  <button
-                    type="button"
-                    className="btn ch-start"
-                    disabled={!ready}
-                    aria-disabled={busy || undefined}
-                    onClick={() => take({ t: 'castle.solo', bots, level })}
-                  >
-                    {wide ? 'Start' : `Start with ${amount(bots, 'bot')}`}
-                  </button>
-                </li>
-              </Choice>
-              <Choice
-                id="ch-online"
-                name="Online"
-                icon="users"
-                tone="purple"
-                line="Open tables, or a friend’s code"
-                open={open === 'online'}
-                onToggle={toggle('online')}
-                dim={down}
-              >
-                {refusedOn === 'online' && (
-                  <li>
-                    <Refused>{refused?.text}</Refused>
-                  </li>
-                )}
-                <li className="ch-part">
-                  <h3 id="ch-tables-title">Open tables</h3>
-                  {tables.length > 0 ? (
-                    <ul className="ch-tables" aria-labelledby="ch-tables-title">
-                      {tables.map((table) => (
-                        <OpenRow
-                          key={table.id}
-                          table={table}
-                          onJoin={ready ? () => take({ t: 'castle.joinOpen', table: table.id }) : null}
-                        />
-                      ))}
-                    </ul>
-                  ) : load === 'loading' ? (
-                    <div className="ch-tables-wait" role="status" aria-label="Looking for open tables">
-                      <span></span>
-                    </div>
-                  ) : load === 'failed' ? (
-                    <div className="ch-tables-note">
-                      <p>The open tables could not be loaded.</p>
-                      <button type="button" className="btn ghost" onClick={listAgain}>
-                        Try again
-                      </button>
-                    </div>
-                  ) : (
-                    <p className="ch-tables-note">No open tables right now. Open one and others can sit down.</p>
-                  )}
-                </li>
-                <li className="ch-part">
-                  <h3 id="ch-code-title">Join with a code</h3>
-                  <form className="ch-code" onSubmit={join}>
-                    <input
-                      ref={codeField}
-                      name="code"
-                      aria-labelledby="ch-code-title"
-                      value={code}
-                      maxLength={6}
-                      autoCapitalize="characters"
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="CODE"
-                      onChange={(e) => setCode(e.target.value)}
-                    />
-                    <button
-                      type="submit"
-                      className="btn ghost"
-                      disabled={!ready || !CODE.test(typed)}
-                      aria-disabled={busy || undefined}
-                    >
-                      Join
-                    </button>
-                  </form>
-                </li>
-                <li className="ch-part">
-                  <h3 tabIndex={-1} ref={opener}>
-                    Open a table
-                  </h3>
-                  <Numbers label="Seats" from={SEATS} value={seats} onPick={setSeats} />
-                  <div className="oc-choices" role="group" aria-label="Who can join">
-                    <ChoiceButton label="Open" sub="Anyone can sit down" on={listed} onPick={() => setListed(true)} />
-                    <ChoiceButton label="Private" sub="By code only" on={!listed} onPick={() => setListed(false)} />
-                  </div>
-                  <button
-                    type="button"
-                    className="btn ch-start"
-                    disabled={!ready}
-                    aria-disabled={busy || undefined}
-                    onClick={() => take({ t: 'castle.open', seats, open: listed })}
-                  >
-                    Open the table
-                  </button>
-                </li>
-              </Choice>
-            </ul>
-          </section>
-        </main>
-      </div>
+            <StartButton ready={ready} busy={busy} onStart={() => take({ t: 'castle.open', seats, open: listed })}>
+              Open the table
+            </StartButton>
+          </li>
+        </Choice>
+      </GameHome>
       {ask}
     </>
   );

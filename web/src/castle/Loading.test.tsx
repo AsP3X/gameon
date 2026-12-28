@@ -392,35 +392,35 @@ describe('the page and the code of the castle game', () => {
     expect(castleServer.opened).toBe(1);
     await says({ t: 'castle.home', home: { record: null, running: null } }, { t: 'castle.view', ...sample('turn-4') });
     expect($('.cl-shapes')).toBeNull();
-    expect($(at === HOME ? '.ch-play' : '.ct-table')).not.toBeNull();
+    expect($(at === HOME ? '.gh-play' : '.ct-table')).not.toBeNull();
     expect(places.path()).toBe(at);
   });
 
   it('is there at once the second time', async () => {
     await openAt(HOME);
     await says(...NO_SEAT);
-    expect($('.ch-play')).not.toBeNull();
+    expect($('.gh-play')).not.toBeNull();
     await press('Games');
     // In the very step that opens the page: no shapes between the two.
     act(() => control(`Play ${GAME.name}`).click());
-    expect($('.ch-play')).not.toBeNull();
+    expect($('.gh-play')).not.toBeNull();
     expect(ask).toHaveBeenCalledOnce();
   });
 
   it.each([HOME, TABLE])('at %s says so when it does not come, and goes on asking', async (at) => {
     ask.mockImplementation(gone);
     await openAt(at);
-    expect($('.cl-notice h1')?.textContent).toBe(CANT);
-    expect($('.cl-notice')?.closest('.cl-page')?.querySelector('a')?.getAttribute('href')).toBe('/games');
+    expect($('.gh-notice h1')?.textContent).toBe(CANT);
+    expect($('.gh-notice')?.closest('.gh-page')?.querySelector('a')?.getAttribute('href')).toBe('/games');
     expect($('.cl-shapes')).toBeNull();
     expect(document.activeElement).toBe(control('Try again'));
     await settle(RETRY_MS * 3);
     expect(ask).toHaveBeenCalledTimes(4);
-    expect($('.cl-notice')).not.toBeNull();
+    expect($('.gh-notice')).not.toBeNull();
     ask.mockImplementation(here);
     await settle(RETRY_MS);
-    expect($('.cl-notice')).toBeNull();
-    expect($(at === HOME ? '.ch-play' : '.cl-shapes')).not.toBeNull();
+    expect($('.gh-notice')).toBeNull();
+    expect($(at === HOME ? '.gh-play' : '.cl-shapes')).not.toBeNull();
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -434,13 +434,13 @@ describe('the page and the code of the castle game', () => {
 
     it('the page says so, and shows the game when it comes after all', async () => {
       expect($('.cl-shapes')).toBeNull();
-      expect($('.cl-notice h1')?.textContent).toBe(CANT);
+      expect($('.gh-notice h1')?.textContent).toBe(CANT);
       expect(document.title).toBe(NAMED);
       expect(document.activeElement).toBe(control('Try again'));
       await settle(RETRY_MS * 7);
-      expect($('.cl-notice')).not.toBeNull();
+      expect($('.gh-notice')).not.toBeNull();
       await act(async () => come(pages));
-      expect($('.ch-play')).not.toBeNull();
+      expect($('.gh-play')).not.toBeNull();
       expect(document.activeElement).toBe($('h1'));
       expect(reload).not.toHaveBeenCalled();
     });
@@ -449,7 +449,7 @@ describe('the page and the code of the castle game', () => {
       ask.mockImplementation(here);
       await press('Try again');
       expect(ask).toHaveBeenCalledTimes(2);
-      expect($('.ch-play')).not.toBeNull();
+      expect($('.gh-play')).not.toBeNull();
       expect(reload).not.toHaveBeenCalled();
     });
 
@@ -463,7 +463,7 @@ describe('the page and the code of the castle game', () => {
       up = false;
       await press('Try again');
       await settle(60_000);
-      expect($('.cl-notice')).not.toBeNull();
+      expect($('.gh-notice')).not.toBeNull();
       expect(reload).not.toHaveBeenCalled();
     });
 
@@ -475,14 +475,14 @@ describe('the page and the code of the castle game', () => {
       else await press('Games');
       await act(async () => answer());
       await settle();
-      expect($(who === 'the game' ? '.ch-play' : '.go-games')).not.toBeNull();
+      expect($(who === 'the game' ? '.gh-play' : '.go-games')).not.toBeNull();
       expect(reload).not.toHaveBeenCalled();
     });
 
     it('it is not waited for that long once more by whoever comes back', async () => {
       await press('Games');
       await press(`Play ${GAME.name}`);
-      expect($('.cl-notice h1')?.textContent).toBe(CANT);
+      expect($('.gh-notice h1')?.textContent).toBe(CANT);
     });
   });
 
@@ -491,7 +491,7 @@ describe('the page and the code of the castle game', () => {
     await openAt(HOME);
     ask.mockImplementation(here);
     await press('Try again');
-    expect($('.ch-play')).not.toBeNull();
+    expect($('.gh-play')).not.toBeNull();
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -501,7 +501,7 @@ describe('the page and the code of the castle game', () => {
     up = false;
     await press('Try again');
     await settle();
-    expect($('.cl-notice')).not.toBeNull();
+    expect($('.gh-notice')).not.toBeNull();
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -578,7 +578,7 @@ describe('the page and the code of the castle game', () => {
       await press('Join');
       await settle();
       expect(places.path()).toBe(HOME);
-      expect($('.cl-notice h1')?.textContent).toBe(CANT);
+      expect($('.gh-notice h1')?.textContent).toBe(CANT);
       expect(joins()).toEqual([]);
       expect(reload).not.toHaveBeenCalled();
       await press('Try again');
@@ -593,11 +593,11 @@ describe('the page and the code of the castle game', () => {
       await press('Join');
       await settle(PATIENCE_MS);
       expect(places.path()).toBe(HOME);
-      expect($('.cl-notice h1')?.textContent).toBe(CANT);
+      expect($('.gh-notice h1')?.textContent).toBe(CANT);
       // What comes now shows the game. The seat was asked for long ago, and nobody is put on it.
       await act(async () => come(pages));
       await settle();
-      expect($('.ch-play')).not.toBeNull();
+      expect($('.gh-play')).not.toBeNull();
       expect(joins()).toEqual([]);
     });
 

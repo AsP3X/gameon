@@ -148,6 +148,7 @@ afterEach(() => {
 const ELSEWHERE = [
   AT.ocho,
   AT.ochoTeams,
+  AT.ochoTable,
   AT.ochoRules,
   AT.castle,
   AT.castleTable,

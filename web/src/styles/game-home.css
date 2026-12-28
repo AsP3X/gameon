@@ -1,0 +1,1155 @@
+/* The home of a game (src/gameon/GameHome.tsx, sitting.tsx): Skull King, Ocho and Castle Combo have the same
+   one, as the frames `Skull-King-Home`, `Ocho-Home` and `Castle-Home` of design/web.quill draw it. What is a
+   game's own here is its colour (`--gh-tint`), the letters of its name and the size of its cards.
+
+   It is loaded after every other sheet of the page, and most of it says `#gameon`: the ways to play are Skull
+   King's cards (skullking.css), and the shared surface rules of flows.css and desktop.css say it too. Every
+   selector has a class of its own, `gh-`; colours come from tokens.css only.
+
+   While the castle game loads, castle-loading.css (`.cl-home`) shows its home in outline: the title, the cards
+   and the ways to play, or the panel around both. It repeats where these are, so what moves here has to move
+   there. */
+
+/* ---------- the page ---------- */
+.gh-page {
+  --gh-card: light-dark(var(--soft), var(--night-panel));
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.gh-home {
+  --gh-tint: var(--blue-bg);
+}
+.gh-home[data-game='ocho'] {
+  --gh-tint: var(--gold-bg);
+}
+.gh-home[data-game='castle'] {
+  --gh-tint: var(--purple-bg);
+}
+
+/* ---------- the bar ---------- */
+.gh-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 0 8px;
+}
+#gameon .gh-bar .gh-back {
+  gap: 8px;
+  padding-inline: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--fg);
+}
+#gameon .gh-bar .gh-back .go-icon {
+  width: 22px;
+  height: 22px;
+}
+.gh-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Above the title, whose letters are lower than its line: that would cover the button's lower edge. */
+#gameon .gh-bar .gh-sound {
+  position: relative;
+  z-index: 1;
+  background: none;
+  color: var(--fg);
+}
+#gameon .gh-bar .go-chip {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  border-color: transparent;
+}
+
+/* ---------- something to do first ---------- */
+.gh-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px 24px 15vh;
+  text-align: center;
+}
+.gh-notice h1 {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+.gh-notice p {
+  margin-top: 6px;
+  max-width: 420px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--muted);
+}
+#gameon .gh-notice .btn {
+  width: 100%;
+  max-width: 340px;
+}
+
+/* ---------- a phone's home: one column, read from top to bottom ---------- */
+.gh-body {
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 12px 24px;
+}
+.gh-side {
+  display: contents;
+}
+.gh-name {
+  order: 1;
+}
+.gh-note {
+  order: 2;
+}
+.gh-jump {
+  order: 3;
+}
+.gh-felt {
+  order: 4;
+}
+.gh-play {
+  order: 5;
+}
+.gh-how {
+  order: 6;
+}
+.gh-stats {
+  order: 7;
+}
+
+/* The name, with the game's mark before it when it has one. */
+.gh-name {
+  display: grid;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+.gh-name:has(> :is(.go-mascot, .go-key)) {
+  grid-template-columns: auto auto;
+  column-gap: 12px;
+  text-align: left;
+}
+.gh-name > :is(.go-mascot, .go-key) {
+  --m: 64px;
+  --k: 56px;
+  grid-row: 1 / span 2;
+}
+#gameon .gh-name h1 {
+  align-self: end;
+  font-size: 48px;
+  line-height: 1;
+}
+#gameon .gh-home:not([data-game='castle']) .gh-name h1 {
+  font-family: var(--f-ui);
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+}
+#gameon .gh-name h1 span {
+  color: light-dark(var(--green-ink), var(--green));
+}
+/* Letters this large and thin are readable in the brighter green. */
+#gameon .gh-home[data-game='castle'] .gh-name h1 span {
+  color: var(--green);
+}
+.gh-name p {
+  align-self: start;
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* The game's cards. Each game's are drawn in a measure of their own. */
+.gh-felt {
+  --s: 0.637;
+  display: grid;
+  place-items: center;
+  padding: 11px 0 0;
+  height: 204px;
+  border-radius: 22px;
+  background: var(--gh-tint);
+}
+#gameon .gh-felt :is(.go-fan, .oc-fan) {
+  --fan-w: calc(166px * var(--s));
+  --oc-fan-w: calc(160px * var(--s));
+  padding: 0 0 11px;
+}
+#gameon .gh-felt .oc-fan > .oc-card {
+  --w: var(--oc-fan-w);
+}
+#gameon .gh-felt .oc-fan > .oc-card + .oc-card {
+  margin-left: calc(var(--oc-fan-w) * -0.3);
+}
+
+/* ---------- why the player is here, and the way back in ---------- */
+.gh-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 12px 18px;
+  border-radius: 20px;
+  background: var(--gold-bg);
+  color: var(--fg);
+  font-weight: 800;
+}
+#gameon .gh-note .btn.ghost {
+  flex: none;
+  width: auto;
+}
+.gh-jump {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 66px;
+  padding: 8px 18px;
+  border-radius: 20px;
+  background: light-dark(var(--green-bg), var(--night-panel));
+  color: var(--fg);
+}
+.gh-jump > .go-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: light-dark(var(--green-ink), var(--lime));
+}
+.gh-jump-text {
+  flex: 1;
+  min-width: 0;
+}
+.gh-jump-text h2 {
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+.gh-jump-text > span {
+  font-size: 14px;
+  font-weight: 700;
+  color: light-dark(var(--ink), var(--table-muted));
+}
+#gameon .gh-jump-go {
+  flex: none;
+  display: inline-flex;
+  font-size: 20px;
+  color: var(--fg);
+}
+/* The link is the whole card. */
+.gh-jump-go::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+}
+#gameon .gh-jump-go:focus-visible {
+  outline: none;
+}
+.gh-jump-go:focus-visible::after {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+/* A button on a card that is a link lies over the link. */
+.gh-drop {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+}
+.gh-drop .go-icon {
+  width: 20px;
+  height: 20px;
+}
+.gh-drop:hover {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+/* ---------- the rules, the stats ---------- */
+.gh-how ol {
+  counter-reset: gh-step;
+}
+#gameon .gh-rules {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--gh-card);
+  font-size: 17px;
+  font-weight: 800;
+  text-align: left;
+  color: var(--fg);
+}
+.gh-rules > span {
+  flex: 1;
+}
+.gh-rules .go-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.gh-rules .go-icon:first-child {
+  width: 24px;
+  height: 24px;
+  color: light-dark(var(--blue-ink), var(--ice));
+}
+.gh-stats h2,
+.gh-how h2 {
+  font-size: 20px;
+  font-weight: 900;
+}
+.gh-stats {
+  margin-top: 10px;
+}
+#gameon .gh-stats dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+#gameon .gh-stats dl[data-many] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gh-stats dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--gh-card);
+}
+.gh-stats dt {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.gh-stats dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.gh-stats dd svg {
+  width: 0.85em;
+  height: 0.85em;
+}
+
+/* ---------- play ---------- */
+.gh-play > h2 {
+  padding-left: 8px;
+  font-family: var(--ledger-serif);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.gh-down {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 12px 12px 12px 18px;
+  border-radius: 20px;
+  background: var(--red-bg);
+  font-weight: 800;
+  color: var(--red-ink);
+}
+#gameon .gh-down .btn.ghost {
+  flex: none;
+  width: auto;
+  background: var(--bg);
+}
+.gh-ways {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gh-ways > .sk-choice {
+  position: relative;
+  gap: 0;
+  border-radius: 20px;
+  background: var(--gh-card);
+}
+#gameon .gh-ways > .sk-choice .sk-way {
+  gap: 14px;
+  min-height: 66px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+.gh-way-link > span {
+  display: block;
+  border-radius: inherit;
+}
+#gameon .gh-ways > .sk-choice .sk-way .go-key {
+  --k: 24px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+}
+#gameon .gh-ways > .sk-choice .sk-way .go-key .go-icon {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+#gameon .gh-ways > .sk-choice .sk-way .sk-way-text b {
+  font-size: 19px;
+}
+#gameon .gh-ways > .sk-choice .sk-way .sk-way-text > span {
+  font-size: 14px;
+  font-weight: 700;
+}
+#gameon .gh-ways > .sk-choice .sk-way .sk-way-go {
+  color: inherit;
+}
+#gameon .gh-ways > .sk-choice > .sk-opts {
+  gap: 16px;
+  padding: 4px 16px 16px;
+}
+#gameon .gh-ways > .sk-choice > .sk-opts[hidden] {
+  display: none;
+}
+/* The bin of a card that is a link: before the link's arrow, as on the way back into a game. */
+.gh-way-link > .gh-drop {
+  position: absolute;
+  top: calc(50% - 22px);
+  right: 48px;
+}
+#gameon .gh-way-link:has(> .gh-drop) .sk-way-text {
+  margin-right: 40px;
+}
+/* Solo is the short way in: the whole card is the site's green, and reads dark on it in both themes. */
+#gameon .gh-ways > .sk-choice:first-child {
+  background: var(--green);
+  color: var(--ink);
+}
+#gameon .gh-ways > .sk-choice:first-child > .sk-way,
+#gameon .gh-ways > .sk-choice:first-child > .sk-way .sk-way-text > span {
+  color: var(--ink);
+}
+#gameon .gh-ways > .sk-choice:first-child :is(a, button, select):focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* The rows of a card: a way in, or a table to sit down at. */
+#gameon .gh-ways .sk-opt {
+  border: 0;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: none;
+}
+#gameon .gh-ways .sk-opt + .sk-opt,
+#gameon .gh-ways > .sk-choice > .sk-opts > li:has(> .sk-opt) + li:has(> .sk-opt) {
+  margin-top: -6px;
+}
+#gameon .gh-ways > .sk-choice:first-child .sk-opt {
+  --muted: color-mix(in srgb, var(--ink) 78%, var(--white));
+  background: var(--white);
+  color: var(--ink);
+}
+
+/* ---------- Solo: how many bots, how good, and Start ---------- */
+.gh-solo {
+  display: grid;
+  gap: 12px;
+}
+.gh-solo-short {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.gh-solo > :is(.gh-refused, .gh-start) {
+  grid-column: 1 / -1;
+}
+.gh-picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.gh-solo .gh-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* One pill for all the numbers, and a dot on the one that is picked. */
+.gh-numbers {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(44px, 48px);
+  border-radius: 22px;
+  background: var(--bg);
+}
+.gh-numbers[data-many] {
+  grid-auto-columns: minmax(44px, 1fr);
+  flex: 1;
+}
+#gameon .gh-numbers button {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--fg);
+}
+#gameon .gh-numbers button:disabled {
+  color: var(--muted);
+  opacity: 0.45;
+}
+/* What is picked is green in both themes. */
+#gameon .gh-numbers button[aria-pressed='true'],
+#gameon .gh-part .oc-choice.oc-on {
+  background: var(--green);
+  color: var(--ink);
+}
+.gh-solo .gh-numbers {
+  background: var(--white);
+}
+#gameon .gh-solo .gh-numbers button {
+  color: var(--ink);
+}
+#gameon .gh-solo .gh-numbers button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--white);
+}
+/* A few words to pick from are the browser's own list, over the whole pill. */
+.gh-pick {
+  position: relative;
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.gh-pick-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.gh-pick select {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  padding: 0 38px 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--white);
+  font: inherit;
+  color: inherit;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+}
+.gh-pick option {
+  background: var(--white);
+  color: var(--ink);
+}
+.gh-pick .go-icon {
+  position: absolute;
+  top: 13px;
+  right: 18px;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+#gameon .gh-solo .btn.gh-start {
+  min-height: 58px;
+  margin: 4px 0 0;
+  border-radius: 29px;
+  background: var(--ink);
+  box-shadow: 0 4px 0 var(--night);
+  font-size: 18px;
+  color: var(--white);
+}
+#gameon .gh-solo .btn.gh-start:is(:disabled, [aria-disabled='true']) {
+  background: color-mix(in srgb, var(--ink) 55%, var(--green));
+  color: var(--white);
+}
+/* The server is being asked: the button keeps the keyboard, and looks as if it had been switched off. */
+#gameon .gh-ways .gh-part .btn[aria-disabled='true'] {
+  background: var(--line);
+  color: var(--muted);
+}
+#gameon .gh-ways .btn[aria-disabled='true'] {
+  filter: none;
+  transform: none;
+}
+#gameon .gh-ways .gh-refused {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 15px;
+}
+
+/* ---------- Online: the tables, a code, a table of one's own ---------- */
+.gh-part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gh-part h3 {
+  font-size: 16px;
+  font-weight: 900;
+}
+.gh-part .gh-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.gh-label {
+  font-size: 16px;
+  font-weight: 800;
+}
+.gh-tables {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* The host's name gives way (`.gh-host`), and not the words behind it. */
+.gh-tables .sk-way-text b {
+  display: flex;
+  white-space: nowrap;
+}
+.gh-host {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gh-tables-note,
+.gh-tables-wait > span {
+  display: block;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--bg);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+}
+div.gh-tables-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gh-tables-wait > span {
+  min-height: 60px;
+}
+.gh-code {
+  display: flex;
+  gap: 8px;
+}
+#gameon .gh-code input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 16px;
+  background: var(--bg);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+#gameon .gh-code .btn.ghost,
+#gameon .gh-tables-note .btn.ghost {
+  flex: none;
+  width: auto;
+  min-width: 104px;
+  border: 0;
+  background: var(--bg);
+}
+#gameon .gh-part .oc-choice {
+  background: var(--bg);
+}
+.gh-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.gh-hint .go-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- the question before something is given up ----------
+   Over the home, and over the open games in their dialog. Built like the castle table's own question
+   (`.ct-ask` in castle-table.css): two buttons as wide as the box, under each other. */
+.gh-ask {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 24px;
+  background: color-mix(in srgb, var(--c-sk) 60%, transparent);
+}
+.gh-ask-box {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  border-radius: 22px;
+  /* In the dark theme the page behind has the ground's colour, and the box would have no edge. */
+  background: light-dark(var(--bg), var(--night-panel));
+  font-size: 16px;
+  line-height: 1.4;
+}
+.gh-ask-box h2 {
+  font-size: 22px;
+  line-height: 1.25;
+}
+.gh-ask-box p {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-weight: 600;
+  text-wrap: pretty;
+}
+.gh-ask-box button {
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 26px;
+  font-size: 17px;
+  font-weight: 900;
+  text-align: center;
+}
+.gh-ask-box button:active {
+  transform: translateY(1px);
+}
+.gh-ask-box .gh-ask-keep {
+  background: var(--green);
+  box-shadow: inset 0 -4px 0 var(--green-d);
+  color: var(--ink);
+}
+/* Quiet, and a button all the same: darker than the grey of what is switched off. */
+.gh-ask-box .gh-ask-give {
+  background: light-dark(color-mix(in srgb, var(--ink) 10%, var(--soft)), var(--night-chip));
+  color: var(--fg);
+}
+
+/* The smallest phones: seven numbers still share one line, and so do four of them and the skill. */
+@media (max-width: 379px) {
+  #gameon .gh-ways > .sk-choice > .sk-opts {
+    padding-inline: 12px;
+  }
+  .gh-solo-short {
+    column-gap: 8px;
+  }
+  .gh-picks {
+    gap: 8px;
+  }
+  .gh-pick select {
+    padding: 0 30px 0 10px;
+  }
+  .gh-pick .go-icon {
+    right: 12px;
+  }
+}
+/* Below any phone of today, as in a page that is zoomed: everything takes a line of its own. */
+@media (max-width: 359px) {
+  .gh-solo-short,
+  .gh-picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gh-numbers[data-many] {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  }
+}
+
+/* ---------- a wide window: who and what is open on the left, the game on the right ---------- */
+@media (min-width: 1000px) {
+  .gh-page {
+    --gh-card: light-dark(var(--bg), var(--night-panel));
+  }
+  .gh-bar {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding: 22px 40px 0;
+  }
+  #gameon .gh-bar .gh-back {
+    gap: 12px;
+    font-size: 17px;
+  }
+  .gh-bar-right {
+    gap: 10px;
+  }
+  /* The player's chip lies on the page like the other soft pieces, without a line around it. */
+  #gameon .gh-bar .go-chip {
+    border: 0;
+    background: light-dark(var(--soft), var(--night-panel));
+  }
+  #gameon .gh-body {
+    max-width: 1440px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: start;
+    gap: 0;
+    padding: 24px 40px 28px;
+  }
+  .gh-side {
+    grid-area: 1 / 1 / 3 / 2;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 30px clamp(32px, 5.5vw, 80px) 0 clamp(0px, 2.8vw, 40px);
+  }
+  .gh-side > * {
+    order: 0;
+  }
+  .gh-name {
+    justify-content: start;
+    text-align: left;
+  }
+  .gh-name:has(> :is(.go-mascot, .go-key)) {
+    column-gap: 20px;
+  }
+  .gh-name > :is(.go-mascot, .go-key) {
+    --m: clamp(84px, 7.4vw, 106px);
+    --k: clamp(76px, 6.6vw, 96px);
+  }
+  #gameon .gh-name h1 {
+    font-size: clamp(64px, 6.1vw, 88px);
+  }
+  #gameon .gh-home:not([data-game='castle']) .gh-name h1 {
+    font-size: clamp(44px, 4.6vw, 66px);
+  }
+  .gh-name p {
+    margin-top: 6px;
+    font-size: clamp(17px, 1.6vw, 20px);
+  }
+  .gh-note {
+    margin-top: 28px;
+  }
+  .gh-jump {
+    gap: 20px;
+    min-height: 96px;
+    margin-top: 36px;
+    padding: 16px 28px;
+    border-radius: 22px;
+    background: var(--green-bg);
+  }
+  .gh-jump + .gh-jump {
+    margin-top: 12px;
+  }
+  .gh-jump-go::after {
+    border-radius: 22px;
+  }
+  .gh-jump > .go-icon {
+    width: 28px;
+    height: 28px;
+  }
+  .gh-jump-text h2 {
+    font-size: 20px;
+  }
+  .gh-jump-text > span {
+    font-size: 16px;
+  }
+  .gh-stats,
+  .gh-how {
+    margin-top: 32px;
+  }
+  .gh-stats h2,
+  .gh-how h2 {
+    font-size: 22px;
+    line-height: 1.3;
+  }
+  #gameon .gh-stats dl {
+    gap: 16px;
+    margin-top: 12px;
+  }
+  .gh-stats dl > div {
+    min-height: 100px;
+    justify-content: center;
+    padding: 12px 20px;
+    border-radius: 20px;
+    background: light-dark(var(--soft), var(--night-panel));
+  }
+  .gh-stats dl[data-many] > div {
+    padding-inline: 16px;
+  }
+  .gh-stats dt {
+    font-size: 16px;
+  }
+  .gh-stats dd {
+    font-size: 32px;
+  }
+  .gh-stats dl[data-many] dt {
+    font-size: 15px;
+  }
+  .gh-how li {
+    counter-increment: gh-step;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 26px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .gh-how h2 + ol > li:first-child {
+    margin-top: 16px;
+  }
+  .gh-how li::before {
+    content: counter(gh-step);
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--gh-tint);
+    font-size: 18px;
+    font-weight: 900;
+  }
+  #gameon .gh-rules {
+    display: inline-flex;
+    gap: 10px;
+    width: auto;
+    min-height: 48px;
+    margin-top: 26px;
+    padding: 0 21px 0 20px;
+    border-radius: 24px;
+    background: light-dark(var(--soft), var(--night-panel));
+  }
+  .gh-rules .go-icon:first-child {
+    width: 20px;
+    height: 20px;
+    color: inherit;
+  }
+  .gh-rules .go-icon:last-child {
+    display: none;
+  }
+
+  /* The panel is one piece: the cards on its upper part, the ways to play on its lower. */
+  .gh-felt {
+    --s: 0.8;
+    grid-area: 1 / 2;
+    height: calc(36px + 304px * var(--s));
+    padding: 36px 40px 0;
+    border-radius: 32px 32px 0 0;
+  }
+  .gh-play {
+    --gh-pad: clamp(24px, 2.8vw, 40px);
+    grid-area: 2 / 2;
+    padding: 12px var(--gh-pad) 46px;
+    border-radius: 0 0 32px 32px;
+    background: var(--gh-tint);
+  }
+  .gh-play > h2 {
+    padding: 0;
+    margin-bottom: 14px;
+    font-size: 36px;
+    line-height: 1.3;
+  }
+  .gh-ways {
+    --gh-in: clamp(18px, 1.8vw, 26px);
+    gap: 16px;
+  }
+  .gh-ways > .sk-choice {
+    border-radius: 26px;
+  }
+  #gameon .gh-ways > .sk-choice .sk-way {
+    gap: 20px;
+    min-height: 88px;
+    padding: 14px var(--gh-in);
+  }
+  #gameon .gh-ways > .sk-choice .sk-way .go-key {
+    --k: 30px;
+  }
+  #gameon .gh-ways > .sk-choice .sk-way .sk-way-text b {
+    font-size: 24px;
+  }
+  #gameon .gh-ways > .sk-choice .sk-way .sk-way-text > span {
+    font-size: 16px;
+  }
+  #gameon .gh-ways > .sk-choice .sk-way .sk-way-go {
+    font-size: 24px;
+  }
+  .gh-way-link > .gh-drop {
+    right: 60px;
+  }
+  #gameon .gh-ways > .sk-choice > .sk-opts {
+    gap: 22px;
+    padding: 8px var(--gh-in) 18px;
+  }
+  #gameon .gh-ways > .sk-choice > .sk-opts > li:has(> .sk-opt) + li:has(> .sk-opt) {
+    margin-top: -12px;
+  }
+  #gameon .gh-ways .sk-opt .sk-way-text b {
+    font-size: 17px;
+  }
+  #gameon .gh-ways .sk-opt .sk-way-text > span {
+    font-size: 14px;
+  }
+  /* Every choice says what it is about, and is at the end of its line. */
+  .gh-solo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gh-solo :is(.gh-field, .gh-pick) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    font-size: 17px;
+  }
+  .gh-solo :is(.gh-label, .gh-pick-name) {
+    position: static;
+    flex: none;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font-size: 17px;
+    font-weight: 800;
+  }
+  .gh-pick select {
+    width: 192px;
+    padding-left: 24px;
+    text-align: left;
+    text-align-last: left;
+  }
+  .gh-picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #gameon .gh-solo .btn.gh-start {
+    min-height: 50px;
+    margin: 4px 0 0;
+    border-radius: 25px;
+    box-shadow: none;
+    font-size: 17px;
+  }
+  .gh-part h3 {
+    font-size: 18px;
+  }
+  #gameon .gh-part :is(.oc-choice, .gh-numbers, .gh-code input, .btn.ghost),
+  #gameon .gh-ways > .sk-choice:not(:first-child) .sk-opt,
+  .gh-tables-note,
+  .gh-tables-wait > span {
+    background: light-dark(var(--soft), var(--night));
+  }
+  #gameon .gh-part .oc-choice.oc-on {
+    background: var(--green);
+    color: var(--ink);
+  }
+}
+@media (min-width: 1240px) {
+  #gameon .gh-stats dl[data-many] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+/* Large cards where the window is high enough for the ways to play under them. */
+@media (min-width: 1240px) and (min-height: 1000px) {
+  .gh-felt {
+    --s: 1;
+  }
+}
+/* Room for two choices in one line. */
+@media (min-width: 1360px) {
+  .gh-solo-short {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 24px;
+  }
+  .gh-solo-short .gh-pick {
+    justify-content: flex-end;
+  }
+  .gh-solo-short .gh-pick select {
+    width: 134px;
+    padding-left: 20px;
+  }
+  .gh-picks {
+    grid-template-columns: repeat(2, auto);
+    justify-content: space-between;
+  }
+  .gh-picks .gh-pick select {
+    width: 150px;
+    padding-left: 20px;
+  }
+}
+
+/* ---------- forced colours (see castle.css) ----------
+   The shared pieces are drawn for the site's own colours: here they get an edge as well. */
+@media (forced-colors: active) {
+  .gh-felt > * {
+    forced-color-adjust: none;
+  }
+  .gh-ways > .sk-choice,
+  .gh-ask-box,
+  .gh-jump,
+  .gh-numbers {
+    border: 1px solid CanvasText;
+  }
+  #gameon .gh-ways :is(.btn, .oc-choice, select, input),
+  #gameon .gh-notice .btn,
+  #gameon .gh-rules,
+  .gh-ask-box button,
+  .gh-drop,
+  #gameon :is(.gh-note, .gh-down) .btn.ghost {
+    border: 1px solid ButtonText;
+  }
+  #gameon .gh-ways .sk-opt {
+    border: 1px solid LinkText;
+  }
+  /* A switch is drawn by the same rules, and picked by the same one: its colours are the system's. */
+  #gameon .gh-ways :is(.oc-choice, .gh-numbers button) {
+    forced-color-adjust: none;
+    --bg: ButtonFace;
+    --soft: ButtonFace;
+    --night: ButtonFace;
+    --night-panel: ButtonFace;
+    --fg: ButtonText;
+    --muted: ButtonText;
+    --green: Highlight;
+    --ink: HighlightText;
+  }
+  /* On the Solo card it is dark on white otherwise. */
+  #gameon .gh-solo .gh-numbers button {
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  #gameon .gh-solo .gh-numbers button[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+  }
+  #gameon .gh-ways .btn:is(:disabled, [aria-disabled='true']) {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

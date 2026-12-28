@@ -98,6 +98,41 @@ describe('the Ocho connection', () => {
     expect(ocho.getState().lost).toBe(false);
   });
 
+  it('says whether there is a seat once the server has, and not before', async () => {
+    const fake = fakeOcho();
+    const ocho = new OchoClient(fake.transport);
+    const pings = (): number => fake.sent.filter((f) => f.t === 'ping').length;
+    ocho.open();
+    await tick();
+    expect(ocho.getState().seated).toBeNull();
+    // The answer to `hello` comes before the table does, so it says nothing yet.
+    fake.ok();
+    expect(ocho.getState().seated).toBeNull();
+    expect(pings()).toBe(1);
+    fake.ok();
+    expect(ocho.getState()).toMatchObject({ seated: false, closed: false });
+    fake.push({ t: 'ocho.lobby', lobby: aLobby() });
+    expect(ocho.getState().seated).toBe(true);
+    // Gone for a moment, and back at the same table.
+    fake.drop();
+    await tick(BACKOFF_BASE_MS);
+    expect(ocho.getState().seated).toBe(true);
+    fake.ok();
+    fake.push({ t: 'ocho.lobby', lobby: aLobby() });
+    fake.ok();
+    expect(ocho.getState()).toMatchObject({ seated: true, lobby: { id: 'l1' } });
+    // And once more, after which the table is there no more.
+    fake.drop();
+    await tick(BACKOFF_BASE_MS);
+    fake.ok();
+    fake.ok();
+    expect(ocho.getState()).toMatchObject({ seated: false, closed: true, lobby: null, view: null });
+    fake.push({ t: 'ocho.lobby', lobby: aLobby({ id: 'l2' }) });
+    expect(ocho.getState()).toMatchObject({ seated: true, closed: false });
+    ocho.forget();
+    expect(ocho.getState()).toMatchObject({ seated: false, closed: false });
+  });
+
   it('tries again at once when it is asked to, and only while there is no connection', async () => {
     const fake = fakeOcho();
     const ocho = new OchoClient(fake.transport);

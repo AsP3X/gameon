@@ -31,6 +31,7 @@ describe('the addresses', () => {
     expect(routeOf('/suggest')).toEqual({ page: 'suggest' });
     expect(routeOf('/games/ocho')).toEqual({ page: 'ocho' });
     expect(routeOf('/games/ocho/teams')).toEqual({ page: 'ochoTeams' });
+    expect(routeOf('/games/ocho/table')).toEqual({ page: 'ochoTable' });
     expect(routeOf('/games/ocho/how-to-play')).toEqual({ page: 'ochoRules' });
     expect(routeOf('/games/castle')).toEqual({ page: 'castle' });
     expect(routeOf('/games/castle/table')).toEqual({ page: 'castleTable' });
@@ -125,7 +126,7 @@ describe('the addresses', () => {
     // So are the four pages the footer leads to.
     for (const path of ['/how-to-play', '/privacy', '/imprint', '/suggest']) expect(kind(path)).toBe('frame');
     // Ocho's pages are the frame's too: Skull King's connection is not theirs.
-    for (const path of ['/games/ocho', '/games/ocho/teams', '/games/ocho/how-to-play'])
+    for (const path of ['/games/ocho', '/games/ocho/teams', '/games/ocho/table', '/games/ocho/how-to-play'])
       expect(kind(path)).toBe('frame');
     // And the castle game's, which are told apart from the rest: their code is loaded only then.
     const castle = ['/games/castle', '/games/castle/table', '/games/castle/cards'];

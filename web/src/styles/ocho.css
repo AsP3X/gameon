@@ -225,26 +225,6 @@
   background: var(--bg);
   color: var(--fg);
 }
-.oc-back-bar {
-  display: flex;
-  align-items: center;
-  min-height: 60px;
-  padding: 0 16px;
-  max-width: 1440px;
-  margin: 0 auto;
-}
-#gameon .oc-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  color: var(--blue-ink);
-  font-weight: 800;
-}
-.oc-back .go-icon {
-  width: 20px;
-  height: 20px;
-}
 .oc-banner {
   width: 100%;
 }
@@ -271,7 +251,7 @@
   margin: 0 auto;
   padding: 8px 16px 40px;
 }
-.oc-sit > :is(.oc-banner, .oc-lost) {
+.oc-sit > .oc-banner {
   grid-column: 1 / -1;
 }
 .oc-wait-head {
@@ -323,46 +303,6 @@
   flex-direction: column;
   gap: 10px;
 }
-.oc-stepper {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.oc-step {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: 2px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
-  color: var(--fg);
-}
-.oc-step[disabled] {
-  background: var(--soft);
-  color: var(--faint);
-}
-.oc-step .go-icon {
-  width: 20px;
-  height: 20px;
-}
-.oc-step-value {
-  min-width: 32px;
-  text-align: center;
-  font-size: 26px;
-  font-weight: 900;
-}
-.oc-step-caption {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  color: var(--muted);
-}
-.oc-step-caption .go-icon {
-  width: 16px;
-  height: 16px;
-}
 .oc-choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -404,41 +344,6 @@
   .go-finder-pair .oc-choice {
     padding-inline: 12px;
   }
-}
-.oc-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--muted);
-}
-.oc-note .go-icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-.oc-join-row {
-  display: flex;
-  gap: 12px;
-}
-.oc-join-row .btn {
-  width: auto;
-  flex: none;
-}
-.oc-code-input {
-  flex: 1;
-  min-width: 0;
-  min-height: 52px;
-  padding: 0 14px;
-  border: 2px solid var(--line);
-  border-radius: var(--r);
-  background: var(--card);
-  color: var(--fg);
-  font: inherit;
-  font-size: 20px;
-  font-weight: 900;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
 }
 .oc-code {
   display: flex;
@@ -1356,14 +1261,12 @@
 }
 /* Sit down and the table waiting: the choices they have press in. */
 .oc-choice,
-.oc-step,
 #gameon .oc-way {
   transition:
     transform 0.06s,
     box-shadow 0.06s;
 }
 .oc-choice:active,
-.oc-step:not([disabled]):active,
 #gameon .oc-way:active {
   transform: translateY(2px);
   box-shadow: 0 0 0 transparent;
@@ -1376,13 +1279,13 @@
   transform: rotate(-8deg) translateY(-2px);
 }
 
-/* A phone: sit-down is the page itself, and the piles are smaller. */
+/* A phone: the waiting room is the page itself, and the piles are smaller. */
 @media (max-width: 719px) {
   .oc-sit .oc-panel {
     padding: 0 4px;
     border: 0;
   }
-  .oc-sit .oc-join,
+
   .oc-sit .oc-wait-side {
     padding-top: 18px;
     border-top: 2px solid var(--line);
@@ -1396,9 +1299,6 @@
   }
 }
 @media (min-width: 720px) {
-  .oc-back-bar {
-    padding: 0 32px;
-  }
   .oc-felt {
     gap: 24px 12px;
     padding: 28px 24px;
@@ -1558,7 +1458,6 @@
   .oc-seat,
   .oc-slice,
   .oc-choice,
-  .oc-step,
   #gameon .oc-way,
   .oc-specials .oc-mini {
     transition: none;

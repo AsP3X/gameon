@@ -24,10 +24,11 @@ export const AT = {
   privacy: '/privacy',
   imprint: '/imprint',
   suggest: '/suggest',
-  /** Ocho: sit down, the table waiting, or the table, as Ocho's server says (src/ocho). Not under
+  /** Ocho's home, and the one address of its waiting room, table and result (src/ocho). Not under
       `/ocho/`: that is Ocho's server, behind the same origin. */
   ocho: '/games/ocho',
-  /** Ocho's sit-down with Teams chosen: the shelf's "Teams" way. */
+  ochoTable: '/games/ocho/table',
+  /** Its home with a Teams table ready to open: the rules' "Teams" way. */
   ochoTeams: '/games/ocho/teams',
   ochoRules: '/games/ocho/how-to-play',
   /** The castle game's home, the one address of its waiting room, table and finish, and its rules with
@@ -87,6 +88,7 @@ export type Route =
   | { page: 'suggest' }
   /* Ocho: a game of its own, on its own server. */
   | { page: 'ocho' }
+  | { page: 'ochoTable' }
   | { page: 'ochoTeams' }
   | { page: 'ochoRules' }
   /* The castle game: likewise. */
@@ -114,6 +116,8 @@ export type LegacyPage = 'home' | 'setup' | 'table' | 'score';
 export type LegacyRoute = Extract<Route, { page: LegacyPage }>;
 /** The pages of the castle game: the frame's, once the server says the game is there. */
 export type CastlePage = 'castle' | 'castleTable' | 'castleRules';
+/** The pages of Ocho. */
+export type OchoPage = 'ocho' | 'ochoTeams' | 'ochoTable' | 'ochoRules';
 /** The pages of the frame around the game. They need no connection. */
 export type FramePage =
   | 'landing'
@@ -127,9 +131,7 @@ export type FramePage =
   | 'privacy'
   | 'imprint'
   | 'suggest'
-  | 'ocho'
-  | 'ochoTeams'
-  | 'ochoRules'
+  | OchoPage
   | CastlePage;
 export type FrameRoute = Extract<Route, { page: FramePage }>;
 /** The solo setup. It needs a connection only when a game is asked for. */
@@ -151,6 +153,7 @@ const FRAME: ReadonlySet<string> = new Set<FramePage>([
   'imprint',
   'suggest',
   'ocho',
+  'ochoTable',
   'ochoTeams',
   'ochoRules',
   'castle',
@@ -160,6 +163,13 @@ const FRAME: ReadonlySet<string> = new Set<FramePage>([
 export const isFrame = (route: Route): route is FrameRoute => FRAME.has(route.page);
 export const isCastle = (route: Route): route is Extract<Route, { page: CastlePage }> =>
   route.page === 'castle' || route.page === 'castleTable' || route.page === 'castleRules';
+/** The pages of the frame that belong to one of its two games: each has the bar of a game's page. */
+export const isOfGame = (route: Route): route is Extract<Route, { page: OchoPage | CastlePage }> =>
+  isCastle(route) ||
+  route.page === 'ocho' ||
+  route.page === 'ochoTable' ||
+  route.page === 'ochoTeams' ||
+  route.page === 'ochoRules';
 export const isOnline = (route: Route): route is OnlineRoute =>
   !isLegacy(route) && !isFrame(route) && route.page !== 'solo';
 /** The online screens' first page. */
@@ -188,6 +198,7 @@ const PAGES: Record<string, Route> = {
   [AT.imprint]: { page: 'imprint' },
   [AT.suggest]: { page: 'suggest' },
   [AT.ocho]: { page: 'ocho' },
+  [AT.ochoTable]: { page: 'ochoTable' },
   [AT.ochoTeams]: { page: 'ochoTeams' },
   [AT.ochoRules]: { page: 'ochoRules' },
   [AT.castle]: { page: 'castle' },

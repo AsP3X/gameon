@@ -13,7 +13,8 @@ import { useEffect, useRef, useState } from 'react';
 import { CastleClient } from '../castle/client';
 import { castleCode, usePages } from '../castle/code';
 import type { GameCode } from '../castle/code';
-import { Notice, Shapes, UNREACHED } from '../castle/Loading';
+import { Shapes, TAB } from '../castle/Loading';
+import { GAME } from '../castle/names';
 import { castleTransport } from '../castle/transport';
 import type { Online, OnlineState } from '../net/online';
 import { OchoClient } from '../ocho/client';
@@ -26,6 +27,7 @@ import type { FrameRoute } from '../router/addresses';
 import { SignIn, SignUp } from './Account';
 import { accountOf, GoContext } from './Frame';
 import type { Go } from './Frame';
+import { Notice, unreached } from './GameHome';
 import { Games } from './Games';
 import { LadderPage } from './Ladder';
 import { Landing } from './Landing';
@@ -89,6 +91,7 @@ export function GameOn({
     state.me,
     route.page === 'games' ||
       route.page === 'ocho' ||
+      route.page === 'ochoTable' ||
       route.page === 'ochoTeams' ||
       route.page === 'castle' ||
       route.page === 'castleTable',
@@ -132,17 +135,18 @@ export function GameOn({
   return (
     <GoContext value={go}>
       <div id="gameon" inert={behind}>
-        {route.page === 'ocho' || route.page === 'ochoTeams' ? (
+        {route.page === 'ocho' || route.page === 'ochoTable' || route.page === 'ochoTeams' ? (
           <OchoPage
-            invite={invite?.game === 'ocho' ? invite.code : ''}
-            key={route.page}
             ocho={ocho}
             who={who}
-            teams={route.page === 'ochoTeams'}
+            page={route.page}
             go={go}
+            up={up}
+            invite={invite?.game === 'ocho' ? invite.code : ''}
+            onAgain={() => void online.identify(true)}
           />
         ) : route.page === 'ochoRules' ? (
-          <OchoRules />
+          <OchoRules onBack={() => back(AT.ocho)} me={who.is === 'player' ? who.me : null} />
         ) : isCastle(route) ? (
           pages ? (
             <pages.CastlePage
@@ -156,7 +160,7 @@ export function GameOn({
               onAgain={() => void online.identify(true)}
             />
           ) : codeFailed ? (
-            <Notice {...UNREACHED} onAct={() => void againCode()} />
+            <Notice tab={TAB} {...unreached(GAME.name)} onAct={() => void againCode()} />
           ) : (
             <Shapes page={route.page} />
           )

@@ -61,30 +61,27 @@ describe('the class names of the profile and the ladder', () => {
 
 /** The classes gameon.css introduces for the four pages the footer leads to. */
 const FOOTER_PAGES = ['go-suggest', 'go-plus', 'go-doc', 'go-doc-block', 'go-doc-way', 'go-saved'];
-/** The classes skullking.css introduces for dropping the game saved on the device. */
-const FORGET = ['sk-jump-device', 'sk-jump-forget', 'sk-forget-actions'];
 
-describe("the class names of the footer's pages and of forgetting a game", () => {
+describe("the class names of the footer's pages", () => {
   it('are styled by their own stylesheet and by nothing in the table renderer', () => {
     const tavern = sheet('tavern.css'),
-      gameon = sheet('gameon.css'),
-      skullking = sheet('skullking.css');
+      gameon = sheet('gameon.css');
     expect(FOOTER_PAGES.filter((name) => !styles(gameon, name))).toEqual([]);
-    expect(FORGET.filter((name) => !styles(skullking, name))).toEqual([]);
-    expect([...FOOTER_PAGES, ...FORGET].filter((name) => styles(tavern, name))).toEqual([]);
+    expect(FOOTER_PAGES.filter((name) => styles(tavern, name))).toEqual([]);
   });
 });
 
 describe('the way cards on a wide window', () => {
-  it("are as wide as the index's column, whatever the home's grid says", () => {
-    // From 1280 px skullking.css lays `.sk-ways` out as the home's grid: `align-content: start`
-    // and room kept for an open card. The index uses the same list as one column, and its three
-    // doors once came out as wide as their own lines, each a different width.
-    const skullking = sheet('skullking.css'),
-      online = sheet('online.css');
-    expect(/\.sk-ways \{[^}]*display: grid;[^}]*min-height: 272px;/.test(skullking)).toBe(true);
-    const own = /\.on-body \.sk-ways \{([^}]*)\}/.exec(online)?.[1] ?? '';
-    for (const taken of ['display: flex', 'align-items: stretch', 'min-height: 0']) expect(own).toContain(taken);
+  it('are one column, as wide as it is: the list has one rule, at every width', () => {
+    // It once became a grid from 1280 px, for the home. The online index has the same list, and its
+    // three doors came out as wide as their own lines, each a different width.
+    const rules = loaded.flatMap((name) =>
+      [...sheet(name).matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, rule = '', body = '']) =>
+        styles(rule, 'sk-ways') ? [`${name}: ${body}`] : [],
+      ),
+    );
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toMatch(/^skullking\.css:\s*display: flex;\s*flex-direction: column;/);
   });
 });
 
@@ -251,6 +248,9 @@ const SCREENS = [
   { file: 'castle-loading.css', prefix: 'cl-' },
 ];
 
+/** With the home that the three games share. It is everybody's, and has a prefix of its own too. */
+const PREFIXED = [...SCREENS, { file: 'game-home.css', prefix: 'gh-' }];
+
 /** The selectors of a stylesheet, one by one. A step of an animation is none. */
 const selectors = (css: string): string[] =>
   [...css.matchAll(/([^{};]+)\{/g)]
@@ -258,14 +258,14 @@ const selectors = (css: string): string[] =>
     .filter((rule) => !rule.startsWith('@') && !/^(from|to|[\d.]+%)/.test(rule))
     .flatMap((rule) => rule.split(/,(?![^(]*\))/).map((one) => one.trim()));
 
-describe("the class names of the castle game's screens", () => {
+describe("the class names of the castle game's screens and of the games' home", () => {
   it('reads the selectors of a stylesheet', () => {
     const css =
       '@media (min-width: 9px) { .a .b, .c:is(.d, .e) { top: 0; } } @keyframes z { from { top: 0; } 50% { top: 1px; } }';
     expect(selectors(css)).toEqual(['.a .b', '.c:is(.d, .e)']);
   });
 
-  it.each(SCREENS)('stand in every selector of $file as `$prefix`, and in no other stylesheet', ({ file, prefix }) => {
+  it.each(PREFIXED)('stand in every selector of $file as `$prefix`, and in no other stylesheet', ({ file, prefix }) => {
     expect(loaded).toContain(file);
     // So nothing in it reaches a page that has none of its classes.
     expect(selectors(sheet(file)).filter((one) => !one.includes(`.${prefix}`))).toEqual([]);
@@ -273,12 +273,12 @@ describe("the class names of the castle game's screens", () => {
       expect(styles(sheet(other), `${prefix}[a-z-]+`), other).toBe(false);
   });
 
-  it.each(SCREENS)('name the animations of $file too', ({ file, prefix }) => {
+  it.each(PREFIXED)('name the animations of $file too', ({ file, prefix }) => {
     const names = [...sheet(file).matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1] ?? '');
     expect(names.filter((name) => !name.startsWith(prefix))).toEqual([]);
   });
 
-  it.each(SCREENS)('go with colours from tokens.css in $file', ({ file }) => {
+  it.each(PREFIXED)('go with colours from tokens.css in $file', ({ file }) => {
     expect(sheet(file).match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/gi)).toBeNull();
   });
 });
@@ -287,21 +287,35 @@ describe("the word before a guest's number at the castle game", () => {
   it('has a class that only a name without room for it styles, so that both are of one size', () => {
     const name = readFileSync(new URL('../castle/Name.tsx', import.meta.url), 'utf8'),
       [, word = 'none'] = /<span className="([\w-]+)">\{guest\}/.exec(name) ?? [];
-    const rules = SCREENS.flatMap(({ file }) => selectors(sheet(file))).filter((one) => styles(one, word));
+    const rules = PREFIXED.flatMap(({ file }) => selectors(sheet(file))).filter((one) => styles(one, word));
     expect(rules).toEqual([`.ct-cut > .${word}`]);
   });
 });
 
-describe("the picked half of the castle game's switches", () => {
-  it('is green with a dark label in both themes, on the home and in the waiting room', () => {
-    const css = sheet('castle-home.css');
-    // The rules that say what is picked looks like. On the green Solo card it is dark instead.
-    const picked = [...css.matchAll(/([^{}]*(?:aria-pressed='true'\]|\.oc-on)[^{}]*)\{([^{}]*)\}/g)]
-      .map(([, selector = '', body = '']) => ({ selector: selector.trim(), body }))
-      .filter((rule) => !rule.selector.includes('.ch-solo'));
-    expect(picked.some((rule) => rule.selector.includes('.ch-numbers'))).toBe(true);
-    expect(picked.some((rule) => /\.ch-part\b.*\.oc-on/s.test(rule.selector))).toBe(true);
-    expect(picked.some((rule) => /\.ch-waiting\b.*\.oc-on/s.test(rule.selector))).toBe(true);
-    for (const rule of picked) expect(rule.body).toMatch(/background: var\(--green\);\s*color: var\(--ink\);/);
+describe('the picked half of a switch', () => {
+  /** The rules that say what is picked looks like. */
+  const picked = (name: string): { selector: string; body: string }[] =>
+    [...sheet(name).matchAll(/([^{}]*(?:aria-pressed='true'\]|\.oc-on)[^{}]*)\{([^{}]*)\}/g)].map(
+      ([, selector = '', body = '']) => ({ selector: selector.trim(), body }),
+    );
+  const GREEN = /background: var\(--green\);\s*color: var\(--ink\);/;
+
+  it("is green with a dark label in both themes on a game's home, and dark on the green Solo card", () => {
+    const onSolo = picked('game-home.css').filter((rule) => rule.selector.includes('.gh-solo')),
+      elsewhere = picked('game-home.css').filter((rule) => !rule.selector.includes('.gh-solo'));
+    expect(elsewhere.some((rule) => rule.selector.includes('.gh-numbers'))).toBe(true);
+    expect(elsewhere.some((rule) => /\.gh-part\b.*\.oc-on/s.test(rule.selector))).toBe(true);
+    for (const rule of elsewhere) expect(rule.body).toMatch(GREEN);
+    // The second one is for forced colours, where the system picks them.
+    expect(onSolo.map((rule) => rule.body.match(/(?<=: )[^;]+/g))).toEqual([
+      ['var(--ink)', 'var(--white)'],
+      ['Highlight', 'HighlightText'],
+    ]);
+  });
+
+  it("is the same green in the castle game's waiting room", () => {
+    const rules = picked('castle-home.css');
+    expect(rules.some((rule) => /\.ch-waiting\b.*\.oc-on/s.test(rule.selector))).toBe(true);
+    for (const rule of rules) expect(rule.body).toMatch(GREEN);
   });
 });

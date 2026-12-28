@@ -871,8 +871,8 @@ describe('playing online', () => {
     await click('#app .g-top [data-act="home"]');
     expect(ui.screen).toBe('home');
     expect($('#app .sheet')).toBeNull();
-    expect($('.sk-jump-text > span')?.textContent).toBe('Round 1 of 10 · offline, on this device only');
-    expect($('.sk-jump a.btn')?.textContent).toBe('Continue');
+    expect($('.gh-jump-text > span')?.textContent).toMatch(/^Solo on this device · round 1 of 10 · \d bots?$/);
+    expect($('.gh-jump-go')?.textContent).toBe('Continue');
     expect(stats.games).toBe(0);
   });
 });

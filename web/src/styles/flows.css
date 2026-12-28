@@ -36,8 +36,7 @@ body .btn:hover:not(:disabled) {
   filter: brightness(1.12);
 }
 body .icon-btn,
-body .go-sheet-close,
-body .oc-step {
+body .go-sheet-close {
   background: var(--soft);
   color: var(--fg);
   border: 0;
@@ -125,7 +124,7 @@ body .alert {
   background: var(--red-bg);
   color: var(--red-ink);
 }
-body :is(.go-text-link, .go-link, .sk-back, .oc-back) {
+body :is(.go-text-link, .go-link) {
   min-height: 44px;
   align-items: center;
 }
@@ -153,8 +152,6 @@ body
     .oc-won,
     .toggle,
     .sheet,
-    .sk-stats,
-    .sk-rules,
     .go-chip
   ) {
   border-radius: 20px;
@@ -189,7 +186,7 @@ body .go-ladder-list li:has([aria-current]),
 body .oc-rows .oc-lead {
   background: var(--green-bg);
 }
-body :is(.go-nav, .sk-bar, .oc-back-bar, .oc-top) {
+body :is(.go-nav, .sk-bar, .oc-top) {
   border-color: var(--line);
   box-shadow: none;
 }
@@ -247,8 +244,7 @@ body :is(.go-nav, .sk-bar, .oc-back-bar, .oc-top) {
   display: none;
 }
 #gameon .go-door-name h2,
-#gameon .go-lib-text h2,
-#gameon .sk-identity h1 {
+#gameon .go-lib-text h2 {
   font-family: var(--f-ui);
   font-weight: 900;
   letter-spacing: -0.025em;
@@ -271,8 +267,7 @@ body :is(.go-nav, .sk-bar, .oc-back-bar, .oc-top) {
   margin-top: 8px;
   min-height: 54px;
 }
-#gameon .go-jump,
-#gameon .sk-jump {
+#gameon .go-jump {
   background: var(--table-felt);
   color: var(--white);
   border: 0;
@@ -283,8 +278,7 @@ body :is(.go-nav, .sk-bar, .oc-back-bar, .oc-top) {
   --action: var(--green);
   --on-action: var(--ink);
 }
-#gameon .go-jump-text h2,
-#gameon .sk-jump-text b {
+#gameon .go-jump-text h2 {
   color: var(--white);
 }
 .go-invite {
@@ -424,7 +418,7 @@ body :is(.go-nav, .sk-bar, .oc-back-bar, .oc-top) {
     width: auto;
   }
 }
-#gameon :is(.sk-way, .sk-real),
+#gameon .sk-way,
 body .on-body .sk-way,
 body .oc-rows > li,
 body .on-crew .member {
@@ -438,7 +432,6 @@ body .on-crew .member {
 body .on-body .sk-way:hover {
   background: var(--blue-bg);
 }
-body .sk-felt,
 body .sk-solo-body section,
 body .on-grid section {
   border-radius: 22px;
@@ -457,7 +450,6 @@ body .on-code .code {
   letter-spacing: 0.1em;
   color: var(--fg);
 }
-body .oc-code-input,
 body #table-code {
   letter-spacing: 0.12em;
   text-align: center;
@@ -703,9 +695,6 @@ body :is(button, a, summary, input, [tabindex='0']):focus-visible,
 #gameon .go-door-name h2,
 #gameon .go-hero h1 {
   font-weight: 800;
-}
-#gameon .sk-identity h1 span {
-  color: var(--green-ink);
 }
 #gameon .sk-way-go {
   color: var(--muted);

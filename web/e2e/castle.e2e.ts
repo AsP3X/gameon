@@ -86,7 +86,7 @@ const botsButton = (p: CastlePlayer, bots: number) =>
 
 describe('the home on a wide window', () => {
   let wide: CastlePlayer;
-  const skill = () => wide.page.getByRole('combobox', { name: 'Bot skill:' }),
+  const skill = () => wide.page.getByRole('combobox', { name: 'Bot skill' }),
     start = () => wide.button('Start', { exact: true });
 
   it('has nothing over what sets up a solo game, and the word of the skill clear of its arrow', async () => {
@@ -186,7 +186,7 @@ describe('a solo game against four bots, on a phone of 360 by 664', () => {
     solo = await join('Solo', { width: 360, height: 664, theme: 'light' });
     expect(await theme(solo)).toBe('light');
     // Nobody has played here yet: there is no record.
-    expect(await heading(solo, 'Your castles').count()).toBe(0);
+    expect(await heading(solo, 'Your stats').count()).toBe(0);
     await solo.tap(botsButton(solo, 4));
     await solo.tap(solo.button('Start with 4 bots'));
     await solo.page.locator('.ct-table').waitFor();
@@ -274,10 +274,10 @@ describe('a solo game against four bots, on a phone of 360 by 664', () => {
 
   it('is in the record on the home', async () => {
     await solo.tap(solo.button('Leave'));
-    await heading(solo, 'Your castles').waitFor();
+    await heading(solo, 'Your stats').waitFor();
     expect(pathOf(solo)).toBe(AT.castle);
     const record = async (): Promise<string[]> =>
-      (await solo.page.locator('.ch-record dl > div').allTextContents()).map((s) => s.trim());
+      (await solo.page.locator('.gh-stats dl > div').allTextContents()).map((s) => s.trim());
     const now = ['Games1', `Wins${mine?.place === 1 ? 1 : 0}`, `Best castle${mine?.points}`];
     await expect.poll(record).toEqual(now);
     // Not only on the page that played it: the server says so again after a reload.

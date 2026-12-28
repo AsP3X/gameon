@@ -598,15 +598,15 @@ describe('a lost connection', () => {
   it('leads somebody who was signed out to signing in, and does not leave them at a table they lost', async () => {
     await madeGuest(me('u0'));
     // They need not have had a game.
-    expect(says(one('.ch-note'))).toBe('You were signed out. Sign in to go on. Sign in');
-    expect(one('.ch-note a').getAttribute('href')).toBe(AT.signIn);
+    expect(says(one('.gh-note'))).toBe('You were signed out. Sign in to go on. Sign in');
+    expect(one('.gh-note a').getAttribute('href')).toBe(AT.signIn);
   });
 
   it('tells a guest whose session is over why they start anew, until they have a seat again', async () => {
     await madeGuest(me('u0', true));
-    expect(says(one('.ch-note'))).toBe('Your guest session has ended, so you start anew.');
+    expect(says(one('.gh-note'))).toBe('Your guest session has ended, so you start anew.');
     await say(table(timed(60_000)));
-    expect(all('.ch-note')).toEqual([]);
+    expect(all('.gh-note')).toEqual([]);
   });
 });
 
@@ -659,11 +659,11 @@ describe('a seat that was freed', () => {
     await greet(NOBODY);
     expect(up.mock.calls).toEqual([[AT.castle]]);
     page('castle');
-    expect(says(one('.ch-note'))).toBe(WORDS);
+    expect(says(one('.gh-note'))).toBe(WORDS);
     // Until there is another seat.
     await say(waiting);
     await say(NOBODY);
-    expect(all('.ch-note')).toHaveLength(0);
+    expect(all('.gh-note')).toHaveLength(0);
   });
 
   it('is told of also when it was at a game that ended meanwhile', async () => {
@@ -674,7 +674,7 @@ describe('a seat that was freed', () => {
     await greet(NOBODY);
     expect(up.mock.calls).toEqual([[AT.castle]]);
     page('castle');
-    expect(says(one('.ch-note'))).toBe(WORDS);
+    expect(says(one('.gh-note'))).toBe(WORDS);
   });
 
   it.each([
@@ -689,7 +689,7 @@ describe('a seat that was freed', () => {
     await pass(BACKOFF_BASE_MS);
     await greet(NOBODY);
     page('castle');
-    expect(all('.ch-note')).toHaveLength(0);
+    expect(all('.gh-note')).toHaveLength(0);
   });
 
   it('is nothing to tell of when it was given up, when another tab did it, or when there was none', async () => {
@@ -700,7 +700,7 @@ describe('a seat that was freed', () => {
     await pass(BACKOFF_BASE_MS);
     await greet(NOBODY);
     page('castle');
-    expect(all('.ch-note')).toHaveLength(0);
+    expect(all('.gh-note')).toHaveLength(0);
 
     act(() => put(null));
     await open(waiting);
@@ -708,14 +708,14 @@ describe('a seat that was freed', () => {
     await press(button('Play here'));
     await greet(NOBODY);
     page('castle');
-    expect(all('.ch-note')).toHaveLength(0);
+    expect(all('.gh-note')).toHaveLength(0);
 
     act(() => put(null));
     await open(NOBODY, undefined, 'castle');
     await drop();
     await pass(BACKOFF_BASE_MS);
     await greet(NOBODY);
-    expect(all('.ch-note')).toHaveLength(0);
+    expect(all('.gh-note')).toHaveLength(0);
   });
 });
 

@@ -320,7 +320,7 @@ describe('the landing', () => {
     await press('Ocho');
     await type('.go-invite input', 'k7n4px');
     await submit();
-    expect(document.querySelector<HTMLInputElement>('.oc-code-input')?.value).toBe('K7N4PX');
+    expect(document.querySelector<HTMLInputElement>('.gh-code input')?.value).toBe('K7N4PX');
     expect(ochoServer.sent.some((frame) => frame.t === 'ocho.join')).toBe(false);
   });
 
@@ -361,7 +361,7 @@ describe('the landing', () => {
     expect($('.go-nav')).toBeNull();
     expect($('#app')?.hidden).toBe(false);
     expect($('.sk-home h1')?.textContent).toBe('Skull King');
-    expect(document.title).toBe('Skull King · GameOn');
+    expect(document.title).toBe('GameOn · Skull King');
     await act(async () => {
       places.back();
       await vi.advanceTimersByTimeAsync(0);
@@ -983,7 +983,7 @@ describe('Games', () => {
       ochoServer.ok();
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(places.entries()).toEqual({ paths: ['/games', '/games/ocho'], at: 1 });
+    expect(places.entries()).toEqual({ paths: ['/games', '/games/ocho/table'], at: 1 });
     expect($('dialog')).toBeNull();
   });
 
@@ -1048,7 +1048,7 @@ describe('Games', () => {
       ochoServer.ok();
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(places.entries()).toEqual({ paths: ['/games', '/games/ocho'], at: 1 });
+    expect(places.entries()).toEqual({ paths: ['/games', '/games/ocho/table'], at: 1 });
   });
 
   it('drags the players of an Ocho table on the shared slider, between two stops and back', async () => {
@@ -1574,7 +1574,7 @@ describe("the castle game's addresses", () => {
     failing('/config');
     await openAt(at);
     expect(places.path()).toBe(at);
-    expect($('.cl-notice')).toBeNull();
+    expect($('.gh-notice')).toBeNull();
     expect(castleServer.opened).toBe(at.endsWith('/cards') ? 0 : 1);
   });
 
@@ -1588,13 +1588,13 @@ describe("the castle game's addresses", () => {
   it('says at the table that the server does not answer, and goes on by itself once it does', async () => {
     const answers = failing('/');
     await openAt('/games/castle/table');
-    expect($('.cl-notice h1')?.textContent).toBe(`${GAME.name} can’t be reached right now.`);
+    expect($('.gh-notice h1')?.textContent).toBe(`${GAME.name} can’t be reached right now.`);
     expect(document.activeElement).toBe(button('Try again'));
     expect(link('Games').getAttribute('href')).toBe('/games');
     expect(castleServer.opened).toBe(0);
     answers.up();
     await settle(RETRY_MS);
-    expect($('.cl-notice')).toBeNull();
+    expect($('.gh-notice')).toBeNull();
     expect(castleServer.opened).toBe(1);
   });
 });
@@ -1651,7 +1651,7 @@ describe('three games on the shelf', () => {
     await type('.go-invite input', 'qk7m2p');
     await submit();
     expect(places.path()).toBe('/games/castle');
-    const field = document.querySelector<HTMLInputElement>('.ch-code input');
+    const field = document.querySelector<HTMLInputElement>('.gh-code input');
     expect(field?.value).toBe('QK7M2P');
     expect(field?.closest('[hidden]')).toBeNull();
     expect(document.activeElement).toBe(field);
@@ -1660,7 +1660,7 @@ describe('three games on the shelf', () => {
     // The code was for that one visit.
     await follow('Games');
     await follow(`Play ${GAME.name}`);
-    expect(document.querySelector<HTMLInputElement>('.ch-code input')?.value).toBe('');
+    expect(document.querySelector<HTMLInputElement>('.gh-code input')?.value).toBe('');
   });
 
   it('lists its open tables after the others, under a filter of their own, and sits down at one', async () => {
@@ -1731,16 +1731,16 @@ describe('three games on the shelf', () => {
     await castleSays(...noSeat);
     await follow(`Open a ${GAME.name} table`);
     expect(places.path()).toBe('/games/castle');
-    expect($('#ch-online')?.hidden).toBe(false);
-    expect($('#ch-solo')?.hidden).toBe(true);
+    expect($('#gh-online')?.hidden).toBe(false);
+    expect($('#gh-solo')?.hidden).toBe(true);
     expect(document.activeElement?.textContent).toBe('Open a table');
-    expect(document.querySelector<HTMLInputElement>('.ch-code input')?.value).toBe('');
+    expect(document.querySelector<HTMLInputElement>('.gh-code input')?.value).toBe('');
     expect(castleServer.sent.some((frame) => frame.t === 'castle.open')).toBe(false);
     // It was asked for that one visit.
     await follow('Games');
     await follow(`Play ${GAME.name}`);
-    expect($('#ch-solo')?.hidden).toBe(false);
-    expect($('#ch-online')?.hidden).toBe(true);
+    expect($('#gh-solo')?.hidden).toBe(false);
+    expect($('#gh-online')?.hidden).toBe(true);
   });
 
   it('offers no old table to join while its server is gone', async () => {

@@ -90,7 +90,7 @@ async function stand(
       ws.send(JSON.stringify({ t: 'ocho.view', view: aView(view, players) }));
     });
   });
-  await page.goto(new URL(AT.ocho, stage.url).href);
+  await page.goto(new URL(AT.ochoTable, stage.url).href);
   await page.locator(view ? '.oc-top' : '.oc-wait').waitFor();
   await atRest(page);
   return page;

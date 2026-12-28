@@ -115,7 +115,7 @@ export function Rules({ onBack, me }: RulesProps) {
   const roomy = rulesRoom >= ROOMY,
     spacious = lookRoom >= FOUR;
   return (
-    <div className="ch-page cr-page">
+    <div className="gh-page cr-page">
       <header className="cr-bar">
         <button
           type="button"

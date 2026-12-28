@@ -436,7 +436,7 @@ describe('a solo game on the server', () => {
     expect($('.sk-home')).not.toBeNull();
     // Nothing is left to jump back into.
     await settle();
-    expect($('.sk-jump')).toBeNull();
+    expect($('.gh-jump')).toBeNull();
   });
 
   it("ends with the server's places, says it was saved to the stats, and sets the next game up afresh", async () => {

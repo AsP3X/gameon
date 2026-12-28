@@ -8,99 +8,23 @@ import { savedGame } from './saved';
 import { joinAt } from '../router/addresses';
 import { GoContext } from './Frame';
 import { useContext, useEffect, useRef, useState } from 'react';
-import type { DOMAttributes, ReactNode, RefObject } from 'react';
+import type { DOMAttributes, RefObject } from 'react';
 import type { Online } from '../net/online';
 import type { LadderEntry, Season } from '../protocol/generated';
 import { initialOf } from '../online/parts';
 import { AT } from '../router/addresses';
 import { cssColor, reduced, whole } from '../tableview/dom';
-import { GAME } from '../castle/names';
-import { CardFan, CastleFan, IconKey, Mascot, OchoFan, OchoKey } from './art';
-import { KIND_NAME, SHELVES, showsCastle, showsOcho, showsSkullKing, SOON, TIERS } from './catalog';
+import { IconKey, Mascot } from './art';
+import { KIND_NAME, SHELVES, SOON, TIERS } from './catalog';
 import type { Shelf, SoonGame } from './catalog';
+import { DOORS } from './doors';
+import type { Game } from './doors';
 import { accountOf, Footer, Link, Nav, useTitle, useWide } from './Frame';
 import type { Who } from './Frame';
 import { Icon } from './icons';
 
 /** The podium has three steps: with fewer players on the ladder there is none. */
 const PODIUM = 3;
-
-export type Game = 'sk' | 'ocho' | 'castle';
-
-/** A live game, as the landing and Games show it: its name, its hand, one line of what it is, and Play. */
-export interface Door {
-  id: string;
-  game: Game;
-  name: string;
-  to: string;
-  /** Where its rules are. */
-  rules: string;
-  line: string;
-  /** How many can play it. */
-  players: string;
-  /** The colour behind its cards (`data-tone` in gameon.css). */
-  tone: string;
-  /** Whether it is on a shelf of the library. */
-  shown: (shelf: Shelf) => boolean;
-  /** The game's mark beside its name, if it has one: decoration, the name says it. */
-  mark: ReactNode;
-  logo: ReactNode;
-  fan: ReactNode;
-}
-
-/** The live games, in the shelf's order. */
-export const DOORS: Door[] = [
-  {
-    id: 'go-door-sk',
-    game: 'sk',
-    name: 'Skull King',
-    to: AT.home,
-    rules: AT.howToPlay,
-    line: 'The pirate trick-taking game',
-    players: '2–8 players',
-    tone: 'blue',
-    shown: showsSkullKing,
-    mark: <Mascot />,
-    logo: (
-      <>
-        Skull <span>King</span>
-      </>
-    ),
-    fan: <CardFan />,
-  },
-  {
-    id: 'go-door-ocho',
-    game: 'ocho',
-    name: 'Ocho',
-    to: AT.ocho,
-    rules: AT.ochoRules,
-    line: 'Match the colour or the number',
-    players: '2–8 players',
-    tone: 'gold',
-    shown: showsOcho,
-    mark: <OchoKey />,
-    logo: 'Ocho',
-    fan: <OchoFan />,
-  },
-  {
-    id: 'go-door-castle',
-    game: 'castle',
-    name: GAME.name,
-    to: AT.castle,
-    rules: AT.castleRules,
-    line: GAME.line,
-    players: '2–5 players',
-    tone: 'purple',
-    shown: showsCastle,
-    mark: null,
-    logo: (
-      <>
-        {GAME.first} <span>{GAME.second}</span>
-      </>
-    ),
-    fan: <CastleFan />,
-  },
-];
 
 /**
  * For whatever leads to a game that is loaded only then: the pointer or the keyboard gets there before the

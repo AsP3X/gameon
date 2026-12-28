@@ -1,97 +1,7 @@
-/* What is seen of the castle game before its code is here (src/castle/Loading.tsx): the pages in outline,
-   the notice in a page's place, and the bar of the game's pages. This sheet is in every visitor's first
-   download, unlike the game's others (src/castle/pages.ts), so only what is needed before those are here
-   belongs into it. Every selector has a class of its own, `cl-`; colours come from tokens.css only. */
-
-/* ---------- the bar of the game's pages ---------- */
-.cl-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px 0 8px;
-}
-#gameon .cl-bar .cl-back {
-  gap: 8px;
-  padding-inline: 8px;
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--fg);
-}
-#gameon .cl-bar .cl-back .go-icon {
-  width: 22px;
-  height: 22px;
-}
-.cl-bar-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-/* Above the title, whose letters are lower than its line: that would cover the button's lower edge. */
-#gameon .cl-bar .cl-sound {
-  position: relative;
-  z-index: 1;
-  background: none;
-  color: var(--fg);
-}
-#gameon .cl-bar .go-chip {
-  min-width: 44px;
-  min-height: 44px;
-  justify-content: center;
-  border-color: transparent;
-}
-@media (min-width: 1000px) {
-  .cl-bar {
-    width: 100%;
-    max-width: 1440px;
-    margin-inline: auto;
-    padding: 22px 40px 0;
-  }
-  #gameon .cl-bar .cl-back {
-    gap: 12px;
-    font-size: 17px;
-  }
-  .cl-bar-right {
-    gap: 10px;
-  }
-  /* The player's chip lies on the page like the other soft pieces, without a line around it. */
-  #gameon .cl-bar .go-chip {
-    border: 0;
-    background: light-dark(var(--soft), var(--night-panel));
-  }
-}
-
-/* ---------- something to do first ---------- */
-.cl-page {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.cl-notice {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 24px 24px 15vh;
-  text-align: center;
-}
-.cl-notice h1 {
-  font-size: 26px;
-  font-weight: 900;
-  line-height: 1.25;
-}
-.cl-notice p {
-  margin-top: 6px;
-  max-width: 420px;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--muted);
-}
-#gameon .cl-notice .btn {
-  width: 100%;
-  max-width: 340px;
-}
+/* What is seen of the castle game before its code is here (src/castle/Loading.tsx): the pages in outline.
+   This sheet is in every visitor's first download, unlike the game's others (src/castle/pages.ts), so only
+   what is needed before those are here belongs into it. Every selector has a class of its own, `cl-`;
+   colours come from tokens.css only. */
 
 /* ---------- a page in outline ----------
    A wait that is over within the moment shows nothing at all; after it the outline comes, and breathes
@@ -139,7 +49,7 @@
 
 /* ---------- the home's ----------
    Its title, its cards and its two ways to play; on a wide window what is on the left, and the game. Each
-   where castle-home.css has it: a part that moves there has to move here. */
+   where game-home.css has it: a part that moves there has to move here. */
 .cl-home > .cl-in {
   flex: 1;
   max-width: 1440px;
@@ -692,8 +602,5 @@
   }
   .cl-card {
     forced-color-adjust: none;
-  }
-  #gameon .cl-notice .btn {
-    border: 1px solid ButtonText;
   }
 }

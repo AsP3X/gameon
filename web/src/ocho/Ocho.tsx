@@ -12,10 +12,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { Link, useTitle } from '../gameon/Frame';
-import type { Who } from '../gameon/Frame';
+import type { Go, Who } from '../gameon/Frame';
+import { Bar, ChoiceButton, Notice, unreached } from '../gameon/GameHome';
 import { Icon } from '../gameon/icons';
 import { initialOf } from '../online/parts';
+import type { Me } from '../protocol/generated';
 import { AT } from '../router/addresses';
+import type { OchoPage as Page } from '../router/addresses';
 import {
   CardBack,
   CardFace,
@@ -29,6 +32,7 @@ import {
   WheelSign,
 } from './cards';
 import type { OchoClient, OchoResult, RunningClock } from './client';
+import { OchoHome } from './Home';
 import { pileLayers, TableMotion } from './motion';
 import type { Box } from './motion';
 import { AwayNote, Face, LeaveMatch, Lost, tagOf, useLastSeconds } from './Presence';
@@ -57,226 +61,6 @@ function useSender(ocho: OchoClient) {
     return r;
   };
   return { busy, error, setError, send };
-}
-
-function BackHeader({ label = 'Games', to = AT.games }: { label?: string; to?: string }) {
-  return (
-    <header className="oc-back-bar">
-      <Link to={to} className="go-text-link oc-back">
-        <Icon name="chevronLeft" />
-        {label}
-      </Link>
-    </header>
-  );
-}
-
-function Offline({ who, link }: { who: Who; link: string }) {
-  if (who.is === 'unknown' || link === 'offline')
-    return (
-      <p className="go-banner oc-banner" role="status">
-        <Icon name="wifiOff" />
-        Not connected. Trying again…
-      </p>
-    );
-  if (who.is === 'asking' || link === 'connecting')
-    return (
-      <p className="go-banner oc-banner" role="status">
-        Connecting…
-      </p>
-    );
-  return null;
-}
-
-/* ---------- sit down ---------- */
-
-/** The number of players, 2 to 8, or locked at 4 for teams. Games' Ocho form uses it too. */
-export function Stepper({
-  value,
-  locked,
-  onChange,
-}: {
-  value: number;
-  locked: boolean;
-  onChange: (n: number) => void;
-}) {
-  return (
-    <div className="oc-stepper">
-      <button
-        type="button"
-        className="oc-step"
-        aria-label="One player fewer"
-        disabled={locked || value <= 2}
-        onClick={() => onChange(value - 1)}
-      >
-        <Icon name="minus" />
-      </button>
-      <output className="oc-step-value" aria-live="polite" aria-label="Players">
-        {value}
-      </output>
-      <button
-        type="button"
-        className="oc-step"
-        aria-label="One player more"
-        disabled={locked || value >= 8}
-        onClick={() => onChange(value + 1)}
-      >
-        <Icon name="plus" />
-      </button>
-      <span className="oc-step-caption">
-        {locked && <Icon name="lock" />}
-        {locked ? 'Teams is 2v2 · 4 players' : '2 to 8 players'}
-      </span>
-    </div>
-  );
-}
-
-export function ChoiceButton(props: { label: string; sub?: string; on: boolean; onPick: () => void }) {
-  return (
-    <button
-      type="button"
-      className={props.on ? 'oc-choice oc-on' : 'oc-choice'}
-      aria-pressed={props.on}
-      onClick={props.onPick}
-    >
-      <b>{props.label}</b>
-      {props.sub && <small>{props.sub}</small>}
-    </button>
-  );
-}
-
-function SitDown({
-  ocho,
-  who,
-  teams: teamsAtFirst,
-  invite,
-}: {
-  invite?: string;
-  ocho: OchoClient;
-  who: Who;
-  teams: boolean;
-}) {
-  const title = useTitle('GameOn · Ocho');
-  const state = useSyncExternalStore(ocho.subscribe, ocho.getState);
-  const [players, setPlayers] = useState(4);
-  const [teams, setTeams] = useState(teamsAtFirst);
-  const [to500, setTo500] = useState(teamsAtFirst);
-  const [code, setCode] = useState(invite ?? '');
-  const inviteField = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (invite) inviteField.current?.focus();
-  }, [invite]);
-  const [seated, setSeated] = useState(false);
-  const { busy, error, setError, send } = useSender(ocho);
-  const ready = state.link === 'online' && who.is === 'player';
-
-  const sat = (r: OchoResult): void => setSeated(!r.ok && r.code === 'ALREADY_SEATED');
-  const start = async (): Promise<void> => {
-    const r = await send({
-      t: 'ocho.create',
-      players: teams ? 4 : players,
-      teams,
-      match: to500 ? 'to500' : 'one',
-    });
-    sat(r);
-    if (r.ok) await send({ t: 'ocho.ready', ready: true });
-  };
-  const join = async (): Promise<void> => {
-    const r = await send({ t: 'ocho.join', code: code.trim().toUpperCase() });
-    sat(r);
-    if (r.ok) await send({ t: 'ocho.ready', ready: true });
-  };
-  const leave = async (): Promise<void> => {
-    const r = await send({ t: 'ocho.leave' });
-    if (r.ok) {
-      setSeated(false);
-      setError(null);
-      ocho.forget();
-    }
-  };
-
-  return (
-    <div className="oc-page">
-      <BackHeader />
-      <main className="oc-sit">
-        <Offline who={who} link={state.link} />
-        {state.lost && (
-          <div className="notice gold oc-lost" role="status">
-            <b>You lost your seat</b>
-            <p>Your connection was gone for two turns in a row. That match no longer waits for you.</p>
-          </div>
-        )}
-        <section className="oc-panel" aria-labelledby="oc-sit-title">
-          <h1 id="oc-sit-title" tabIndex={-1} ref={title}>
-            Ocho
-          </h1>
-          <div className="oc-field">
-            <h2 className="oc-label">Players</h2>
-            <Stepper value={teams ? 4 : players} locked={teams} onChange={setPlayers} />
-          </div>
-          <div className="oc-field">
-            <h2 className="oc-label">Table</h2>
-            <div className="oc-choices">
-              <ChoiceButton label="Free-for-all" sub="2 to 8 players" on={!teams} onPick={() => setTeams(false)} />
-              <ChoiceButton label="Teams" sub="2v2 only" on={teams} onPick={() => setTeams(true)} />
-            </div>
-            {teams && (
-              <p className="oc-note">
-                <Icon name="info" />
-                Partners sit opposite and see each other&rsquo;s cards.
-              </p>
-            )}
-          </div>
-          <div className="oc-field">
-            <h2 className="oc-label">Match</h2>
-            <div className="oc-choices">
-              <ChoiceButton label="One hand" on={!to500} onPick={() => setTo500(false)} />
-              <ChoiceButton label="First to 500" on={to500} onPick={() => setTo500(true)} />
-            </div>
-          </div>
-          {error && (
-            <p className="alert" role="alert">
-              {error}
-            </p>
-          )}
-          {seated && (
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => void leave()}>
-              Leave that table
-            </button>
-          )}
-          <button type="button" className="btn" disabled={!ready || busy} onClick={() => void start()}>
-            Start
-          </button>
-        </section>
-        <form
-          className="oc-panel oc-join"
-          aria-labelledby="oc-join-title"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void join();
-          }}
-        >
-          <h2 id="oc-join-title">Join with a code</h2>
-          <div className="oc-join-row">
-            <input
-              ref={inviteField}
-              className="oc-code-input"
-              aria-label="Table code"
-              value={code}
-              maxLength={6}
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="CODE"
-              onChange={(e) => setCode(e.target.value)}
-            />
-            <button type="submit" className="btn ghost" disabled={!ready || busy || code.trim().length !== 6}>
-              Join
-            </button>
-          </div>
-        </form>
-      </main>
-    </div>
-  );
 }
 
 /* ---------- waiting for the players ---------- */
@@ -310,9 +94,19 @@ function memberLine(lobby: Lobby, seat: number, user: string, bot: boolean): str
   return team ?? 'Player';
 }
 
-function Waiting({ ocho, lobby, meId }: { ocho: OchoClient; lobby: Lobby; meId: string | null }) {
+function Waiting(props: {
+  ocho: OchoClient;
+  lobby: Lobby;
+  me: Me | null;
+  /** The connection is up. Without it nothing can be asked for. */
+  online: boolean;
+  up: (parent: string) => void;
+}) {
+  const { ocho, lobby, me, online, up } = props;
   const title = useTitle('GameOn · Ocho · Your table');
-  const { busy, error, send } = useSender(ocho);
+  const { busy: sending, error, send } = useSender(ocho);
+  const busy = sending || !online;
+  const meId = me?.user.id ?? null;
   const host = lobby.host === meId;
   const mine = lobby.members.find((m) => m.user === meId);
   const missing = lobby.players - lobby.members.length;
@@ -321,9 +115,15 @@ function Waiting({ ocho, lobby, meId }: { ocho: OchoClient; lobby: Lobby; meId: 
   // Without a level the table has no bots. The first one added plays Normal: the server says so.
   const level = lobby.bots ?? null;
   return (
-    <div className="oc-page">
-      <BackHeader />
+    <div className="gh-page oc-page">
+      <Bar to={AT.ocho} label="Ocho" onBack={() => up(AT.ocho)} me={me} />
       <main className="oc-sit oc-wait">
+        {!online && (
+          <p className="go-banner oc-banner" role="status">
+            <Icon name="wifiOff" />
+            Not connected. Trying again…
+          </p>
+        )}
         <section className="oc-panel" aria-labelledby="oc-wait-title">
           <div className="oc-wait-head">
             <h1 id="oc-wait-title" tabIndex={-1} ref={title}>
@@ -388,7 +188,7 @@ function Waiting({ ocho, lobby, meId }: { ocho: OchoClient; lobby: Lobby; meId: 
           <div className="oc-code">
             <h2 className="oc-label">Table code</h2>
             <b className="oc-code-value">{lobby.code}</b>
-            <p className="oc-muted">Give this code to the others. They join from Ocho&rsquo;s sit-down page.</p>
+            <p className="oc-muted">Give this code to the others. They join from Ocho&rsquo;s page.</p>
           </div>
           <div className="oc-field">
             <h2 className="oc-label" id="oc-skill">
@@ -1290,27 +1090,41 @@ function Won({
 /* ---------- the page ---------- */
 
 export interface OchoPageProps {
-  invite?: string;
   ocho: OchoClient;
   who: Who;
-  /** Sit down with Teams chosen: the shelf's "Teams" way. */
-  teams: boolean;
-  go: (path: string, how?: { replace?: boolean }) => void;
+  page: Exclude<Page, 'ochoRules'>;
+  go: Go;
+  /** The Back of a page with one parent (src/router/router.ts). */
+  up: (parent: string) => void;
+  /** A table's code the player typed on the landing. It is filled in and nobody sits down by it. */
+  invite?: string;
+  /** The account server did not answer: ask it again who this is. */
+  onAgain: () => void;
 }
 
-/** Ocho's one address for playing: sit down, the table waiting, or the table, as the server says. */
-export function OchoPage({ ocho, who, teams, go, invite }: OchoPageProps) {
+/**
+ * Ocho's home and its table. The table's address shows whatever the server says the player's seat is: the
+ * table waiting, the hand, the score or the end of the match. Without a seat it leads to the home.
+ */
+export function OchoPage({ ocho, who, page, go, up, invite, onAgain }: OchoPageProps) {
   const state = useSyncExternalStore(ocho.subscribe, ocho.getState);
   const player = who.is === 'player';
-  const meId = who.is === 'player' ? who.me.user.id : null;
+  const me = who.is === 'player' ? who.me : null;
   const [sounds] = useState(() => new OchoSounds());
+  const atTable = page === 'ochoTable';
 
   // The socket needs the session the frame has made sure of.
   useEffect(() => {
     if (player) ocho.open();
   }, [ocho, player]);
 
-  const { lobby, view, seats, clock } = state;
+  const { lobby, view, seats, clock, link, seated } = state;
+  // The server says there is no seat: nothing is at the table's address, and the home is.
+  const standing = atTable && seated === false;
+  useEffect(() => {
+    if (standing) up(AT.ocho);
+  }, [standing, up]);
+
   const [leaving, setLeaving] = useState(false);
   const behind = useRef<HTMLDivElement>(null);
   const stay = useCallback((): void => {
@@ -1318,21 +1132,29 @@ export function OchoPage({ ocho, who, teams, go, invite }: OchoPageProps) {
     // The question took the keyboard from the menu, and gives it back.
     requestAnimationFrame(() => behind.current?.querySelector<HTMLElement>('.oc-menu-btn')?.focus());
   }, []);
-  // The question is about this match: it does not outlive it.
-  const running = view != null && view.phase !== 'over';
+  // The question is about this match, at its table: it does not outlive either.
+  const running = atTable && view != null && view.phase !== 'over';
   useEffect(() => {
     if (!running) setLeaving(false);
   }, [running]);
   const twos = lobby?.teams ?? view?.partnerHand != null;
-  // Every view the server pushes sounds once, whichever page draws it.
+  // Every view the server pushes sounds once, whichever page of the table draws it. The home is quiet.
   useEffect(() => {
-    if (view) sounds.view(view, twos);
+    if (view && atTable) sounds.view(view, twos);
     else sounds.reset();
-  }, [sounds, view, twos]);
+  }, [sounds, view, atTable, twos]);
 
   const nameOf = (seat: number): string =>
     view && seat === view.you ? 'You' : (seats[seat]?.name ?? `Seat ${seat + 1}`);
 
+  const again = (): void => {
+    if (who.is === 'unknown') onAgain();
+    else ocho.retry();
+  };
+  if (!atTable)
+    return (
+      <OchoHome key={page} ocho={ocho} who={who} go={go} teams={page === 'ochoTeams'} invite={invite} onAgain={again} />
+    );
   if (view) {
     if (view.phase === 'over')
       return (
@@ -1345,13 +1167,13 @@ export function OchoPage({ ocho, who, teams, go, invite }: OchoPageProps) {
             sounds.tap();
             // The match is over: the seat is given up, and the page forgets the table.
             void ocho.send({ t: 'ocho.leave' });
-            ocho.forget();
             go(AT.games);
+            ocho.forget();
           }}
         />
       );
     const company: Company = { you: view.you, seats, bots: lobby?.bots != null, teams: twos };
-    const lost = state.link !== 'online';
+    const lost = link !== 'online';
     const table = { ocho, view, nameOf, sounds, seats, clock, company, onLeave: () => setLeaving(true) };
     return (
       <>
@@ -1366,8 +1188,15 @@ export function OchoPage({ ocho, who, teams, go, invite }: OchoPageProps) {
       </>
     );
   }
-  if (lobby) return <Waiting ocho={ocho} lobby={lobby} meId={meId} />;
-  return <SitDown invite={invite} ocho={ocho} who={who} teams={teams} />;
+  if (lobby) return <Waiting ocho={ocho} lobby={lobby} me={me} online={link === 'online'} up={up} />;
+  if (who.is === 'unknown' || link === 'offline')
+    return <Notice tab="GameOn · Ocho" {...unreached('Ocho')} onAct={again} />;
+  // The server's first word is on its way.
+  return (
+    <div className="gh-page" role="status">
+      <span className="go-sr">Loading</span>
+    </div>
+  );
 }
 
 /* ---------- how to play ---------- */
@@ -1396,11 +1225,12 @@ const SPECIALS: { label: string; tone: string; name: string; line: string }[] = 
   { label: 'BOO', tone: 'blue', name: 'Boo Blue', line: 'Everyone tied for fewest cards draws 2.' },
 ];
 
-export function OchoRules() {
+export function OchoRules({ onBack, me }: { onBack: () => void; me: Me | null }) {
   const title = useTitle('GameOn · Ocho · How to play');
   return (
-    <div className="oc-page">
-      <BackHeader />
+    <div className="gh-page oc-page">
+      {/* Opened from the home or from the table's menu: Back is where that was. */}
+      <Bar to={AT.ocho} label="Back" onBack={onBack} me={me} />
       <main className="oc-rules">
         <div className="oc-rules-head">
           <h1 tabIndex={-1} ref={title}>

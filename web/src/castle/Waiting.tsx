@@ -7,14 +7,13 @@
    an address. */
 import { useEffect, useState } from 'react';
 import { useTitle } from '../gameon/Frame';
+import { Bar, ChoiceButton } from '../gameon/GameHome';
 import { Icon } from '../gameon/icons';
-import { ChoiceButton } from '../ocho/Ocho';
 import type { Level, Lobby } from '../protocol/generated/castle';
 import { AT } from '../router/addresses';
 import { Sound } from '../sound/sound';
 import { Avatar, seatColor } from './Avatar';
 import type { CastleClient, CastleLink } from './client';
-import { Bar } from './Loading';
 import { Name } from './Name';
 import { GAME } from './names';
 import { amount, plain } from './words';
@@ -60,7 +59,7 @@ export function Waiting({ castle, lobby, meId, link, up }: WaitingProps) {
   };
 
   return (
-    <div className="ch-page ch-waiting oc-page">
+    <div className="gh-page ch-waiting oc-page">
       <Bar to={AT.castle} label={GAME.name} onBack={() => up(AT.castle)} />
       <main className="oc-sit oc-wait">
         {!online && (

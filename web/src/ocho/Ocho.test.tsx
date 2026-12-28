@@ -24,6 +24,8 @@ let fake: FakeOcho;
 let ocho: OchoClient;
 let who: Who;
 let went: string[];
+/** Where the page led as a step up: the home, without a seat. */
+let up: string[];
 let play: MockInstance<typeof Sound.play>;
 /** The sounds the page played, by name, in order. */
 const sounds = (): unknown[] => play.mock.calls.map(([name, arg]) => (arg === undefined ? name : [name, arg]));
@@ -80,7 +82,16 @@ async function render(node: React.ReactNode): Promise<void> {
   });
   await settle();
 }
-const page = (teams = false) => <OchoPage ocho={ocho} who={who} teams={teams} go={(path) => went.push(path)} />;
+const page = () => (
+  <OchoPage
+    page="ochoTable"
+    ocho={ocho}
+    who={who}
+    go={(path) => went.push(path)}
+    up={(path) => up.push(path)}
+    onAgain={() => {}}
+  />
+);
 /** At the table: seated as Remy (seat 0) in a full, dealt lobby, with this view. */
 async function atTable(view: View, players = 8, change: Partial<Lobby> = {}): Promise<void> {
   await render(page());
@@ -100,6 +111,7 @@ beforeEach(async () => {
   fake = fakeOcho();
   ocho = new OchoClient(fake.transport);
   went = [];
+  up = [];
   play = vi.spyOn(Sound, 'play').mockImplementation(() => {});
 });
 
@@ -111,56 +123,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('sitting down at Ocho', () => {
-  it('connects once there is a session, and opens a table with the settings, then readies the host', async () => {
-    await render(page());
-    expect(fake.opened).toBe(1);
-    expect($('h1')?.textContent).toBe('Ocho');
-    expect($('.oc-step-value')?.textContent).toBe('4');
-    await press('One player more');
-    await press('First to 500');
-    await press('Start');
-    expect(sent()).toEqual([{ t: 'ocho.create', players: 5, teams: false, match: 'to500' }]);
-    await answer();
-    expect(sent()[1]).toEqual({ t: 'ocho.ready', ready: true });
-  });
-
-  it('has no bots to pick: the host adds them at the table', async () => {
-    await render(page(true));
-    expect(texts('.oc-field h2')).toEqual(['Players', 'Table', 'Match']);
-    await press('Start');
-    expect(sent()).toEqual([{ t: 'ocho.create', players: 4, teams: true, match: 'to500' }]);
-  });
-
-  it('locks the count at four for teams, with the note about partners', async () => {
-    await render(page(true));
-    expect(button('Teams').getAttribute('aria-pressed')).toBe('true');
-    expect(button('One player more').disabled).toBe(true);
-    expect(button('One player fewer').disabled).toBe(true);
-    expect($('.oc-step-caption')?.textContent).toBe('Teams is 2v2 · 4 players');
-    expect($('.oc-note')?.textContent).toBe('Partners sit opposite and see each other’s cards.');
-    await press('Start');
-    expect(sent()).toEqual([{ t: 'ocho.create', players: 4, teams: true, match: 'to500' }]);
-  });
-
-  it("joins with a code, and says the server's refusal", async () => {
-    await render(page());
-    const input = document.querySelector<HTMLInputElement>('.oc-code-input');
-    await act(async () => {
-      if (input) Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'k7qx2p');
-      input?.dispatchEvent(new Event('input', { bubbles: true }));
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    await press('Join');
-    expect(sent()).toEqual([{ t: 'ocho.join', code: 'K7QX2P' }]);
-    await act(async () => {
-      fake.err('LOBBY_FULL', 'That table is full.');
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    expect($('.alert')?.textContent).toBe('That table is full.');
-  });
-});
-
 describe('the table waiting', () => {
   it('shows the code and who sat down, and lets the host deal only when every seat is filled and ready', async () => {
     await render(page());
@@ -169,9 +131,7 @@ describe('the table waiting', () => {
     expect($('#oc-players')?.textContent).toBe('Players · 2 of 4');
     expect(texts('.oc-rows .oc-row-text b')).toEqual(['You', 'Ana', 'Open seat', 'Open seat']);
     expect(texts('.oc-rows .oc-row-text small')).toEqual(['Host', 'Player']);
-    expect($('.oc-code .oc-muted')?.textContent).toBe(
-      'Give this code to the others. They join from Ocho’s sit-down page.',
-    );
+    expect($('.oc-code .oc-muted')?.textContent).toBe('Give this code to the others. They join from Ocho’s page.');
     expect(button('Start').disabled).toBe(true);
     expect($('.oc-wait-side > p[role="status"]')?.textContent).toBe('Waiting for 2 more players');
     await push({ t: 'ocho.lobby', lobby: aLobby({ players: 4 }, 4, 4) });
@@ -763,7 +723,7 @@ describe('who is there', () => {
     expect(sent()).toEqual([{ t: 'ocho.leave' }]);
     await answer();
     expect(ocho.getState().lobby).toBeNull();
-    expect($('.oc-sit')).not.toBeNull();
+    expect(up).toEqual(['/games/ocho']);
     expect(dialog()).toBeNull();
   });
 
@@ -822,15 +782,12 @@ describe('who is there', () => {
     expect(texts('.oc-menu-item')).toEqual(['How to play', 'Games']);
   });
 
-  it('tells you on the sit-down page that you lost your seat', async () => {
+  it('leads to the home when you lost your seat', async () => {
     await atTable(aView());
+    expect(up).toEqual([]);
     await push({ t: 'ocho.lost' });
-    expect($('.oc-sit')).not.toBeNull();
-    expect($('.oc-lost')?.textContent).toBe(
-      'You lost your seatYour connection was gone for two turns in a row. That match no longer waits for you.',
-    );
-    await push({ t: 'ocho.lobby', lobby: aLobby({ id: 'l2', players: 4 }, 1, 4) });
-    expect($('.oc-lost')).toBeNull();
+    expect($('.oc-hand')).toBeNull();
+    expect(up).toEqual(['/games/ocho']);
   });
 });
 
@@ -1003,7 +960,7 @@ describe('the match won', () => {
 
 describe('how to play Ocho', () => {
   it('is the page in the drawing, with its two ways', async () => {
-    await render(<OchoRules />);
+    await render(<OchoRules onBack={() => up.push('back')} me={null} />);
     expect($('h1')?.textContent).toBe('How to play');
     expect(texts('.oc-rule h2')).toEqual(['A hand', 'A turn', 'The score', 'The clock', 'The specials']);
     expect(texts('.oc-specials b')).toEqual([
@@ -1016,5 +973,8 @@ describe('how to play Ocho', () => {
       'Boo Blue',
     ]);
     expect($$('.oc-way').map((a) => a.getAttribute('href'))).toEqual(['/games/ocho', '/games/ocho/teams']);
+    // Opened from the home or from the table's menu: Back is where that was.
+    await act(async () => $('.gh-back')?.click());
+    expect(up).toEqual(['back']);
   });
 });

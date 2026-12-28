@@ -1,74 +1,14 @@
 /* What there is of the castle game before its code (code.ts) and its server's first word are here: a page
-   in outline, as the frames `Castle-Loading` and `Castle-Phone-Loading` draw the table's, the notice that
-   stands in a page's place, and the bar that all of the game's pages have. Their styles are in
+   in outline, as the frames `Castle-Loading` and `Castle-Phone-Loading` draw the table's. Its styles are in
    castle-loading.css, which every visitor has, and nothing here needs those that are loaded later. */
-import { useEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Link, useTitle } from '../gameon/Frame';
-import { Icon } from '../gameon/icons';
-import type { Me } from '../protocol/generated';
-import { AT } from '../router/addresses';
+import { useTitle } from '../gameon/Frame';
 import type { CastlePage } from '../router/addresses';
-import { LegacyIcon, Player } from '../skullking/parts';
-import { prefs } from '../tableview/state';
 import { useSizes } from './measures';
 import { GAME } from './names';
 
-/* ---------- the bar ---------- */
-
-/** The bar of the game's pages: the way back, the sound settings, the player. */
-export function Bar({ to, label, onBack, me }: { to: string; label: string; onBack?: () => void; me?: Me | null }) {
-  return (
-    <header className="cl-bar">
-      <Link to={to} className="go-text-link cl-back" onFollow={onBack}>
-        <Icon name="chevronLeft" />
-        {label}
-      </Link>
-      <div className="cl-bar-right">
-        {/* The sound settings are one of the renderer's sheets: `data-act` is how it is asked for one. */}
-        <button type="button" className="icon-btn cl-sound" data-act="soundSheet" aria-label="Sound settings">
-          <LegacyIcon icon={prefs.muted ? 'mute' : 'sound'} />
-        </button>
-        {me && <Player me={me} />}
-      </div>
-    </header>
-  );
-}
-
 /** What the tab says while the game is not here yet. */
-const TAB = `GameOn · ${GAME.name}`;
-
-/* ---------- something to do first ---------- */
-
-/** What is said when the game can't be reached, whether that is its server or its code. */
-export const UNREACHED = {
-  title: `${GAME.name} can’t be reached right now.`,
-  text: 'The page keeps trying. If you have a seat, it is kept.',
-  action: 'Try again',
-};
-
-/** Something the player has to do before the game goes on here, in the page's place. */
-export function Notice(props: { title: string; text: string; action: string; onAct: () => void }) {
-  useTitle(TAB);
-  const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    button.current?.focus({ preventScroll: true });
-  }, []);
-  return (
-    <div className="cl-page">
-      <Bar to={AT.games} label="Games" />
-      <main className="cl-notice">
-        <div role="alert">
-          <h1>{props.title}</h1>
-          <p>{props.text}</p>
-        </div>
-        <button type="button" className="btn" ref={button} onClick={props.onAct}>
-          {props.action}
-        </button>
-      </main>
-    </div>
-  );
-}
+export const TAB = `GameOn · ${GAME.name}`;
 
 /* ---------- a page in outline ---------- */
 

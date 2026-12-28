@@ -1,38 +1,39 @@
-/* Sitting down at the castle game. The open games of the frame (src/gameon/Games.tsx) do it as the
-   game's own home does, so this is no part of the code that is loaded with the game (pages.ts). The
-   question it asks is: its look is in castle-home.css, and whoever shows it has the game's styles first. */
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+/* Sitting down at a game that has a home of its own (GameHome.tsx). One account has one seat at each game, so
+   the one there is has to be given up before another is taken, and not without a word: the question is the same
+   at every game. What a seat is, how it is asked for and how it is left are the game's: src/ocho/sitting.ts and
+   src/castle/sitting.ts. */
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Go } from '../gameon/Frame';
-import { AT } from '../router/addresses';
 import { Sound } from '../sound/sound';
-import type { CastleClient, CastleState } from './client';
-import type { Intent } from './wire';
-
-/** What kind of seat this account has: at a game that runs, at one that is over, at a table that waits, or none. */
-type Seat = 'solo' | 'online' | 'waiting' | 'over' | null;
-
-function seatOf({ seated, home, lobby, view, table }: CastleState): Seat {
-  // Newer than the last `castle.home`, which may still speak of a game that ran.
-  if (seated === false) return null;
-  if (view && table) return view.phase === 'over' ? 'over' : table.solo ? 'solo' : 'online';
-  if (lobby) return 'waiting';
-  return home?.running ? (home.running.solo ? 'solo' : 'online') : null;
-}
+import type { SoundName } from '../sound/sound';
+import type { Go } from './Frame';
 
 /**
- * The question before a seat is given up. It takes the keyboard while it is up, on the answer that
- * loses nothing, and Escape is that answer. The page behind it has to be inert. It looks like the
- * table's own question (Leave.tsx), in the colours of the page's theme.
+ * What kind of seat this account has: at a game against bots alone, at one with others, at one that is over,
+ * at a table that waits, or none.
  */
-export function SeatAsk(props: {
+export type Seat = 'solo' | 'online' | 'waiting' | 'over' | null;
+
+/** What a game's server answers. */
+export type Answer = { ok: true } | { ok: false; code: string; message: string };
+
+export interface AskProps {
   title: string;
   text: string;
   keep: string;
   give: string;
+  /** What is heard when something is given up. */
+  sound?: SoundName;
   onKeep: () => void;
   onGive: () => void;
-}) {
+}
+
+/**
+ * The question before something is given up: a seat, or a game saved on this device. It takes the keyboard
+ * while it is up, on the answer that loses nothing, and Escape is that answer. The page behind it has to be
+ * inert.
+ */
+export function Ask(props: AskProps) {
   const ids = useId();
   const keep = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -40,7 +41,7 @@ export function SeatAsk(props: {
   }, []);
   return (
     <div
-      className="ch-ask"
+      className="gh-ask"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby={`${ids}-title`}
@@ -53,13 +54,13 @@ export function SeatAsk(props: {
         props.onKeep();
       }}
     >
-      <div className="ch-ask-box">
+      <div className="gh-ask-box">
         <h2 id={`${ids}-title`}>{props.title}</h2>
         <p id={`${ids}-text`}>{props.text}</p>
         <button
           type="button"
           ref={keep}
-          className="ch-ask-keep"
+          className="gh-ask-keep"
           onClick={() => {
             Sound.play('tap');
             props.onKeep();
@@ -69,9 +70,9 @@ export function SeatAsk(props: {
         </button>
         <button
           type="button"
-          className="ch-ask-give"
+          className="gh-ask-give"
           onClick={() => {
-            Sound.play('tap');
+            Sound.play(props.sound ?? 'tap');
             props.onGive();
           }}
         >
@@ -92,31 +93,41 @@ const LOST: Record<NonNullable<Seat>, string> = {
   over: '',
 };
 
-export interface Sitting {
+/** A game's seats, as its server has them. `Wish` is what can be asked for: a game, a table, a code. */
+export interface Seats<Wish> {
+  /** The seat this account has now. */
+  seat: Seat;
+  /** The server is there, and has said whether there is a seat: before that nothing can be asked about it. */
+  known: boolean;
+  leave: () => Promise<Answer>;
+  take: (wish: Wish) => Promise<Answer>;
+  /** The wish is for the very table the player sits at: it leads back there, and nothing is left for it. */
+  isOwn: (wish: Wish) => boolean;
+  /** The address of the game's table. */
+  table: string;
+  /** What it costs to give up a seat at a game that runs with others. */
+  cost: string;
+}
+
+export interface Sitting<Wish> {
   /** Ask for a seat. When there is one already, the player is asked first what becomes of it. */
-  take: (intent: Intent) => void;
+  take: (wish: Wish) => void;
   /** The server is being asked. What was pressed keeps the keyboard, so it is `aria-disabled` then. */
   busy: boolean;
   /** Why the last wish was refused. `gone` when its table went or filled up: a list that had it is old. */
-  refused: { intent: Intent; text: string; gone: boolean } | null;
+  refused: { wish: Wish; text: string; gone: boolean } | null;
   /** Drop the refusal, and the question that was not answered: the player keeps the seat. */
   forget: () => void;
   /** The question, while it is up. What it stands over has to be inert. */
   ask: ReactNode;
 }
 
-/**
- * Sitting down at the castle game, from its home or from the open games: one account has one seat, so
- * the one there is has to be given up first, and not without a word. With the seat the page goes to
- * the table's address.
- */
-export function useSitting(castle: CastleClient, go: Go): Sitting {
-  const state = useSyncExternalStore(castle.subscribe, castle.getState),
-    seat = seatOf(state);
+/** Sitting down, from a game's home or from the open games. With the seat the page goes to the table's address. */
+export function useSeats<Wish>({ seat, known, leave, take: takeSeat, isOwn, table, cost }: Seats<Wish>, go: Go) {
   const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<Sitting['refused']>(null);
+  const [refused, setRefused] = useState<Sitting<Wish>['refused']>(null);
   /** The wish that waits for the player's answer about the seat they have. */
-  const [asking, setAsking] = useState<Intent | null>(null);
+  const [asking, setAsking] = useState<{ wish: Wish } | null>(null);
 
   // Nothing follows a player who went to another page while the server was asked.
   const here = useRef(false);
@@ -135,52 +146,47 @@ export function useSitting(castle: CastleClient, go: Go): Sitting {
   }, [asking]);
 
   /** `giveUp` is the seat that goes first, if there is one. */
-  const sit = async (intent: Intent, giveUp: Seat): Promise<void> => {
+  const sit = async (wish: Wish, giveUp: Seat): Promise<void> => {
     setBusy(true);
     setRefused(null);
-    const left = giveUp !== null ? await castle.send({ t: 'castle.leave' }) : null;
+    const left = giveUp !== null ? await leave() : null;
     // A seat that is gone already is as good as given up.
-    const r = left && !left.ok && left.code !== 'NOT_SEATED' ? left : await castle.send(intent);
-    // Whoever opens a table or sits down at one is ready to play, as at Ocho.
-    if (r.ok && intent.t !== 'castle.solo') void castle.send({ t: 'castle.ready', ready: true });
+    const r = left && !left.ok && left.code !== 'NOT_SEATED' ? left : await takeSeat(wish);
     setBusy(false);
     if (!r.ok) {
       const why = REFUSED[r.code] ?? r.message;
       setRefused({
-        intent,
+        wish,
         text: left?.ok && giveUp !== null ? why + LOST[giveUp] : why,
         gone: Object.hasOwn(REFUSED, r.code),
       });
-    } else if (here.current) go(AT.castleTable);
+    } else if (here.current) go(table);
   };
-  const take = (intent: Intent): void => {
-    // Until the server has said whether there is a seat, nothing can be asked about it.
-    if (busy || state.link !== 'online' || state.seated === null) return;
+  const take = (wish: Wish): void => {
+    if (busy || !known) return;
     Sound.play('tap');
-    // The code of the table the player sits at leads back to it. Nothing is left for that.
-    const own = seat === 'waiting' ? state.lobby?.code : seat === 'online' ? state.table?.code : null;
-    if (intent.t === 'castle.join' && intent.code === own) {
-      go(AT.castleTable);
+    if (isOwn(wish)) {
+      go(table);
       return;
     }
     // A game that is over has nothing left to lose: its seat is given up without a word.
     if (seat === null || seat === 'over') {
-      void sit(intent, seat);
+      void sit(wish, seat);
       return;
     }
     pressed.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setAsking(intent);
+    setAsking({ wish });
   };
 
   const answer = {
     onKeep: () => setAsking(null),
     onGive: () => {
       setAsking(null);
-      if (asking) void sit(asking, seat);
+      if (asking) void sit(asking.wish, seat);
     },
   };
   const ask = !asking ? null : seat === 'solo' ? (
-    <SeatAsk
+    <Ask
       title="End the game you have running?"
       text="It ends without a result."
       keep="Keep it"
@@ -189,7 +195,7 @@ export function useSitting(castle: CastleClient, go: Go): Sitting {
     />
   ) : seat === null ? (
     // It went while the question was up: there is nothing left to give for the new one.
-    <SeatAsk
+    <Ask
       title="Your seat is gone"
       text="You have nothing to give up any more."
       keep="Cancel"
@@ -197,7 +203,7 @@ export function useSitting(castle: CastleClient, go: Go): Sitting {
       {...answer}
     />
   ) : seat === 'over' ? (
-    <SeatAsk
+    <Ask
       title="Your game is over"
       text="It ended just now. Give up your seat and you leave its result behind."
       keep="Keep my seat"
@@ -205,13 +211,9 @@ export function useSitting(castle: CastleClient, go: Go): Sitting {
       {...answer}
     />
   ) : (
-    <SeatAsk
+    <Ask
       title="You have a seat at a table"
-      text={
-        seat === 'waiting'
-          ? 'You can sit at one table at a time.'
-          : 'Give it up and a bot plays on for you, and you get no result.'
-      }
+      text={seat === 'waiting' ? 'You can sit at one table at a time.' : cost}
       keep="Keep my seat"
       give="Give up my seat"
       {...answer}
@@ -221,5 +223,5 @@ export function useSitting(castle: CastleClient, go: Go): Sitting {
     setRefused(null);
     setAsking(null);
   };
-  return { take, busy, refused, forget, ask };
+  return { take, busy, refused, forget, ask } satisfies Sitting<Wish>;
 }

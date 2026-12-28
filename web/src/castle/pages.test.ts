@@ -50,7 +50,7 @@ describe('what everybody loads of the castle game', () => {
       'castle/measures.ts',
       'castle/names.ts',
       'castle/own.ts',
-      'castle/sitting.tsx',
+      'castle/sitting.ts',
       'castle/transport.ts',
       'castle/wire.ts',
       'castle/words.ts',

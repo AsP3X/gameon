@@ -7,13 +7,15 @@
    of its own; here is only which one is up. */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Go, Who } from '../gameon/Frame';
+import { Notice, unreached } from '../gameon/GameHome';
 import { reloadPage } from '../online/reload';
 import { AT } from '../router/addresses';
 import type { CastlePage as Page } from '../router/addresses';
 import type { CastleClient, CastleState } from './client';
 import { Finish, useEnding } from './Finish';
 import { Home } from './Home';
-import { Notice, Shapes, UNREACHED } from './Loading';
+import { Shapes, TAB } from './Loading';
+import { GAME } from './names';
 import { Rules } from './Rules';
 import { CastleSounds } from './sounds';
 import { Cover, HALT, useAwake, useWhoAgain } from './States';
@@ -108,7 +110,7 @@ export function CastlePage({ castle, who, page, go, up, back, invite = null, onA
   const halted = link === 'superseded' || link === 'unsupported',
     atTable = page === 'castleTable' && (ending ?? (view && state.table && { view, table: state.table }));
   if (halted && !atTable)
-    return <Notice {...HALT[link]} onAct={link === 'unsupported' ? reloadPage : () => castle.retry()} />;
+    return <Notice tab={TAB} {...HALT[link]} onAct={link === 'unsupported' ? reloadPage : () => castle.retry()} />;
 
   const again = (): void => {
     if (who.is === 'unknown') onAgain();
@@ -154,6 +156,6 @@ export function CastlePage({ castle, who, page, go, up, back, invite = null, onA
     );
   }
   if (lobby) return <Waiting castle={castle} lobby={lobby} meId={meId} link={link} up={up} />;
-  if (who.is === 'unknown' || link === 'offline') return <Notice {...UNREACHED} onAct={again} />;
+  if (who.is === 'unknown' || link === 'offline') return <Notice tab={TAB} {...unreached(GAME.name)} onAct={again} />;
   return <Shapes page={page} />;
 }

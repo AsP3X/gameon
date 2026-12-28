@@ -22,6 +22,8 @@ import './styles/bidding.css';
 import './styles/counting.css';
 import './styles/quickSetup.css';
 import './styles/display.css';
+// After every sheet above: it draws the games' homes over what those say of the cards in them.
+import './styles/game-home.css';
 import { Spectator } from './Spectator';
 import { DisplayDialog } from './tableview/DisplayDialog';
 import { App } from './App';

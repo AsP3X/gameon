@@ -1,7 +1,6 @@
 import type { Me } from '../protocol/generated';
 import { AT } from '../router/addresses';
 import { Link } from './Frame';
-import { Icon } from './icons';
 import { savedTitle, type SavedGame } from './saved';
 /** A game that is not over: what it is, how far it got, and where it goes on. */
 export interface Resume {
@@ -33,36 +32,22 @@ export function resumeOf(me: Me | null, seated: boolean, saved: SavedGame | null
 
 /**
  * The way back into a game that is not over: which game, what it is, how far it got, and Continue.
- * At the game's own home (`home`) its name is above already, and the card is titled with what it does.
+ * At the game's own home its name is above already, and the row there is `JumpRow` (GameHome.tsx).
  */
-export function Jump({ resume, game, home = false }: { resume: Resume; game: string; home?: boolean }) {
+export function Jump({ resume, game }: { resume: Resume; game: string }) {
   return (
-    <section className={home ? 'go-jump ch-jump' : 'go-jump'} aria-labelledby="go-jump-title">
-      {home && <Icon name="rotate" />}
+    <section className="go-jump" aria-labelledby="go-jump-title">
       <div className="go-jump-text">
         <h2 id="go-jump-title">
-          {home ? (
-            'Jump back in'
-          ) : (
-            <>
-              <span className="go-sr">Jump back in: </span>
-              {game}
-            </>
-          )}
+          <span className="go-sr">Jump back in: </span>
+          {game}
         </h2>
         {resume.mode && <b>{resume.mode}</b>}
         <span>{resume.line}</span>
       </div>
-      {home ? (
-        <Link to={resume.to} className="ch-jump-go">
-          <span className="go-sr">Continue</span>
-          <Icon name="chevronRight" />
-        </Link>
-      ) : (
-        <Link to={resume.to} className="btn go-btn">
-          Continue
-        </Link>
-      )}
+      <Link to={resume.to} className="btn go-btn">
+        Continue
+      </Link>
     </section>
   );
 }

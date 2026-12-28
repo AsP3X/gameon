@@ -28,8 +28,12 @@ export interface OchoState {
   clock: RunningClock | null;
   /** The player missed two turns without a connection, and the seat is gone. Until they sit down again. */
   lost: boolean;
+  /** The table the player sat at was closed while there was no connection. Until they sit down again. */
+  closed: boolean;
   /** The public tables the server last listed. Null until it has listed them once. */
   tables: OpenTable[] | null;
+  /** Whether this account has a seat. Null until the server has said so. */
+  seated: boolean | null;
 }
 
 /** `OFFLINE` is this client's own: there was no socket to send on, or it closed before the answer. */
@@ -54,7 +58,7 @@ export class OchoClient {
   private readonly transport: Transport;
   private readonly listeners = new Set<Listener>();
   private readonly pending = new Map<number, (result: OchoResult) => void>();
-  private state: OchoState = { link: 'idle', ...NO_TABLE, lost: false, tables: null };
+  private state: OchoState = { link: 'idle', ...NO_TABLE, lost: false, closed: false, tables: null, seated: null };
   private wire: Wire | null = null;
   private attempt = 0;
   private failures = 0;
@@ -64,6 +68,8 @@ export class OchoClient {
   /** How often the page has asked since it last heard anything. They are counted, not timed: a page in the
       background asks late, and is not cut off for that. */
   private asked = 0;
+  /** The questions that find out whether there is a seat: `hello`, and the one after it. */
+  private greeting: { hello: number; after: number | null } | null = null;
 
   constructor(transport: Transport) {
     this.transport = transport;
@@ -113,7 +119,7 @@ export class OchoClient {
 
   /** Forget the lobby and the table on this page: the player has left them. The public list stays. */
   forget(): void {
-    this.set(NO_TABLE);
+    this.set({ ...NO_TABLE, seated: false });
   }
 
   /** Send one intent. The promise settles with the server's `ok` or `err`, or `OFFLINE`. */
@@ -145,6 +151,7 @@ export class OchoClient {
         wire.onclose = () => {
           if (attempt === this.attempt) this.lost();
         };
+        this.greeting = { hello: this.nextId, after: null };
         wire.send(JSON.stringify({ t: 'hello', id: this.nextId++ }));
         this.asking = setInterval(() => this.ask(), PING_MS);
         this.set({ link: 'online' });
@@ -203,12 +210,29 @@ export class OchoClient {
     return { seat: clock.seat, ends, of: clock.of };
   }
 
+  /**
+   * The server answers `hello` and sends the table the player sits at after that. It says nothing when there
+   * is none. But it answers in order: what has not come before the answer to the next question does not come.
+   */
+  private greet(re: number): void {
+    const greeting = this.greeting;
+    if (!greeting) return;
+    if (re === greeting.hello) {
+      greeting.after = this.nextId++;
+      this.wire?.send(JSON.stringify({ t: 'ping', id: greeting.after }));
+    } else if (re === greeting.after) {
+      this.greeting = null;
+      this.set({ ...NO_TABLE, closed: this.state.closed || this.state.seated === true, seated: false });
+    }
+  }
+
   private receive(data: unknown): void {
     const frame = parseFrame(data);
     if (!frame) return;
     switch (frame.t) {
       case 'ok':
       case 'err': {
+        this.greet(frame.re);
         const resolve = this.pending.get(frame.re);
         if (!resolve) return;
         this.pending.delete(frame.re);
@@ -216,11 +240,14 @@ export class OchoClient {
         return;
       }
       case 'ocho.lobby':
+        this.greeting = null;
         // A lobby that has not dealt has no table, and what is known of another one is not this one's.
         this.set({
           ...((!frame.lobby.started || this.state.lobby?.id !== frame.lobby.id) && NO_TABLE),
           lobby: frame.lobby,
           lost: false,
+          closed: false,
+          seated: true,
         });
         return;
       case 'ocho.tables':
@@ -230,7 +257,8 @@ export class OchoClient {
         this.set({ seats: frame.seats, clock: this.clockOf(frame.clock) });
         return;
       case 'ocho.lost':
-        this.set({ ...NO_TABLE, lost: true });
+        this.greeting = null;
+        this.set({ ...NO_TABLE, lost: true, seated: false });
         return;
       case 'ocho.view':
         this.set({ view: frame.view });

@@ -17,7 +17,7 @@ import { GameRecord } from './online/GameRecord';
 import { OnlineScreens } from './online/OnlineScreens';
 import { BOARDING_MS } from './online/Queue';
 import { TableOverlay } from './online/TableOverlay';
-import { AT, HUB, isCastle, isFrame, isLegacy, isOnline, routeOf, settle } from './router/addresses';
+import { AT, HUB, isFrame, isOfGame, isLegacy, isOnline, routeOf, settle } from './router/addresses';
 import { SkullKingHome } from './skullking/Home';
 import { SoloLeft, SoloSetup } from './skullking/Solo';
 import { browserPlaces } from './router/places';
@@ -229,11 +229,11 @@ export function App({
   // The frame's pages, the other games' among them, are not Skull King's: its music is not heard there.
   const elsewhere = framed != null;
   useEffect(() => atSkullKing(!elsewhere), [elsewhere]);
-  // A sheet of the renderer's own, opened from the bar of an online screen or of the castle game (the
+  // A sheet of the renderer's own, opened from the bar of an online screen, of Ocho or of the castle game (the
   // sound settings), shows over that screen: the renderer is at home underneath, and has nothing else
   // to draw.
-  const atCastle = framed != null && isCastle(framed),
-    over = sheet && ((screens && isOnline(route)) || atCastle);
+  const atGame = framed != null && isOfGame(framed),
+    over = sheet && ((screens && isOnline(route)) || atGame);
   // Skull King's home and the solo setup: the page's own, with the renderer under them for its sheets.
   const atHome = !table && !covered && route.page === 'home',
     atSolo = !table && !covered && route.page === 'solo';
@@ -344,7 +344,7 @@ export function App({
           }}
           ocho={ocho}
           castle={castle}
-          behind={atCastle && sheet}
+          behind={atGame && sheet}
         />
       )}
     </>

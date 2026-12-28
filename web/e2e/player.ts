@@ -59,9 +59,10 @@ export class Player {
     return player;
   }
 
-  /** On the home: open one of its two cards, and follow the way it holds to that address. */
+  /** On the home: open one of its two cards, unless it is open, and follow the way it holds to that address. */
   async way(card: 'Solo' | 'Online', to: string): Promise<void> {
-    await this.page.locator(`.sk-way[aria-controls="sk-${card.toLowerCase()}-ways"]`).click();
+    const opener = this.page.locator(`.sk-way[aria-controls="gh-${card.toLowerCase()}"]`);
+    if ((await opener.getAttribute('aria-expanded')) === 'false') await opener.click();
     await this.page.locator(`.sk-opt[href="${to}"]`).click();
   }
 
