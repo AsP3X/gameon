@@ -164,6 +164,8 @@ pub struct Game {
     dealer: u8,
     /// Turns in a row that could neither play nor draw. A full lap ends the hand.
     dry: u8,
+    /// Seats nobody plays any more. The index is the seat. They hold no cards and get no turn.
+    gone: Vec<bool>,
 }
 
 impl Game {
@@ -208,6 +210,7 @@ impl Game {
             match_winner: None,
             dealer: 0,
             dry: 0,
+            gone: vec![false; usize::from(players)],
         };
         game.deal(rng).map_err(|_| CreateError::Deal)?;
         Ok(game)
@@ -227,6 +230,46 @@ impl Game {
         next.apply(seat, intent, rng)?;
         *self = next;
         Ok(())
+    }
+
+    /// The seat on turn missed it, and nobody plays for it. It takes an open stack, keeps a card it
+    /// just drew, and otherwise draws one card. It plays nothing. An opening wild it had to name a
+    /// colour for gets one at random.
+    ///
+    /// # Errors
+    ///
+    /// [`Rejection::NotYourTurn`] between hands and after the match. The game is unchanged.
+    /// [`StepError::Broken`] when an invariant fails.
+    pub fn miss(&mut self, rng: &mut impl Rng) -> Result<(), StepError> {
+        let mut next = self.clone();
+        next.miss_turn(rng)?;
+        *self = next;
+        Ok(())
+    }
+
+    /// Nobody plays `seat` any more. Its cards go under the discard, and it is passed over from here
+    /// on. The match ends without a winner when one seat is left, or when a team has lost a partner.
+    ///
+    /// # Errors
+    ///
+    /// [`StepError::Broken`] when `seat` is not at the table or an invariant fails. The game is
+    /// unchanged.
+    pub fn drop_seat(&mut self, seat: u8) -> Result<(), StepError> {
+        let index = self.seat_index(seat)?;
+        if self.is_over() || !self.is_in(seat) {
+            return Ok(());
+        }
+        let mut next = self.clone();
+        next.gone[index] = true;
+        next.pass_over(seat)?;
+        *self = next;
+        Ok(())
+    }
+
+    /// Whether somebody still plays `seat`.
+    #[must_use]
+    pub fn is_in(&self, seat: u8) -> bool {
+        self.gone.get(usize::from(seat)) == Some(&false)
     }
 
     /// True once the match is over and `ocho.leave` may drop the table.
@@ -326,6 +369,75 @@ impl Game {
         Ok(())
     }
 
+    fn miss_turn(&mut self, rng: &mut impl Rng) -> Result<(), StepError> {
+        if self
+            .xray
+            .as_ref()
+            .is_some_and(|shown| shown.to == self.turn)
+        {
+            self.xray = None;
+        }
+        if self.phase == Phase::ChooseColor {
+            let pick = rng::index_below(rng, Color::ALL.len());
+            self.choose_opening(*Color::ALL.get(pick).ok_or(StepError::Broken)?)?;
+        }
+        match self.phase {
+            Phase::Drawn => self.keep_drawn(),
+            Phase::Turn if self.stack.is_some() => self.draw_or_take(rng),
+            Phase::Turn => {
+                let Some(id) = self.take_one(rng)? else {
+                    return self.pass_dry();
+                };
+                self.dry = 0;
+                let index = self.seat_index(self.turn)?;
+                self.hands[index].push(id);
+                self.advance(1)
+            }
+            Phase::ChooseColor | Phase::Between | Phase::Over => Err(Rejection::NotYourTurn.into()),
+        }
+    }
+
+    // Human: The seat's cards return to the game under the discard, where nobody sees them. What was aimed at the seat goes with it, so nobody else has to pay for it.
+    // Agent: WRITES hands[seat], discard, xray, stack, turn, phase; CALLS finish_if_out when a stack ends here; WRITES phase = Over and no match_winner when too few are left.
+    fn pass_over(&mut self, seat: u8) -> Result<(), StepError> {
+        let index = self.seat_index(seat)?;
+        let held = std::mem::take(&mut self.hands[index]);
+        self.discard.splice(0..0, held);
+        self.dry = 0;
+        if let Some(shown) = &mut self.xray {
+            shown.cards.retain(|(owner, _)| *owner != seat);
+        }
+        if self.xray.as_ref().is_some_and(|shown| shown.to == seat) {
+            self.xray = None;
+        }
+        if self.teams || self.still_in() < 2 {
+            self.stack = None;
+            self.drawn = None;
+            self.xray = None;
+            self.phase = Phase::Over;
+            return Ok(());
+        }
+        if self.turn == seat {
+            self.drawn = None;
+            if self.phase == Phase::Drawn {
+                self.phase = Phase::Turn;
+            }
+            self.advance(1)?;
+            if self.stack.take().is_some() {
+                self.finish_if_out()?;
+            }
+            return Ok(());
+        }
+        // A Shield would send the stack to whoever aimed it. That is now the seat before.
+        let before = self.walk(self.turn, 1, -self.direction)?;
+        if let Some(stack) = &mut self.stack
+            && stack.return_to == seat
+        {
+            stack.return_to = before;
+        }
+        Ok(())
+    }
+
     fn choose_opening(&mut self, color: Color) -> Result<(), StepError> {
         if self.phase != Phase::ChooseColor {
             return Err(Rejection::IllegalMove.into());
@@ -351,14 +463,7 @@ impl Game {
             return Err(Rejection::IllegalMove.into());
         }
         let Some(drawn) = self.take_one(rng)? else {
-            self.dry = self.dry.saturating_add(1);
-            if self.dry >= self.players {
-                let winner = self.fewest_seat()?;
-                self.close_hand(winner)?;
-                return Ok(());
-            }
-            self.advance(1)?;
-            return Ok(());
+            return self.pass_dry();
         };
         // Human: The drawn card joins the hand. It may be played at once only when it matches.
         // Agent: WRITES hands[turn] and, when the card matches, drawn and phase=Drawn. Otherwise CALLS advance.
@@ -373,6 +478,16 @@ impl Game {
             self.advance(1)?;
         }
         Ok(())
+    }
+
+    /// The turn passes because there is nothing to draw. After a full lap of that the hand is over.
+    fn pass_dry(&mut self) -> Result<(), StepError> {
+        self.dry = self.dry.saturating_add(1);
+        if usize::from(self.dry) >= self.still_in() {
+            let winner = self.fewest_seat()?;
+            return self.close_hand(winner);
+        }
+        self.advance(1)
     }
 
     fn keep_drawn(&mut self) -> Result<(), StepError> {
@@ -457,7 +572,7 @@ impl Game {
     fn steps_after(&mut self, card: Card) -> u8 {
         match card.kind {
             Kind::Skip => 2,
-            Kind::Reverse if self.players == 2 => 2,
+            Kind::Reverse if self.still_in() == 2 => 2,
             Kind::Reverse => {
                 self.direction = -self.direction;
                 1
@@ -496,7 +611,7 @@ impl Game {
 
     fn dead_red(&mut self, rng: &mut impl Rng) -> Result<(), StepError> {
         let mut owe = Vec::new();
-        for seat in 0..self.players {
+        for seat in self.seats_in() {
             if !holds_red(&self.deck, &self.hands[usize::from(seat)])? {
                 owe.push(seat);
             }
@@ -508,13 +623,12 @@ impl Game {
     }
 
     fn boo_blue(&mut self, rng: &mut impl Rng) -> Result<(), StepError> {
-        let fewest = self.hands.iter().map(Vec::len).min().unwrap_or(0);
-        let owe: Vec<u8> = self
-            .hands
-            .iter()
-            .enumerate()
-            .filter(|(_, hand)| hand.len() == fewest)
-            .map(|(seat, _)| u8::try_from(seat).unwrap_or(0))
+        let held = |seat: &u8| self.hands[usize::from(*seat)].len();
+        let seats = self.seats_in();
+        let fewest = seats.iter().map(held).min().unwrap_or(0);
+        let owe: Vec<u8> = seats
+            .into_iter()
+            .filter(|seat| held(seat) == fewest)
             .collect();
         for seat in owe {
             self.give(seat, 2, rng)?;
@@ -588,7 +702,7 @@ impl Game {
         let mut best = 0u8;
         let mut best_len = usize::MAX;
         let mut best_points = i32::MAX;
-        for seat in 0..self.players {
+        for seat in self.seats_in() {
             let hand = &self.hands[usize::from(seat)];
             let mut points = 0i32;
             for id in hand {
@@ -604,11 +718,18 @@ impl Game {
     }
 
     fn empty_seat(&self) -> Option<u8> {
-        self.hands
-            .iter()
-            .enumerate()
-            .find(|(_, hand)| hand.is_empty())
-            .and_then(|(seat, _)| u8::try_from(seat).ok())
+        self.seats_in()
+            .into_iter()
+            .find(|seat| self.hands[usize::from(*seat)].is_empty())
+    }
+
+    /// The seats somebody still plays.
+    fn seats_in(&self) -> Vec<u8> {
+        (0..self.players).filter(|seat| self.is_in(*seat)).collect()
+    }
+
+    fn still_in(&self) -> usize {
+        self.gone.iter().filter(|gone| !**gone).count()
     }
 
     fn deal(&mut self, rng: &mut impl Rng) -> Result<(), StepError> {
@@ -626,8 +747,9 @@ impl Game {
         for hand in &mut self.hands {
             hand.clear();
         }
+        let seats = self.seats_in();
         for _ in 0..8 {
-            for seat in 0..self.players {
+            for seat in seats.iter().copied() {
                 let Some(id) = self.take_one(rng)? else {
                     return Err(StepError::Broken);
                 };
@@ -699,13 +821,21 @@ impl Game {
     }
 
     fn step(&self, from: u8, steps: u8) -> Result<u8, StepError> {
-        let mut seat = i16::from(from);
-        let players = i16::from(self.players);
-        let dir = i16::from(self.direction);
+        self.walk(from, steps, self.direction)
+    }
+
+    /// The seat `steps` on from `from`. A seat that is gone is not counted.
+    fn walk(&self, from: u8, steps: u8, direction: i8) -> Result<u8, StepError> {
+        let mut seat = from;
         for _ in 0..steps {
-            seat = (seat + dir).rem_euclid(players);
+            let mut on = i16::from(seat);
+            let found = (0..self.players).find_map(|_| {
+                on = (on + i16::from(direction)).rem_euclid(i16::from(self.players));
+                u8::try_from(on).ok().filter(|next| self.is_in(*next))
+            });
+            seat = found.ok_or(StepError::Broken)?;
         }
-        u8::try_from(seat).map_err(|_| StepError::Broken)
+        Ok(seat)
     }
 
     fn legal_ids(&self) -> Result<Vec<CardId>, StepError> {
@@ -784,3 +914,6 @@ impl Game {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;
