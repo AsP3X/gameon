@@ -41,7 +41,7 @@ Holiness's white cap, which may recall a real pope.
 | R12, R53 | Purses show only what really lands on them | One condition |
 | R14 | The front of a face-down card cannot be sent, by construction | None |
 | R20, R21, R28 | How the hard bots think. They score about 4 points more than Normal and win 43 % of games against 27 % | One file, `bots.rs` |
-| R34 | How full a purse counts is worked out from its points | One field |
+| R34 | Taken back on 2026-12-30. It was: how full a purse counts is worked out from its points, with the gold you hold. The owner: not every purse fills by itself, the player decides. Now a purse shows only what lies on it, and after the last turn everybody says where their gold goes | None |
 | R40, R78 | In a waiting room a guest without a connection loses the seat after 2 minutes, the host after 5 if somebody else is there | One constant |
 | R41 | Turns that are missed are played by the server; the limit on messages is the same in tests | None |
 | R43 | Only a turn whose card the server took counts as missed. Five of nine: no result | One condition |

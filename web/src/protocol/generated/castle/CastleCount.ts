@@ -9,19 +9,6 @@ export type CastleCount = {
    */
   seat: number;
   /**
-   * The leftover gold that ran onto purses.
-   */
-  moved: Array<{
-    /**
-     * The place of the card in its castle.
-     */
-    at: number;
-    /**
-     * How much.
-     */
-    gold: number;
-  }>;
-  /**
    * All cards in reading order, top row first, from left to right.
    */
   cards: Array<{
@@ -55,7 +42,7 @@ export type CastleCount = {
    */
   keys: number;
   /**
-   * Gold left outside purses. It breaks ties.
+   * Gold left outside purses. It scores nothing and breaks ties.
    */
   gold: number;
   /**

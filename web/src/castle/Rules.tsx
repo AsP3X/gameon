@@ -80,7 +80,7 @@ const TOPICS: Topic[] = [
   },
   {
     title: 'The end',
-    says: 'After nine turns your gold fills your purses. Each card scores, and each key is 1\u00a0point. A tie goes to the most gold left over.',
+    says: 'After nine turns you can put the gold you have left on your purses. Each card scores, and each key is 1\u00a0point. A tie goes to the most gold left over.',
     // Two gaps of 2 px between its three cards.
     picture: (width) => (
       <span className="cr-finished">

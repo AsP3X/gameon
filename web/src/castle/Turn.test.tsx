@@ -396,7 +396,7 @@ describe('what you would hold', () => {
 });
 
 describe('the sentence under your points', () => {
-  const now = 'What you would score if the game ended now',
+  const now = 'Your score now if you put your gold on purses',
     what = 'Each number is what your whole score gains there',
     most = 'Each number is the most your whole score gains there';
   /** What is seen of it, how large its letters are where they are smaller than usual, and what is read aloud. */
@@ -427,7 +427,7 @@ describe('the sentence under your points', () => {
       [1280, 585],
     ] as const) {
       show('turn-4', [...size]);
-      expect(sentence()).toMatchObject({ heard: now, seen: 'If the game ended now' });
+      expect(sentence()).toMatchObject({ heard: now, seen: 'If you put your gold on purses' });
       await pick('monk');
       expect(sentence()).toMatchObject({ heard: what, seen: 'What your whole score gains there' });
       show('asking', [...size]);
@@ -498,7 +498,7 @@ describe('cards that lose points', () => {
     expect(falls()).toEqual([]);
     await pick('philosopher');
     expect(falls()).toEqual(['10 to 6']);
-    expect(all('.ct-castle .ca-stood').some((c) => c.getAttribute('aria-label')?.includes('3 of 5 gold'))).toBe(true);
+    expect(all('.ct-castle .ca-stood').some((c) => c.getAttribute('aria-label')?.includes('0 of 5 gold'))).toBe(true);
     // Two wide: four columns to choose from, and the gold is the same on all of them.
     expect(all('.ct-castle .ct-cell')).toHaveLength(12);
     expect(says(one('.ct-castle .ct-gold'))).toBe('5 to 3 gold');
@@ -638,7 +638,7 @@ describe('a card that is gone', () => {
     expect(says(one('.ct-foot [role=alert]'))).toBe(`Calico took the ${NAME('knight')}.`);
     expect(says(one('.ct-points'))).toBe('23 points so far');
     expect(says(one('.ct-castle .ct-gold'))).toBe('9 gold');
-    expect(says(one('.ct-why'))).toBe('What you would score if the game ended now');
+    expect(says(one('.ct-why'))).toBe('Your score now if you put your gold on purses');
     // It is still your turn that the foot tells of.
     expect(says(one('.ct-now'))).toBe('Your turn');
   });

@@ -88,6 +88,8 @@ export interface Taking {
   place: () => void;
   spend: (use: KeyUse) => void;
   decide: (option: number) => void;
+  /** Put gold on your purses, by the places of their cards. */
+  stow: (gold: number[]) => void;
 }
 
 type Move = Parameters<CastleClient['send']>[0];
@@ -160,5 +162,6 @@ export function useTaking(view: View, send: CastleClient['send'], own: Own): Tak
     },
     spend: (use) => void submit({ t: 'castle.key', turn: view.turn, use }),
     decide: (option) => void submit({ t: 'castle.choose', turn: view.turn, option }),
+    stow: (gold) => void submit({ t: 'castle.stow', turn: view.turn, gold }),
   };
 }

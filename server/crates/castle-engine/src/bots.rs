@@ -11,7 +11,7 @@
 use std::cmp::Reverse;
 
 use crate::cards::{CardId, CardInfo, Deck, Effect, card, cards};
-use crate::castle::{Placed, Player, Spot};
+use crate::castle::{Placed, Player, SPOTS, Spot};
 use crate::effects::{Gain, gains, price};
 use crate::error::{Rejection, StepError};
 use crate::game::{FACE_DOWN, Intent, KeyUse, Phase, TURNS_EACH};
@@ -95,7 +95,7 @@ impl Candidate {
     }
 }
 
-// Human: One decision at a time: a key, a card, or an option. After a key the bot is asked again with the new view. Only Easy draws random numbers, so the other two answer the same view the same way anyway.
+// Human: One decision at a time: a key, a card, an option, or where the leftover gold goes. After a key the bot is asked again with the new view. Only Easy draws random numbers, so the other two answer the same view the same way anyway.
 // Agent: READS view only; CALLS rng for Easy only; RETURNS an intent the rules allow for view.you, Rejected when it is not to move, Broken for a view no game sends.
 /// The move of the bot in the seat of `view`.
 ///
@@ -106,8 +106,10 @@ impl Candidate {
 /// [`StepError::Rejected`] when the game is over or another seat is to act, [`StepError::Broken`]
 /// for a view that no game would send.
 pub fn choose(view: &View, level: BotLevel, rng: &mut impl Rng) -> Result<Intent, StepError> {
-    if view.phase == Phase::Over {
-        return Err(Rejection::NotNow.into());
+    match view.phase {
+        Phase::Over => return Err(Rejection::NotNow.into()),
+        Phase::Purses => return stow(view),
+        Phase::Turn | Phase::Choice => {}
     }
     if view.active != view.you {
         return Err(Rejection::NotYourTurn.into());
@@ -128,6 +130,24 @@ pub fn choose(view: &View, level: BotLevel, rng: &mut impl Rng) -> Result<Intent
         candidates.iter().max_by_key(|one| one.rank())
     };
     chosen.map(Candidate::intent).ok_or(StepError::Broken)
+}
+
+// Human: Every level puts all it can on its purses, in the order the cards were placed: gold is worth the same on each and nothing beside them. The server plays this too for a player who lets the time run out, so nobody loses points to the clock.
+// Agent: READS leftover.purses and the gold of view.you; RETURNS NotNow when this seat has nothing to decide.
+/// The gold that is left goes on the purses.
+fn stow(view: &View) -> Result<Intent, StepError> {
+    let leftover = view.leftover.as_ref().ok_or(StepError::Broken)?;
+    let purses = leftover.purses.as_ref().ok_or(Rejection::NotNow)?;
+    let you = view.seats.get(usize::from(view.you));
+    let mut left = you.ok_or(StepError::Broken)?.gold;
+    let mut gold = [0; SPOTS];
+    for purse in purses {
+        let on = gold.get_mut(usize::from(purse.at));
+        let put = purse.room.min(left);
+        *on.ok_or(StepError::Broken)? = put;
+        left = left.saturating_sub(put);
+    }
+    Ok(Intent::Stow { gold })
 }
 
 /// The option that adds the most, the first of equals. A careless bot takes any.

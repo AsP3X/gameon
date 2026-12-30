@@ -93,6 +93,12 @@ describe('what a move brought you', () => {
     expect(gainOf(happened, 0)).toEqual({ gold: 3, keys: 1, purses: 2 });
     expect(gainOf([gain(0, 0, 2)], 0, { gold: 3, keys: 1, purses: 2 })).toEqual({ gold: 3, keys: 3, purses: 2 });
     expect(gainOf([], 0)).toEqual({ gold: 0, keys: 0, purses: 0 });
+    // Your own gold that you put on a purse is no gain.
+    const stowed: Happening[] = [
+      { t: 'stow', seat: 0, gold: 2, left: 0 },
+      { t: 'purse', seat: 0, at: 1, gold: 2 },
+    ];
+    expect(gainOf(stowed, 0)).toEqual({ gold: 0, keys: 0, purses: 0 });
   });
 });
 

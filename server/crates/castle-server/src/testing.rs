@@ -14,7 +14,7 @@ use crate::hall::{Hall, House, User};
 use crate::line::{Line, Out, Outbox};
 use crate::socket::{Visitor, answer};
 use crate::table::Ending;
-use crate::wire::{ClientFrame, Home, Lobby, MessageId, ServerFrame, TableInfo, UserId};
+use crate::wire::{ClientFrame, Home, Lobby, MessageId, PROTOCOL, ServerFrame, TableInfo, UserId};
 
 // ---------------------------------------------------------------- time
 
@@ -112,8 +112,12 @@ fn first_spot(spots: &[Outcome]) -> Spot {
     Spot { row, col }
 }
 
-/// The first card in reach, face down: always allowed, asks nothing, and the turn passes.
+/// The first card in reach, face down: always allowed, asks nothing, and the turn passes. After the
+/// last turn all gold is kept.
 pub(crate) fn face_down(view: &View) -> Intent {
+    if view.leftover.is_some() {
+        return Intent::Stow { gold: [0; 9] };
+    }
     let row = match view.messenger {
         Deck::Castle => &view.rows.castle,
         Deck::Village => &view.rows.village,
@@ -160,6 +164,7 @@ pub(crate) fn frame(id: MessageId, turn: u16, intent: Intent) -> ClientFrame {
             up,
         },
         Intent::Choose { option } => ClientFrame::Choose { id, turn, option },
+        Intent::Stow { gold } => ClientFrame::Stow { id, turn, gold },
     }
 }
 
@@ -252,7 +257,11 @@ impl Guest {
     }
 
     pub(crate) async fn hello(&mut self) -> Vec<ServerFrame> {
-        self.say(|id| ClientFrame::Hello { id, protocol: 1 }).await
+        self.say(|id| ClientFrame::Hello {
+            id,
+            protocol: PROTOCOL,
+        })
+        .await
     }
 
     /// Sends a frame. What has been heard since the last time comes back, its answer included.

@@ -15,6 +15,7 @@ export type { Gain } from "./Gain";
 export type { Happening } from "./Happening";
 export type { Home } from "./Home";
 export type { KeyUse } from "./KeyUse";
+export type { Leftover } from "./Leftover";
 export type { Level } from "./Level";
 export type { Lobby } from "./Lobby";
 export type { Mine } from "./Mine";

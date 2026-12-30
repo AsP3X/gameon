@@ -119,14 +119,12 @@ const award = (given: Partial<AwardGiven> & { seats?: number[] }): AwardGiven =>
 });
 
 describe('the count', () => {
-  it('starts with the last castle and its leftover gold', () => {
+  it('starts with the first card of the last castle', () => {
     draw(over());
     pass(50);
     expect(text('h1')).toBe('Counting Anne’s castle');
-    expect(text('.cc-says')).toBe('Leftover gold fills the purses');
-    // No card has any points yet.
-    expect($$('.ca-worth')).toHaveLength(0);
-    expect(texts('.cc-share')).toEqual(['+3']);
+    expect(text('.cc-of')).toBe('One of nine cards');
+    expect($$('.cc-dash.cc-on')).toHaveLength(1);
   });
 
   it('outlines the card that scores, rings what it counts with the shares, and dims the rest', () => {
@@ -357,12 +355,13 @@ describe('the sounds of the count', () => {
 
   it('are one for each step that gives something, and the win at the end', () => {
     draw(over());
-    pass(7990);
+    // Frame by frame: a step that is passed over makes no sound.
+    for (let i = 0; i < 79; i++) pass(100);
     const names = play().map(([name]) => name);
-    // The leftover gold, seven cards that score at most, and the keys.
-    expect(names[0]).toBe('coins');
+    // The cards that score, and the keys. No gold moves in the count.
     expect(names.at(-1)).toBe('key');
-    expect(names.slice(1, -1).every((name) => name === 'tick')).toBe(true);
+    expect(names.length).toBeGreaterThan(3);
+    expect(names.slice(0, -1).every((name) => name === 'tick')).toBe(true);
     pass(25_000);
     expect(play().filter(([name]) => name === 'fanfare')).toHaveLength(1);
     expect(play().at(-1)).toEqual(['fanfare']);
@@ -707,7 +706,7 @@ describe('a castle of the result', () => {
     expect(texts('.cc-cell .cc-sr')).toEqual([]);
   });
 
-  it('shows a purse with the leftover gold on it', () => {
+  it('shows on each purse the gold that lies there', () => {
     draw(reloaded());
     look(0);
     expect(texts('.ca-stood .ca-scroll').filter((t) => t.includes(' of '))).toEqual(['5 of 5', '2 of 5']);

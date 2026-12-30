@@ -22,7 +22,8 @@ pub struct Setup {
     pub messenger: Deck,
     /// The seat to move.
     pub active: u8,
-    /// The turn it is, from 0. With 9 × the number of seats the game is over.
+    /// The turn it is, from 0. With 9 × the number of seats all turns are played: whoever has gold
+    /// and room on a purse is asked about it, and without anybody the game is over.
     pub turn: u16,
 }
 
@@ -75,20 +76,21 @@ pub fn game(setup: Setup) -> Result<Game, CreateError> {
         let left = (turns - turn + u16::from(seats - 1 - wait)) / u16::from(seats);
         check_castle(&player.castle, left)?;
     }
-    Ok(Game {
+    let mut game = Game {
         players,
         castle: castle.into(),
         village: village.into(),
         messenger,
         active,
         turn,
-        phase: if turn == turns {
-            Phase::Over
-        } else {
-            Phase::Turn
-        },
+        phase: Phase::Turn,
         key_used: false,
-    })
+        deciding: Vec::new(),
+    };
+    if turn == turns {
+        game.end_the_turns();
+    }
+    Ok(game)
 }
 
 impl From<Row> for game::Row {

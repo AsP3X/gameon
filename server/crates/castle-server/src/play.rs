@@ -81,7 +81,8 @@ struct State {
     game: Game,
     /// By seat.
     seats: Vec<Sitting>,
-    /// The active seat has missed its deadline, and the server plays the rest of this turn.
+    /// The active seat has missed its deadline, and the server plays the rest of this turn. When the
+    /// turns are over: the time is up for everybody who has not decided about their gold.
     covered: bool,
 }
 
@@ -251,12 +252,14 @@ impl Play {
         self.clock.ring(now)
     }
 
-    // Human: A bot decides from the same view a player in that seat gets. Whoever is stood in for, a missed deadline, an away seat or one that was given up, is played by a Normal bot.
-    // Agent: READS game.view(active) only; CALLS choose, apply once; `missed` counts the deadline in the same change as the move, so a change that is not stored has not counted it; covered=false once the turn has passed; an error means the engine is broken.
-    /// The server makes one move for the active seat. `missed`: it has just let its deadline pass.
+    // Human: A bot decides from the same view a player in that seat gets. Whoever is stood in for, a missed deadline, an away seat or one that was given up, is played by a Normal bot. When the turns are over and the time is up, everybody who has not decided about their gold has missed it, one after the other in the same go.
+    // Agent: READS game.view of the seat State::next_mover names, and no other; CALLS choose, apply once; `missed` counts the deadline in the same change as the move, so a change that is not stored has not counted it; covered=false once the turn has passed or the game is over; an error means the engine is broken.
+    /// The server makes one move for the seat it waits for. `missed`: a deadline has just passed.
     pub(crate) fn server_moves(&mut self, missed: bool) -> Result<Change, StepError> {
         let mut next = self.now.clone();
-        let (seat, turn) = (next.game.active(), next.game.turn());
+        next.covered |= missed;
+        let (seat, _) = next.next_mover(self.solo).ok_or(StepError::Broken)?;
+        let (turn, phase) = (next.game.turn(), next.game.phase());
         let sitting = next.seats.get_mut(usize::from(seat));
         let sitting = sitting.ok_or(StepError::Broken)?;
         let level = match sitting.holder {
@@ -266,13 +269,15 @@ impl Play {
         let view = next.game.view(seat, &[]).ok_or(StepError::Broken)?;
         let intent = choose(&view, level, &mut self.rng)?;
         let applied = next.game.apply(seat, intent, &mut self.rng)?;
-        if missed {
+        // An away seat is played for, and misses nothing more.
+        let late = phase == Phase::Purses && next.covered && !sitting.attendance.away();
+        if missed || (late && sitting.holder == Holder::Person) {
             sitting.attendance.miss();
         }
         if sitting.holder == Holder::Person && matches!(intent, Intent::Take { .. }) {
             sitting.attendance.card_taken();
         }
-        next.covered = (missed || next.covered) && next.game.turn() == turn;
+        next.covered = next.covered && next.game.turn() == turn && !next.is_over();
         next.after(applied)
     }
 
@@ -346,22 +351,10 @@ impl Play {
         if self.is_over() {
             return None;
         }
-        let State {
-            game,
-            seats,
-            covered,
-        } = &self.now;
-        let sitting = seats.get(usize::from(game.active()))?;
-        let mover = match sitting.holder {
-            Holder::Bot | Holder::GivenUp => Mover::Bot,
-            Holder::Person if *covered => Mover::Bot,
-            Holder::Person if self.solo => Mover::Unhurried,
-            Holder::Person if sitting.attendance.away() => Mover::Away,
-            Holder::Person => Mover::Person,
-        };
+        let (_, mover) = self.now.next_mover(self.solo)?;
         Some(Wait {
-            turn: game.turn(),
-            phase: game.phase(),
+            turn: self.now.game.turn(),
+            phase: self.now.game.phase(),
             mover,
         })
     }
@@ -410,6 +403,34 @@ impl Play {
 impl State {
     fn is_over(&self) -> bool {
         self.game.phase() == Phase::Over
+    }
+
+    // Human: In a turn that is the active seat. When the turns are over several seats decide about their gold at the same time: the server first makes the decisions that are its own, so that the clock of the people starts when only they are left, and is the same for all of them.
+    // Agent: READS game.active, game.deciding, seats, covered; RETURNS the first seat the server plays for, else the first person; None once nobody is waited for.
+    /// The seat that is waited for, and who makes its move.
+    fn next_mover(&self, solo: bool) -> Option<(u8, Mover)> {
+        let active = [self.game.active()];
+        let waiting: &[u8] = match self.game.phase() {
+            Phase::Turn | Phase::Choice => &active,
+            Phase::Purses => self.game.deciding(),
+            Phase::Over => &[],
+        };
+        let movers = waiting.iter().filter_map(|seat| {
+            let sitting = self.seats.get(usize::from(*seat))?;
+            let mover = match sitting.holder {
+                Holder::Bot | Holder::GivenUp => Mover::Bot,
+                Holder::Person if self.covered => Mover::Bot,
+                Holder::Person if solo => Mover::Unhurried,
+                Holder::Person if sitting.attendance.away() => Mover::Away,
+                Holder::Person => Mover::Person,
+            };
+            Some((*seat, mover))
+        });
+        let the_servers = |(_, mover): &(u8, Mover)| matches!(mover, Mover::Bot | Mover::Away);
+        movers
+            .clone()
+            .find(the_servers)
+            .or_else(|| movers.clone().next())
     }
 
     fn seat_of(&self, user: &UserId) -> Option<u8> {

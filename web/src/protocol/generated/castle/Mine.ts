@@ -7,7 +7,7 @@ import type { Outcome } from "./Outcome";
  */
 export type Mine = {
   /**
-   * Points so far.
+   * Points so far. After the last turn, the points as your castle lies.
    */
   points: number;
   /**
@@ -29,7 +29,7 @@ export type Mine = {
   }>;
   /**
    * The cards of the Castle row and then of the Village row, from left to right. Empty when
-   * there is no open spot, or the game is over.
+   * there is no open spot, or all turns are played.
    */
   offers: Array<Offer>;
   /**

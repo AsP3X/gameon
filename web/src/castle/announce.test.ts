@@ -84,6 +84,33 @@ describe('what is said aloud', () => {
     ]);
   });
 
+  it('is where the last gold went, and once that yours is to be placed', () => {
+    const { view } = sample('purses'),
+      spoke = (happened: Happening[], change: Partial<View> = {}): string[] =>
+        spoken({ ...view, happened, ...change }, table);
+    const asks = 'All turns are played. Say where your gold goes.';
+    expect(spoke([take(3, null, 0)])).toEqual(['Anne placed a card face down.', asks]);
+    // Somebody went away or came back: nothing happened.
+    expect(spoke([])).toEqual([]);
+    expect(
+      spoke([
+        { t: 'stow', seat: 1, gold: 3, left: 2 },
+        { t: 'purse', seat: 1, at: 0, gold: 3 },
+      ]),
+    ).toEqual(['Calico put 3 gold on purses and kept 2.']);
+    const leftover = { seats: [1], purses: null };
+    expect(
+      spoke(
+        [
+          { t: 'stow', seat: 0, gold: 3, left: 0 },
+          { t: 'purse', seat: 0, at: 2, gold: 3 },
+        ],
+        { leftover },
+      ),
+    ).toEqual(['You put 3 gold on purses.']);
+    expect(spoke([{ t: 'stow', seat: 0, gold: 0, left: 1 }], { leftover })).toEqual(['You kept 1 gold.']);
+  });
+
   it('tells of a key and of a row that closes, and does not call the turn again after your key', () => {
     expect(
       at(13, [

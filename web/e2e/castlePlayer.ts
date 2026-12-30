@@ -10,6 +10,7 @@
    what a cheater would, on the page's own connection, and how a network is taken away. */
 import type { Browser, BrowserContext, Locator, Page, WebSocketRoute } from 'playwright-core';
 import { GAME, MESSENGER } from '../src/castle/names';
+import { CARDS } from '../src/protocol/generated/castle';
 import type { ClientFrame, ServerFrame, TableInfo, View } from '../src/protocol/generated/castle';
 import { AT } from '../src/router/addresses';
 
@@ -65,7 +66,7 @@ export interface Lies {
 /** Where the page's main button is, and what of the page could be scrolled. */
 export interface Fit {
   turn: number;
-  at: 'before a card' | 'a card and a spot' | 'a choice opens' | 'a choice';
+  at: 'before a card' | 'a card and a spot' | 'a choice opens' | 'a choice' | 'the last gold';
   /** The main button lies inside the window. Null where there is none yet. */
   inside: boolean | null;
   scrolls: string[];
@@ -78,6 +79,8 @@ export interface How {
   down?: boolean;
   /** Look at every step whether the page fits its window. */
   watch?: boolean;
+  /** Take a card with a purse, if one can be had and you have none yet. */
+  purse?: boolean;
 }
 
 /**
@@ -329,7 +332,8 @@ export class CastlePlayer {
       const one = (s: string): HTMLElement | null => document.querySelector<HTMLElement>(s),
         all = (s: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(s)],
         choosing = one('.ct-castle [role="grid"]') != null,
-        choice = one('.ct-choice'),
+        // Where the last gold goes has a panel of its own (`stow`).
+        choice = one('.ct-choice:not(.ct-stow)'),
         main = one(choice ? '.ct-choice .ct-main' : '.ct-foot .ct-main');
       return {
         over: one('.cc-page') != null,
@@ -355,7 +359,7 @@ export class CastlePlayer {
    * what was to be measured has gone in the meantime: a choice closes with its answer.
    */
   private async measure(turn: number, at: Fit['at']): Promise<boolean> {
-    const choice = at === 'a choice opens' || at === 'a choice',
+    const choice = at === 'a choice opens' || at === 'a choice' || at === 'the last gold',
       fit = await this.page.evaluate((choice) => {
         if (choice && !document.querySelector('.ct-choice')) return null;
         const main = document.querySelector(choice ? '.ct-choice .ct-main' : '.ct-main')?.getBoundingClientRect(),
@@ -472,8 +476,11 @@ export class CastlePlayer {
             await until(() => this.accepted('castle.key') > keys, `${this.name} spends a key`, 3000);
           }
           key = undefined;
-        } else if (!see.picked) await this.reach(page.locator('.ct-near [data-card]').nth(n % 3));
-        else if (how.down && !see.down) await this.reach(this.button(/^Face down/));
+        } else if (!see.picked) {
+          const near = page.locator('.ct-near [data-card]'),
+            bag = how.purse ? this.purseInReach() : null;
+          await this.reach(bag === null ? near.nth(n % 3) : page.locator(`.ct-near [data-card="${bag}"]`));
+        } else if (how.down && !see.down) await this.reach(this.button(/^Face down/));
         else if (!see.spotChosen)
           await this.reach(page.locator('.ct-castle [role="grid"] .ct-put').nth((n * 2) % Math.max(1, see.spots)));
         else if (see.ready) await this.reach(page.locator('.ct-foot .ct-main'));
@@ -505,6 +512,49 @@ export class CastlePlayer {
       choices: asked.map((a, i) => (chosen[i]?.at ?? NaN) - a.at),
     });
     return 'played';
+  }
+
+  /** A card with a purse that you can take and pay, as long as you have none. */
+  private purseInReach(): number | null {
+    const { mine, seats, you } = this.view,
+      bag = (card: number | null): boolean => card !== null && (CARDS[card]?.purse ?? null) !== null;
+    if (seats[you]?.castle.some((c) => bag(c.card))) return null;
+    return mine.offers.find((o) => o.reach && o.payable && bag(o.card))?.card ?? null;
+  }
+
+  /**
+   * After the last turn: put 1 gold on the first of your purses, and send it. What lay on them and what you
+   * held before and after is the server's word. Null when you had no gold, or no purse with room.
+   * `look` is for a picture of it, before it is sent.
+   */
+  async stow(
+    look?: () => Promise<void>,
+  ): Promise<{ held: [was: number, is: number]; lies: [was: number, is: number] } | null> {
+    const { page } = this,
+      now = (): [held: number, lies: number] => {
+        const { seats, you } = this.view;
+        return [seats[you]?.gold ?? 0, (seats[you]?.castle ?? []).reduce((sum, c) => sum + (c.purse ?? 0), 0)];
+      };
+    await until(
+      () => this.view.phase === 'purses' || this.view.phase === 'over',
+      `${this.name} sees the last card fall`,
+      60_000,
+    );
+    if (!this.view.leftover?.purses) return null;
+    const [held, lies] = now(),
+      main = page.locator('.ct-stow .ct-main');
+    await main.waitFor();
+    if (await main.isEnabled()) throw new Error('Something was chosen before anybody chose');
+    await this.measure(10, 'the last gold');
+    await this.tap(page.locator('.ct-castle .ct-put').first());
+    await until(() => main.isEnabled(), `${this.name} has put 1 gold on a purse`, 3000);
+    await this.measure(10, 'the last gold');
+    await look?.();
+    await this.tap(main);
+    await until(() => this.accepted('castle.stow') > 0, `${this.name} has said where the gold goes`, 5000);
+    await until(() => !this.view.leftover?.purses, `${this.name} sees it`, 5000);
+    const [left, more] = now();
+    return { held: [held, left], lies: [lies, more] };
   }
 
   /* ---------- what is on screen ---------- */

@@ -27,14 +27,16 @@ pub use cards::{
     Area, CardId, CardInfo, Deck, Effect, Place, Score, Shield, Tally, Unit, card, cards,
 };
 pub use castle::{Castle, Placed, Player, Spot};
-pub use count::{Award, AwardGiven, CastleCount, Count, CountedCard, Moved, Winner};
+pub use count::{Award, AwardGiven, CastleCount, Count, CountedCard, Winner};
 pub use effects::{Gain, gains, price};
 pub use error::{CreateError, Rejection, ReplayError, StepError};
 pub use game::{Applied, Game, Happening, Intent, KeyUse, Phase, Step};
 pub use rng::Rng;
-pub use scoring::{Points, points_so_far};
-pub use sums::{CardPoints, Change, ChoiceOption, Held, Mine, Offer, Outcome, Part, PartKind};
-pub use view::{Choice, PlacedView, Row, Rows, Seat, View};
+pub use scoring::{Points, final_points, points_so_far};
+pub use sums::{
+    CardPoints, Change, ChoiceOption, Held, Mine, Offer, Outcome, Part, PartKind, Room,
+};
+pub use view::{Choice, Leftover, PlacedView, Row, Rows, Seat, View};
 
 #[cfg(test)]
 mod bot_tests;
@@ -44,6 +46,8 @@ mod card_tests;
 mod count_tests;
 #[cfg(test)]
 mod game_tests;
+#[cfg(test)]
+mod purse_tests;
 #[cfg(test)]
 mod testing;
 #[cfg(test)]

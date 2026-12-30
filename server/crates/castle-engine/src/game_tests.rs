@@ -10,7 +10,7 @@ use crate::rng::{index_below, shuffle};
 use crate::stage::{self, Setup};
 use crate::testing::{
     Dice, Habits, NoDice, any_move, choose, down, holding, id, ids, info, key, newcomers, other,
-    placed, play, play_out, setup, spot, staged, start, up, with_card_in_reach,
+    placed, play, play_out, setup, spot, staged, start, stow, up, with_card_in_reach,
 };
 use crate::{
     Applied, CardId, CreateError, Deck, Effect, Game, Happening, Intent, KeyUse, Phase, Player,
@@ -572,7 +572,7 @@ fn everyone_plays_nine_turns_and_then_it_is_over() {
                 assert!(before.turn() < 9 * u16::from(seats));
                 taken[usize::from(seat)] += 1;
             }
-            if after.turn() > before.turn() && after.phase() != Phase::Over {
+            if after.phase() == Phase::Turn && after.turn() > before.turn() {
                 assert_eq!(after.active(), (before.active() + 1) % seats);
             }
         });
@@ -586,7 +586,14 @@ fn everyone_plays_nine_turns_and_then_it_is_over() {
                 spot: spot(0, 0),
                 up: false,
             };
-            for intent in [key(KeyUse::Cards), key(KeyUse::Move), take, choose(0)] {
+            let every = [
+                key(KeyUse::Cards),
+                key(KeyUse::Move),
+                take,
+                choose(0),
+                stow(&[]),
+            ];
+            for intent in every {
                 refuse(&mut game, seat, intent, Rejection::NotNow);
             }
         }
@@ -627,7 +634,8 @@ fn a_refused_move_changes_nothing() {
             });
             let more = [key(KeyUse::Move), key(KeyUse::Cards)]
                 .into_iter()
-                .chain((0..12).map(choose));
+                .chain((0..12).map(choose))
+                .chain((0..9).flat_map(|at| [1, 6, 16].map(|much| stow(&[(at, much)]))));
             for intent in everything.chain(more) {
                 // On a copy, so that a move that is allowed doesn't change the game either.
                 let mut copy = game.clone();
@@ -639,7 +647,11 @@ fn a_refused_move_changes_nothing() {
                     refuse(&mut game, seat, intent, why);
                 }
                 let next = (seat + 1) % seats;
-                refuse(&mut game, next, intent, Rejection::NotYourTurn);
+                if game.phase() != Phase::Purses {
+                    refuse(&mut game, next, intent, Rejection::NotYourTurn);
+                } else if !game.deciding().contains(&next) {
+                    refuse(&mut game, next, intent, Rejection::NotNow);
+                }
             }
             assert_eq!(Game::replay(&steps).as_ref(), Ok(&game));
             let intent = any_move(&game, habits, &mut dice);
@@ -648,7 +660,7 @@ fn a_refused_move_changes_nothing() {
         }
     }
     // Every reason but the one for the wrong seat came up.
-    assert_eq!(seen.len(), 7, "{seen:?}");
+    assert_eq!(seen.len(), 8, "{seen:?}");
 }
 
 #[test]
@@ -662,6 +674,10 @@ fn every_rejection_has_its_code_and_message() {
         (Rejection::NoKey, "You have no key left."),
         (Rejection::KeyUsed, "You have used your key this turn."),
         (Rejection::BadOption, "Choose one of the options."),
+        (
+            Rejection::NoRoom,
+            "That purse has no room for so much gold.",
+        ),
     ] {
         let code = match rejection {
             Rejection::NotYourTurn => "NOT_YOUR_TURN",
@@ -913,7 +929,11 @@ fn the_sample_game_scores_81() {
             (count(after[0]), count(after[1])),
             "{turn}"
         );
-        assert_eq!(game.phase() == Phase::Over, number == 8);
+        assert_eq!(game.phase() == Phase::Purses, number == 8);
+        if number == 8 {
+            // The last 3 gold fill the Vicar's purse, because you say so.
+            play(&mut game, 0, stow(&[(2, 3)]));
+        }
         you = game.players[0].clone();
         points.push(points_so_far(&you).total);
     }
@@ -944,9 +964,9 @@ fn the_sample_game_scores_81() {
         ]
     );
     assert_eq!(last.keys, 4);
-    // 2 gold on each purse, and all that was paid: 5+3+0+4+2+1+2+5+1.
+    // 2 gold on each purse and the last 3, and all that was paid: 5+3+0+4+2+1+2+5+1.
     let purses = [2, 8].map(|at: usize| you.castle.cards()[at].purse);
-    assert_eq!((purses, you.paid), ([2, 2], 23));
+    assert_eq!((purses, you.gold, you.paid), ([5, 2], 0, 23));
 }
 
 // ---------------------------------------------------------------- the record
@@ -1018,6 +1038,10 @@ fn the_record_keeps_its_shape() {
             seat: 0,
             intent: choose(2),
         },
+        Step::Move {
+            seat: 1,
+            intent: stow(&[(2, 3), (8, 1)]),
+        },
     ];
     let stored = json!([
         { "t": "deal", "seats": 2, "first": 1, "castle": [6], "village": [48, 39] },
@@ -1026,6 +1050,8 @@ fn the_record_keeps_its_shape() {
         { "t": "move", "seat": 1, "intent":
             { "t": "take", "card": 6, "spot": { "row": -1, "col": 0 }, "up": true } },
         { "t": "move", "seat": 0, "intent": { "t": "choose", "option": 2 } },
+        { "t": "move", "seat": 1, "intent":
+            { "t": "stow", "gold": [0, 0, 3, 0, 0, 0, 0, 0, 1] } },
     ]);
     assert_eq!(serde_json::to_value(&steps).expect("json"), stored);
     let read: Vec<Step> = serde_json::from_value(stored).expect("steps");
@@ -1144,6 +1170,11 @@ fn what_happened_reads_as_the_contract_says() {
             at: 4,
             gold: 2,
         },
+        Happening::Stow {
+            seat: 3,
+            gold: 4,
+            left: 1,
+        },
         thrown(Some(2), Deck::Village, 1),
         thrown(None, Deck::Castle, 0),
         walked(Deck::Castle),
@@ -1158,6 +1189,7 @@ fn what_happened_reads_as_the_contract_says() {
           "row": 0, "col": 1, "paid": 0 },
         { "t": "gain", "seat": 0, "gold": 2, "keys": 0, "whose": 1, "from": [0, 3] },
         { "t": "purse", "seat": 0, "at": 4, "gold": 2 },
+        { "t": "stow", "seat": 3, "gold": 4, "left": 1 },
         { "t": "discard", "seat": 2, "deck": "village", "slot": 1 },
         { "t": "discard", "seat": null, "deck": "castle", "slot": 0 },
         { "t": "messenger", "to": "castle" },
@@ -1202,7 +1234,7 @@ fn what_happened_retells_every_move() {
             assert_each_card_is_somewhere_once(after);
         });
     }
-    assert_eq!(kinds.len(), 8, "{kinds:?}");
+    assert_eq!(kinds.len(), 9, "{kinds:?}");
 }
 
 /// [`gains`] is what a player is shown before a move. It has to be what the move then gives.
@@ -1452,9 +1484,14 @@ fn a_stage_refuses_what_cannot_be() {
     assert_eq!(after_a_move(0).err(), Some(CreateError::Castle));
     let game = with(&|_| {}).expect("a game");
     assert_eq!(now(&game), (4, 0, Phase::Turn));
-    // After the last turn the game is over.
+    // After the last turn whoever has gold and a purse is asked about it, or the game is over.
     let game = with(&|it| it.turn = 18).expect("a game");
-    assert_eq!(now(&game), (18, 0, Phase::Over));
+    assert_eq!(now(&game), (18, 0, Phase::Purses));
+    let game = with(&|it| {
+        it.turn = 18;
+        it.players[0].gold = 0;
+    });
+    assert_eq!(now(&game.expect("a game")), (18, 0, Phase::Over));
 }
 
 // ---------------------------------------------------------------- setting up and looking
@@ -1632,6 +1669,11 @@ impl Table {
             Happening::Purse { seat, at, gold } => {
                 assert!(gold > 0, "nothing on a purse is told");
                 self.seats[usize::from(seat)].2[usize::from(at)].3 += gold;
+            }
+            Happening::Stow { seat, gold, left } => {
+                let seat = &mut self.seats[usize::from(seat)];
+                seat.0 -= gold;
+                assert_eq!(seat.0, left);
             }
             Happening::Discard { deck, slot, .. } => {
                 self.row(deck).remove(usize::from(slot));

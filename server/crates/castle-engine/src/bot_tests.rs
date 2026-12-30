@@ -60,7 +60,7 @@ fn a_bot_never_makes_an_illegal_move() {
             match intent {
                 Intent::Key { kind } => keys[usize::from(kind == KeyUse::Cards)] += 1,
                 Intent::Choose { .. } => choices += 1,
-                Intent::Take { .. } => {}
+                Intent::Take { .. } | Intent::Stow { .. } => {}
             }
             game.apply(seat, intent, &mut dice)
                 .unwrap_or_else(|error| panic!("{level:?}, game {number}: {intent:?}: {error}"));
@@ -308,7 +308,7 @@ fn the_next_player_is_worked_out_as_the_engine_does() {
             crate::testing::Habits::ANY,
             &mut dice,
             |_, _, game| {
-                if game.phase() == Phase::Over {
+                if matches!(game.phase(), Phase::Purses | Phase::Over) {
                     return;
                 }
                 let you = game.active();
@@ -408,7 +408,7 @@ fn levels_are_in_order() {
                 .iter()
                 .position(|one| *one == level(seat))
                 .expect("a level");
-            points[of] += crate::points_so_far(player).total;
+            points[of] += crate::final_points(player).total;
             played[of] += 1;
         }
     }

@@ -216,11 +216,6 @@ main.cc-page button:focus-visible {
   padding-inline: 0.15em;
   font-size: calc(var(--s) * 0.56);
 }
-.cc-of-gold {
-  background: var(--c-paper);
-  box-shadow: inset 0 0 0 max(1px, 0.073em) var(--ink);
-  color: var(--ink);
-}
 .cc-whole .cc-share,
 .cc-purse .cc-share {
   right: auto;

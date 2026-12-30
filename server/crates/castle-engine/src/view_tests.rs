@@ -18,9 +18,9 @@ use crate::testing::{
 };
 use crate::{
     Award, AwardGiven, CardId, CardInfo, CastleCount, Change, Choice, ChoiceOption, Count, Deck,
-    Effect, Gain, Game, Happening, Held, Intent, KeyUse, Mine, Offer, Outcome, Part, PartKind,
-    Phase, Placed, PlacedView, Player, Row, Score, Seat, Spot, View, card, cards, points_so_far,
-    price, stage,
+    Effect, Gain, Game, Happening, Held, Intent, KeyUse, Leftover, Mine, Offer, Outcome, Part,
+    PartKind, Phase, Placed, PlacedView, Player, Points, Row, Score, Seat, Spot, View, card, cards,
+    final_points, points_so_far, price, stage,
 };
 
 /// Random games of a test. The plan's 300 are played in a release build. A debug build is much
@@ -558,11 +558,11 @@ fn an_offer_is_what_really_happens() {
             let copy = Game::replay(&steps).expect("a record");
             let seat = copy.active();
             let mine = view(&copy, seat).mine;
-            check_points(&mine, you(&copy, seat));
+            check_points(&mine, &standing(&copy, seat));
             if copy.phase() == Phase::Choice {
                 asked += 1;
                 check_options(&copy, seat, &mine);
-            } else {
+            } else if copy.phase() == Phase::Turn {
                 check_offers(&copy, seat, &mine);
                 let payable = mine.offers.iter().filter(|offer| offer.payable);
                 paid.extend(payable.map(|offer| offer.card));
@@ -580,15 +580,14 @@ fn an_offer_is_what_really_happens() {
     );
 }
 
-fn check_points(mine: &Mine, player: &Player) {
-    let points = points_so_far(player);
+fn check_points(mine: &Mine, points: &Points) {
     assert_eq!((mine.points, mine.keys), (points.total, points.keys));
     let cards: Vec<(usize, i32)> = mine
         .cards
         .iter()
         .map(|card| (usize::from(card.at), card.points))
         .collect();
-    let expected: Vec<(usize, i32)> = points.cards.into_iter().enumerate().collect();
+    let expected: Vec<(usize, i32)> = points.cards.iter().copied().enumerate().collect();
     assert_eq!(cards, expected);
 }
 
@@ -899,7 +898,7 @@ fn you_can_plan_on_anyones_turn() {
                 if planned.down.is_empty() {
                     assert_eq!(planned.offers, []);
                     let full = you(game, seat).castle.cards().len() == 9;
-                    assert!(full || game.phase() == Phase::Over);
+                    assert!(full || game.turn() == game.turns());
                 }
             }
         });
@@ -1064,7 +1063,7 @@ fn no_view_names_a_hidden_card() {
 /// Every number in `value` that can be a card. What else a number can be is listed here by its
 /// name, so a new field counts as a card until somebody says what it is.
 fn card_numbers(name: &str, value: &Value, found: &mut BTreeSet<u64>) {
-    const OTHERS: [&str; 32] = [
+    const OTHERS: [&str; 35] = [
         "you",
         "turn",
         "turns",
@@ -1097,6 +1096,9 @@ fn card_numbers(name: &str, value: &Value, found: &mut BTreeSet<u64>) {
         "place",
         "total",
         "value",
+        "seats",
+        "room",
+        "left",
     ];
     match value {
         Value::Number(number) if !OTHERS.contains(&name) => {
@@ -1185,11 +1187,25 @@ fn only_the_seat_that_chooses_gets_the_options() {
     assert!(own > 50 && others > 50, "{own}, {others}");
 }
 
+/// Every name in this value, however deep.
+fn names(value: &Value, found: &mut BTreeSet<String>) {
+    match value {
+        Value::Array(items) => items.iter().for_each(|item| names(item, found)),
+        Value::Object(fields) => {
+            for (name, value) in fields {
+                found.insert(name.clone());
+                names(value, found);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Before the count nothing outside `mine` and one's own options has a name that isn't known to be
 /// public, everybody is sent the same table, and `mine` is about one's own castle.
 #[test]
 fn a_rivals_points_are_not_sent_before_the_count() {
-    const PUBLIC: [&str; 38] = [
+    const PUBLIC: [&str; 41] = [
         "you",
         "turn",
         "turns",
@@ -1202,6 +1218,7 @@ fn a_rivals_points_are_not_sent_before_the_count() {
         "seats",
         "keyUses",
         "choice",
+        "leftover",
         "happened",
         "count", // the view
         "cards",
@@ -1218,6 +1235,7 @@ fn a_rivals_points_are_not_sent_before_the_count() {
         "purse", // a card in a castle
         "seat",
         "options", // a choice
+        "purses",  // the leftover gold
         "t",
         "use",
         "slot",
@@ -1226,28 +1244,17 @@ fn a_rivals_points_are_not_sent_before_the_count() {
         "whose",
         "from",
         "at",
-        "to", // what happened
+        "to",
+        "left", // what happened
         "mine",
     ];
-    fn names(value: &Value, found: &mut BTreeSet<String>) {
-        match value {
-            Value::Array(items) => items.iter().for_each(|item| names(item, found)),
-            Value::Object(fields) => {
-                for (name, value) in fields {
-                    found.insert(name.clone());
-                    names(value, found);
-                }
-            }
-            _ => {}
-        }
-    }
     for_every_view(GAMES, |game, happened, seat, view| {
         if game.phase() == Phase::Over {
             assert!(view.count.is_some());
             return;
         }
         assert_eq!(view.count, None);
-        let own = points_so_far(you(game, seat));
+        let own = standing(game, seat);
         assert_eq!((view.mine.points, view.mine.keys), (own.total, own.keys));
 
         let mut public = view.clone();
@@ -1260,6 +1267,9 @@ fn a_rivals_points_are_not_sent_before_the_count() {
         };
         if let Some(choice) = &mut public.choice {
             choice.options = None;
+        }
+        if let Some(leftover) = &mut public.leftover {
+            leftover.purses = None;
         }
         let mut sent = json!(public);
         sent["mine"] = Value::Null;
@@ -1280,6 +1290,9 @@ fn a_rivals_points_are_not_sent_before_the_count() {
             }
             if first["choice"] != Value::Null {
                 first["choice"]["options"] = Value::Null;
+            }
+            if first["leftover"] != Value::Null {
+                first["leftover"]["purses"] = Value::Null;
             }
             assert_eq!(first, sent);
         }
@@ -1314,6 +1327,7 @@ fn the_types_read_as_the_contract_says() {
         Outcome::decl(&cfg),
         Part::decl(&cfg),
         ChoiceOption::decl(&cfg),
+        Leftover::decl(&cfg),
         Count::decl(&cfg),
         CastleCount::decl(&cfg),
         AwardGiven::decl(&cfg),
@@ -1560,6 +1574,15 @@ fn everyone(game: &Game) -> std::ops::Range<u8> {
 
 fn you(game: &Game, seat: u8) -> &Player {
     &game.players[usize::from(seat)]
+}
+
+/// What the castle of `seat` is worth now: with the gold they hold where it could go, until they
+/// have to say where it goes.
+fn standing(game: &Game, seat: u8) -> Points {
+    match game.phase() {
+        Phase::Turn | Phase::Choice => points_so_far(you(game, seat)),
+        Phase::Purses | Phase::Over => final_points(you(game, seat)),
+    }
 }
 
 /// The view of every seat after the deal and after every move of random games, up to the count. In

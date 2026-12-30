@@ -13,7 +13,7 @@ pub enum Rejection {
     NotNow,
     /// The card is not in the Messenger's row.
     NotInReach,
-    /// The card costs more gold than the player has.
+    /// The card costs more gold than the player has, or they put more on their purses.
     CannotPay,
     /// The spot is taken, touches no card, or makes the castle too wide or too high.
     BadSpot,
@@ -23,6 +23,8 @@ pub enum Rejection {
     KeyUsed,
     /// The open choice has no such option.
     BadOption,
+    /// More gold for a card than its purse has room for. A card without a purse has none.
+    NoRoom,
 }
 
 impl Rejection {
@@ -37,7 +39,8 @@ impl Rejection {
             | Self::BadSpot
             | Self::NoKey
             | Self::KeyUsed
-            | Self::BadOption => "ILLEGAL_MOVE",
+            | Self::BadOption
+            | Self::NoRoom => "ILLEGAL_MOVE",
         }
     }
 
@@ -53,6 +56,7 @@ impl Rejection {
             Self::NoKey => "You have no key left.",
             Self::KeyUsed => "You have used your key this turn.",
             Self::BadOption => "Choose one of the options.",
+            Self::NoRoom => "That purse has no room for so much gold.",
         }
     }
 }

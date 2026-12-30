@@ -4,6 +4,7 @@ import type { Count } from "./Count";
 import type { Deck } from "./Deck";
 import type { Happening } from "./Happening";
 import type { KeyUse } from "./KeyUse";
+import type { Leftover } from "./Leftover";
 import type { Mine } from "./Mine";
 import type { Phase } from "./Phase";
 import type { Row } from "./Row";
@@ -30,7 +31,7 @@ export type View = {
    */
   phase: Phase;
   /**
-   * The seat whose turn it is.
+   * The seat whose turn it is. In the phase `purses` the first of `leftover.seats`.
    */
   active: number;
   /**
@@ -62,6 +63,10 @@ export type View = {
    * The open decision.
    */
   choice: Choice | null;
+  /**
+   * Who still has to put gold on their purses. `None` in every phase but `purses`.
+   */
+  leftover: Leftover | null;
   /**
    * The numbers about your own castle.
    */

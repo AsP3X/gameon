@@ -76,6 +76,20 @@ export type Happening = {
    */
   from: Array<number>;
 } | {
+  "t": "stow";
+  /**
+   * Who.
+   */
+  seat: number;
+  /**
+   * How much left their counter for their purses.
+   */
+  gold: number;
+  /**
+   * How much they keep.
+   */
+  left: number;
+} | {
   "t": "purse";
   /**
    * In whose castle.

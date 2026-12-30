@@ -1,7 +1,7 @@
 //! The finish: what each castle is worth, card by card, the places and the awards.
 //!
 //! The shapes are "The count" in `docs/castle-protocol.md`, the rules "The finish" in the design.
-//! Points come from [`scoring`](crate::points_so_far); here they are only taken apart.
+//! Points come from [`scoring`](crate::final_points); here they are only taken apart.
 
 use std::cmp::Reverse;
 
@@ -10,7 +10,7 @@ use ts_rs::TS;
 
 use crate::cards::{CardId, Score, Shield};
 use crate::castle::{Castle, Placed, Player, small};
-use crate::scoring::{points, points_so_far, with_loose_gold};
+use crate::scoring::{final_points, points};
 use crate::sums::CardPoints;
 
 /// The finish of a game. Everybody gets the same.
@@ -34,31 +34,17 @@ pub struct Count {
 pub struct CastleCount {
     /// Whose castle.
     pub seat: u8,
-    /// The leftover gold that ran onto purses.
-    #[ts(inline)]
-    pub moved: Vec<Moved>,
     /// All cards in reading order, top row first, from left to right.
     #[ts(inline)]
     pub cards: Vec<CountedCard>,
     /// Points from keys.
     pub keys: i32,
-    /// Gold left outside purses. It breaks ties.
+    /// Gold left outside purses. It scores nothing and breaks ties.
     pub gold: u8,
     /// All points.
     pub total: i32,
     /// 1 for first. Those who share a place have the same number.
     pub place: u8,
-}
-
-/// Gold that ran onto a purse at the end.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(rename_all = "camelCase")]
-pub struct Moved {
-    /// The place of the card in its castle.
-    pub at: u8,
-    /// How much.
-    pub gold: u8,
 }
 
 /// One card's score, taken apart.
@@ -136,48 +122,36 @@ impl Award {
 }
 
 // Human: Only for a game that is over: it tells everybody everyone's points. The most points win, then the most gold outside purses, then the place is shared.
-// Agent: READS the players as they stood after the last turn, gold not yet on purses; RETURNS one CastleCount a seat; the caller makes sure the phase is Over.
+// Agent: READS the players as they decided about their gold, and moves none of it; RETURNS one CastleCount a seat; the caller makes sure the phase is Over.
 /// The finish of a game that is over.
 pub(crate) fn count(players: &[Player]) -> Count {
-    let finals: Vec<Player> = players.iter().map(with_loose_gold).collect();
-    let results: Vec<(i32, u8)> = finals
+    let results: Vec<(i32, u8)> = players
         .iter()
-        .map(|player| (points_so_far(player).total, player.gold))
+        .map(|player| (final_points(player).total, player.gold))
         .collect();
     let castles: Vec<CastleCount> = (0u8..)
-        .zip(players.iter().zip(&finals).zip(&results))
-        .map(|(seat, ((before, player), result))| {
+        .zip(players.iter().zip(&results))
+        .map(|(seat, (player, result))| {
             let better = results.iter().filter(|other| *other > result).count();
-            count_castle(seat, before, player, small(better + 1))
+            count_castle(seat, player, small(better + 1))
         })
         .collect();
     let mut order: Vec<(u8, u8)> = castles.iter().map(|one| (one.place, one.seat)).collect();
     order.sort_by_key(|(place, _)| Reverse(*place));
     Count {
         order: order.into_iter().map(|(_, seat)| seat).collect(),
-        awards: awards(&finals, &castles),
+        awards: awards(players, &castles),
         castles,
     }
 }
 
-/// `before` is the player as the last turn left them, `player` the same with the gold on purses.
-fn count_castle(seat: u8, before: &Player, player: &Player, place: u8) -> CastleCount {
-    let points = points_so_far(player);
-    let purses = before.castle.cards().iter().zip(player.castle.cards());
-    let moved = (0u8..)
-        .zip(purses)
-        .map(|(at, (old, new))| Moved {
-            at,
-            gold: new.purse.saturating_sub(old.purse),
-        })
-        .filter(|moved| moved.gold > 0)
-        .collect();
+fn count_castle(seat: u8, player: &Player, place: u8) -> CastleCount {
+    let points = final_points(player);
     let scored = player.castle.cards().iter().zip(&points.cards);
     let mut cards: Vec<(u8, (&Placed, &i32))> = (0u8..).zip(scored).collect();
     cards.sort_by_key(|(_, (placed, _))| placed.spot);
     CastleCount {
         seat,
-        moved,
         cards: cards
             .into_iter()
             .map(|(at, (placed, points))| CountedCard {
@@ -194,7 +168,7 @@ fn count_castle(seat: u8, before: &Player, player: &Player, place: u8) -> Castle
 }
 
 // Human: The castle is laid down once more, card by card in reading order. What the score grows by when a card comes down is that card's share. A card that added nothing itself is listed with 0 when the score would be lower without it, like the first two of three.
-// Agent: READS one card and its owner with the gold on purses; CALLS scoring::points for each part of the castle; RETURNS shares that add up to the card's points, or an empty list when no card was counted.
+// Agent: READS one card and its owner; CALLS scoring::points for each part of the castle; RETURNS shares that add up to the card's points, or an empty list when no card was counted.
 fn shares(scoring: Placed, player: &Player) -> Vec<CardPoints> {
     let Some(info) = scoring.front() else {
         return Vec::new();
@@ -232,7 +206,7 @@ fn shares(scoring: Placed, player: &Player) -> Vec<CardPoints> {
 }
 
 // Human: Every award that somebody earned, as in Skull King: one player can have several. Three who are equal get none, and neither does a 0.
-// Agent: READS the players with the gold on purses and their counts, both by seat; RETURNS the awards given in the order of Award::ALL.
+// Agent: READS the players and their counts, both by seat; RETURNS the awards given in the order of Award::ALL.
 fn awards(players: &[Player], castles: &[CastleCount]) -> Vec<AwardGiven> {
     let mut given: Vec<AwardGiven> = Vec::new();
     for award in Award::ALL {

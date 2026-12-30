@@ -23,10 +23,12 @@ import { useSizes } from './measures';
 import { useMotion } from './motion';
 import { gainOf, lastMove } from './moves';
 import type { Move } from './moves';
+import { waitsFor } from './own';
 import type { Own } from './own';
 import { Rivals } from './Rivals';
 import { RivalSheet } from './RivalSheet';
 import { Rows } from './Rows';
+import { Stow, useStow } from './Stow';
 import { decides, downGives, leavesOpen, losesOn, samePlace, signed, sumLine } from './sums';
 import { inRows, offerOf, useTaking } from './taking';
 import { Top } from './Top';
@@ -49,7 +51,8 @@ export interface TableProps {
 }
 
 /** Every move changes one of these. */
-const mark = ({ turn, phase, seats }: View): string => [turn, phase, ...seats.map((s) => s.keys)].join(' ');
+const mark = ({ turn, phase, seats, leftover }: View): string =>
+  [turn, phase, ...seats.map((s) => s.keys), 'gold', ...(leftover?.seats ?? [])].join(' ');
 
 /**
  * The last move anybody made, and what it brought you. Later views may tell of none: then it is still the
@@ -109,6 +112,7 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
     last = useLastMove(view, forYou),
     hand = useTaking(view, send, own),
     decision = useDecision(view, hand.busy),
+    stowing = useStow(view, hand.busy),
     [asking, setAsking] = useState(false),
     [sheet, setSheet] = useState<Sheet>(null),
     asked = useRef(false),
@@ -129,7 +133,7 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
   const { picked, busy } = hand,
     turn = yourTurn(view),
     first = firstOf(view),
-    yours = view.active === view.you,
+    yours = waitsFor(view, view.you),
     taking = yours && view.phase === 'turn',
     // Your spots are open to plan with on other players' turns, up to your last one.
     planning = !yours && turn.away !== null;
@@ -145,7 +149,12 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
 
   // While the Messenger still walks, the row you take from is not known on the page yet.
   const walking = stand !== null && stand.messenger !== view.messenger;
-  useFollow(box, decision ? 'choice' : taking && !walking ? 'rows' : null, view.turn, !decision && picked !== null);
+  useFollow(
+    box,
+    decision || stowing ? 'choice' : taking && !walking ? 'rows' : null,
+    view.turn,
+    !decision && picked !== null,
+  );
 
   // Escape puts the card back, wherever the keyboard is, unless something open above it takes the key.
   const { back } = hand,
@@ -200,6 +209,8 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
 
   const rows = decision ? (
     <Choice key="rows" view={view} sizes={sizes} decision={decision} busy={busy} onDecide={hand.decide} />
+  ) : stowing ? (
+    <Stow key="rows" view={view} sizes={sizes} stowing={stowing} busy={busy} onStow={hand.stow} />
   ) : (
     <Rows
       key="rows"
@@ -250,7 +261,7 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
     />
   );
 
-  const news = hand.said ?? (own.forced && !picked && !decision ? FORCED : null),
+  const news = hand.said ?? (own.forced && !picked && !decision && !stowing ? FORCED : null),
     whose = (
       <WhoseTurn
         view={view}
@@ -308,13 +319,13 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
             : undefined
         }
         after={{
-          points: there?.points,
-          gold: agreed(there ? [there] : spots, 'gold', asks),
+          points: there?.points ?? stowing?.after?.points,
+          gold: stowing?.after?.gold ?? agreed(there ? [there] : spots, 'gold', asks),
           keys: agreed(there ? [there] : spots, 'keys', asks),
         }}
         falls={there ? losesOn(there, view) : picked?.up ? offer?.loses : undefined}
         asks={decision?.asks}
-        purses={decision?.purses}
+        purses={decision?.purses ?? stowing?.purses}
         why={
           there ? (
             <Sum of={there} limit={sizes.line} most={asks !== undefined} />

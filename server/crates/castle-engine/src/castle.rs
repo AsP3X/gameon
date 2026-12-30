@@ -10,7 +10,7 @@ use crate::cards::{Area, CardId, CardInfo, Deck, Effect, Place, Shield, Tally, c
 /// Rows and columns of a full castle.
 const SIDE: i16 = 3;
 /// Spots of a full castle.
-const SPOTS: usize = 9;
+pub(crate) const SPOTS: usize = 9;
 
 /// A place in a castle, counted from its first card at 0,0. Rows grow downward, columns to the
 /// right. Spots order as they are read: top row first, left to right.
@@ -131,6 +131,13 @@ pub struct Player {
     pub castle: Castle,
     /// All gold paid for cards so far.
     pub paid: u16,
+}
+
+impl Player {
+    /// Whether they hold gold that a purse of theirs has room for.
+    pub(crate) fn has_gold_to_place(&self) -> bool {
+        self.gold > 0 && self.castle.cards().iter().any(|placed| placed.room() > 0)
+    }
 }
 
 impl Castle {

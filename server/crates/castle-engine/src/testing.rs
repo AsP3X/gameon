@@ -6,6 +6,7 @@
 use std::collections::BTreeSet;
 
 pub(crate) use crate::card_tests::{holding, id, info, placed, spot};
+use crate::castle::SPOTS;
 use crate::rng::index_below;
 use crate::stage::{self, Setup};
 use crate::{
@@ -156,6 +157,26 @@ pub(crate) const fn choose(option: u8) -> Intent {
     Intent::Choose { option }
 }
 
+/// Gold for the cards at these places, and none for the others.
+pub(crate) fn stow(on: &[(usize, u8)]) -> Intent {
+    let mut gold = [0; SPOTS];
+    for &(at, much) in on {
+        gold[at] = much;
+    }
+    Intent::Stow { gold }
+}
+
+/// Everybody who still holds gold after the last turn puts all they can on their purses, as a bot
+/// does.
+pub(crate) fn stow_everything(game: &mut Game) {
+    while game.phase() == Phase::Purses {
+        let seat = game.active();
+        let view = game.view(seat, &[]).expect("a view");
+        let intent = crate::choose(&view, crate::BotLevel::Normal, &mut NoDice).expect("a move");
+        play(game, seat, intent);
+    }
+}
+
 /// An allowed move that needs no shuffle.
 pub(crate) fn play(game: &mut Game, seat: u8, intent: Intent) -> Vec<Happening> {
     let applied = game
@@ -191,6 +212,16 @@ pub(crate) fn any_move(game: &Game, habits: Habits, dice: &mut Dice) -> Intent {
         let options = game.options(seat).len();
         assert!(options > 1, "a choice has something to choose from");
         return choose(u8::try_from(index_below(dice, options)).expect("small"));
+    }
+    if game.phase() == Phase::Purses {
+        // Anything from nothing to all that fits.
+        let (mut gold, mut left) = ([0; SPOTS], player.gold);
+        for (on, placed) in gold.iter_mut().zip(player.castle.cards()) {
+            let most = usize::from(placed.room().min(left));
+            *on = u8::try_from(index_below(dice, most + 1)).expect("small");
+            left -= *on;
+        }
+        return Intent::Stow { gold };
     }
     if player.keys > 0 && !game.key_used {
         let either = [KeyUse::Cards, KeyUse::Move][index_below(dice, 2)];

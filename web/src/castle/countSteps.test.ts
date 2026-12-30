@@ -41,7 +41,6 @@ function staged(slugs: (string | null)[], points: number, counted: [number, numb
     const card = slug === null ? null : idOf(slug);
     return { row: Math.floor(i / 3), col: i % 3, card, purse: card === null ? null : (CARDS[card]?.purse ?? null) };
   });
-  count.moved = [];
   count.cards = slugs.map((_, at) => ({
     at,
     points: at ? 0 : points,
@@ -64,14 +63,14 @@ describe('the steps of the count', () => {
     expect(seats).toEqual([...seats].sort((a, b) => b - a));
   });
 
-  it('take in each castle the gold first, then nine cards in reading order, then the keys', () => {
+  it('take in each castle its nine cards in reading order, then the keys', () => {
     const view = over(),
       steps = countSteps(view);
     for (const { seat } of view.seats.map((_, i) => ({ seat: i }))) {
       const castle = view.seats[seat]?.castle ?? [];
       const of = steps.filter((s) => s.seat === seat).map((s) => s.scores);
-      expect([of[0], of[10], of.length]).toEqual(['purses', 'keys', 11]);
-      const places = of.slice(1, 10).map((at) => castle[at as number]);
+      expect([of[9], of.length]).toEqual(['keys', 10]);
+      const places = of.slice(0, 9).map((at) => castle[at as number]);
       const read = [...places].sort((a, b) => (a?.row ?? 0) - (b?.row ?? 0) || (a?.col ?? 0) - (b?.col ?? 0));
       expect(places).toEqual(read);
     }
@@ -88,8 +87,7 @@ describe('the steps of the count', () => {
   it('never go down inside a castle, and begin each at nothing', () => {
     for (const [i, step] of countSteps(over()).entries()) {
       const before = countSteps(over())[i - 1];
-      if (step.scores === 'purses') expect(step.total).toBe(0);
-      else expect(step.total).toBeGreaterThanOrEqual(before?.total ?? 0);
+      expect(step.total).toBeGreaterThanOrEqual(before?.seat === step.seat ? before.total : 0);
     }
   });
 
@@ -123,21 +121,6 @@ describe('the steps of the count', () => {
       expect(step.ringed.reduce((n, r) => n + (r.gives ?? 0), 0)).toBe(card.points);
     }
     expect(counting).toBeGreaterThan(15);
-  });
-
-  it('run the leftover gold onto the purses, and say what stays outside', () => {
-    const view = over();
-    const first = (seat: number): CountStep | undefined => countSteps(view).find((s) => s.seat === seat);
-    expect(first(0)?.ringed).toEqual([{ at: 2, on: 'purse', gives: 3 }]);
-    expect(first(0)?.says).toBe('Leftover gold fills the purses');
-    expect(first(0)?.why).toBe('Each purse takes what it has room for');
-    expect(first(1)?.why).toBe('10 gold finds no room and scores nothing');
-    // Nothing moved, and nothing was left.
-    expect(first(2)?.ringed).toEqual([]);
-    expect(first(2)?.says).toBe('No gold for the purses');
-    expect(first(2)?.why).toBe('None is left over');
-    countOf(view, 2).gold = 4;
-    expect(first(2)?.why).toBe('4 gold stays outside a purse and scores nothing');
   });
 
   it('count the keys last', () => {

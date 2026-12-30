@@ -3,7 +3,9 @@
 
    While you choose a spot it also shows what would become of them: the numbers before and after, the
    cards that lose points, and on each open spot a button (Spots.tsx). While a card of yours asks which
-   purses to fill, the purses are the buttons. */
+   purses to fill, or your last gold is yours to place, the purses are the buttons.
+
+   A purse always shows the gold that lies on it. Gold you hold never lies there by itself. */
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '../gameon/icons';
 import { CARDS } from '../protocol/generated/castle';
@@ -12,7 +14,7 @@ import { CardBack, CastleCard } from './cards';
 import type { Sizes } from './measures';
 import { DECK_NAME } from './names';
 import { spokenPlaced } from './sentences';
-import { purseFill, shape } from './shape';
+import { shape } from './shape';
 import { CoinSign, DeckSign, KeySign } from './signs';
 import { Spot, useStops } from './Spots';
 import type { Choosing } from './Spots';
@@ -24,6 +26,8 @@ export interface Purses {
   open: number[];
   chosen: number[];
   onTap: (at: number) => void;
+  /** With the gold where you have put it: what lies on a card's purse, and its points where they change. */
+  shown?: (at: number) => { purse: number; points: number | undefined };
 }
 
 export interface CastleProps {
@@ -66,6 +70,16 @@ const NOW: Sentence = {
   whole: ['What you would score if the game ended now', 21.5],
   brief: ['If the game ended now', 10.8],
 };
+/** The same while you hold gold that a purse has room for: nothing has put it there. */
+const COUNTED: Sentence = {
+  whole: ['Your score now if you put your gold on purses', 21.3],
+  brief: ['If you put your gold on purses', 14],
+};
+/** Once all turns are played. */
+const LIES: Sentence = {
+  whole: ['What your castle scores as it lies', 15.4],
+  brief: ['As your castle lies', 8.5],
+};
 /** What the numbers on the spots are: `most` for a card that leaves you a decision. */
 export const EACH: Record<'what' | 'most', Sentence> = {
   what: {
@@ -102,6 +116,8 @@ export function Castle(p: CastleProps) {
     cards = you?.castle ?? [],
     lines = shape(cards, choosing !== undefined),
     { rows, cols } = lines,
+    room = cards.some(({ card, purse }) => card !== null && purse !== null && purse < (CARDS[card]?.purse ?? 0)),
+    now = view.leftover ? LIES : room && you?.gold ? COUNTED : NOW,
     // Places that cannot be used are left out where there are more than three by three to look at.
     large = rows.length > 3 || cols.length > 3,
     yours = view.active === view.you && view.phase === 'turn',
@@ -111,12 +127,10 @@ export function Castle(p: CastleProps) {
 
   const placed = (own: Placed, at: number, name: string): ReactNode => {
     const card = own.card === null ? undefined : CARDS[own.card],
-      points = view.mine.cards.find((c) => c.at === at)?.points ?? null,
+      put = purses?.open.includes(at) ? purses.shown?.(at) : undefined,
+      points = put?.points ?? view.mine.cards.find((c) => c.at === at)?.points ?? null,
       falls = p.falls?.find((f) => f.at === at),
-      worth = falls?.after ?? points,
-      // Asked which purses to fill, you see what really lies on each: by its points a purse that your
-      // loose gold will fill at the end is full, and nobody would ask about it.
-      purse = card?.purse == null || worth === null || purses ? own.purse : purseFill(worth),
+      purse = put?.purse ?? own.purse,
       place = <span className="go-sr">{name}</span>;
     if (!card)
       return (
@@ -224,7 +238,7 @@ export function Castle(p: CastleProps) {
           </>
         )}
       </p>
-      <p className="ct-why">{p.why ?? <Says of={NOW} sizes={sizes} />}</p>
+      <p className="ct-why">{p.why ?? <Says of={now} sizes={sizes} />}</p>
       <div
         className="ct-grid"
         role={choosing && 'grid'}

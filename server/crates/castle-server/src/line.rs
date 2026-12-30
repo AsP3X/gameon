@@ -160,7 +160,8 @@ impl From<StepError> for Refusal {
                     | Rejection::BadSpot
                     | Rejection::NoKey
                     | Rejection::KeyUsed
-                    | Rejection::BadOption => ErrorCode::IllegalMove,
+                    | Rejection::BadOption
+                    | Rejection::NoRoom => ErrorCode::IllegalMove,
                 },
                 message: rejection.message(),
                 closes: false,

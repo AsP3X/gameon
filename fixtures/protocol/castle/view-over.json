@@ -31,7 +31,7 @@
     },
     "seats": [
       {
-        "gold": 3,
+        "gold": 0,
         "keys": 4,
         "castleOff": 2,
         "villageOff": 0,
@@ -52,7 +52,7 @@
             "row": -2,
             "col": 0,
             "card": 48,
-            "purse": 2
+            "purse": 5
           },
           {
             "row": 0,
@@ -93,7 +93,7 @@
         ]
       },
       {
-        "gold": 11,
+        "gold": 10,
         "keys": 2,
         "castleOff": 1,
         "villageOff": 0,
@@ -102,7 +102,7 @@
             "row": 0,
             "col": 0,
             "card": 0,
-            "purse": 2
+            "purse": 3
           },
           {
             "row": 0,
@@ -217,7 +217,7 @@
         ]
       },
       {
-        "gold": 12,
+        "gold": 9,
         "keys": 3,
         "castleOff": 2,
         "villageOff": 4,
@@ -232,7 +232,7 @@
             "row": 0,
             "col": 1,
             "card": 43,
-            "purse": 2
+            "purse": 5
           },
           {
             "row": 0,
@@ -281,6 +281,7 @@
     ],
     "keyUses": [],
     "choice": null,
+    "leftover": null,
     "mine": {
       "points": 81,
       "keys": 4,
@@ -327,29 +328,16 @@
     },
     "happened": [
       {
-        "t": "take",
+        "t": "stow",
         "seat": 3,
-        "deck": "village",
-        "slot": 0,
-        "up": false,
-        "card": null,
-        "row": -1,
-        "col": -1,
-        "paid": 0
+        "gold": 3,
+        "left": 9
       },
       {
-        "t": "gain",
+        "t": "purse",
         "seat": 3,
-        "gold": 6,
-        "keys": 2,
-        "whose": 3,
-        "from": []
-      },
-      {
-        "t": "fill",
-        "deck": "village",
-        "slot": 2,
-        "card": 40
+        "at": 1,
+        "gold": 3
       }
     ],
     "count": {
@@ -362,12 +350,6 @@
       "castles": [
         {
           "seat": 0,
-          "moved": [
-            {
-              "at": 2,
-              "gold": 3
-            }
-          ],
           "cards": [
             {
               "at": 6,
@@ -483,12 +465,6 @@
         },
         {
           "seat": 1,
-          "moved": [
-            {
-              "at": 0,
-              "gold": 1
-            }
-          ],
           "cards": [
             {
               "at": 8,
@@ -611,7 +587,6 @@
         },
         {
           "seat": 2,
-          "moved": [],
           "cards": [
             {
               "at": 8,
@@ -714,12 +689,6 @@
         },
         {
           "seat": 3,
-          "moved": [
-            {
-              "at": 1,
-              "gold": 3
-            }
-          ],
           "cards": [
             {
               "at": 8,

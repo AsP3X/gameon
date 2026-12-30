@@ -187,4 +187,18 @@ export type ClientFrame = {
    * The place of the option in `choice.options`, from 0.
    */
   option: number;
+} | {
+  "t": "castle.stow";
+  /**
+   * The frame's number.
+   */
+  id: number;
+  /**
+   * `view.turn` as the player saw it.
+   */
+  turn: number;
+  /**
+   * How much goes on each of your nine cards, by its place in your castle.
+   */
+  gold: number[];
 };

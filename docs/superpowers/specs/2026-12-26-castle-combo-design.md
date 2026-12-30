@@ -119,6 +119,8 @@ server can send each player exactly what every possible move would give, so the 
 | `Castle-Choice`, `Castle-Phone-Choice` | 1440 × 900, 390 × 844 | An effect that asks you to choose: gold on your purse, or keys, with the reasons and the points under each |
 | `Castle-Choice-Discard`, `Castle-Phone-Choice-Discard`, `Castle-Small-Choice-Discard` | 1440 × 900, 390 × 844, 360 × 664 | The Gravedigger: one of three cards to throw away, one chosen |
 | `Castle-Choice-Purses`, `Castle-Phone-Choice-Purses` | 1440 × 900, 390 × 844 | The Steward: two purses to fill, tapped in your castle. Both chosen on the wide one, one of two on the phone |
+| `Castle-Last-gold`, `Castle-Phone-Last-gold` | 1440 × 900, 390 × 844 | After the ninth turn: where the gold you have left goes. Nothing chosen on the wide one, 2 gold put on purses by tapping on the phone |
+| `Castle-Last-gold-Waiting` | 1416 × 176 | The foot while others still say where their gold goes: several of them, one, and on a phone |
 | `Castle-Out-of-reach`, `Castle-Phone-Out-of-reach` | 1440 × 900, 390 × 844 | Your turn with a card picked in the row the Messenger isn't at |
 | `Castle-Notices`, `Castle-Phone-Notices` | 1602 × 640, 1266 × 520 | The foot five times: the picked card was taken, a move was refused, no connection, and a move got lost, on your turn and under a choice |
 | `Castle-Clock`, `Castle-Phone-Clock` | 2436 × 332, 2094 × 272 | Your own clock at the right end of the foot: on your turn, beside the button, in the last 15 seconds with the number, under a choice. And another player's last 15 seconds, round their picture |
@@ -197,7 +199,8 @@ button. On a wide screen the rows, your castle and the rivals' castles stand sid
 - The three cards you may take always stay bright, also while one of them is picked, so you can go on
   comparing. The picked one rises 8 px and gets a green outline. Only the other row is dimmed.
 - In a castle a card shows only its scoring sign and what it is worth now. Its effect is over. A card
-  with a purse shows how full that purse counts ("3 of 5") instead of the sign.
+  with a purse shows the gold that lies on it ("3 of 5") instead of the sign. Gold you only hold is
+  never shown on a purse: you put it there yourself, after the last turn.
 - Your gold, keys, discounts and points stand in one line above your castle. Under the points is
   always one line that explains them.
 - Rivals show gold, keys and a small castle, with a face-down card in the blue and gold of the back.
@@ -244,19 +247,24 @@ Nine effects can ask for a decision:
 Nothing is chosen beforehand: the button reads "Choose one" until you do. Gold for a purse says so
 ("It stays on your purse"), because it never reaches your counter.
 
+One decision is no effect: after the ninth turn everybody with gold left and room on a purse says where
+that gold goes (see The finish).
+
 "Neighbour" means the player to your left or right, whichever gives more. The server picks the
 better one; there is never a reason to want less.
 
 ### Points so far
 
 "23 points so far" means: the score if the game ended now, by the end rules, with loose gold counted
-into purses and one point per key. A position ("bottom row") counts only once it is settled: rows
+into purses and one point per key. The gold is not on the purses: this is what your castle is worth if
+you put it there after the last turn, and the line under the points says so. A position ("bottom row") counts only once it is settled: rows
 when the castle is three high, columns when it is three wide. The number on a spot is the points so
 far after placing there, minus the points so far now. If the card asks for a decision, the number
 takes the choice that gives the most points.
 
 **Every number has a reason.** The line under the points reads "What you would score if the game ended
-now" when nothing is picked, "Each number is what your whole score gains there" once a card is picked,
+now" when nothing is picked, or "Your score now if you put your gold on purses" while you hold gold and
+have a purse with room. It reads "Each number is what your whole score gains there" once a card is picked,
 and the sum itself once a spot is chosen. The sum names the card, the keys gained, and every other
 card whose points change: "+6 = Philosopher 10 − 4 from the Vicar (2 gold spent)". A card that would
 lose points shows it on its badge in orange, "10 → 6", as soon as the loss is certain. If the sum is
@@ -307,7 +315,14 @@ move. (My call; Ocho has no clock today.)
 
 ## The finish
 
-1. "The last card is down." Leftover gold runs onto the purses, up to each one's limit.
+1. "All turns are played. Say where your gold goes." Everybody with gold left and room on a purse decides
+   that for themselves, all at the same time, with one clock of 30 seconds (none in solo). A tap on a
+   purse in your castle puts 1 gold on it; a tap on a full one takes yours back. Two buttons do it at
+   once: all that fits, and "Keep it". Nothing is chosen beforehand, and the points are those of the
+   castle as it lies. The others see who is still choosing, and each decision as it is made. If the time
+   runs out, or for a bot or somebody who is away, the table fills the purses in the order they were
+   placed. If nobody has gold and room, this step is skipped. The owner asked for it on 2026-12-30:
+   until then the gold ran onto the purses by itself.
 2. Castles are counted from last place to first. Cards score in reading order. The scoring card is
    outlined, everything it counts is ringed with its share ("+2" on each of four crowns), and the rest
    dims. Beside the total stands "8 from the Jester" and one line of why. Then the keys. The bars move
@@ -437,9 +452,9 @@ The exact names are fixed in a new `docs/castle-protocol.md`, written before eit
 the style of `docs/ocho-protocol.md`. It must carry:
 
 - **From the page:** a version number first; open, join, join an open table, give up the seat,
-  ready, start, play again, add or remove a bot, bot skill, "I'm back"; and three moves: use a key
-  (move or new cards), take (which card, which spot, face up or down), choose (which option). No
-  message names a seat.
+  ready, start, play again, add or remove a bot, bot skill, "I'm back"; and four moves: use a key
+  (move or new cards), take (which card, which spot, face up or down), choose (which option), and
+  after the last turn how much gold goes on each purse. No message names a seat.
 - **To every seat:** both rows, the Messenger, how many cards are left in each deck and discard,
   every castle with gold, keys, purses and discounts, whose turn and its deadline, any open
   decision, and a list of what just happened for the animations.
@@ -530,7 +545,7 @@ player is random, then clockwise. Everyone plays exactly nine turns.
 - An empty deck is refilled by shuffling its discards. If a row still can't be filled to 3, that row
   leaves the game, the Messenger stays at the other one, and keys can only bring new cards.
 
-**The end.** Leftover gold goes onto purses, up to each limit. Each face-up card scores, looking only
+**The end.** Each player may put leftover gold onto purses, up to each limit. Each face-up card scores, looking only
 at your own castle. Each key is 1 point. Gold outside purses is 0. Ties: most gold outside purses,
 then the win is shared.
 

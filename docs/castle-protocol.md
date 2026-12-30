@@ -38,7 +38,7 @@ at 1: an `err` for a frame whose `id` can't be read carries `re: 0`.
 
 | `t` | Fields | Who |
 | --- | --- | --- |
-| `hello` | `id`, `protocol` (`1`) | first frame |
+| `hello` | `id`, `protocol` (`2`) | first frame |
 | `castle.solo` | `id`, `bots` (1–4), `level` | anyone not seated. The game starts at once |
 | `castle.open` | `id`, `seats` (2–5), `open` (true: listed for anyone; false: by code only) | anyone not seated |
 | `castle.join` | `id`, `code` | anyone not seated |
@@ -55,6 +55,7 @@ at 1: an `err` for a frame whose `id` can't be read carries `re: 0`.
 | `castle.key` | `id`, `turn`, `use` | the active seat |
 | `castle.take` | `id`, `turn`, `card`, `row`, `col`, `up` | the active seat |
 | `castle.choose` | `id`, `turn`, `option` (place in `choice.options`, from 0) | the seat with the open choice |
+| `castle.stow` | `id`, `turn`, `gold` (nine numbers, by the place of the card in your castle) | a seat of `leftover.seats` ([Leftover gold](#leftover-gold)) |
 
 `level` is `easy`, `normal` or `hard`. `use` is `move` (the Messenger walks to the other row) or
 `cards` (the Messenger's row is replaced). A key is spent before the card is taken, one a turn.
@@ -62,7 +63,7 @@ at 1: an `err` for a frame whose `id` can't be read carries `re: 0`.
 In `castle.take`, `card` is the card's id, `row` and `col` are the spot it goes to, and `up` is
 true to pay for it and place it face up, false to place it face down.
 
-In the three moves, `turn` is `view.turn` as the player saw it. A move for any other turn is
+In the four moves, `turn` is `view.turn` as the player saw it. A move for any other turn is
 refused with `STALE`, so a move sent twice, or one that arrives after the turn was played for
 you, never counts for a later turn.
 
@@ -166,11 +167,12 @@ type KeyUse = 'move' | 'cards';
 
 interface View {
   you: number; turn: number; turns: number;
-  phase: 'turn' | 'choice' | 'over'; active: number;
+  phase: 'turn' | 'choice' | 'purses' | 'over'; active: number;
   messenger: Deck; rows: { castle: Row; village: Row };
   seats: Seat[];
   keyUses: KeyUse[];
   choice: { seat: number; card: number; options: Option[] | null } | null;
+  leftover: Leftover | null;
   mine: Mine; happened: Happening[]; count: Count | null;
 }
 interface Row { cards: number[]; deck: number; discard: number; closed: boolean }
@@ -194,13 +196,14 @@ downward and columns to the right. Both are always −2 to 2.
 your own list. Cards are listed in the order they were placed, so a card's `at` never changes.
 
 **`turn`** counts from 0 over the whole game, not per player. `turns` is 9 × the number of seats.
+Once all turns are played, `turn` equals `turns`.
 
 | Field | Meaning |
 | --- | --- |
 | `View.you` | Your seat |
 | `View.turn`, `turns` | The turn being played, and how many the game has |
-| `View.phase` | `turn`: the active seat may spend a key and takes a card. `choice`: an effect waits for a decision. `over`: the game has ended |
-| `View.active` | The seat whose turn it is |
+| `View.phase` | `turn`: the active seat may spend a key and takes a card. `choice`: an effect waits for a decision. `purses`: all turns are played, and somebody still has to say where their gold goes. `over`: the game has ended |
+| `View.active` | The seat whose turn it is. In `purses`, the first of `leftover.seats`; in `over`, the seat that moved last |
 | `View.messenger` | The row the Messenger stands at; cards are taken from it |
 | `View.rows` | The two rows, Castle and Village |
 | `View.seats` | Every castle and what its owner holds |
@@ -208,18 +211,19 @@ your own list. Cards are listed in the order they were placed, so a card's `at` 
 | `View.choice` | The open decision, or `null` |
 | `choice.seat`, `card` | Who decides, and the card that asks |
 | `choice.options` | The options, only to the seat that decides; `null` to everyone else |
+| `View.leftover` | Who still has to say where their gold goes ([Leftover gold](#leftover-gold)); `null` in every phase but `purses` |
 | `View.mine` | The numbers about your own castle ([Your numbers](#your-numbers)) |
 | `View.happened` | What the move behind this view did; `[]` when no move did ([What happened](#what-happened)) |
 | `View.count` | The finish ([The count](#the-count)); `null` until the game is over |
 | `Row.cards` | The cards lying open in the row, left to right ([Rows](#rows)) |
 | `Row.deck`, `discard` | How many cards are left in the draw pile and in the discard pile |
 | `Row.closed` | True when the row has left the game |
-| `Seat.gold`, `keys` | Gold and keys held, not counting gold on purses. In the `over` view, see [The count](#the-count) |
+| `Seat.gold`, `keys` | Gold and keys held, not counting gold on purses |
 | `Seat.castleOff`, `villageOff` | Gold taken off the price of this seat's next Castle and Village cards |
 | `Seat.castle` | The cards placed, face up and face down |
 | `Placed.row`, `col` | Where the card lies |
 | `Placed.card` | The card, or `null` when it lies face down |
-| `Placed.purse` | Gold on the card's purse; `null` for a card without a purse and for a face-down card |
+| `Placed.purse` | Gold that lies on the card's purse; `null` for a card without a purse and for a face-down card |
 | `TableInfo.id` | The table |
 | `TableInfo.code` | The join code; `null` for a solo game |
 | `TableInfo.solo` | True for a game against bots that only you sit at |
@@ -272,12 +276,14 @@ interface Option {
 }
 ```
 
-**Points so far** is your score if the game ended now, by the end rules: loose gold counted into
-your purses, one point per key, and a position counted only once it is settled. **`adds`** is the
+**Points so far** is your score if the game ended now, by the end rules: the gold you hold counted as
+if you put it on your purses, one point per key, and a position counted only once it is settled. No
+gold is moved for that: what lies on a purse is `Placed.purse`. In `purses` and `over`, `points` and
+`cards` are what your castle is worth as it lies, and gold you hold is worth nothing. **`adds`** is the
 change of points so far: what it would be afterwards minus what it is now.
 
 `offers` covers all the cards in both rows, on anyone's turn, so you can plan while others play.
-`offers` and `down` are empty when you have no open spot left or the game is over.
+`offers` and `down` are empty when you have no open spot left or all turns are played.
 
 | Field | Meaning |
 | --- | --- |
@@ -328,6 +334,33 @@ An `Option`, one way to decide an open choice:
 `changes` and the new keys, at one point each, add up to `adds`. So the page can give the reason for an
 option's points without working anything out.
 
+## Leftover gold
+
+Gold goes from a player's hand onto a purse only when that player says so, and only after the last
+turn. Then `phase` is `purses`, and every seat that holds gold and has room on a purse decides, all at
+the same time. Without such a seat the last turn leads to `over` at once.
+
+```ts
+interface Leftover {
+  seats: number[];
+  purses: { at: number; room: number; gives: { at: number; points: number }[] }[] | null;
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `Leftover.seats` | The seats that still have to decide, in ascending order |
+| `Leftover.purses` | Your purses with room, in the order the cards were placed; `null` unless you still have to decide |
+| `purses[].at` | The place of the card in your castle |
+| `purses[].room` | How much more gold its purse holds |
+| `purses[].gives` | Your cards that score more for **each** gold put there, and how many points more. Every gold gives the same, so two give twice as much |
+
+`castle.stow` is the decision, once and for all of them together. `gold` has nine numbers: how much goes
+on the card at that place, 0 for every card that gets none. What is not put on a purse stays in the
+hand: it scores nothing and breaks ties, so nine zeros are a decision too. More than a purse has room
+for, or more than the player holds, is `ILLEGAL_MOVE`. When the last seat has decided, the game is
+over.
+
 ## What happened
 
 `happened` lists, in order, what a move did, so the page can animate it. Everyone at the table
@@ -341,6 +374,7 @@ type Happening =
   | { t: 'take'; seat: number; deck: Deck; slot: number; up: boolean; card: number | null; row: number; col: number; paid: number }
   | { t: 'gain'; seat: number; gold: number; keys: number; whose: number; from: number[] }
   | { t: 'purse'; seat: number; at: number; gold: number }
+  | { t: 'stow'; seat: number; gold: number; left: number }
   | { t: 'discard'; seat: number | null; deck: Deck; slot: number }
   | { t: 'messenger'; to: Deck }
   | { t: 'fill'; deck: Deck; slot: number; card: number }
@@ -357,7 +391,8 @@ order.
 | `key` | `seat` spent a key on `use` |
 | `take` | `seat` took the card at `slot` and put it at `row`, `col`. `up` says which way; `card` is `null` face down; `paid` is the gold paid |
 | `gain` | `seat` received `gold` and `keys`. `from` are the places, in the castle of seat `whose`, of the cards that earned them; empty when no card did, and then `whose` equals `seat` |
-| `purse` | `gold` was added to the purse of the card at `at` in the castle of `seat` |
+| `purse` | `gold` was added to the purse of the card at `at` in the castle of `seat`. It comes from the supply, or after a `stow` from the hand of `seat` |
+| `stow` | After the last turn `seat` put `gold` in all on their purses and keeps `left`. A `purse` follows for each purse that got some |
 | `discard` | The card at `slot` was thrown away. `seat` is whose card effect did it, `null` when a key replaced the row |
 | `messenger` | The Messenger walked to the row `to` |
 | `fill` | `card` was turned up at `slot` |
@@ -368,7 +403,7 @@ order.
 ```ts
 interface Count { order: number[]; castles: CastleCount[]; awards: AwardGiven[] }
 interface CastleCount {
-  seat: number; moved: { at: number; gold: number }[];
+  seat: number;
   cards: { at: number; points: number; counted: { at: number; points: number }[] }[];
   keys: number; gold: number; total: number; place: number;
 }
@@ -384,16 +419,15 @@ interface AwardGiven {
 | `Count.castles` | One count per seat, by seat number |
 | `Count.awards` | The awards given, in the order they are shown: every award that was earned, up to six. One player can have several |
 | `CastleCount.seat` | Whose castle |
-| `CastleCount.moved` | The leftover gold that ran onto purses: the purse's place and the gold to add to it |
 | `CastleCount.cards` | All nine cards in reading order, top row first, left to right. `at` is a place in that seat's castle. A face-down card is listed with 0 points and nothing counted |
 | `cards[].points` | What the card scores |
 | `cards[].counted` | The cards it counted, in reading order, and what each of those gave (below) |
 | `CastleCount.keys` | Points from keys |
-| `CastleCount.gold` | Gold left outside purses; it breaks ties |
+| `CastleCount.gold` | Gold left outside purses; it scores nothing and breaks ties |
 | `CastleCount.total` | The castle's points |
 | `CastleCount.place` | 1 for first. A shared place has the same number, and the next number is left out: 1, 1, 3 |
 | `AwardGiven.award` | Which award: strongest row, best single card, fullest purses, most keys left, cheapest castle (least gold paid), most shields of one kind |
-| `AwardGiven.value` | The number it was won with. For `fullestPurses`, the gold on all purses of the castle together, after the leftover gold has run there. No award is given for 0 |
+| `AwardGiven.value` | The number it was won with. For `fullestPurses`, the gold on all purses of the castle together. No award is given for 0 |
 | `AwardGiven.winners` | One winner, or two when tied; no award for a tie of more than two |
 | `winners[].seat` | Who won it |
 | `winners[].card` | That winner's card, for `bestCard`, the first in reading order when several are equal; else `null` |
@@ -408,12 +442,11 @@ list. A card that scores 0 has an empty list.
 | `per` | Each card that was counted, with the points it gave. For `types`, the first card that shows a type has the points for it. For `missingTypes`, empty |
 | `set`, `pair`, `three` | The card that completes one has all its points, the others it needs have 0. Cards left over are not listed |
 | `faceDown` | The first face-down card, with all the points |
-| `allPurses` | Each card with gold on its purse, leftover gold included, with a point per gold |
+| `allPurses` | Each card with gold on its purse, with a point per gold |
 | `at`, `without`, `keys`, `purse` | Empty, because no card is counted |
 
-In the `over` view, `Seat.gold` and `Placed.purse` are from before the last gold runs onto the
-purses: `CastleCount.moved` is what to add to each purse, and `CastleCount.gold` is what stays
-outside. `mine.points` already counts it, as points so far always do.
+The count moves no gold. In the `over` view, `Seat.gold` and `Placed.purse` are what the players
+decided, and `CastleCount.gold` is the same as `Seat.gold`.
 
 ## The clock
 
@@ -423,13 +456,16 @@ The server keeps the time. The page only shows it.
 | --- | --- |
 | A turn | 60 s |
 | A choice | 30 s |
+| Leftover gold | 30 s for everybody who still has to decide. It starts once the bots and away seats among them have |
 | An away seat | played after 1.5 s |
 | A bot | moves after 0.8 to 1.5 s |
 | Solo | no clock; `deadline` is `null` |
 | A guest without a connection in a waiting room | loses the seat after 2 minutes ([Leaving](#leaving)) |
 | The host without a connection in a waiting room | loses the seat after 5 minutes, once somebody else is connected ([Leaving](#leaving)) |
 
-A missed deadline plays a Normal bot's move for that turn. Two missed deadlines in a row mark the
+A missed deadline plays a Normal bot's move for that turn. With leftover gold, a bot puts all it can on
+its purses, in the order the cards were placed, and so does the server for everybody whose time is up.
+Two missed deadlines in a row mark the
 seat away. `castle.back`, or any move, ends that.
 
 ## Playing again

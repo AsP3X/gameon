@@ -384,6 +384,10 @@ async fn ask(hall: &Arc<Hall>, user: &User, line: &Line, frame: ClientFrame) -> 
             turn,
             intent: Intent::Choose { option },
         },
+        ClientFrame::Stow { turn, gold, .. } => Order::Move {
+            turn,
+            intent: Intent::Stow { gold },
+        },
     };
     settled(hall.order(user, line, id, order)?, ErrorCode::Internal).await
 }

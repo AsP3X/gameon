@@ -1,4 +1,4 @@
-//! What a castle is worth if the game ended now.
+//! What a castle is worth: as it lies, and if the game ended now.
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -19,20 +19,30 @@ pub struct Points {
     pub total: i32,
 }
 
+// Human: While turns are played nobody has decided about their gold yet, so this counts what it would be worth on their purses: whoever buys a card with a purse sees what it can bring. After the last turn the player decides, and `final_points` counts what is there.
+// Agent: READS player, a copy gets the gold; CALLS final_points; used for numbers before the end of the turns only.
 /// The score of `player` if the game ended now, by the end rules.
 ///
-/// Loose gold is counted into purses, in the order the cards were placed and up to each limit;
-/// `player` itself stays as it is. A position counts only once its direction is settled.
+/// Loose gold is counted as if its owner put it on their purses, in the order the cards were placed
+/// and up to each limit; `player` itself stays as it is. A position counts only once its direction
+/// is settled.
 #[must_use]
 pub fn points_so_far(player: &Player) -> Points {
-    let Player { castle, keys, .. } = with_loose_gold(player);
+    final_points(&with_loose_gold(player))
+}
+
+/// The score of `player` as the castle lies: gold outside a purse is worth nothing.
+#[must_use]
+pub fn final_points(player: &Player) -> Points {
+    let Player { castle, keys, .. } = player;
+    let keys = *keys;
     let cards: Vec<i32> = castle
         .cards()
         .iter()
         .map(|placed| {
             placed
                 .front()
-                .map_or(0, |card| points(card, *placed, &castle, keys))
+                .map_or(0, |card| points(card, *placed, castle, keys))
         })
         .collect();
     let keys = i32::from(keys);
@@ -40,9 +50,8 @@ pub fn points_so_far(player: &Player) -> Points {
     Points { cards, keys, total }
 }
 
-/// The player as they are counted: the gold on the counter has run onto the purses, and what found
-/// no room is left there.
-pub(crate) fn with_loose_gold(player: &Player) -> Player {
+/// The player if they put all the gold they hold on their purses. What finds no room is left.
+fn with_loose_gold(player: &Player) -> Player {
     let mut player = player.clone();
     for placed in &mut player.castle.0 {
         let gold = placed.room().min(player.gold);
@@ -53,7 +62,7 @@ pub(crate) fn with_loose_gold(player: &Player) -> Player {
 }
 
 // Human: One card's points. It looks only at its owner's castle and keys.
-// Agent: READS castle with the loose gold already on its purses; CALLS Castle::tally, shields, is_at; every factor comes from a u8, so an i32 cannot overflow.
+// Agent: READS castle with the gold that counts already on its purses; CALLS Castle::tally, shields, is_at; every factor comes from a u8, so an i32 cannot overflow.
 pub(crate) fn points(card: &CardInfo, placed: Placed, castle: &Castle, keys: u8) -> i32 {
     let cards_of = |deck| castle.count(Tally::Cards { deck });
     let (points, times) = match card.score {

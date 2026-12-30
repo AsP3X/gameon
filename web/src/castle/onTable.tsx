@@ -35,7 +35,8 @@ let own: Own;
 let seen: Seen | null;
 const sends: CastleClient['send'] = (move) => {
   const at = seen && momentOf(seen.view);
-  if (seen && ['castle.key', 'castle.take', 'castle.choose'].includes(move.t)) own = sending(own, seen.view);
+  if (seen && ['castle.key', 'castle.take', 'castle.choose', 'castle.stow'].includes(move.t))
+    own = sending(own, seen.view);
   again();
   const answer = send(move);
   void answer.then((said) => {

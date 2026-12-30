@@ -99,6 +99,31 @@ describe('the sounds of the table', () => {
     ]);
   });
 
+  it('are the bell when your last gold is yours to place, and coins when you have placed it', () => {
+    const table = sounds(),
+      { view } = sample('purses'),
+      leftover = { seats: [1], purses: null };
+    table.view({ ...view, happened: [take(3)] });
+    pass();
+    expect(heard).toEqual([
+      ['cardPlay', 0, 3],
+      ['yourTurn', 420],
+    ]);
+    heard = [];
+    // Another one has decided. You still have to, and have been called.
+    table.view({ ...view, happened: [{ t: 'stow', seat: 3, gold: 0, left: 1 }] });
+    pass();
+    expect(heard).toEqual([]);
+    began = Date.now();
+    const yours: Happening[] = [
+      { t: 'stow', seat: 0, gold: 3, left: 0 },
+      { t: 'purse', seat: 0, at: 2, gold: 3 },
+    ];
+    table.view({ ...view, leftover, happened: yours });
+    pass();
+    expect(heard).toEqual([['coins', 0]]);
+  });
+
   it('are a key when anybody spends one', () => {
     const table = sounds();
     table.view(at(13));

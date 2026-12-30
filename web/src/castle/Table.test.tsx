@@ -61,7 +61,8 @@ describe.each([
     expect(says(one('.ct-points', castle))).toBe('23 points so far');
     // Beside wide numbers "so far" goes first, and only then the word they count.
     expect(all('.ct-points > span', castle).map(says)).toEqual(['23', 'points', 'so far']);
-    expect(says(one('.ct-why', castle))).toBe('What you would score if the game ended now');
+    // With 9 gold in hand and a purse with room.
+    expect(says(one('.ct-why', castle))).toBe('Your score now if you put your gold on purses');
   });
 
   it('counts your turns, nine of them', () => {
@@ -79,10 +80,10 @@ describe.each([
     expect(all('.ct-castle .ct-cell')).toHaveLength(9);
   });
 
-  it('shows what each card is worth and how full a purse counts', () => {
+  it('shows what each card is worth, and only the gold that lies on a purse', () => {
     show('turn-4', size);
     const vicar = all('.ct-castle .ca-stood').find((c) => c.querySelector('.ca-worth')?.textContent === '10');
-    expect(vicar?.getAttribute('aria-label')).toContain('5 of 5 gold on its purse');
+    expect(vicar?.getAttribute('aria-label')).toContain('0 of 5 gold on its purse');
   });
 });
 

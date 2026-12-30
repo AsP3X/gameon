@@ -4,7 +4,6 @@ import { useRef, useState } from 'react';
 import type { KeyboardEvent, RefCallback } from 'react';
 import type { CardInfo, Outcome } from '../protocol/generated/castle';
 import { CardBack, CastleCard } from './cards';
-import { purseFill } from './shape';
 import { KeySign } from './signs';
 import { addsWords, beside, fromKeys, samePlace, signed } from './sums';
 import type { Place } from './sums';
@@ -75,13 +74,8 @@ export function Spot(p: { of: Outcome; name: string; width: number; choosing: Ch
           {keys && <KeySign light />}
         </span>
       ) : card ? (
-        <CastleCard
-          card={card}
-          width={width}
-          points={points}
-          purse={card.purse === null || points === null ? null : purseFill(points)}
-          picked
-        />
+        // What will lie on its purse is not said here: it shows what the purse is for.
+        <CastleCard card={card} width={width} points={points} purse={null} picked />
       ) : (
         <CardBack width={width} picked />
       )}

@@ -11,7 +11,7 @@ use crate::cards::{CardId, Deck};
 use crate::castle::{Placed, Player, small};
 use crate::count::{Count, count};
 use crate::game::{self, Game, Happening, KeyUse, Phase};
-use crate::sums::{ChoiceOption, Mine};
+use crate::sums::{ChoiceOption, Mine, Room};
 
 /// The game as one seat sees it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -26,7 +26,7 @@ pub struct View {
     pub turns: u16,
     /// Where the game is.
     pub phase: Phase,
-    /// The seat whose turn it is.
+    /// The seat whose turn it is. In the phase `purses` the first of `leftover.seats`.
     pub active: u8,
     /// The row the Messenger stands at.
     pub messenger: Deck,
@@ -39,6 +39,8 @@ pub struct View {
     pub key_uses: Vec<KeyUse>,
     /// The open decision.
     pub choice: Option<Choice>,
+    /// Who still has to put gold on their purses. `None` in every phase but `purses`.
+    pub leftover: Option<Leftover>,
     /// The numbers about your own castle.
     pub mine: Mine,
     /// What the move behind this view did. Empty when no move did.
@@ -120,8 +122,20 @@ pub struct Choice {
     pub options: Option<Vec<ChoiceOption>>,
 }
 
+/// After the last turn: the gold that players still hold, before the castles are counted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase", export_to = "Leftover.ts")]
+pub struct Leftover {
+    /// The seats that still have to decide, in ascending order. They all decide at the same time.
+    pub seats: Vec<u8>,
+    /// Your purses with room. `None` unless you still have to decide.
+    #[ts(inline)]
+    pub purses: Option<Vec<Room>>,
+}
+
 impl Game {
-    // Human: The one door out of the engine. Everybody gets the same table; the numbers in `mine` and the options of a choice go only to the seat they are about.
+    // Human: The one door out of the engine. Everybody gets the same table; the numbers in `mine`, the options of a choice and what gold brings on a purse go only to the seat they are about.
     // Agent: READS the whole game; the decks leave as counts, a face-down card as `card: null`; other seats' points only in `count`, once the game is over; RETURNS None for a seat that isn't in the game, or when an invariant fails.
     /// What the player at `seat` is sent. `happened` is what the move behind it did
     /// ([`Applied::happened`](crate::Applied::happened)), and empty when no move did.
@@ -132,7 +146,11 @@ impl Game {
         let mine = self.mine(usize::from(seat)).ok()?;
         let choice = match self.phase {
             Phase::Choice => Some(self.choice_for(seat)?),
-            Phase::Turn | Phase::Over => None,
+            Phase::Turn | Phase::Purses | Phase::Over => None,
+        };
+        let leftover = match self.phase {
+            Phase::Purses => Some(self.leftover_for(seat)?),
+            Phase::Turn | Phase::Choice | Phase::Over => None,
         };
         let key_uses = [KeyUse::Move, KeyUse::Cards]
             .into_iter()
@@ -152,9 +170,23 @@ impl Game {
             seats: self.players.iter().map(Seat::of).collect(),
             key_uses,
             choice,
+            leftover,
             mine,
             happened: happened.to_vec(),
             count: (self.phase == Phase::Over).then(|| count(&self.players)),
+        })
+    }
+
+    /// The gold still to be placed as `seat` sees it.
+    fn leftover_for(&self, seat: u8) -> Option<Leftover> {
+        let purses = if self.deciding.contains(&seat) {
+            Some(self.purses_with_room(usize::from(seat)).ok()?)
+        } else {
+            None
+        };
+        Some(Leftover {
+            seats: self.deciding.clone(),
+            purses,
         })
     }
 

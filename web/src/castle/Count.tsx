@@ -53,7 +53,7 @@ export function Count(p: {
   const seats = view.seats.map((_, i) => (view.you + 1 + i) % view.seats.length);
 
   const place = castle.cards.findIndex((c) => c.at === step.scores),
-    done = step.scores === 'purses' ? 0 : place < 0 ? castle.cards.length : place + 1;
+    done = place < 0 ? castle.cards.length : place + 1;
   const yours = step.seat === view.you,
     behind = count.order.indexOf(step.seat);
 
@@ -88,7 +88,7 @@ export function Count(p: {
                   <span key={c.at} className={i < done ? 'cc-dash cc-on' : 'cc-dash'} />
                 ))}
               </span>
-              <span className="cc-of">{done ? `${NUMBERS[done] ?? done} of nine cards` : 'Before the cards'}</span>
+              <span className="cc-of">{`${NUMBERS[done] ?? done} of nine cards`}</span>
             </div>
           </div>
         </div>

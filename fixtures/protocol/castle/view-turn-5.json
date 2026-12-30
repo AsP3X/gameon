@@ -164,6 +164,7 @@
       "cards"
     ],
     "choice": null,
+    "leftover": null,
     "mine": {
       "points": 31,
       "keys": 5,

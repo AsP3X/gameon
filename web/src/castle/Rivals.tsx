@@ -6,6 +6,7 @@ import { SmallCastle } from './cards';
 import type { Sizes } from './measures';
 import { TileName } from './Name';
 import { CoinSign, KeySign } from './signs';
+import { waitsFor } from './own';
 import { othersOf } from './turns';
 import { noun } from './words';
 
@@ -31,7 +32,7 @@ export function Rivals({ view, table, sizes, onOpen }: RivalsProps) {
           const holds = view.seats[seat],
             player = table.players[seat];
           if (!holds || !player) return null;
-          const active = seat === view.active,
+          const active = waitsFor(view, seat),
             color = seatColor(seat);
           return (
             <li key={seat} data-seat={seat}>

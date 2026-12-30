@@ -9,8 +9,8 @@ use std::collections::BTreeSet;
 
 use castle_engine::stage::{self, Setup};
 use castle_engine::{
-    CardId, CardInfo, Deck, Game, Happening, Intent, KeyUse, Phase, Placed, Player, Rng, Spot,
-    card, cards,
+    BotLevel, CardId, CardInfo, Deck, Game, Happening, Intent, KeyUse, Phase, Placed, Player, Rng,
+    Spot, card, cards, choose,
 };
 
 use crate::export::ExportError;
@@ -59,8 +59,7 @@ pub(crate) fn all() -> Result<Vec<(&'static str, Sample)>, ExportError> {
 
 fn client() -> Result<Vec<(&'static str, ClientFrame)>, ExportError> {
     let id = MessageId;
-    let monk = info("monk")?.id;
-    Ok(vec![
+    let mut frames = vec![
         (
             "hello",
             ClientFrame::Hello {
@@ -125,6 +124,16 @@ fn client() -> Result<Vec<(&'static str, ClientFrame)>, ExportError> {
         ),
         ("castle.again", ClientFrame::Again { id: id(13) }),
         ("castle.back", ClientFrame::Back { id: id(14) }),
+    ];
+    frames.extend(moves()?);
+    Ok(frames)
+}
+
+/// The four moves.
+fn moves() -> Result<Vec<(&'static str, ClientFrame)>, ExportError> {
+    let id = MessageId;
+    let monk = info("monk")?.id;
+    Ok(vec![
         (
             "castle.key",
             ClientFrame::Key {
@@ -150,6 +159,14 @@ fn client() -> Result<Vec<(&'static str, ClientFrame)>, ExportError> {
                 id: id(17),
                 turn: 12,
                 option: 0,
+            },
+        ),
+        (
+            "castle.stow",
+            ClientFrame::Stow {
+                id: id(18),
+                turn: 36,
+                gold: [0, 0, 3, 0, 0, 0, 0, 0, 0],
             },
         ),
     ])
@@ -256,6 +273,8 @@ fn views() -> Result<Vec<(&'static str, ServerFrame)>, ExportError> {
         ("view-choice-gravedigger", gravedigger()?),
         ("view-closed-row", closed_row()?),
         ("view-five", five()?),
+        ("view-purses", purses()?),
+        ("view-purses-waiting", purses_waiting()?),
         ("view-over", over()?),
     ])
 }
@@ -411,9 +430,46 @@ fn five() -> Result<ServerFrame, ExportError> {
     frame(&layout.staged()?, &[], TURN)
 }
 
-/// Anne places the last card of the game, and the castles are counted. Yours is the sample game's:
-/// 81 points.
+/// Anne places the last card of the game. You hold 3 gold and have room on two purses, and some of the
+/// others have something to decide too.
+fn purses() -> Result<ServerFrame, ExportError> {
+    let (game, happened) = last_card()?;
+    if !game.deciding().starts_with(&[0]) || game.deciding().len() < 2 {
+        return Err(sample("you and somebody else have gold to place"));
+    }
+    frame(&game, &happened, CHOICE)
+}
+
+/// You have put 3 gold on the Vicar and wait for the others.
+fn purses_waiting() -> Result<ServerFrame, ExportError> {
+    let (mut game, _) = last_card()?;
+    let happened = put_yours(&mut game)?;
+    frame(&game, &happened, CHOICE)
+}
+
+/// Everybody has decided about their gold, and the castles are counted. Yours is the sample game's: 81
+/// points.
 fn over() -> Result<ServerFrame, ExportError> {
+    let (mut game, _) = last_card()?;
+    let mut happened = put_yours(&mut game)?;
+    while game.phase() == Phase::Purses {
+        let view = game.view(game.active(), &[]);
+        let view = view.ok_or_else(|| sample("no view for a seat"))?;
+        let intent = choose(&view, BotLevel::Normal, &mut NoShuffle)
+            .map_err(|error| sample(&error.to_string()))?;
+        happened = apply(&mut game, intent)?;
+    }
+    frame(&game, &happened, At::Done)
+}
+
+/// Your 3 gold go on the Vicar.
+fn put_yours(game: &mut Game) -> Result<Vec<Happening>, ExportError> {
+    let gold = [0, 0, 3, 0, 0, 0, 0, 0, 0];
+    apply(game, Intent::Stow { gold })
+}
+
+/// The last card of the sample game, with four seats, and what it did.
+fn last_card() -> Result<(Game, Vec<Happening>), ExportError> {
     let yours = [
         ("farmer", (0, 0), 0),
         ("princess", (-1, 0), 0),
@@ -458,10 +514,7 @@ fn over() -> Result<ServerFrame, ExportError> {
     layout.turn = 35;
     let mut game = layout.staged()?;
     let happened = take(&mut game, "baker", SPOTS[8], false)?;
-    if game.phase() != Phase::Over {
-        return Err(sample("the last card did not end the game"));
-    }
-    frame(&game, &happened, At::Done)
+    Ok((game, happened))
 }
 
 /// Before your fourth turn of the sample game: Farmer, Princess and Vicar, 9 gold, 3 keys. Seat 0

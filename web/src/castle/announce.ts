@@ -25,6 +25,9 @@ export function spoken(view: View, table: TableInfo, called = -1, forYou = false
   if (move) says.push(`${moverOf(move.seat, view, table, forYou)} ${atItsPrice(move)}.`);
   if (isGain(mine)) says.push(`${gainWords([mine])} for you.`);
   for (const h of happened) if (h.t === 'closed') says.push(`The ${DECK_NAME[h.deck]} row is closed.`);
+  // The last card has been placed, by whomever, and there is gold of yours to place.
+  if (view.leftover?.purses && happened.some((h) => h.t !== 'stow' && h.t !== 'purse'))
+    says.push('All turns are played. Say where your gold goes.');
   // A key of yours goes before your card: the turn is the same one. A card that asks has its own title.
   const still = happened.some((h) => h.t === 'key' && h.seat === you);
   if (view.active === you && view.phase === 'turn' && !still && view.turn !== called) {

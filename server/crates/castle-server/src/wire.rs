@@ -11,7 +11,7 @@ use thiserror::Error;
 use ts_rs::TS;
 
 /// The protocol this server speaks.
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 
 /// The number a client gives a frame, and that the reply names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -212,6 +212,18 @@ pub enum ClientFrame {
         /// The place of the option in `choice.options`, from 0.
         option: u8,
     },
+    /// After the last turn: put gold you hold on your purses.
+    #[serde(rename = "castle.stow")]
+    Stow {
+        /// The frame's number.
+        #[ts(type = "number")]
+        id: MessageId,
+        /// `view.turn` as the player saw it.
+        turn: u16,
+        /// How much goes on each of your nine cards, by its place in your castle.
+        #[ts(type = "number[]")]
+        gold: [u8; 9],
+    },
 }
 
 /// Why a text is not a frame the server takes.
@@ -288,11 +300,13 @@ impl ClientFrame {
             | Self::Back { id }
             | Self::Key { id, .. }
             | Self::Take { id, .. }
-            | Self::Choose { id, .. } => *id,
+            | Self::Choose { id, .. }
+            | Self::Stow { id, .. } => *id,
         }
     }
 
-    /// The values a type alone does not bound. `option` is checked against the choice by the rules.
+    /// The values a type alone does not bound. `option` is checked against the choice by the rules,
+    /// and so is `gold` against the purses.
     fn in_range(&self) -> bool {
         const SPOT: std::ops::RangeInclusive<i8> = -2..=2;
         match self {
@@ -314,7 +328,8 @@ impl ClientFrame {
             | Self::Again { .. }
             | Self::Back { .. }
             | Self::Key { .. }
-            | Self::Choose { .. } => true,
+            | Self::Choose { .. }
+            | Self::Stow { .. } => true,
         }
     }
 }

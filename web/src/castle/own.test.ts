@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { Happening } from '../protocol/generated/castle';
 import { arrived } from './clock';
 import { sample } from './fake';
-import { accepted, cutOff, following, momentOf, NOTHING, refused, sending } from './own';
+import { accepted, cutOff, following, momentOf, NOTHING, onItsWay, refused, sending } from './own';
 import type { Own, Seen } from './own';
 
 beforeEach(() => {
@@ -104,5 +104,42 @@ describe('another game', () => {
 
   it('has nothing of the last one when no view was there before', () => {
     expect(following(forced, null, seen(13, 1, 60_000))).toEqual(NOTHING);
+  });
+});
+
+describe('where your last gold goes', () => {
+  /** After the last turn: you and two others still have to say it. */
+  function placing(left: number | null, seats: number[], happened: Happening[] = []): Seen {
+    const { view, table } = sample('purses');
+    Object.assign(view, { happened, active: seats[0], leftover: { seats, purses: null } });
+    if (seats.includes(0)) view.leftover = { seats, purses: [{ at: 2, room: 3, gives: [{ at: 2, points: 2 }] }] };
+    Object.assign(table, { deadline: left === null ? null : { at: 5000 + left, now: 5000, lengthMs: 30_000 } });
+    arrived(table);
+    return { view, table };
+  }
+  const STOW: Happening = { t: 'stow', seat: 0, gold: 3, left: 0 };
+
+  it('is still on its way when another one was first, and is over with the view that has it', () => {
+    const was = placing(20_000, [0, 1, 3]),
+      other = placing(15_000, [0, 3], [{ t: 'stow', seat: 1, gold: 1, left: 0 }]);
+    const after = following(sent(was), was, other);
+    expect(onItsWay(after, other.view)).toBe(true);
+    const own = placing(14_000, [3], [STOW]),
+      done = following(accepted(after, momentOf(was.view)), other, own);
+    expect(done).toEqual(NOTHING);
+    expect(onItsWay(done, own.view)).toBe(false);
+  });
+
+  it('was said by the table when your time ran out, and not when somebody else’s did', () => {
+    const late = placing(100, [0, 3]);
+    expect(following(NOTHING, late, placing(null, [3], [STOW])).forced).toBe(true);
+    expect(following(NOTHING, late, placing(null, [0], [{ ...STOW, seat: 3 }])).forced).toBe(false);
+  });
+
+  it('got lost with the connection only if the table still waits for it', () => {
+    const was = placing(20_000, [0, 3]),
+      cut = cutOff(sent(was), momentOf(was.view));
+    expect(following(cut, was, was).lost).toBe(true);
+    expect(following(cut, was, placing(10_000, [3])).lost).toBe(false);
   });
 });

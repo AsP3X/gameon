@@ -14,14 +14,14 @@ use crate::castle::{Player, Spot, small};
 use crate::effects::{Gain, price};
 use crate::error::StepError;
 use crate::game::{Game, Happening, Phase, Way};
-use crate::scoring::{Points, points_so_far};
+use crate::scoring::{Points, final_points, points_so_far};
 
 /// The numbers about one's own castle. They go to its owner and to nobody else.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(rename_all = "camelCase", export_to = "Mine.ts")]
 pub struct Mine {
-    /// Points so far.
+    /// Points so far. After the last turn, the points as your castle lies.
     pub points: i32,
     /// The part of `points` that keys give.
     pub keys: i32,
@@ -29,7 +29,7 @@ pub struct Mine {
     #[ts(inline)]
     pub cards: Vec<CardPoints>,
     /// The cards of the Castle row and then of the Village row, from left to right. Empty when
-    /// there is no open spot, or the game is over.
+    /// there is no open spot, or all turns are played.
     pub offers: Vec<Offer>,
     /// A card placed face down, on each open spot. It is the same for every card.
     pub down: Vec<Outcome>,
@@ -181,6 +181,20 @@ pub struct ChoiceOption {
     pub fill: Vec<u8>,
 }
 
+/// A purse of yours with room for the gold you hold after the last turn.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase")]
+pub struct Room {
+    /// The place of its card in your castle.
+    pub at: u8,
+    /// How much more gold it holds.
+    pub room: u8,
+    /// Your cards that score more for each gold put there, and how much more.
+    #[ts(inline)]
+    pub gives: Vec<CardPoints>,
+}
+
 /// How a player stands: now, or after a move that was only tried.
 struct Stand {
     player: Player,
@@ -195,9 +209,14 @@ struct Tried {
 }
 
 impl Stand {
+    // Human: While turns are played, loose gold counts for what it could be worth. After the last one its owner decides, so nothing is counted that isn't there.
+    // Agent: READS one player and the phase; CALLS points_so_far or final_points.
     fn of(game: &Game, seat: usize) -> Result<Self, StepError> {
         let player = game.player(seat)?.clone();
-        let points = points_so_far(&player);
+        let points = match game.phase {
+            Phase::Turn | Phase::Choice => points_so_far(&player),
+            Phase::Purses | Phase::Over => final_points(&player),
+        };
         Ok(Self { player, points })
     }
 }
@@ -230,7 +249,7 @@ impl Game {
     pub(crate) fn mine(&self, seat: usize) -> Result<Mine, StepError> {
         let now = Stand::of(self, seat)?;
         let open = match self.phase {
-            Phase::Over => Vec::new(),
+            Phase::Purses | Phase::Over => Vec::new(),
             Phase::Turn | Phase::Choice => now.player.castle.open_spots(),
         };
         let mut offers = Vec::new();
@@ -344,6 +363,34 @@ impl Game {
             })
         });
         options.collect()
+    }
+
+    // Human: Each gold on a purse is worth the same, so what one gives says it all. The page shows the points of your cards while you put gold there.
+    // Agent: READS the player at `seat`; tries one gold on a copy of each purse with room; RETURNS them by their place; the numbers are about one's own castle, so they go to `seat` alone.
+    /// The purses of `seat` that have room, and what gold brings there.
+    pub(crate) fn purses_with_room(&self, seat: usize) -> Result<Vec<Room>, StepError> {
+        let player = self.player(seat)?;
+        let now = final_points(player).cards;
+        let placed = player.castle.cards().iter().enumerate();
+        let open = placed.filter(|(_, placed)| placed.room() > 0);
+        let rooms = open.map(|(at, placed)| {
+            let mut then = player.clone();
+            then.castle.fill_purse(at, 1).ok_or(StepError::Broken)?;
+            let then = final_points(&then).cards;
+            let more = (0u8..).zip(now.iter().zip(&then));
+            Ok(Room {
+                at: small(at),
+                room: placed.room(),
+                gives: more
+                    .filter(|(_, (now, then))| now != then)
+                    .map(|(at, (now, then))| CardPoints {
+                        at,
+                        points: then - now,
+                    })
+                    .collect(),
+            })
+        });
+        rooms.collect()
     }
 
     /// Takes a card on a copy. One result, or one for each option when the card asks.

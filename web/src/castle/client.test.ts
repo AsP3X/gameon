@@ -68,7 +68,7 @@ describe('the Castle Combo connection', () => {
     expect(fake.opened).toBe(1);
     // An open socket is not a connection yet.
     expect(castle.getState().link).toBe('connecting');
-    expect(fake.sent).toEqual([{ t: 'hello', id: 1, protocol: 1 }]);
+    expect(fake.sent).toEqual([{ t: 'hello', id: 1, protocol: 2 }]);
     fake.ok();
     expect(castle.getState().link).toBe('online');
   });
@@ -294,7 +294,7 @@ describe('the Castle Combo connection', () => {
     fake.drop();
     await tick(BACKOFF_BASE_MS);
     // It only says hello: the server tells where the account sits.
-    expect(fake.sent.slice(1)).toEqual([{ t: 'hello', id: 2, protocol: 1 }]);
+    expect(fake.sent.slice(1)).toEqual([{ t: 'hello', id: 2, protocol: 2 }]);
     fake.push({ t: 'ok', re: 2 });
     fake.push({ t: 'castle.home', home });
     // The last picture stays until that is said, so a game that goes on never flickers.

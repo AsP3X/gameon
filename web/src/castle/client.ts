@@ -9,7 +9,7 @@ import type { Transport, Wire } from '../net/socket';
 import type { Home, Lobby, OpenTable, TableInfo, View } from '../protocol/generated/castle';
 import { arrived, leftOf } from './clock';
 import { GAME } from './names';
-import { accepted, cutOff, following, NOTHING, refused, sending } from './own';
+import { accepted, cutOff, following, NOTHING, refused, sending, waitsFor } from './own';
 import type { Own, Seen } from './own';
 import { parseFrame, PROTOCOL } from './wire';
 import type { Intent } from './wire';
@@ -68,7 +68,9 @@ const ASK_EVERY_MS = 15_000,
 function dueIn({ view, table }: Seen): number | null {
   if (view.phase === 'over') return null;
   if (table.deadline) return leftOf(table.deadline);
-  return table.solo && view.active === view.you ? null : SERVER_MS;
+  // With the leftover gold you can be one of several, and the bots among them are still to come.
+  const you = waitsFor(view, view.you) && (view.leftover?.seats.length ?? 1) === 1;
+  return table.solo && you ? null : SERVER_MS;
 }
 /** The server's close code for a socket that another one took over from. */
 const SUPERSEDED = 4001;
@@ -93,7 +95,12 @@ const EMPTY: CastleState = {
   own: NOTHING,
 };
 /** The moves of the game. */
-const MOVES: ReadonlySet<Intent['t']> = new Set<Intent['t']>(['castle.key', 'castle.take', 'castle.choose']);
+const MOVES: ReadonlySet<Intent['t']> = new Set<Intent['t']>([
+  'castle.key',
+  'castle.take',
+  'castle.choose',
+  'castle.stow',
+]);
 /** The intents that take a seat when they are accepted. */
 const SITS: ReadonlySet<Intent['t']> = new Set<Intent['t']>([
   'castle.solo',

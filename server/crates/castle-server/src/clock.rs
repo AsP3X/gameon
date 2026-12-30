@@ -14,7 +14,7 @@ use tokio::time::Instant;
 pub struct Waits {
     /// For a turn.
     pub turn: Duration,
-    /// For a decision.
+    /// For a decision, also for the one about leftover gold.
     pub choice: Duration,
     /// Before the server moves for somebody who is away.
     pub away: Duration,
@@ -85,7 +85,7 @@ pub(crate) struct Wait {
     pub(crate) turn: u16,
     /// Whether it waits for a card or for a decision.
     pub(crate) phase: Phase,
-    /// Who makes the move.
+    /// Who makes the move. Several people who decide about their gold have one clock together.
     pub(crate) mover: Mover,
 }
 
@@ -136,7 +136,7 @@ impl Clock {
                 Some(rand::rng().random_range(least..=most.max(least)))
             }
             (Mover::Away, _) => Some(self.waits.away),
-            (Mover::Person, Phase::Choice) => Some(self.waits.choice),
+            (Mover::Person, Phase::Choice | Phase::Purses) => Some(self.waits.choice),
             (Mover::Person, Phase::Turn | Phase::Over) => Some(self.waits.turn),
         }
     }
@@ -240,6 +240,8 @@ mod tests {
         let cases = [
             (Phase::Turn, Mover::Person, Some(60_000)),
             (Phase::Choice, Mover::Person, Some(30_000)),
+            (Phase::Purses, Mover::Person, Some(30_000)),
+            (Phase::Purses, Mover::Unhurried, None),
             (Phase::Turn, Mover::Away, Some(1_500)),
             (Phase::Choice, Mover::Away, Some(1_500)),
             (Phase::Turn, Mover::Unhurried, None),

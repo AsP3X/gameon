@@ -187,6 +187,12 @@ fn a_wrong_value_is_refused() {
         json!({"t": "castle.take", "id": 7, "turn": 0, "card": 1, "row": 0, "col": -3, "up": true}),
         json!({"t": "castle.take", "id": 7, "turn": 0, "card": 1, "row": 0.5, "col": 0, "up": true}),
         json!({"t": "castle.choose", "id": 7, "turn": 0, "option": 256}),
+        json!({"t": "castle.stow", "id": 7, "turn": 18, "gold": [0, 0, 0, 0, 0, 0, 0, 0]}),
+        json!({"t": "castle.stow", "id": 7, "turn": 18, "gold": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}),
+        json!({"t": "castle.stow", "id": 7, "turn": 18, "gold": [0, 0, 0, 0, 0, 0, 0, 0, -1]}),
+        json!({"t": "castle.stow", "id": 7, "turn": 18, "gold": [0, 0, 0, 0, 0, 0, 0, 0, 256]}),
+        json!({"t": "castle.stow", "id": 7, "turn": 18, "gold": 3}),
+        json!({"t": "castle.stow", "id": 7, "turn": 18}),
         json!({"t": "hello", "id": 7, "protocol": "1"}),
         json!({"t": "hello", "id": 7}),
     ] {
@@ -196,12 +202,13 @@ fn a_wrong_value_is_refused() {
 
 #[test]
 fn another_protocol_is_not_spoken() {
-    let other = r#"{"t":"hello","id":1,"protocol":2}"#;
+    // The page from before players placed their leftover gold could not finish a game.
+    let other = r#"{"t":"hello","id":1,"protocol":1}"#;
     refused(other, ErrorCode::ProtocolUnsupported, Some(1));
     // Whatever else a newer page puts into its first frame.
     let newer = r#"{"t":"hello","protocol":3,"session":{}}"#;
     refused(newer, ErrorCode::ProtocolUnsupported, None);
-    assert!(ClientFrame::parse(r#"{"t":"hello","id":1,"protocol":1}"#).is_ok());
+    assert!(ClientFrame::parse(r#"{"t":"hello","id":1,"protocol":2}"#).is_ok());
 }
 
 #[test]
@@ -247,7 +254,7 @@ fn every_client_sample_is_accepted() {
             seen += 1;
         }
     }
-    assert_eq!(seen, 17);
+    assert_eq!(seen, 18);
 }
 
 #[test]
@@ -356,8 +363,42 @@ fn the_other_sample_views_show_what_their_names_say() {
     assert_eq!(count.awards.len(), 5, "three share the shields");
     assert_eq!((count.castles[0].total, count.castles[0].place), (81, 1));
     assert_eq!((count.castles[0].keys, count.castles[0].gold), (4, 0));
-    let moved: u8 = count.castles[0].moved.iter().map(|moved| moved.gold).sum();
-    assert_eq!(moved, 3);
+    assert_eq!(over.seats[0].gold, 0);
+    assert_eq!(over.seats[0].castle[2].purse, Some(5));
+}
+
+#[test]
+fn the_sample_purses_wait_for_you_and_then_for_the_others() {
+    let (yours, table) = view("view-purses");
+    assert_eq!((yours.phase, yours.active), (Phase::Purses, 0));
+    assert_eq!((yours.turn, yours.turns), (36, 36));
+    assert_eq!(yours.count, None);
+    // 81 less the 3 gold that are not on the Vicar yet.
+    assert_eq!((yours.seats[0].gold, yours.mine.points), (3, 75));
+    let leftover = yours.leftover.expect("leftover gold");
+    let rooms = leftover.purses.expect("yours");
+    let rooms: Vec<_> = rooms.iter().map(|purse| (purse.at, purse.room)).collect();
+    assert_eq!(rooms, [(2, 3), (8, 3)]);
+    assert_eq!(table.deadline.expect("a clock").length_ms, 30_000);
+
+    let (waiting, _) = view("view-purses-waiting");
+    assert_eq!((waiting.phase, waiting.mine.points), (Phase::Purses, 81));
+    let left = waiting.leftover.expect("leftover gold");
+    assert_eq!(
+        (&left.seats[..], &left.purses),
+        (&leftover.seats[1..], &None)
+    );
+    let stow = Happening::Stow {
+        seat: 0,
+        gold: 3,
+        left: 0,
+    };
+    let purse = Happening::Purse {
+        seat: 0,
+        at: 2,
+        gold: 3,
+    };
+    assert_eq!(waiting.happened, [stow, purse]);
 }
 
 // ---------------------------------------------------------------- reading folders

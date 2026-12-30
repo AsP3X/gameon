@@ -24,6 +24,10 @@ function another(last: View, next: View): boolean {
   return !next.happened.length && !rows && keys(next) === keys(last);
 }
 
+/** What the bell is for: your turn, or your gold once all turns are played. */
+const calls = ({ active, you, phase, leftover }: View): boolean =>
+  (phase === 'turn' && active === you) || (leftover?.purses ?? null) !== null;
+
 export class CastleSounds {
   private last: View | null = null;
   /** The table that view is of. */
@@ -48,7 +52,7 @@ export class CastleSounds {
   known(view: View, table: string): void {
     this.last = view;
     this.table = table;
-    if (view.active === view.you && view.phase === 'turn') this.rung = view.turn;
+    if (calls(view)) this.rung = view.turn;
   }
 
   view(next: View, table: string): void {
@@ -78,7 +82,7 @@ export class CastleSounds {
       if (mine.length) bell = gains.at + gains.ms;
     } else if (happened.some((h) => h.t === 'purse' && h.seat === you)) this.at(bell, 'coins');
 
-    if (next.active !== you || next.phase !== 'turn' || this.rung === next.turn) return;
+    if (!calls(next) || this.rung === next.turn) return;
     this.at(bell, 'yourTurn');
   }
 

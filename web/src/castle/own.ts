@@ -25,11 +25,22 @@ export interface Seen {
   table: TableInfo;
 }
 
+/**
+ * Whether the table waits for a seat. When all turns are played, it waits for everybody who still has gold
+ * to place, all at once, and `active` is only the first of them.
+ */
+export const waitsFor = ({ phase, active, leftover }: View, seat: number): boolean =>
+  leftover ? leftover.seats.includes(seat) : phase !== 'over' && active === seat;
+
 /** A view can be longer on its way than the one before, so your time seems not quite out when it comes. */
 const SLACK_MS = 5000;
 
-/** Every move that is accepted changes one of these three. As long as they are the same, the table waits. */
-export const momentOf = ({ turn, phase, keyUses }: View): string => `${turn} ${phase} ${keyUses.length}`;
+/**
+ * Every move of yours that is accepted changes one of these. As long as they are the same, the table waits.
+ * Where your gold goes you say beside the others, and none of theirs changes your moment.
+ */
+export const momentOf = ({ turn, phase, keyUses, leftover }: View): string =>
+  `${turn} ${phase} ${keyUses.length}${leftover?.purses ? ' yours' : ''}`;
 
 /** You make a move. */
 export const sending = (own: Own, view: View): Own => ({
@@ -65,17 +76,17 @@ export function following(own: Own, was: Seen | null, { view, table }: Seen): Ow
   // The turns of a game only go up.
   if (!was || was.table.id !== table.id || view.turn < was.view.turn) return NOTHING;
   const moment = momentOf(view),
-    yours = view.active === you && view.phase !== 'over',
+    yours = waitsFor(view, you),
     next = view.turn !== was.view.turn,
     moved =
-      happened.some((h) => (h.t === 'take' || h.t === 'key') && h.seat === you) ||
+      happened.some((h) => (h.t === 'take' || h.t === 'key' || h.t === 'stow') && h.seat === you) ||
       (happened.length > 0 && was.view.choice?.seat === you && !view.choice),
     // Somebody who goes away makes a view too, and changes nothing about a move that is on its way. Nor
     // does a move of the server's: yours has still to be answered.
     sent = unanswered(own) || own.sent === moment ? own.sent : null;
   const { deadline } = was.table,
     // Whoever pressed in time and was not heard first has missed the deadline, whatever this page's clock says.
-    out = was.view.active === you && deadline !== null && (unanswered(own) || leftOf(deadline) < SLACK_MS);
+    out = waitsFor(was.view, you) && deadline !== null && (unanswered(own) || leftOf(deadline) < SLACK_MS);
   let forced = own.forced;
   // After a key the server finishes the turn without a clock, and that is still for the same deadline.
   if (moved) forced = !own.accepted && own.unsure === null && (forced || out);

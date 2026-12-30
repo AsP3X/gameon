@@ -6,7 +6,8 @@
    2. the outline of a table while the game's code and the server's first word are on the way: at four
       sizes each part of it stands where the table has it;
    3. a solo game against four bots on the smallest phone, by tapping only: nine turns with a key
-      and a card face down among them, the count as it comes, the result, and the record on the home;
+      and a card face down among them, the last gold put on a purse, the count as it comes, the result,
+      and the record on the home;
    4. five browsers at one table, three wide windows and two phones: a table opened, joined by its
       code, made ready and started, and nine turns each. On the way
         - player 2 cheats from "the console" and is refused, and nobody sees a thing,
@@ -194,7 +195,10 @@ describe('a solo game against four bots, on a phone of 360 by 664', () => {
     expect(solo.table.players.filter((player) => player.bot)).toHaveLength(4);
 
     for (const n of TURNS) {
-      const how = { key: n === 2 ? 'cards' : n === 5 ? 'move' : undefined, down: n === 4, watch: true } as const;
+      // Face down on turn 9 gives 6 gold, so that a purse is what the game ends with.
+      const down = n === 4 || n === 9,
+        key = n === 2 ? 'cards' : n === 5 ? 'move' : undefined,
+        how = { key, down, watch: true, purse: !down } as const;
       expect(await solo.turn(n, how), `turn ${n}`).toBe('played');
       if (n === 4) await picture(solo, 'solo-turn-4');
       const lies = n < 9 ? await solo.castle() : [];
@@ -202,6 +206,12 @@ describe('a solo game against four bots, on a phone of 360 by 664', () => {
       if (n >= 4 && n < 9) expect(lies.some(({ card }) => card === 'a face-down card')).toBe(true);
     }
     expect(solo.accepted('castle.take')).toBe(9);
+    // No gold is on a purse that nobody put there: the page asks, and 1 gold goes where it was tapped.
+    const stowed = await solo.stow(() => picture(solo, 'solo-last-gold'));
+    if (stowed) {
+      expect(stowed.lies[1]).toBe(stowed.lies[0] + 1);
+      expect(stowed.held[1]).toBe(stowed.held[0] - 1);
+    } else console.info('No card with a purse could be had: run it once more to see one filled.');
     // What it is here to show: a key was spent, and a card went face down.
     expect(solo.accepted('castle.key')).toBeGreaterThan(0);
     expect(solo.sent.some((s) => s.t === 'castle.take' && !s.up)).toBe(true);

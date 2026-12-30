@@ -1,5 +1,5 @@
 /* The count at the end of the game, as one line of steps in time: castle after castle from last
-   place to first, and in each the leftover gold, nine cards in reading order and the keys.
+   place to first, and in each its nine cards in reading order and the keys.
 
    Every number comes from the server (docs/castle-protocol.md, "The count"). The page adds up only
    the running total, and which of a card's shields its share belongs to follows from the card's rule.
@@ -26,7 +26,7 @@ export interface Ring {
 export interface CountStep {
   seat: number;
   /** The place of the card that scores, or what else does. `castle`: all of it at once (reduced motion). */
-  scores: number | 'purses' | 'keys' | 'castle';
+  scores: number | 'keys' | 'castle';
   ringed: Ring[];
   /** The castle's points after this step. */
   total: number;
@@ -80,29 +80,10 @@ function ringed(card: Counted, castle: Placed[]): Ring[] {
 /** How long a step stays, against the others in its castle: longest where there is most to look at. */
 const weight = (step: Omit<CountStep, 'ends'>, points: number): number => (step.ringed.length ? 4 : points ? 3 : 2);
 
-function purses(count: CastleCount): Omit<CountStep, 'ends'> {
-  const { seat, moved, gold } = count,
-    ran = moved.length > 0;
-  return {
-    seat,
-    scores: 'purses',
-    ringed: moved.map((m) => ({ at: m.at, on: 'purse', gives: m.gold })),
-    total: 0,
-    says: ran ? 'Leftover gold fills the purses' : 'No gold for the purses',
-    why: ran
-      ? gold
-        ? `${gold} gold finds no room and scores nothing`
-        : 'Each purse takes what it has room for'
-      : gold
-        ? `${gold} gold stays outside a purse and scores nothing`
-        : 'None is left over',
-  };
-}
-
 function castleSteps(count: CastleCount, castle: Placed[], yours: boolean, starts: number): CountStep[] {
   const { seat } = count;
   let total = 0;
-  const steps = [{ step: purses(count), points: count.moved.length }];
+  const steps: { step: Omit<CountStep, 'ends'>; points: number }[] = [];
   for (const card of count.cards) {
     const info = cardOf(castle[card.at]?.card);
     total += card.points;

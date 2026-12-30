@@ -131,6 +131,7 @@
     ],
     "keyUses": [],
     "choice": null,
+    "leftover": null,
     "mine": {
       "points": 23,
       "keys": 3,

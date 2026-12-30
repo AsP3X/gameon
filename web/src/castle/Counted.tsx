@@ -7,7 +7,7 @@ import { CardBack, CastleCard } from './cards';
 import type { CountStep, Ring } from './countSteps';
 import { cardOf } from './countWhy';
 import { Name } from './Name';
-import { CoinSign, ShieldSign } from './signs';
+import { ShieldSign } from './signs';
 import { useSize } from './width';
 
 /** Whether a media query holds, now and when it changes. A browser that cannot say is taken to agree. */
@@ -55,16 +55,8 @@ export const Crown = ({ className }: { className: string }) => (
   </svg>
 );
 
-/** What one thing gave. Points are red, as their seal is everywhere; gold is the coin. */
-function Share({ ring, gold }: { ring: Ring; gold: boolean }) {
-  if (ring.gives === null) return null;
-  return (
-    <b className={gold ? 'cc-share cc-of-gold' : 'cc-share'}>
-      {`+${ring.gives}`}
-      {gold && <CoinSign />}
-    </b>
-  );
-}
+/** What one thing gave, in the red that points have everywhere. */
+const Share = ({ ring }: { ring: Ring }) => ring.gives !== null && <b className="cc-share">{`+${ring.gives}`}</b>;
 
 const none: Shield[] = [];
 
@@ -94,8 +86,7 @@ export function CountedCastle({ castle, count, step }: { castle: Placed[]; count
           shields = rings.some((r) => typeof r.on === 'number'),
           scores = scoring === i,
           counted = all || i <= scoring,
-          lit = !dims || scores || rings.length > 0,
-          moved = count.moved.find((m) => m.at === at)?.gold ?? 0;
+          lit = !dims || scores || rings.length > 0;
         return (
           <span
             key={i}
@@ -110,7 +101,7 @@ export function CountedCastle({ castle, count, step }: { castle: Placed[]; count
                 card={shields ? { ...card, shields: none } : card}
                 width={width}
                 points={counted ? points : null}
-                purse={card.purse === null ? null : (placed?.purse ?? 0) + moved}
+                purse={placed?.purse ?? null}
                 picked={scores}
               />
             ) : (
@@ -128,7 +119,7 @@ export function CountedCastle({ castle, count, step }: { castle: Placed[]; count
                     // Two shields can be the same, and they never change places.
                     <span key={n} className={ring ? 'cc-shield cc-ringed' : 'cc-shield'}>
                       <ShieldSign of={of} />
-                      {ring && <Share ring={ring} gold={false} />}
+                      {ring && <Share ring={ring} />}
                     </span>
                   );
                 })}
@@ -136,12 +127,12 @@ export function CountedCastle({ castle, count, step }: { castle: Placed[]; count
             )}
             {whole && (
               <span className="cc-whole">
-                <Share ring={whole} gold={false} />
+                <Share ring={whole} />
               </span>
             )}
             {purse && (
               <span className="cc-purse">
-                <Share ring={purse} gold={step?.scores === 'purses'} />
+                <Share ring={purse} />
               </span>
             )}
           </span>

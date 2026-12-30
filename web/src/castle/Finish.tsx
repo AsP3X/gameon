@@ -72,9 +72,7 @@ export function useEnding({ view, table, lobby }: CastleState, up: boolean): End
 function soundOf(step: CountStep | undefined, before: CountStep | undefined): void {
   if (!step) return;
   const gave = step.total - (before?.seat === step.seat ? before.total : 0);
-  if (step.scores === 'purses') {
-    if (step.ringed.length) Sound.play('coins');
-  } else if (step.scores === 'keys') {
+  if (step.scores === 'keys') {
     if (gave) Sound.play('key');
   } else if (step.scores === 'castle') Sound.play('chime');
   else if (gave) Sound.play('tick', Math.min(9, Math.ceil(gave / 2)));

@@ -5,7 +5,7 @@
 import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
 import { CARDS } from '../protocol/generated/castle';
-import type { Option, View } from '../protocol/generated/castle';
+import type { Gain, Option, View } from '../protocol/generated/castle';
 import { theCard } from './cardNames';
 import { CardFront } from './cards';
 import { Change } from './Castle';
@@ -66,7 +66,7 @@ export function useDecision(view: View, busy: boolean): Decision | null {
 }
 
 /** "2 [coin] on [purse]", "3 [key]". */
-const Signs = ({ gold, keys, purses }: Option) => (
+export const Signs = ({ gold = 0, keys = 0, purses = 0 }: Partial<Gain>) => (
   <span className="ct-brings" aria-hidden="true">
     {gold > 0 && (
       <span>
@@ -87,7 +87,7 @@ const Signs = ({ gold, keys, purses }: Option) => (
   </span>
 );
 
-const Leads = ({ from, to }: { from: number; to: number }) => (
+export const Leads = ({ from, to }: { from: number; to: number }) => (
   <span className="ct-leads">
     <span>
       <Change from={from} to={to} always />
@@ -210,9 +210,9 @@ export function Choice(p: {
       {purses ? (
         <div className="ct-fill">
           <p>Two of your purses are filled to the top. Tap them in your castle.</p>
-          {/* Your castle shows what lies on each purse, beside points that count your loose gold too. */}
+          {/* A purse shows what lies on it, and its card the points it has with the gold you still hold. */}
           {(view.seats[view.you]?.gold ?? 0) > 0 && (
-            <p className="ct-counted">The gold you hold already counts on your purses.</p>
+            <p className="ct-counted">The points count as if you put your gold on purses.</p>
           )}
           <p className="ct-filled" aria-live="polite">
             {chosen && (

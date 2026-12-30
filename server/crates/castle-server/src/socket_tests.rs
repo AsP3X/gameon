@@ -21,8 +21,8 @@ use crate::socket::Limits;
 use crate::store::Store;
 use crate::testing::{face_down, first_thing, frame};
 use crate::wire::{
-    ClientFrame, ErrorCode, Home, Level, Lobby, MessageId, OpenTable, Running, ServerFrame,
-    TableId, TableInfo,
+    ClientFrame, ErrorCode, Home, Level, Lobby, MessageId, OpenTable, PROTOCOL, Running,
+    ServerFrame, TableId, TableInfo,
 };
 
 /// Far longer than anything here takes. A test that waits this long has failed.
@@ -223,8 +223,11 @@ impl Client {
     }
 
     async fn hello(&mut self) -> Home {
-        self.accepted(|id| ClientFrame::Hello { id, protocol: 1 })
-            .await;
+        self.accepted(|id| ClientFrame::Hello {
+            id,
+            protocol: PROTOCOL,
+        })
+        .await;
         self.home().await
     }
 
@@ -858,7 +861,10 @@ async fn forty_frames_a_second_are_answered_with_rate_limited(pool: PgPool) {
     }
     // It is the account that is counted: a new connection doesn't help.
     let mut again = server.connect(&cookie).await;
-    let hello = |id| ClientFrame::Hello { id, protocol: 1 };
+    let hello = |id| ClientFrame::Hello {
+        id,
+        protocol: PROTOCOL,
+    };
     assert_eq!(again.refused(hello).await, ErrorCode::RateLimited);
     // Somebody else has a count of their own.
     server.arrive("Ben").await;
@@ -896,7 +902,7 @@ async fn what_is_not_a_frame_is_refused_and_a_long_one_closes_the_connection(poo
         anna.refused(|id| ClientFrame::Tables { id }).await,
         ErrorCode::Forbidden
     );
-    anna.send_text(r#"{"t":"hello","id":9,"protocol":2}"#).await;
+    anna.send_text(r#"{"t":"hello","id":9,"protocol":1}"#).await;
     assert_eq!(anna.frame().await, bad(9, ErrorCode::ProtocolUnsupported));
     anna.hello().await;
     anna.no_lobby().await;

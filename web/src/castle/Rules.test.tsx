@@ -94,7 +94,7 @@ describe('the rules in short', () => {
         ['Purses', 'Only gold on a purse scores, 2 points each, and it stays there. Here 5 gold make\u00a010.'],
         [
           'The end',
-          'After nine turns your gold fills your purses. Each card scores, and each key is 1\u00a0point. A tie goes to the most gold left over.',
+          'After nine turns you can put the gold you have left on your purses. Each card scores, and each key is 1\u00a0point. A tie goes to the most gold left over.',
         ],
       ],
     );

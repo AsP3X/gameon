@@ -4,10 +4,10 @@
 
 use serde_json::json;
 
-use crate::testing::{Dice, Habits, holding, id, placed, play_out, setup, staged};
+use crate::testing::{Dice, Habits, holding, id, placed, play_out, setup, staged, stow_everything};
 use crate::{
-    Award, AwardGiven, CardPoints, Count, Deck, Game, Moved, Phase, Placed, Player, Shield, Winner,
-    card, points_so_far, stage,
+    Award, AwardGiven, CardPoints, Count, Deck, Game, Phase, Placed, Player, Shield, Winner, card,
+    final_points, stage,
 };
 
 // ---------------------------------------------------------------- counting a castle
@@ -24,8 +24,7 @@ fn the_sample_game_counts_to_81() {
     // Professor, Shepherd, Queen Mother 8.
     let places: Vec<u8> = castle.cards.iter().map(|card| card.at).collect();
     assert_eq!(places, [6, 2, 4, 8, 1, 5, 3, 0, 7]);
-    // The Vicar has room for all 3 gold.
-    assert_eq!(castle.moved, [Moved { at: 2, gold: 3 }]);
+    // The Vicar has room for all 3 gold, so none is left.
     assert_eq!((castle.gold, castle.place, castle.seat), (0, 1, 0));
     // The Jester's 2 per Nob in his row and column: two of the Queen Mother, the Princess, he.
     assert_eq!(shares(&castle.cards[5].counted), [(8, 4), (1, 2), (5, 2)]);
@@ -132,50 +131,46 @@ fn a_card_shows_what_it_counted_and_what_each_gave() {
 }
 
 #[test]
-fn leftover_gold_fills_purses_up_to_their_limit() {
-    // Castle and gold, what runs onto which place, what stays outside, all points without keys.
-    type Row = (&'static str, u8, &'static [(u8, u8)], u8, i32);
-    let rows: [Row; 5] = [
+fn gold_counts_on_a_purse_and_nowhere_else() {
+    // Castle and gold, what stays outside when all that fits is put there, all points without keys.
+    let rows = [
         // 5 on the Vicar, the sixth on the Steward. Judge 3 for a pair.
-        ("judge vicar steward", 6, &[(1, 5), (2, 1)], 0, 3 + 10 + 2),
+        ("judge vicar steward", 6, 0, 3 + 10 + 2),
         // Both full: 12 stay.
-        ("judge vicar steward", 20, &[(1, 5), (2, 3)], 12, 3 + 10 + 6),
+        ("judge vicar steward", 20, 12, 3 + 10 + 6),
         // One place on the Vicar, none on the Steward.
-        ("vicar:4 judge steward:3", 9, &[(0, 1)], 8, 10 + 3 + 6),
+        ("vicar:4 judge steward:3", 9, 8, 10 + 3 + 6),
         // A face-down card has no purse.
-        ("#vicar judge", 4, &[], 4, 0),
-        ("vicar judge", 0, &[], 0, 3),
+        ("#vicar judge", 4, 4, 0),
+        ("vicar judge", 0, 0, 3),
     ];
-    for (castle, gold, moved, left, total) in rows {
+    for (castle, gold, left, total) in rows {
         let count = counted(vec![holding(castle, gold, 0), holding("", 0, 0)]);
-        let expected: Vec<Moved> = moved.iter().map(|&(at, gold)| Moved { at, gold }).collect();
         let castle_count = &count.castles[0];
-        assert_eq!(castle_count.moved, expected, "{castle}");
         assert_eq!(castle_count.gold, left, "{castle}");
         assert_eq!(castle_count.total, total, "{castle}");
     }
 }
 
 #[test]
-fn the_last_view_shows_gold_and_purses_before_they_are_counted() {
+fn the_last_view_shows_gold_and_purses_as_they_are_counted() {
     let game = over(vec![sample(), holding("judge farmhand:1", 7, 1)]);
     for seat in [0, 1] {
         let view = game.view(seat, &[]).expect("a view");
         assert_eq!(view.phase, Phase::Over);
         assert_eq!((view.turn, view.turns), (18, 18));
-        assert_eq!((view.seats[0].gold, view.seats[1].gold), (3, 7));
-        assert_eq!(view.seats[0].castle[2].purse, Some(2));
-        assert_eq!(view.seats[1].castle[1].purse, Some(1));
+        // All 3 are on the Vicar, and 4 of the 7 have filled the Farmhand.
+        assert_eq!((view.seats[0].gold, view.seats[1].gold), (0, 3));
+        assert_eq!(view.seats[0].castle[2].purse, Some(5));
+        assert_eq!(view.seats[1].castle[1].purse, Some(5));
         assert_eq!(
             (&view.mine.offers[..], &view.mine.down[..]),
             (&[][..], &[][..])
         );
         assert_eq!((view.key_uses, view.choice), (vec![], None));
-        // Points so far have counted it already.
+        assert_eq!(view.leftover, None);
         let count = view.count.expect("the count");
         assert_eq!(view.mine.points, count.castles[usize::from(seat)].total);
-        // 4 of the 7 fill the Farmhand.
-        assert_eq!(count.castles[1].moved, [Moved { at: 1, gold: 4 }]);
         assert_eq!(count.castles[1].gold, 3);
     }
 }
@@ -190,10 +185,9 @@ fn every_finished_game_adds_up() {
         let count = game.view(0, &[]).expect("a view").count.expect("the count");
         for (seat, (castle, player)) in (0u8..).zip(count.castles.iter().zip(&game.players)) {
             assert_eq!(castle.seat, seat);
-            let points = points_so_far(player);
+            let points = final_points(player);
             assert_eq!((castle.total, castle.keys), (points.total, points.keys));
-            let moved: u8 = castle.moved.iter().map(|moved| moved.gold).sum();
-            assert_eq!(moved + castle.gold, player.gold);
+            assert_eq!(castle.gold, player.gold);
 
             assert_eq!(castle.cards.len(), 9);
             let spot = |at: u8| player.castle.cards()[usize::from(at)].spot;
@@ -249,7 +243,7 @@ fn ties_go_to_more_gold_outside_purses_and_then_share_the_place() {
     // The last place first; those who share one by their seat.
     assert_eq!(count.order, [0, 2, 1, 3]);
 
-    // Gold that runs onto a purse breaks no tie: 5 of 8 are the Vicar's 10 points, 3 stay.
+    // Gold on a purse breaks no tie: 5 of 8 are the Vicar's 10 points, 3 stay.
     let count = counted(vec![
         holding("vicar", 8, 0),
         holding("philosopher", 4, 0),
@@ -271,7 +265,7 @@ fn awards_come_in_the_designs_order() {
     let count = counted(vec![
         // The Prince's 4 per Nob in his row: 5 × 4. He is the best card too.
         paying(holding("prince queen-mother duchess", 0, 1), 50),
-        // 4 + 3 gold on two purses, and one more that runs there.
+        // 4 + 3 gold on two purses, and one more that is put there at the end.
         paying(holding("vicar:4 / farmhand:3", 1, 2), 60),
         paying(holding("judge", 0, 9), 70),
         paying(holding("nun", 0, 3), 3),
@@ -430,7 +424,7 @@ fn the_count_reads_as_the_contract_says() {
             "order": [1, 0],
             "castles": [
                 {
-                    "seat": 0, "moved": [{ "at": 1, "gold": 5 }],
+                    "seat": 0,
                     "cards": [
                         { "at": 0, "points": 2, "counted": [{ "at": 0, "points": 2 }] },
                         { "at": 1, "points": 10, "counted": [] },
@@ -438,7 +432,7 @@ fn the_count_reads_as_the_contract_says() {
                     "keys": 1, "gold": 1, "total": 13, "place": 1
                 },
                 {
-                    "seat": 1, "moved": [],
+                    "seat": 1,
                     "cards": [{ "at": 0, "points": 10, "counted": [] }],
                     "keys": 0, "gold": 0, "total": 10, "place": 2
                 },
@@ -524,15 +518,18 @@ fn paying(player: Player, paid: u16) -> Player {
     Player { paid, ..player }
 }
 
-/// A game in which these players have had their last turn.
+/// A game in which these players have had their last turn and put all the gold they can on their
+/// purses.
 fn over(players: Vec<Player>) -> Game {
     let turn = 9 * u16::try_from(players.len()).expect("small");
     let castle = "astronomer captain officer";
     let village = "bombardier master-at-arms militiaman";
-    staged(stage::Setup {
+    let mut game = staged(stage::Setup {
         turn,
         ..setup(players, castle, village, Deck::Village)
-    })
+    });
+    stow_everything(&mut game);
+    game
 }
 
 fn counted(players: Vec<Player>) -> Count {

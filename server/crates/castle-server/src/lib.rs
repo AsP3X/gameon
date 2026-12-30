@@ -43,6 +43,8 @@ pub use wire::{
 #[cfg(test)]
 mod memory;
 #[cfg(test)]
+mod purse_tests;
+#[cfg(test)]
 mod record_tests;
 #[cfg(test)]
 mod socket_tests;

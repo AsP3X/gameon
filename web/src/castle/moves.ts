@@ -23,6 +23,10 @@ export const atItsPrice = ({ did, card, paid }: Move): string =>
 /** The same in fewer words, where there is little room. A card has one name only. */
 export const briefly = ({ card }: Move): string | undefined => (card === null ? 'played face down' : undefined);
 
+/** What became of the gold somebody had left: "put 3 gold on purses and kept 2". */
+const stowed = ({ gold, left }: { gold: number; left: number }): string =>
+  gold ? `put ${gold} gold on purses${left ? ` and kept ${left}` : ''}` : `kept ${left} gold`;
+
 /** The move of a view. None when no move was behind it, or only the decision that finished one. */
 export function lastMove(happened: Happening[]): Move | null {
   let move: Move | null = null;
@@ -35,19 +39,21 @@ export function lastMove(happened: Happening[]): Move | null {
         paid: h.paid,
         card: h.card,
       };
+    if (h.t === 'stow') move = { seat: h.seat, did: stowed(h) };
   }
   return move;
 }
 
-/** What a view brought a seat, with what it brought before. */
+/** What a view brought a seat, with what it brought before. Gold that it put on its purses itself is none. */
 export function gainOf(happened: Happening[], seat: number, before?: Gain): Gain {
-  const all = { gold: 0, keys: 0, purses: 0, ...before };
+  const all = { gold: 0, keys: 0, purses: 0, ...before },
+    own = happened.some((h) => h.t === 'stow' && h.seat === seat);
   for (const h of happened) {
     if (h.t === 'gain' && h.seat === seat) {
       all.gold += h.gold;
       all.keys += h.keys;
     }
-    if (h.t === 'purse' && h.seat === seat) all.purses += h.gold;
+    if (h.t === 'purse' && h.seat === seat && !own) all.purses += h.gold;
   }
   return all;
 }

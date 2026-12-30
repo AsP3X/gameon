@@ -13,6 +13,7 @@ import { briefly, isGain } from './moves';
 import type { Gone, Move } from './moves';
 import { Name } from './Name';
 import { DECK_NAME, MESSENGER } from './names';
+import { waitsFor } from './own';
 import { OwnClock } from './Ring';
 import type { Picked } from './sums';
 import { yourTurn } from './turns';
@@ -60,11 +61,13 @@ export interface TurnProps {
 export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }: TurnProps) {
   const nameOf = (seat: number): string => table.players[seat]?.name ?? '',
     turn = yourTurn(view),
-    yours = view.active === view.you,
+    yours = waitsFor(view, view.you),
+    placing = view.leftover?.seats ?? [],
     pick = sizes.wide ? 'Pick' : 'Tap';
 
   const others = (): ReactNode => {
     if (view.choice) return `${capital(theCard(view.choice.card))} offers a choice`;
+    if (placing.length) return 'Their last gold. Then the castles are counted';
     if (turn.away === null) return 'Your castle is finished';
     const after = nameOf((view.active + 1) % view.seats.length),
       plan = !picked && !sizes.wide && !sizes.tight && turn.away < 3 ? '. Tap a card to plan ahead' : '';
@@ -102,6 +105,12 @@ export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }:
       </div>
     );
   }
+  if (yours && placing.length)
+    return (
+      <div className="ct-whose">
+        {news ?? <p className="ct-paid">All turns are played. Then the castles are counted.</p>}
+      </div>
+    );
   // On your first turn, and after your own key, you are told what to do instead.
   const before = yours && !picked && turn.number > 1 && last && last.seat !== view.you ? last : null;
   return (
@@ -109,6 +118,8 @@ export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }:
       <p className="ct-now">
         {yours ? (
           'Your turn'
+        ) : placing.length > 1 ? (
+          `${placing.length} players are choosing`
         ) : (
           <>
             <Name hugs>{nameOf(view.active)}</Name> is choosing

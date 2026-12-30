@@ -28,12 +28,3 @@ export function shape(castle: Placed[], choosing: boolean): { rows: number[]; co
     ),
   };
 }
-
-/**
- * How much gold a purse in your own castle counts as holding, from the points its card has now.
- * Those already take your loose gold into the purses, which `Placed.purse` does not. The contract
- * fixes "2 points for each gold on this card's purse" (docs/castle-protocol.md), so this is the
- * server's number in another unit and not a rule worked out here. For your castle only: a rival's
- * points are not sent, and their purses show what is on them.
- */
-export const purseFill = (points: number): number => points / 2;

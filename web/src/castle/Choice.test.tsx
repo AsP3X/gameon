@@ -237,14 +237,14 @@ describe('two purses to fill', () => {
       ]),
     );
     expect(says(purse(1))).toContain('0 of 5');
-    // Any other time the purse says what its card's points are made of.
+    // And so it does at any other time.
     show('choice-banker');
-    expect(says(one('.ct-castle'))).toContain('3 of 5');
+    expect(says(one('.ct-castle'))).toContain('0 of 5');
   });
 
   it('has the reason for those points beside them, while you hold gold', () => {
     const drawn = show('choice-steward'),
-      line = 'The gold you hold already counts on your purses.';
+      line = 'The points count as if you put your gold on purses.';
     expect(says(one('.ct-fill'))).toContain(line);
     Object.assign(drawn.view.seats[0] ?? {}, { gold: 0 });
     draw(structuredClone(drawn));

@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::cards::{CardId, Deck, Effect, Unit, card, cards};
-use crate::castle::{Castle, Placed, Player, Spot, small};
+use crate::castle::{Castle, Placed, Player, SPOTS, Spot, small};
 use crate::effects::{Gain, counted_at, gain, price};
 use crate::error::{CreateError, Rejection, ReplayError, StepError};
 use crate::rng::{self, Rng};
@@ -70,6 +70,11 @@ pub enum Intent {
         /// The place of the option in the list, from 0.
         option: u8,
     },
+    /// After the last turn: put gold you hold on your purses. What you don't put there you keep.
+    Stow {
+        /// How much goes on each card, by its place in the castle. 0 for a card without a purse.
+        gold: [u8; SPOTS],
+    },
 }
 
 /// One entry of a game's record. [`Game::replay`] makes the game out of them again.
@@ -116,7 +121,10 @@ pub enum Phase {
     Turn,
     /// The active seat has placed a card whose effect waits for a decision.
     Choice,
-    /// Everybody has had nine turns.
+    /// Everybody has had nine turns. Those who hold gold and have room on a purse say, all at the
+    /// same time, how much of it goes there.
+    Purses,
+    /// Nothing is left to decide.
     Over,
 }
 
@@ -168,6 +176,16 @@ pub enum Happening {
         whose: u8,
         /// The places of the cards that earned it. Empty when no counted card did.
         from: Vec<u8>,
+    },
+    /// After the last turn a player decided about the gold they hold. A `purse` follows for each
+    /// purse that got some.
+    Stow {
+        /// Who.
+        seat: u8,
+        /// How much left their counter for their purses.
+        gold: u8,
+        /// How much they keep.
+        left: u8,
     },
     /// Gold went onto a purse.
     Purse {
@@ -275,6 +293,8 @@ pub struct Game {
     pub(crate) phase: Phase,
     /// The active seat has spent a key this turn.
     pub(crate) key_used: bool,
+    /// In [`Phase::Purses`] the seats that still have to decide, in ascending order. Else empty.
+    pub(crate) deciding: Vec<u8>,
 }
 
 impl fmt::Debug for Game {
@@ -363,6 +383,7 @@ impl Game {
             turn: 0,
             phase: Phase::Turn,
             key_used: false,
+            deciding: Vec::new(),
         })
     }
 
@@ -446,10 +467,18 @@ impl Game {
         self.turn
     }
 
-    /// The seat whose turn it is. Once the game is over, the seat that moved last.
+    /// The seat whose turn it is. In [`Phase::Purses`] the first of [`Game::deciding`], and once the
+    /// game is over the seat that moved last.
     #[must_use]
     pub const fn active(&self) -> u8 {
         self.active
+    }
+
+    /// The seats that still have to decide about their gold, in ascending order. They need not wait
+    /// for each other. Empty in every phase but [`Phase::Purses`].
+    #[must_use]
+    pub fn deciding(&self) -> &[u8] {
+        &self.deciding
     }
 
     /// Where the game is.
@@ -485,7 +514,7 @@ impl Game {
         self.players.get_mut(seat).ok_or(StepError::Broken)
     }
 
-    // Human: One move from beginning to end. While a choice waits nothing else moves: the Messenger, the new cards and the next player come after the decision.
+    // Human: One move from beginning to end. While a choice waits nothing else moves: the Messenger, the new cards and the next player come after the decision. After the last turn only gold moves.
     // Agent: WRITES self, possibly only in part when it fails, so callers work on a copy or drop the game; CALLS shuffle when a deck is empty; RETURNS the public happenings in order.
     fn play(
         &mut self,
@@ -493,17 +522,23 @@ impl Game {
         intent: Intent,
         shuffle: &mut Shuffle<'_>,
     ) -> Result<Vec<Happening>, StepError> {
-        if self.phase == Phase::Over {
-            return Err(Rejection::NotNow.into());
-        }
-        if seat != self.active {
-            return Err(Rejection::NotYourTurn.into());
-        }
         let mut happened = Vec::new();
+        match (self.phase, intent) {
+            (Phase::Purses, Intent::Stow { gold }) => {
+                self.stow(seat, gold, &mut happened)?;
+                return Ok(happened);
+            }
+            (Phase::Purses | Phase::Over, _) => return Err(Rejection::NotNow.into()),
+            (Phase::Turn | Phase::Choice, _) if seat != self.active => {
+                return Err(Rejection::NotYourTurn.into());
+            }
+            (Phase::Turn | Phase::Choice, _) => {}
+        }
         match intent {
             Intent::Key { kind } => self.spend_key(kind, &mut happened)?,
             Intent::Take { card, spot, up } => self.take(card, spot, up, &mut happened)?,
             Intent::Choose { option } => self.choose(option, &mut happened)?,
+            Intent::Stow { .. } => return Err(Rejection::NotNow.into()),
         }
         if self.phase == Phase::Choice {
             return Ok(happened);
@@ -905,7 +940,7 @@ impl Game {
         self.turn = self.turn.saturating_add(1);
         self.key_used = false;
         if self.turn >= self.turns() {
-            self.phase = Phase::Over;
+            self.end_the_turns();
         } else {
             let next = self.active.saturating_add(1);
             self.active = if usize::from(next) < self.players.len() {
@@ -914,6 +949,64 @@ impl Game {
                 0
             };
         }
+    }
+}
+
+impl Game {
+    // Human: The rules let a player put the gold they still hold on their purses before the castles are counted. It is theirs to decide, so the game waits for everybody who has gold and room for it, and for nobody else. It can't be asked at the end of a player's own ninth turn: the others' last cards can still give them gold.
+    // Agent: READS players once all turns are played; WRITES deciding, phase, active; without anybody to ask the game is over at once.
+    /// All turns are played. What is left are the purses.
+    pub(crate) fn end_the_turns(&mut self) {
+        let players = (0u8..).zip(&self.players);
+        let asked = players.filter(|(_, player)| player.has_gold_to_place());
+        self.deciding = asked.map(|(seat, _)| seat).collect();
+        self.wait_for_the_purses();
+    }
+
+    /// The game waits for the first of those who still have to decide, and is over without any.
+    fn wait_for_the_purses(&mut self) {
+        if let Some(seat) = self.deciding.first() {
+            self.phase = Phase::Purses;
+            self.active = *seat;
+        } else {
+            self.phase = Phase::Over;
+        }
+    }
+
+    // Human: Exactly what the player said, and nothing more: gold they keep stays outside, also when a purse has room for it.
+    // Agent: READS deciding, the room of each purse, the gold held; WRITES gold and purses of `seat`, deciding, phase; RETURNS NoRoom or CannotPay before anything has moved.
+    /// `seat` puts `gold` on its purses, by the place of the card, and keeps the rest.
+    fn stow(
+        &mut self,
+        seat: u8,
+        gold: [u8; SPOTS],
+        happened: &mut Vec<Happening>,
+    ) -> Result<(), StepError> {
+        if !self.deciding.contains(&seat) {
+            return Err(Rejection::NotNow.into());
+        }
+        let you = usize::from(seat);
+        let player = self.player_mut(you)?;
+        let cards = player.castle.cards();
+        let room = |at: usize| cards.get(at).map_or(0, |placed| placed.room());
+        if gold.iter().enumerate().any(|(at, gold)| *gold > room(at)) {
+            return Err(Rejection::NoRoom.into());
+        }
+        let put: u16 = gold.iter().copied().map(u16::from).sum();
+        let put = u8::try_from(put).map_err(|_| Rejection::CannotPay)?;
+        let left = player.gold.checked_sub(put).ok_or(Rejection::CannotPay)?;
+        player.gold = left;
+        happened.push(Happening::Stow {
+            seat,
+            gold: put,
+            left,
+        });
+        for (at, gold) in gold.into_iter().enumerate().filter(|(_, gold)| *gold > 0) {
+            self.fill_purse(you, at, gold, happened)?;
+        }
+        self.deciding.retain(|other| *other != seat);
+        self.wait_for_the_purses();
+        Ok(())
     }
 }
 
