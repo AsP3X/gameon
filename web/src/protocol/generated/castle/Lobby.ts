@@ -30,6 +30,10 @@ export type Lobby = {
    */
   level: Level;
   /**
+   * The game will be dealt with the twelve extra cards.
+   */
+  extra: boolean;
+  /**
    * Who has sat down.
    */
   members: Array<{

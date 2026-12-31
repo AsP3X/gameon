@@ -76,7 +76,7 @@ function placed(): Drawn {
   view.active = 1;
   view.keyUses = [];
   view.rows.village.cards = [idOf('philosopher'), idOf('woodcutter'), idOf('spy')];
-  view.seats[0]?.castle.push({ row: 0, col: -1, card: idOf('monk'), purse: null });
+  view.seats[0]?.castle.push({ row: 0, col: -1, card: idOf('monk'), purse: null, key: false });
   view.mine.offers = view.mine.offers.filter((o) => o.card !== idOf('monk'));
   view.happened = [
     { t: 'take', seat: 0, deck: 'village', slot: 2, up: true, card: idOf('monk'), row: 0, col: -1, paid: 4 },

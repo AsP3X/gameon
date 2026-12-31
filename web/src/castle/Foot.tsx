@@ -13,7 +13,7 @@ import { briefly, isGain } from './moves';
 import type { Gone, Move } from './moves';
 import { Name } from './Name';
 import { DECK_NAME, MESSENGER } from './names';
-import { waitsFor } from './own';
+import { endsTurn, waitsFor } from './own';
 import { OwnClock } from './Ring';
 import type { Picked } from './sums';
 import { yourTurn } from './turns';
@@ -52,13 +52,15 @@ export interface TurnProps {
   /** The row he is seen at: on his way to the other one, still the old one. */
   messenger: Deck;
   picked: Picked;
+  /** You are looking at a padlock instead of the rows. */
+  unlocking: boolean;
   /** The last move anybody made. */
   last: Move | null;
   said: Gone | null;
 }
 
 /** Whose turn it is, and what comes next. */
-export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }: TurnProps) {
+export function WhoseTurn({ view, table, sizes, messenger, picked, unlocking, last, said }: TurnProps) {
   const nameOf = (seat: number): string => table.players[seat]?.name ?? '',
     turn = yourTurn(view),
     yours = waitsFor(view, view.you),
@@ -67,6 +69,7 @@ export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }:
 
   const others = (): ReactNode => {
     if (view.choice) return `${capital(theCard(view.choice.card))} offers a choice`;
+    if (view.phase === 'padlock') return 'They can still use a padlock';
     if (placing.length) return 'Their last gold. Then the castles are counted';
     if (turn.away === null) return 'Your castle is finished';
     const after = nameOf((view.active + 1) % view.seats.length),
@@ -80,6 +83,7 @@ export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }:
     );
   };
   const own = (): string => {
+    if (unlocking) return 'You still take a card after it';
     // A card you planned with that lies in the other row when your turn comes.
     if (picked)
       return view.keyUses.includes('move')
@@ -96,9 +100,10 @@ export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }:
       {said.did}
     </News>
   );
-  if (view.choice?.seat === view.you) {
+  if (view.choice?.seat === view.you || endsTurn(view)) {
     // After a lost connection the last move seen can be another player's, or yours of a turn ago.
-    const paid = last?.seat === view.you && last.card === view.choice.card ? last.paid : 0;
+    const asks = view.choice?.card ?? view.seats[view.you]?.castle.at(-1)?.card,
+      paid = last?.seat === view.you && last.card === asks ? last.paid : 0;
     return (
       <div className="ct-whose">
         {news ?? <p className="ct-paid">{paid ? `You paid ${paid} gold. ` : ''}This finishes your turn.</p>}
@@ -112,7 +117,7 @@ export function WhoseTurn({ view, table, sizes, messenger, picked, last, said }:
       </div>
     );
   // On your first turn, and after your own key, you are told what to do instead.
-  const before = yours && !picked && turn.number > 1 && last && last.seat !== view.you ? last : null;
+  const before = yours && !picked && !unlocking && turn.number > 1 && last && last.seat !== view.you ? last : null;
   return (
     <div className="ct-whose">
       <p className="ct-now">

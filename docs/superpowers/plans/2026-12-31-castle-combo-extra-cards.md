@@ -53,7 +53,7 @@
 **Interfaces, produces:**
 - `Game::new(seats: u8, extra: bool, rng)`; `Game::extra(&self) -> bool`
 - `Intent::Unlock { at: u8, option: u8 }`, `Intent::EndTurn`; `Phase::Padlock`
-- `Happening::Unlock { seat: u8, at: u8, card: CardId, beside: Option<CardId> }`, `Happening::EndTurn { seat: u8 }`
+- `Happening::Unlock { seat: u8, at: u8, beside: Option<u8> }` (a place in the castle), `Happening::EndTurn { seat: u8 }`
 - `Rejection::{NoPadlock, PadlockUsed}`, both `ILLEGAL_MOVE`
 - `View.extra: bool`, `View.padlocks: Vec<Padlock>`, `Padlock { at: u8, options: Vec<ChoiceOption> }`, `PlacedView.key: bool`
 - `ChoiceOption.beside: Option<u8>` (a place in your castle), `ChoiceOption.row: Option<Deck>`

@@ -1,13 +1,16 @@
-//! The 78 cards as data, and the types that describe them.
+//! The 78 cards as data, the twelve extra ones, and the types that describe them.
 //!
 //! The rules are Appendix A and the cards Appendix B of
-//! `docs/superpowers/specs/2026-12-26-castle-combo-design.md`. The JSON shape is "Card data" in
-//! `docs/castle-protocol.md`. Card names are not here: the page keeps them in one file of its own.
+//! `docs/superpowers/specs/2026-12-26-castle-combo-design.md`. The extra cards, which a table has
+//! only when it was set up with them, are in `2026-12-31-castle-combo-extra-cards-design.md`. The
+//! JSON shape is "Card data" in `docs/castle-protocol.md`. Card names are not here: the page keeps
+//! them in one file of its own.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// A card: 0–38 are Castle cards, 39–77 Village cards, in the order of the design. JSON number.
+/// A card: 0–38 are Castle cards, 39–77 Village cards, in the order of the design. 78–89 are the
+/// extra cards, six Castle and then six Village ones. JSON number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
 #[ts(type = "number", export_to = "CardId.ts")]
 pub struct CardId(pub u8);
@@ -23,7 +26,8 @@ pub enum Deck {
     Village,
 }
 
-/// The six shield types. A card has one or two shields, and both can be of the same type.
+/// The six shield types. A card has one or two shields, and both can be of the same type. Two of
+/// the extra cards have three.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(rename_all = "camelCase", export_to = "Shield.ts")]
@@ -58,7 +62,7 @@ impl Shield {
 #[serde(rename_all = "camelCase")]
 #[ts(rename_all = "camelCase", export_to = "CardInfo.ts")]
 pub struct CardInfo {
-    /// The card's number, which is also its place in [`cards`].
+    /// The card's number. Of the 78 it is also the place in [`cards`].
     pub id: CardId,
     /// The card in file names: lower case with hyphens.
     pub slug: &'static str,
@@ -70,7 +74,7 @@ pub struct CardInfo {
     pub shields: &'static [Shield],
     /// Whether it sends the Messenger to the other row when placed face up.
     pub messenger: bool,
-    /// What happens when it is placed face up.
+    /// What happens when it is placed face up. Nothing for a card with a padlock.
     pub effects: &'static [Effect],
     /// True for an "or" card: its owner gets one of the effects. False: all of them.
     pub either: bool,
@@ -78,6 +82,8 @@ pub struct CardInfo {
     pub score: Score,
     /// The most gold its purse holds. `None` for a card without a purse.
     pub purse: Option<u8>,
+    /// What its owner can do once with the key that lies on it. Only the extra cards have a padlock.
+    pub padlock: Option<Effect>,
 }
 
 /// What an effect pays in.
@@ -91,7 +97,7 @@ pub enum Unit {
     Keys,
 }
 
-/// What happens when a card is placed face up.
+/// What happens when a card is placed face up, or when its padlock is used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[ts(tag = "kind", rename_all = "camelCase", export_to = "Effect.ts")]
@@ -142,6 +148,17 @@ pub enum Effect {
         /// Village cards cost less.
         village: bool,
     },
+    /// Throw away the three cards of a row and turn up three new ones. You pick the row. Only a
+    /// padlock does this.
+    NewRow {
+        /// Keys for each thing `per` counts on the cards thrown away.
+        keys: u8,
+        /// What is counted there. `None`: no keys.
+        per: Option<Tally>,
+    },
+    /// Do what a card above, below, left or right of this one does, except for a discount. Only a
+    /// padlock does this.
+    Beside,
 }
 
 /// What an effect or a score counts. Only face-up cards count, except for `Placed` and `Empty`,
@@ -186,6 +203,12 @@ pub enum Tally {
     PurseCards,
     /// Cards with a discount.
     DiscountCards,
+    /// The printed costs together.
+    Prices,
+    /// Different printed costs.
+    DifferentPrices,
+    /// Cards with a padlock, used or not.
+    Padlocks,
 }
 
 /// Where a score counts, seen from its card.
@@ -287,18 +310,48 @@ pub enum Score {
     Purse,
     /// 1 point for each gold on all your purses.
     AllPurses,
+    /// Points once, if there is at least one of the thing counted.
+    Any {
+        /// The points.
+        points: u8,
+        /// What there has to be.
+        tally: Tally,
+        /// Where.
+        area: Area,
+    },
+    /// Points if the castle has none of the thing counted.
+    NoneOf {
+        /// The points.
+        points: u8,
+        /// What must be missing.
+        tally: Tally,
+    },
+    /// Points if no card of the castle lies face down.
+    AllUp {
+        /// The points.
+        points: u8,
+    },
 }
 
-/// All 78 cards, each at the place its id names.
+/// The 78 cards every game has, each at the place its id names.
 #[must_use]
 pub fn cards() -> &'static [CardInfo; 78] {
     &CARDS
 }
 
-/// The card with this id. `None` when there is no such card.
+/// The twelve extra cards, which are in a game only when its table was set up with them.
+#[must_use]
+pub fn extra_cards() -> &'static [CardInfo; 12] {
+    &EXTRA
+}
+
+/// The card with this id, an extra one too. `None` when there is no such card.
 #[must_use]
 pub fn card(id: CardId) -> Option<&'static CardInfo> {
-    CARDS.get(usize::from(id.0))
+    let at = usize::from(id.0);
+    CARDS
+        .get(at)
+        .or_else(|| EXTRA.get(at.checked_sub(CARDS.len())?))
 }
 
 // ------------------------------------------------------------------ writing a card in one line
@@ -329,6 +382,7 @@ const ALL_OFF: Effect = Effect::Discount {
     village: true,
 };
 const TWO_ON_EACH_PURSE: Effect = Effect::Purses { gold: 2 };
+const NEW_ROW: Effect = Effect::NewRow { keys: 0, per: None };
 
 /// A plain gain: `amount` once.
 const fn flat(amount: u8, unit: Unit) -> Effect {
@@ -408,6 +462,7 @@ const fn new(
         either: false,
         score,
         purse: None,
+        padlock: None,
     }
 }
 
@@ -423,6 +478,42 @@ const fn purse(
     let mut card = new(id, slug, cost, shields, effects, Score::Purse);
     card.purse = Some(limit);
     card
+}
+
+/// An extra card: a key lies on it, and pays for `padlock` once.
+const fn locked(
+    id: u8,
+    slug: &'static str,
+    deck: Deck,
+    cost: u8,
+    shields: &'static [Shield],
+    padlock: Effect,
+    score: Score,
+) -> CardInfo {
+    let mut card = new(id, slug, cost, shields, &[], score);
+    card.deck = deck;
+    card.padlock = Some(padlock);
+    card
+}
+
+/// A new row, and `keys` for each thing counted on the cards that go.
+const fn new_row(keys: u8, per: Tally) -> Effect {
+    Effect::NewRow {
+        keys,
+        per: Some(per),
+    }
+}
+
+const fn any(points: u8, tally: Tally, area: Area) -> Score {
+    Score::Any {
+        points,
+        tally,
+        area,
+    }
+}
+
+const fn none_of(points: u8, tally: Tally) -> Score {
+    Score::NoneOf { points, tally }
 }
 
 impl CardInfo {
@@ -1098,4 +1189,123 @@ static CARDS: [CardInfo; 78] = [
             village: true,
         },
     ),
+];
+
+static EXTRA: [CardInfo; 12] = [
+    // ---- Castle
+    locked(
+        78,
+        "cartographer",
+        Castle,
+        3,
+        &[Scholarship],
+        each(1, Gold, CASTLE_CARDS),
+        per(2, Tally::OneShield, Area::Castle),
+    ),
+    locked(
+        79,
+        "ambassador",
+        Castle,
+        7,
+        &[Nobility],
+        NEW_ROW,
+        per(1, Tally::Prices, Area::Row),
+    )
+    .walks(),
+    locked(
+        80,
+        "relic-guard",
+        Castle,
+        0,
+        &[Military],
+        each(2, Gold, FAITH),
+        any(5, FAITH, Area::Row),
+    ),
+    locked(
+        81,
+        "bell-ringer",
+        Castle,
+        1,
+        &[Faith],
+        each(2, Gold, MILITARY),
+        none_of(8, Tally::DiscountCards),
+    )
+    .walks(),
+    locked(
+        82,
+        "grand-archivist",
+        Castle,
+        8,
+        &[Nobility, Faith, Scholarship],
+        new_row(2, CRAFTS),
+        per(3, Tally::DifferentPrices, Area::Castle),
+    )
+    .walks(),
+    locked(
+        83,
+        "seal-cutter",
+        Castle,
+        0,
+        &[Crafts],
+        new_row(3, Tally::DiscountCards),
+        any(5, SCHOLARSHIP, Area::Column),
+    ),
+    // ---- Village
+    locked(
+        84,
+        "auctioneer",
+        Village,
+        7,
+        &[Crafts],
+        NEW_ROW,
+        per(1, Tally::Prices, Area::Column),
+    )
+    .walks(),
+    locked(
+        85,
+        "puppeteer",
+        Village,
+        4,
+        &[Scholarship],
+        Effect::Beside,
+        any(7, MILITARY, Area::Row),
+    ),
+    locked(
+        86,
+        "night-watchman",
+        Village,
+        4,
+        &[Peasantry],
+        next_door(Gold, CASTLE_CARDS),
+        per(4, Tally::Padlocks, Area::Castle),
+    ),
+    locked(
+        87,
+        "tax-collector",
+        Village,
+        3,
+        &[Military],
+        new_row(3, Tally::PurseCards),
+        none_of(10, Tally::PurseCards),
+    ),
+    locked(
+        88,
+        "matchmaker",
+        Village,
+        1,
+        &[Peasantry, Peasantry],
+        Effect::Beside,
+        any(3, NOBILITY, Area::Column),
+    )
+    .walks(),
+    locked(
+        89,
+        "village-elder",
+        Village,
+        5,
+        &[Military, Crafts, Peasantry],
+        new_row(2, SCHOLARSHIP),
+        Score::AllUp { points: 12 },
+    )
+    .walks(),
 ];

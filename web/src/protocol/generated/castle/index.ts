@@ -23,6 +23,7 @@ export type { Offer } from "./Offer";
 export type { OpenTable } from "./OpenTable";
 export type { Option } from "./Option";
 export type { Outcome } from "./Outcome";
+export type { Padlock } from "./Padlock";
 export type { Part } from "./Part";
 export type { Phase } from "./Phase";
 export type { Place } from "./Place";

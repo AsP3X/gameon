@@ -5,7 +5,8 @@
       "id": "8f14e45f-ea3b-4a7c-9d21-3c6b5a0f7d92",
       "hostName": "Calico",
       "seats": 5,
-      "seated": 2
+      "seated": 2,
+      "extra": true
     }
   ]
 }

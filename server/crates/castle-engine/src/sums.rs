@@ -14,6 +14,7 @@ use crate::castle::{Player, Spot, small};
 use crate::effects::{Gain, price};
 use crate::error::StepError;
 use crate::game::{Game, Happening, Phase, Way};
+use crate::padlock::Use;
 use crate::scoring::{Points, final_points, points_so_far};
 
 /// The numbers about one's own castle. They go to its owner and to nobody else.
@@ -23,7 +24,7 @@ use crate::scoring::{Points, final_points, points_so_far};
 pub struct Mine {
     /// Points so far. After the last turn, the points as your castle lies.
     pub points: i32,
-    /// The part of `points` that keys give.
+    /// The part of `points` that keys give, those that lie on cards included.
     pub keys: i32,
     /// What each card gives now.
     #[ts(inline)]
@@ -147,13 +148,13 @@ pub enum PartKind {
     Card,
     /// The card placed face down.
     Down,
-    /// Keys gained.
+    /// Keys gained, on your counter or on the card itself.
     Keys,
     /// Another card of yours whose points change.
     Other,
 }
 
-/// One way to decide an open choice. The contract calls it `Option`.
+/// One way to decide an open choice, or to use a padlock. The contract calls it `Option`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(rename = "Option", rename_all = "camelCase", export_to = "Option.ts")]
@@ -171,14 +172,30 @@ pub struct ChoiceOption {
     /// Your gold and keys afterwards.
     #[ts(inline)]
     pub have: Held,
-    /// Your cards whose points it changes, the biggest change first. Together with the new keys
-    /// they add up to `adds`.
+    /// Your cards whose points it changes, the biggest change first. Together with the new keys,
+    /// less the one a padlock costs, they add up to `adds`.
     #[ts(inline)]
     pub changes: Vec<Change>,
     /// The card of the other row it throws away.
     pub discard: Option<CardId>,
     /// The places of the purses it fills, when it picks some.
     pub fill: Vec<u8>,
+    /// Of a padlock that uses a card beside its own: the place of that card.
+    pub beside: Option<u8>,
+    /// Of a padlock that turns up a new row: which one. Nothing tells the new cards.
+    pub row: Option<Deck>,
+}
+
+/// A card of your castle whose padlock you can use now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase", export_to = "Padlock.ts")]
+pub struct Padlock {
+    /// Its place in your castle.
+    pub at: u8,
+    /// The ways to use it, at least one, in the order
+    /// [`Intent::Unlock`](crate::Intent::Unlock) counts in.
+    pub options: Vec<ChoiceOption>,
 }
 
 /// A purse of yours with room for the gold you hold after the last turn.
@@ -214,7 +231,7 @@ impl Stand {
     fn of(game: &Game, seat: usize) -> Result<Self, StepError> {
         let player = game.player(seat)?.clone();
         let points = match game.phase {
-            Phase::Turn | Phase::Choice => points_so_far(&player),
+            Phase::Turn | Phase::Choice | Phase::Padlock => points_so_far(&player),
             Phase::Purses | Phase::Over => final_points(&player),
         };
         Ok(Self { player, points })
@@ -250,7 +267,7 @@ impl Game {
         let now = Stand::of(self, seat)?;
         let open = match self.phase {
             Phase::Purses | Phase::Over => Vec::new(),
-            Phase::Turn | Phase::Choice => now.player.castle.open_spots(),
+            Phase::Turn | Phase::Choice | Phase::Padlock => now.player.castle.open_spots(),
         };
         let mut offers = Vec::new();
         if !open.is_empty() {
@@ -338,31 +355,72 @@ impl Game {
         let now = Stand::of(self, seat)?.points;
         let ways = self.options(seat);
         let options = ways.iter().map(|way| {
-            let Tried { then, gain } = self.try_way(seat, way, Vec::new())?;
-            let (discard, fill) = match way {
-                Way::Printed(_) => (None, Vec::new()),
-                Way::Fill(purses) => (None, purses.iter().copied().map(small).collect()),
-                Way::Discard { from, slot, .. } => {
-                    let thrown = self.row(*from).cards.get(*slot);
-                    (Some(*thrown.ok_or(StepError::Broken)?), Vec::new())
-                }
-            };
-            Ok(ChoiceOption {
-                gold: gain.gold,
-                keys: gain.keys,
-                purses: gain.purses,
-                points: then.points.total,
-                adds: then.points.total - now.total,
-                have: Held {
-                    gold: then.player.gold,
-                    keys: then.player.keys,
-                },
-                changes: changes(&now.cards, &then.points.cards),
-                discard,
-                fill,
-            })
+            let tried = self.try_way(seat, way, Vec::new())?;
+            self.option(&now, tried, std::slice::from_ref(way), None)
         });
         options.collect()
+    }
+
+    // Human: Every use says what it would bring, so the page can show it before anything is sent. The use can't be taken back, and the cards of a new row are nobody's to know before it.
+    // Agent: READS the padlocks the active seat can use; tries each use on a copy that is never filled up, so no new card is looked at; CALLS turn_key; the result is private to the active seat.
+    /// What the active seat can use its padlocks for. Empty when it can't use any now.
+    pub(crate) fn padlocks(&self) -> Result<Vec<Padlock>, StepError> {
+        let seat = usize::from(self.active);
+        let now = Stand::of(self, seat)?.points;
+        let cards = self.usable().into_iter().map(|(at, uses)| {
+            let options = uses.iter().map(|way| {
+                let mut game = self.clone();
+                let mut happened = Vec::new();
+                game.turn_key(seat, at, way, &mut happened)?;
+                let tried = Tried::of(&game, seat, &happened)?;
+                let Use { beside, ways } = way;
+                self.option(&now, tried, ways, *beside)
+            });
+            Ok(Padlock {
+                at: small(at),
+                options: options.collect::<Result<_, StepError>>()?,
+            })
+        });
+        cards.collect()
+    }
+
+    /// How an option is told that was `tried` from `now` and does these `ways`.
+    fn option(
+        &self,
+        now: &Points,
+        tried: Tried,
+        ways: &[Way],
+        beside: Option<usize>,
+    ) -> Result<ChoiceOption, StepError> {
+        let Tried { then, gain } = tried;
+        let (mut discard, mut fill, mut row) = (None, Vec::new(), None);
+        for way in ways {
+            match way {
+                Way::Printed(_) => {}
+                Way::Fill(purses) => fill = purses.iter().copied().map(small).collect(),
+                Way::Discard { from, slot, .. } => {
+                    let thrown = self.row(*from).cards.get(*slot);
+                    discard = Some(*thrown.ok_or(StepError::Broken)?);
+                }
+                Way::NewRow { deck, .. } => row = Some(*deck),
+            }
+        }
+        Ok(ChoiceOption {
+            gold: gain.gold,
+            keys: gain.keys,
+            purses: gain.purses,
+            points: then.points.total,
+            adds: then.points.total - now.total,
+            have: Held {
+                gold: then.player.gold,
+                keys: then.player.keys,
+            },
+            changes: changes(&now.cards, &then.points.cards),
+            discard,
+            fill,
+            beside: beside.map(small),
+            row,
+        })
     }
 
     // Human: Each gold on a purse is worth the same, so what one gives says it all. The page shows the points of your cards while you put gold there.

@@ -33,10 +33,10 @@ export const send = vi.fn<CastleClient['send']>();
 /** What the connection knows of your moves, as client.ts keeps it, and the view it last had. */
 let own: Own;
 let seen: Seen | null;
+const MOVES = ['castle.key', 'castle.take', 'castle.choose', 'castle.unlock', 'castle.endTurn', 'castle.stow'];
 const sends: CastleClient['send'] = (move) => {
   const at = seen && momentOf(seen.view);
-  if (seen && ['castle.key', 'castle.take', 'castle.choose', 'castle.stow'].includes(move.t))
-    own = sending(own, seen.view);
+  if (seen && MOVES.includes(move.t)) own = sending(own, seen.view);
   again();
   const answer = send(move);
   void answer.then((said) => {

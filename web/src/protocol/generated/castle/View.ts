@@ -6,6 +6,7 @@ import type { Happening } from "./Happening";
 import type { KeyUse } from "./KeyUse";
 import type { Leftover } from "./Leftover";
 import type { Mine } from "./Mine";
+import type { Padlock } from "./Padlock";
 import type { Phase } from "./Phase";
 import type { Row } from "./Row";
 import type { Seat } from "./Seat";
@@ -26,6 +27,10 @@ export type View = {
    * How many turns the game has.
    */
   turns: number;
+  /**
+   * The game was dealt with the extra cards.
+   */
+  extra: boolean;
   /**
    * Where the game is.
    */
@@ -59,6 +64,11 @@ export type View = {
    * What `you` may spend a key on right now.
    */
   keyUses: Array<KeyUse>;
+  /**
+   * The padlocks `you` can use right now, by the place of their card. Empty for everybody whose
+   * turn it isn't.
+   */
+  padlocks: Array<Padlock>;
   /**
    * The open decision.
    */

@@ -39,6 +39,12 @@ function thing(tally: Tally): string {
       return 'card with a purse';
     case 'discountCards':
       return 'card with a discount';
+    case 'prices':
+      return 'gold of the printed prices';
+    case 'differentPrices':
+      return 'different printed price';
+    case 'padlocks':
+      return 'card with a padlock';
   }
 }
 
@@ -72,8 +78,19 @@ function effect(e: Effect): string {
       const which = e.castle && e.village ? 'All' : e.castle ? DECK_NAME.castle : DECK_NAME.village;
       return `${which} cards cost you 1 gold less from now on`;
     }
+    case 'newRow': {
+      const brings = e.per && e.keys ? `, and gain ${pay(e.keys, 'keys')} for each ${thing(e.per)} you throw away` : '';
+      return `swap the three cards of a row you pick for new ones${brings}`;
+    }
+    case 'beside':
+      return 'do what a card above, below, left or right of it does';
   }
 }
+
+/** What a card does: at once, or for a card with a padlock once with the key on it. */
+const effectsOf = ({ effects, padlock }: CardInfo): Effect[] => (padlock ? [padlock] : effects);
+/** When a padlock can be used, for the head of the sentence that says what it does. */
+export const WITH_KEY = 'Once, with the key on it';
 
 /** One sentence from what each effect says. `ends` are the endings two of them share and say once. */
 function together([first = '', ...more]: string[], either: boolean, ends: string[]): string {
@@ -86,11 +103,11 @@ function together([first = '', ...more]: string[], either: boolean, ends: string
   );
 }
 
-/** What happens when the card is placed: "1 key for each Faith shield in your castle." */
+/** What happens when the card is placed, or its padlock is used: "1 key for each Faith shield in your castle." */
 export const nowSentence = (card: CardInfo): string =>
   // Two gains from the same castle name it once.
   together(
-    card.effects.map((e) => effect(e)),
+    effectsOf(card).map((e) => effect(e)),
     card.either,
     [HOME],
   );
@@ -128,6 +145,12 @@ function score(s: Score, purse: number | null): string {
       return `its purse holds up to ${purse ?? 0} gold. Each gold on it is worth 2 points`;
     case 'allPurses':
       return '1 point for each gold on all your purses';
+    case 'any':
+      return `${points(s.points)} if there is a ${thing(s.tally)}${AREA[s.area]}`;
+    case 'noneOf':
+      return `${points(s.points)} if you have no ${thing(s.tally)}`;
+    case 'allUp':
+      return `${points(s.points)} if you have no face-down card`;
   }
 }
 
@@ -141,6 +164,8 @@ function isCounted(card: CardInfo, tally: Tally): boolean {
       return tally.of.some((s) => card.shields.includes(s));
     case 'types':
     case 'placed':
+    case 'prices':
+    case 'differentPrices':
       return true;
     case 'missingTypes':
     case 'empty':
@@ -159,6 +184,8 @@ function isCounted(card: CardInfo, tally: Tally): boolean {
       return card.purse !== null;
     case 'discountCards':
       return card.effects.some((e) => e.kind === 'discount');
+    case 'padlocks':
+      return card.padlock !== null;
   }
 }
 /** The same for its score. A set, a pair or a three is made of cards, and this can be one of them. */
@@ -166,6 +193,7 @@ function scoresItself(card: CardInfo): boolean {
   const { score: s } = card;
   switch (s.kind) {
     case 'per':
+    case 'any':
       return isCounted(card, s.tally);
     case 'set':
       return isCounted(card, { kind: 'shields', of: s.of });
@@ -185,7 +213,7 @@ function scoresItself(card: CardInfo): boolean {
 export function inFull(card: CardInfo): { now: string; end: string } {
   const it = theCard(card.id),
     included = `, ${it} included`;
-  const effects = card.effects.map((e) => {
+  const effects = effectsOf(card).map((e) => {
     // Its purse is there when the gold comes, so it gets some too.
     if (e.kind === 'purses' && card.purse !== null) return `${effect(e)}, ${it}’s included`;
     // And it is one of those to choose two from.
@@ -215,9 +243,10 @@ export function gainWords(gains: Gain[]): string {
 
 /** "Faith and Peasantry shields", "Military shield", "two Nobility shields". */
 function shieldWords(shields: Shield[]): string {
-  const [one, two] = shields.map((s) => SHIELD_NAME[s]);
+  const names = shields.map((s) => SHIELD_NAME[s]),
+    [one, two] = names;
   if (two === undefined) return `${one ?? ''} shield`;
-  return one === two ? `two ${two} shields` : `${one ?? ''} and ${two} shields`;
+  return names.length === 2 && one === two ? `two ${two} shields` : `${list(names)} shields`;
 }
 
 /**
@@ -232,19 +261,27 @@ export function spokenCard(card: CardInfo, price: number, payable = true): strin
     shieldWords(card.shields),
     ...(card.messenger ? [`moves the ${MESSENGER}`] : []),
   ];
-  return `${facts.join(', ')}. Now: ${nowSentence(card)} At the end: ${endSentence(card)}`;
+  return `${facts.join(', ')}. ${card.padlock ? WITH_KEY : 'Now'}: ${nowSentence(card)} At the end: ${endSentence(card)}`;
 }
 
 /**
  * A card in a castle as it is read aloud. Its price is paid, but some cards count the printed one:
  * the sentences call it the same. `worth` is null where its points are not told, and
- * `after` is what they are about to fall to.
+ * `after` is what they are about to fall to. `key`: whether one lies on it, where that is told.
  */
-export function spokenPlaced(card: CardInfo, worth: number | null, purse: number | null, after?: number): string {
+export function spokenPlaced(
+  card: CardInfo,
+  worth: number | null,
+  purse: number | null,
+  { after, key }: { after?: number; key?: boolean } = {},
+): string {
   const says = [
     `${cardName(card.id)}, ${DECK_NAME[card.deck]} card, printed price ${card.cost}, ${shieldWords(card.shields)}.`,
     ...(worth === null ? [] : [`${points(worth)} now${after === undefined ? '' : `, about to fall to ${after}`}.`]),
     ...(card.purse === null || purse === null ? [] : [`${purse} of ${card.purse} gold on its purse.`]),
+    ...(card.padlock === null || key === undefined
+      ? []
+      : [key ? `${WITH_KEY}: ${nowSentence(card)}` : 'Its padlock is used.']),
     `At the end: ${endSentence(card)}`,
   ];
   return says.join(' ');

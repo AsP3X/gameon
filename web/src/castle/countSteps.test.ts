@@ -39,7 +39,13 @@ function staged(slugs: (string | null)[], points: number, counted: [number, numb
   if (!seat) throw new Error('No seat');
   seat.castle = slugs.map((slug, i) => {
     const card = slug === null ? null : idOf(slug);
-    return { row: Math.floor(i / 3), col: i % 3, card, purse: card === null ? null : (CARDS[card]?.purse ?? null) };
+    return {
+      row: Math.floor(i / 3),
+      col: i % 3,
+      card,
+      purse: card === null ? null : (CARDS[card]?.purse ?? null),
+      key: false,
+    };
   });
   count.cards = slugs.map((_, at) => ({
     at,
@@ -247,6 +253,11 @@ describe('what is ringed', () => {
     expect(rings(staged(['banker', 'vicar'], 5, [[1, 5]]), 'banker')).toEqual([[1, 'purse', 5]]);
   });
 
+  it('is the shield a card had to have beside it, with all of the points', () => {
+    expect(rings(staged(['relic-guard', 'knight', 'monk'], 5, [[2, 5]]), 'relic-guard')).toEqual([[2, 0, 5]]);
+    expect(rings(staged(['relic-guard', 'knight'], 0), 'relic-guard')).toEqual([]);
+  });
+
   it('is nothing when a place, a missing shield or the own purse scores', () => {
     for (const slug of ['philosopher', 'farmer', 'vicar']) expect(stepOf(over(), slug).ringed).toEqual([]);
   });
@@ -264,6 +275,17 @@ describe('the line of why', () => {
     expect(why('chancellor', 2)).toBe('2 for the one Castle card in your castle');
     expect(why('mercenary', 14)).toBe('7 for each of the 2 sets of Faith, Military and Peasantry');
     expect(why('judge', 12)).toBe('3 for each of the 4 pairs of a Castle and a Village card');
+    // The extra cards.
+    expect(why('relic-guard', 5)).toBe('There is a Faith shield in its row');
+    expect(why('relic-guard', 0)).toBe('There is no Faith shield in its row');
+    expect(why('seal-cutter', 5)).toBe('There is a Scholarship shield in its column');
+    expect(why('bell-ringer', 8)).toBe('There is no card with a discount in your castle');
+    expect(why('tax-collector', 0)).toBe('There is a card with a purse in your castle');
+    expect(why('village-elder', 12)).toBe('There is no face-down card in your castle');
+    expect(why('village-elder', 0)).toBe('There is a face-down card in your castle');
+    expect(why('grand-archivist', 12)).toBe('3 for each of the 4 different printed prices in your castle');
+    expect(why('night-watchman', 8)).toBe('4 for each of the 2 cards with a padlock in your castle');
+    expect(why('ambassador', 9)).toBe('1 for each of the 9 gold of the printed prices in its row');
     expect(why('general', 12)).toBe('6 for each of the 2 times there are three shields of the same kind');
     expect(why('brigand', 7)).toBe('7 for the one time there are three Village cards');
     expect(why('vicar', 10)).toBe('2 for each of the 5 gold on its purse');
@@ -309,7 +331,7 @@ describe('the line of why', () => {
       expect(stepOf(staged([slug], 0), slug).says).toBe(`0 from ${cardName(idOf(slug))}`);
   });
 
-  it('is one short line for each of the 78 cards, whatever it scores', () => {
+  it('is one short line for each of the 90 cards, whatever it scores', () => {
     for (const { slug } of CARDS)
       for (const points of [0, 1, 3]) {
         const card = CARDS[idOf(slug)],

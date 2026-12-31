@@ -594,7 +594,7 @@ describe('your castle', () => {
   it.each(SIZES)('shows the back of a card you placed face down, and what it is (%i by %i)', (...size) => {
     const drawn = sample('turn-4'),
       { castle } = drawn.view.seats[0] ?? {};
-    castle?.push({ row: 0, col: -1, card: null, purse: null });
+    castle?.push({ row: 0, col: -1, card: null, purse: null, key: false });
     drawn.view.mine.cards.push({ at: 3, points: 0 });
     show(drawn, size);
     expect(all('.ct-castle .ca-down')).toHaveLength(1);

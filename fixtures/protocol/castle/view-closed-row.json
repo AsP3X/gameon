@@ -4,6 +4,7 @@
     "you": 0,
     "turn": 40,
     "turns": 45,
+    "extra": false,
     "phase": "turn",
     "active": 0,
     "messenger": "village",
@@ -36,49 +37,57 @@
             "row": 0,
             "col": 0,
             "card": 0,
-            "purse": 2
+            "purse": 2,
+            "key": false
           },
           {
             "row": 0,
             "col": 1,
             "card": 29,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": -1,
             "card": 9,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 1,
             "col": 0,
             "card": 38,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 1,
             "col": 1,
             "card": 67,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 1,
             "col": -1,
             "card": 18,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": -1,
             "col": 0,
             "card": null,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": -1,
             "col": 1,
             "card": 76,
-            "purse": null
+            "purse": null,
+            "key": false
           }
         ]
       },
@@ -92,49 +101,57 @@
             "row": 0,
             "col": 0,
             "card": 27,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": 1,
             "card": 56,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": -1,
             "card": 7,
-            "purse": 2
+            "purse": 2,
+            "key": false
           },
           {
             "row": 1,
             "col": 0,
             "card": 36,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 1,
             "col": 1,
             "card": 65,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 1,
             "col": -1,
             "card": null,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": -1,
             "col": 0,
             "card": 45,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": -1,
             "col": 1,
             "card": 74,
-            "purse": null
+            "purse": null,
+            "key": false
           }
         ]
       },
@@ -148,49 +165,57 @@
             "row": 0,
             "col": 0,
             "card": 25,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": 1,
             "card": 54,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": -1,
             "card": 34,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 1,
             "col": 0,
             "card": 63,
-            "purse": 2
+            "purse": 2,
+            "key": false
           },
           {
             "row": 1,
             "col": 1,
             "card": null,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 1,
             "col": -1,
             "card": 43,
-            "purse": 2
+            "purse": 2,
+            "key": false
           },
           {
             "row": -1,
             "col": 0,
             "card": 72,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": -1,
             "col": 1,
             "card": 23,
-            "purse": null
+            "purse": null,
+            "key": false
           }
         ]
       },
@@ -204,49 +229,57 @@
             "row": 0,
             "col": 0,
             "card": 52,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": 1,
             "card": 3,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": -1,
             "card": 32,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 1,
             "col": 0,
             "card": null,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 1,
             "col": 1,
             "card": 12,
-            "purse": 2
+            "purse": 2,
+            "key": false
           },
           {
             "row": 1,
             "col": -1,
             "card": 41,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": -1,
             "col": 0,
             "card": 70,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": -1,
             "col": 1,
             "card": 21,
-            "purse": null
+            "purse": null,
+            "key": false
           }
         ]
       },
@@ -260,49 +293,57 @@
             "row": 0,
             "col": 0,
             "card": 50,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": 1,
             "card": 1,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": -1,
             "card": null,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 1,
             "col": 0,
             "card": 59,
-            "purse": 2
+            "purse": 2,
+            "key": false
           },
           {
             "row": 1,
             "col": 1,
             "card": 10,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 1,
             "col": -1,
             "card": 39,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": -1,
             "col": 0,
             "card": 68,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": -1,
             "col": -1,
             "card": null,
-            "purse": null
+            "purse": null,
+            "key": false
           }
         ]
       }
@@ -310,6 +351,7 @@
     "keyUses": [
       "cards"
     ],
+    "padlocks": [],
     "choice": null,
     "leftover": null,
     "mine": {

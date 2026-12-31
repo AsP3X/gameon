@@ -26,7 +26,7 @@ const FAILS: Trouble = Trouble::Fails(StoreError::Slow);
 /// A server with this record. Every game is dealt with these cards in the Village row, seat 0 first.
 fn server(memory: &Arc<Memory>, village: &'static str) -> (Arc<Hall>, Endings) {
     let mut house = House::new(Waits::default(), Arc::<Memory>::clone(memory));
-    house.deal = Box::new(move |seats, _| {
+    house.deal = Box::new(move |seats, _, _| {
         let castle = "princess judge professor";
         Ok(laid_out(seats, castle, village, Deck::Village))
     });
@@ -60,6 +60,7 @@ const fn solo(id: MessageId) -> ClientFrame {
         id,
         bots: 1,
         level: Level::Normal,
+        extra: false,
     }
 }
 
@@ -325,6 +326,7 @@ async fn a_guest_with_a_game_that_only_the_record_knows_does_not_hold_up_the_oth
             id,
             seats: 2,
             open: true,
+            extra: false,
         };
         let code = last_lobby(&guests[0].say(open).await).code;
         guests[1].say(|id| ClientFrame::Join { id, code }).await;
@@ -444,6 +446,7 @@ async fn a_seat_with_nothing_to_store_is_free_without_the_database() {
         id,
         seats: 2,
         open: false,
+        extra: false,
     };
     assert_eq!(kinds(&guests[0].say(open).await), ["ok", "lobby"]);
     memory.heal();

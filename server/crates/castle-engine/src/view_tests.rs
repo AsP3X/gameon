@@ -357,6 +357,8 @@ fn a_card_that_asks_shows_its_best_option() {
         changes: vec![change(2, 6, 10), change(3, 3, 5)],
         discard: None,
         fill: Vec::new(),
+        beside: None,
+        row: None,
     };
     let keys = ChoiceOption {
         keys: 3,
@@ -543,16 +545,18 @@ fn a_card_that_gives_nothing_has_one_gain_of_nothing() {
 
 // ---------------------------------------------------------------- against real moves
 
-/// Each payable card on each spot, each card face down, and each option: made for real, by the
-/// player who is to move. A card out of reach is taken with the Messenger put beside it, and one
+/// Each payable card on each spot, each card face down, each option and each use of a padlock: made
+/// for real, by the player who is to move. A card out of reach is taken with the Messenger put beside it, and one
 /// that costs too much with just enough gold.
 #[test]
 fn an_offer_is_what_really_happens() {
-    let mut asked = 0;
+    let (mut asked, mut unlocked) = (0, 0);
     let mut paid = BTreeSet::new();
     for number in 0..GAMES {
         let mut dice = Dice(20_000 + number);
-        let (mut game, deal) = Game::new(seats(number), &mut dice).expect("a game");
+        let habits = [Habits::ANY, Habits::EXTRA][usize::from(number % 3 > 0)];
+        let game = Game::new(seats(number), habits.extra, &mut dice);
+        let (mut game, deal) = game.expect("a game");
         let mut steps = vec![deal];
         while game.phase() != Phase::Over {
             let copy = Game::replay(&steps).expect("a record");
@@ -567,15 +571,17 @@ fn an_offer_is_what_really_happens() {
                 let payable = mine.offers.iter().filter(|offer| offer.payable);
                 paid.extend(payable.map(|offer| offer.card));
             }
-            let intent = any_move(&game, Habits::ANY, &mut dice);
+            unlocked += check_padlocks(&copy, seat, &mine);
+            let intent = any_move(&game, habits, &mut dice);
             let applied = game.apply(seat, intent, &mut dice).expect("allowed");
             steps.extend(applied.steps);
         }
     }
     assert!(asked > 50, "only {asked} choices came up");
+    assert!(unlocked > 100, "only {unlocked} uses of a padlock came up");
     assert_eq!(
         paid.len(),
-        78,
+        90,
         "every card was offered at a price that could be paid"
     );
 }
@@ -667,10 +673,8 @@ fn with_purses(dice: &mut Dice) -> Player {
         let open = stage::castle(placed.clone()).open_spots();
         let limit = usize::from(card.purse.unwrap_or(0));
         placed.push(Placed {
-            spot: open[index_below(dice, open.len())],
-            card: card.id,
-            up: true,
             purse: u8::try_from(index_below(dice, limit + 1)).expect("small"),
+            ..Placed::new(card.id, open[index_below(dice, open.len())], true)
         });
     }
     player.castle = stage::castle(placed);
@@ -711,6 +715,52 @@ fn check_options(game: &Game, seat: u8, mine: &Mine) {
     }
 }
 
+/// Each use of each padlock is made for real too. Returns how many there are.
+fn check_padlocks(game: &Game, seat: u8, mine: &Mine) -> usize {
+    // With turns to come, so that the keys that are left stay on their cards.
+    let mut game = game.clone();
+    game.turn = 0;
+    let padlocks = view(&game, seat).padlocks;
+    for padlock in &padlocks {
+        assert_ne!(padlock.options, []);
+        let use_it = |option: usize| {
+            let mut game = game.clone();
+            let intent = crate::testing::unlock(usize::from(padlock.at), option);
+            let applied = game.apply(seat, intent, &mut Dice(1));
+            applied.map(|applied| (you(&game, seat).clone(), applied.happened))
+        };
+        for (nth, option) in padlock.options.iter().enumerate() {
+            let (result, happened) = use_it(nth).expect("allowed");
+            assert_eq!(option.points, points_so_far(&result).total);
+            assert_eq!(option.adds, option.points - mine.points);
+            let given = gain(option.gold, option.keys, option.purses);
+            assert_eq!(given, between(you(&game, seat), &result));
+            check_reasons(option, mine, &result);
+            let told = Happening::Unlock {
+                seat,
+                at: padlock.at,
+                beside: option.beside,
+            };
+            assert_eq!(happened[0], told);
+            let swept = happened.iter().filter_map(|told| match told {
+                Happening::Discard { deck, .. } => Some(*deck),
+                _ => None,
+            });
+            let swept: Vec<Deck> = swept.collect();
+            let expected = match (option.row, option.discard) {
+                (Some(row), None) => vec![row; 3],
+                (None, Some(thrown)) => vec![card(thrown).expect("a card").deck],
+                (None, None) => vec![],
+                (Some(_), Some(_)) => panic!("one use throws cards away in two ways"),
+            };
+            assert_eq!(swept, expected);
+        }
+        let beyond = use_it(padlock.options.len()).expect_err("no such option");
+        assert_eq!(beyond, crate::Rejection::BadOption.into());
+    }
+    padlocks.iter().map(|padlock| padlock.options.len()).sum()
+}
+
 /// What an option says you would hold, and that the cards and the keys explain all of its points.
 fn check_reasons(option: &ChoiceOption, mine: &Mine, result: &Player) {
     let have = Held {
@@ -740,7 +790,7 @@ fn check_reasons(option: &ChoiceOption, mine: &Mine, result: &Player) {
         .iter()
         .map(|change| change.after - change.before)
         .sum();
-    let keys = i32::from(option.have.keys) - mine.keys;
+    let keys = then.keys - mine.keys;
     assert_eq!(option.points - mine.points, cards + keys);
 }
 
@@ -887,7 +937,8 @@ fn gold_alone(before: &Player, after: &Player, at: usize) -> bool {
 fn you_can_plan_on_anyones_turn() {
     for number in 0..GAMES / 2 {
         let mut dice = Dice(30_000 + number);
-        play_out(seats(number), Habits::ANY, &mut dice, |_, _, game| {
+        let habits = [Habits::ANY, Habits::EXTRA][usize::from(number % 3 == 0)];
+        play_out(seats(number), habits, &mut dice, |_, _, game| {
             for seat in everyone(game) {
                 let planned = view(game, seat).mine;
                 let mut turn = game.clone();
@@ -935,6 +986,7 @@ fn the_table_is_sent_as_it_lies() {
         col,
         card: card.map(id),
         purse,
+        key: false,
     };
     assert_eq!(
         sent.seats,
@@ -1063,7 +1115,7 @@ fn no_view_names_a_hidden_card() {
 /// Every number in `value` that can be a card. What else a number can be is listed here by its
 /// name, so a new field counts as a card until somebody says what it is.
 fn card_numbers(name: &str, value: &Value, found: &mut BTreeSet<u64>) {
-    const OTHERS: [&str; 35] = [
+    const OTHERS: [&str; 36] = [
         "you",
         "turn",
         "turns",
@@ -1099,6 +1151,7 @@ fn card_numbers(name: &str, value: &Value, found: &mut BTreeSet<u64>) {
         "seats",
         "room",
         "left",
+        "beside",
     ];
     match value {
         Value::Number(number) if !OTHERS.contains(&name) => {
@@ -1205,7 +1258,7 @@ fn names(value: &Value, found: &mut BTreeSet<String>) {
 /// public, everybody is sent the same table, and `mine` is about one's own castle.
 #[test]
 fn a_rivals_points_are_not_sent_before_the_count() {
-    const PUBLIC: [&str; 41] = [
+    const PUBLIC: [&str; 45] = [
         "you",
         "turn",
         "turns",
@@ -1220,7 +1273,9 @@ fn a_rivals_points_are_not_sent_before_the_count() {
         "choice",
         "leftover",
         "happened",
-        "count", // the view
+        "count",
+        "extra",
+        "padlocks", // the view
         "cards",
         "deck",
         "discard",
@@ -1232,7 +1287,8 @@ fn a_rivals_points_are_not_sent_before_the_count() {
         "row",
         "col",
         "card",
-        "purse", // a card in a castle
+        "purse",
+        "key", // a card in a castle
         "seat",
         "options", // a choice
         "purses",  // the leftover gold
@@ -1245,7 +1301,8 @@ fn a_rivals_points_are_not_sent_before_the_count() {
         "from",
         "at",
         "to",
-        "left", // what happened
+        "left",
+        "beside", // what happened
         "mine",
     ];
     for_every_view(GAMES, |game, happened, seat, view| {
@@ -1265,6 +1322,7 @@ fn a_rivals_points_are_not_sent_before_the_count() {
             offers: vec![],
             down: vec![],
         };
+        public.padlocks = vec![];
         if let Some(choice) = &mut public.choice {
             choice.options = None;
         }
@@ -1285,7 +1343,7 @@ fn a_rivals_points_are_not_sent_before_the_count() {
         // that seat holds.
         if seat != 0 {
             let mut first = json!(game.view(0, happened));
-            for own in ["you", "keyUses", "mine"] {
+            for own in ["you", "keyUses", "padlocks", "mine"] {
                 first[own] = sent[own].clone();
             }
             if first["choice"] != Value::Null {
@@ -1327,6 +1385,7 @@ fn the_types_read_as_the_contract_says() {
         Outcome::decl(&cfg),
         Part::decl(&cfg),
         ChoiceOption::decl(&cfg),
+        crate::Padlock::decl(&cfg),
         Leftover::decl(&cfg),
         Count::decl(&cfg),
         CastleCount::decl(&cfg),
@@ -1397,9 +1456,9 @@ fn the_view_reads_as_the_contract_says() {
         json!({
             "gold": 7, "keys": 5, "castleOff": 0, "villageOff": 0,
             "castle": [
-                { "row": 0, "col": 0, "card": 0, "purse": 1 },
-                { "row": 0, "col": 1, "card": id("lookout"), "purse": null },
-                { "row": 0, "col": 2, "card": null, "purse": null },
+                { "row": 0, "col": 0, "card": 0, "purse": 1, "key": false },
+                { "row": 0, "col": 1, "card": id("lookout"), "purse": null, "key": false },
+                { "row": 0, "col": 2, "card": null, "purse": null, "key": false },
             ]
         })
     );
@@ -1446,7 +1505,7 @@ fn the_view_reads_as_the_contract_says() {
         json!({
             "gold": 0, "keys": 3, "purses": 0, "points": 5, "adds": 3,
             "have": { "gold": 10, "keys": 5 }, "changes": [],
-            "discard": id("armorer"), "fill": []
+            "discard": id("armorer"), "fill": [], "beside": null, "row": null
         })
     );
 
@@ -1580,13 +1639,14 @@ fn you(game: &Game, seat: u8) -> &Player {
 /// have to say where it goes.
 fn standing(game: &Game, seat: u8) -> Points {
     match game.phase() {
-        Phase::Turn | Phase::Choice => points_so_far(you(game, seat)),
+        Phase::Turn | Phase::Choice | Phase::Padlock => points_so_far(you(game, seat)),
         Phase::Purses | Phase::Over => final_points(you(game, seat)),
     }
 }
 
 /// The view of every seat after the deal and after every move of random games, up to the count. In
-/// every third game half of the cards go face down, and every fifth runs a deck dry.
+/// every third game half of the cards go face down, every fifth runs a deck dry, and every second
+/// has the extra cards.
 fn for_every_view(games: u64, mut look: impl FnMut(&Game, &[Happening], u8, &View)) {
     for number in 0..games {
         let habits = Habits {
@@ -1596,9 +1656,11 @@ fn for_every_view(games: u64, mut look: impl FnMut(&Game, &[Happening], u8, &Vie
                 _ => 85,
             },
             key: (number % 5 == 0).then_some(KeyUse::Cards),
+            extra: number % 2 == 1,
         };
         // The same dice deal the same game, so this is the one that is played out.
-        let (dealt, _) = Game::new(seats(number), &mut Dice(10_000 + number)).expect("a game");
+        let mut same = Dice(10_000 + number);
+        let (dealt, _) = Game::new(seats(number), habits.extra, &mut same).expect("a game");
         for seat in everyone(&dealt) {
             look(&dealt, &[], seat, &view(&dealt, seat));
         }
@@ -1615,6 +1677,8 @@ fn for_every_view(games: u64, mut look: impl FnMut(&Game, &[Happening], u8, &Vie
 /// The player at `seat` after taking the card for real. One for each way to decide, if it asks.
 fn taken(game: &Game, seat: u8, card: CardId, spot: Spot, up: bool) -> Vec<Player> {
     let mut game = game.clone();
+    // With turns to come, so that the keys on cards stay there.
+    game.turn = 0;
     let take = Intent::Take { card, spot, up };
     game.apply(seat, take, &mut Dice(1)).expect("allowed");
     if game.phase() == Phase::Choice {
@@ -1629,6 +1693,7 @@ fn decided(game: &Game, seat: u8) -> Vec<Player> {
     (0..)
         .map_while(|option| {
             let mut game = game.clone();
+            game.turn = 0;
             let applied = game.apply(seat, choose(option), &mut Dice(1));
             applied.ok().map(|_| you(&game, seat).clone())
         })

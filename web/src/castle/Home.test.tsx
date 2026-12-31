@@ -138,6 +138,7 @@ const lobby = (change: Partial<Lobby> = {}): { t: 'castle.lobby'; lobby: Lobby }
     seats: 4,
     open: true,
     level: 'normal',
+    extra: false,
     members: [person(myId, 'Remy')],
     ...change,
   },
@@ -215,10 +216,10 @@ describe("the castle game's home", () => {
     await greet();
     expect(texts('.gh-solo .gh-numbers button')).toEqual(['1', '2', '3', '4']);
     expect(texts('.gh-solo .gh-numbers [aria-pressed=true]')).toEqual(['3']);
-    expect(texts('.gh-pick option')).toEqual(['Easy', 'Normal', 'Hard']);
+    expect(texts('.gh-pick:not(.gh-extra *) option')).toEqual(['Easy', 'Normal', 'Hard']);
     expect(document.querySelector<HTMLSelectElement>('.gh-pick select')?.value).toBe('normal');
     await press('Start');
-    expect(sent()).toEqual([{ t: 'castle.solo', bots: 3, level: 'normal' }]);
+    expect(sent()).toEqual([{ t: 'castle.solo', bots: 3, level: 'normal', extra: false }]);
     await refuse('castle.solo', 'RATE_LIMITED', 'Slow down a little.');
     expect($('.gh-solo [role=alert]')?.textContent).toBe('Slow down a little.');
     expect(places.path()).toBe(HOME);
@@ -226,11 +227,35 @@ describe("the castle game's home", () => {
     await press('1');
     await type('.gh-pick select', 'hard');
     await press('Start');
-    expect(sent().at(-1)).toEqual({ t: 'castle.solo', bots: 1, level: 'hard' });
+    expect(sent().at(-1)).toEqual({ t: 'castle.solo', bots: 1, level: 'hard', extra: false });
     // While it is asked, nothing is asked twice.
     expect(off('Start')).toBe(true);
     await accept('castle.solo');
     expect(places.entries()).toEqual({ paths: [HOME, TABLE], at: 1 });
+  });
+
+  it('leaves the extra cards out until they are turned on, for a solo game and for a table apart', async () => {
+    const extra = (): HTMLSelectElement[] => [...document.querySelectorAll<HTMLSelectElement>('.gh-extra select')];
+    await openAt(HOME);
+    await greet();
+    await way('Online');
+    expect(extra().map((s) => s.value)).toEqual(['off', 'off']);
+    expect(texts('.gh-extra .gh-pick-name')).toEqual(Array(2).fill('Extra cards 12 more, with padlocks'));
+    expect(texts('.gh-extra option')).toEqual(['Off', 'On', 'Off', 'On']);
+    await type('.gh-part .gh-extra select', 'on');
+    expect(extra().map((s) => s.value)).toEqual(['off', 'on']);
+    await press('Open the table');
+    expect(sent().at(-1)).toEqual({ t: 'castle.open', seats: 4, open: true, extra: true });
+    await refuse('castle.open', 'INTERNAL', 'Something went wrong.');
+    await way('Solo');
+    await press('Start');
+    expect(sent().at(-1)).toEqual({ t: 'castle.solo', bots: 3, level: 'normal', extra: false });
+    await refuse('castle.solo', 'INTERNAL', 'Something went wrong.');
+    await type('.gh-solo .gh-extra select', 'on');
+    await press('Start');
+    expect(sent().at(-1)).toEqual({ t: 'castle.solo', bots: 3, level: 'normal', extra: true });
+    // Nothing keeps it: the next visit begins without them again.
+    expect(JSON.stringify(localStorage)).not.toMatch(/extra/i);
   });
 
   it('says how many bots on the button of a phone', async () => {
@@ -260,12 +285,12 @@ describe("the castle game's home", () => {
     expect(texts('.gh-part .gh-numbers button')).toEqual(['2', '3', '4', '5']);
     expect(texts('.oc-choice b')).toEqual(['Open', 'Private']);
     await press('Open the table');
-    expect(sent().at(-1)).toEqual({ t: 'castle.open', seats: 4, open: true });
+    expect(sent().at(-1)).toEqual({ t: 'castle.open', seats: 4, open: true, extra: false });
     await refuse('castle.open', 'INTERNAL', 'Something went wrong.');
     await press('5');
     await clickOn(all('.oc-choice')[1]);
     await press('Open the table');
-    expect(sent().at(-1)).toEqual({ t: 'castle.open', seats: 5, open: false });
+    expect(sent().at(-1)).toEqual({ t: 'castle.open', seats: 5, open: false, extra: false });
     await accept('castle.open');
     expect(sent().at(-1)).toEqual({ t: 'castle.ready', ready: true });
     expect(places.path()).toBe(TABLE);
@@ -279,12 +304,12 @@ describe("the castle game's home", () => {
     expect(sent()).toEqual([{ t: 'castle.tables' }]);
     expect($('.gh-tables-wait')).not.toBeNull();
     await list([
-      { id: 't1', hostName: 'Calico', seats: 5, seated: 2 },
-      { id: 't2', hostName: 'Full', seats: 3, seated: 3 },
-      { id: 't3', hostName: '<img src=x onerror=alert(1)>', seats: 2, seated: 1 },
+      { id: 't1', hostName: 'Calico', seats: 5, seated: 2, extra: false },
+      { id: 't2', hostName: 'Full', seats: 3, seated: 3, extra: false },
+      { id: 't3', hostName: '<img src=x onerror=alert(1)>', seats: 2, seated: 1, extra: true },
     ]);
     expect(texts('.gh-tables .sk-way-text b')).toEqual(['Calico’s table', '<img src=x onerror=alert(1)>’s table']);
-    expect(texts('.gh-tables .sk-way-text > span')).toEqual(['2 of 5 seats', '1 of 2 seats']);
+    expect(texts('.gh-tables .sk-way-text > span')).toEqual(['2 of 5 seats', '1 of 2 seats · Extra cards']);
     expect($('.gh-tables img')).toBeNull();
     // Nothing a player typed is in an attribute.
     expect(all('#gameon *').some((el) => [...el.attributes].some((a) => a.value.includes('onerror')))).toBe(false);
@@ -300,8 +325,8 @@ describe("the castle game's home", () => {
     await greet();
     await way('Online');
     await list([
-      { id: 't1', hostName: '\u202eoclaC', seats: 5, seated: 2 },
-      { id: 't2', hostName: '\u0623\u062d\u0645\u062f', seats: 2, seated: 1 },
+      { id: 't1', hostName: '\u202eoclaC', seats: 5, seated: 2, extra: false },
+      { id: 't2', hostName: '\u0623\u062d\u0645\u062f', seats: 2, seated: 1, extra: false },
     ]);
     expect(texts('.gh-tables .sk-way-text b')).toEqual(['oclaC’s table', '\u0623\u062d\u0645\u062f’s table']);
     expect(texts('.gh-tables .sk-way-text b > bdi')).toEqual(['oclaC', '\u0623\u062d\u0645\u062f']);
@@ -336,7 +361,7 @@ describe("the castle game's home", () => {
     await refuse('castle.tables', 'INTERNAL', 'No.');
     expect($('div.gh-tables-note p')?.textContent).toBe('The open tables could not be loaded.');
     await press('Try again');
-    await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 2 }]);
+    await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 2, extra: false }]);
     expect(texts('.gh-tables .sk-way-text b')).toEqual(['Calico’s table']);
     // A code is six letters or numbers.
     await type('.gh-code input', 'QK7M2');
@@ -414,7 +439,7 @@ describe("the castle game's home", () => {
     expect(sent()).toEqual([{ t: 'castle.leave' }]);
     await accept('castle.leave');
     await pushed({ t: 'castle.lobby', lobby: null }, { t: 'castle.home', home: NEW });
-    expect(sent()).toEqual([{ t: 'castle.leave' }, { t: 'castle.solo', bots: 3, level: 'normal' }]);
+    expect(sent()).toEqual([{ t: 'castle.leave' }, { t: 'castle.solo', bots: 3, level: 'normal', extra: false }]);
     expect(places.path()).toBe(HOME);
     await accept('castle.solo');
     expect(places.path()).toBe(TABLE);
@@ -426,7 +451,7 @@ describe("the castle game's home", () => {
     await openAt(HOME);
     await greet(ONLINE, table('five'));
     await way('Online');
-    await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 2 }]);
+    await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 2, extra: false }]);
     const asked = (): (string | null)[] => texts('[role=alertdialog] button');
     await press('Open the table');
     expect(asked()).toEqual(['Keep my seat', 'Give up my seat']);
@@ -445,7 +470,7 @@ describe("the castle game's home", () => {
     await openAt(HOME);
     await greet(NEW, lobby());
     await way('Online');
-    await list([{ id: 'l1', hostName: 'Remy', seats: 4, seated: 1 }]);
+    await list([{ id: 'l1', hostName: 'Remy', seats: 4, seated: 1, extra: false }]);
     expect($('.gh-tables')).toBeNull();
     await type('.gh-code input', 'ABCDEF');
     await press('Join');
@@ -460,7 +485,7 @@ describe("the castle game's home", () => {
     await openAt(HOME);
     await greet(NEW, lobby());
     await way('Online');
-    await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 4 }]);
+    await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 4, extra: false }]);
     await clickOn(all('.gh-tables a')[0]);
     await press('Give up my seat', '[role=alertdialog]');
     await accept('castle.leave');
@@ -560,7 +585,7 @@ describe("the castle game's home", () => {
     expect(asks()).toContain('Your seat is gone');
     expect(asks()).not.toContain('bot');
     await press('Go on', '[role=alertdialog]');
-    expect(sent()).toEqual([{ t: 'castle.solo', bots: 3, level: 'normal' }]);
+    expect(sent()).toEqual([{ t: 'castle.solo', bots: 3, level: 'normal', extra: false }]);
   });
 
   it('keeps the keyboard on what was pressed while the server is asked, and asks once', async () => {
@@ -586,7 +611,7 @@ describe("the castle game's home", () => {
     await openAt(HOME);
     await greet();
     await way('Online');
-    await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 2 }]);
+    await list([{ id: 't1', hostName: 'Calico', seats: 5, seated: 2, extra: false }]);
     expect(all('.gh-tables a')).toHaveLength(1);
     // Another tab took the seat, and this one asks for it back on a line that does not come up.
     await pushed({ t: 'castle.superseded' });
@@ -816,7 +841,7 @@ describe('the waiting room', () => {
     expect(sent().at(-1)).toEqual({ t: 'castle.bots', level: 'hard' });
     await accept('castle.bots');
     await pushed(lobby({ seats: 3, level: 'hard', members: [person(myId, 'Remy'), aBot('Morgan')] }));
-    expect(texts('.oc-choice[aria-pressed=true] b')).toEqual(['Hard']);
+    expect(texts('.oc-choice[aria-pressed=true] b')).toEqual(['Hard', 'Off']);
     await press('Remove Morgan');
     expect(sent().at(-1)).toEqual({ t: 'castle.removeBot', index: 1 });
     await refuse('castle.removeBot', 'INTERNAL', 'Something went wrong.');
@@ -832,6 +857,32 @@ describe('the waiting room', () => {
     expect($('.oc-wait-side [role=status]')?.textContent).toBe('Everyone is ready');
     await press('Start');
     expect(sent().at(-1)).toEqual({ t: 'castle.start' });
+  });
+
+  it('has the extra cards only when the host turns them on, and says so to everyone', async () => {
+    const choice = (name: string): HTMLElement =>
+      all('[aria-labelledby=ch-wait-extra] .oc-choice').find((b) => b.querySelector('b')?.textContent === name) ?? host;
+    await openAt(TABLE);
+    await greet(NEW, lobby());
+    expect($('#ch-wait-extra')?.textContent).toBe('Extra cards');
+    expect(choice('Off').getAttribute('aria-pressed')).toBe('true');
+    // What it is already is not asked for again.
+    await clickOn(choice('Off'));
+    expect(sent()).toEqual([]);
+    await clickOn(choice('On'));
+    expect(sent()).toEqual([{ t: 'castle.extra', extra: true }]);
+    // The server's word counts, not the press.
+    expect(choice('On').getAttribute('aria-pressed')).toBe('false');
+    await accept('castle.extra');
+    await pushed(lobby({ extra: true }));
+    expect(choice('On').getAttribute('aria-pressed')).toBe('true');
+    expect($('.oc-wait-head p')?.textContent).toBe('4 players · Open table · Extra cards');
+    // Somebody else's table: words, and nothing to press.
+    await pushed(lobby({ extra: true, host: 'u2', members: [person('u2', 'Calico'), person(myId, 'Remy')] }));
+    expect(all('[aria-labelledby=ch-wait-extra]')).toEqual([]);
+    expect(texts('.oc-skill-text')).toEqual(['On · 12 more, with padlocks']);
+    await pushed(lobby({ host: 'u2', members: [person('u2', 'Calico'), person(myId, 'Remy')] }));
+    expect(texts('.oc-skill-text')).toEqual(['Off · The 78 cards']);
   });
 
   it("shows a guest the table and leaves the host's buttons out", async () => {

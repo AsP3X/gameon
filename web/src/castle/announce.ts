@@ -5,6 +5,7 @@ import { atItsPrice, gainOf, isGain, lastMove, moverOf } from './moves';
 import { DECK_NAME } from './names';
 import { gainWords } from './sentences';
 import { yourTurn } from './turns';
+import { amount } from './words';
 
 /** Who begins, for the start of a game: nobody has done anything yet. */
 export const opening = (view: View, table: TableInfo): string[] =>
@@ -20,16 +21,19 @@ export const opening = (view: View, table: TableInfo): string[] =>
 export function spoken(view: View, table: TableInfo, called = -1, forYou = false): string[] {
   const { you, happened } = view,
     says: string[] = [],
-    move = lastMove(happened),
+    move = lastMove(happened, view.seats),
     mine = gainOf(happened, you);
   if (move) says.push(`${moverOf(move.seat, view, table, forYou)} ${atItsPrice(move)}.`);
   if (isGain(mine)) says.push(`${gainWords([mine])} for you.`);
   for (const h of happened) if (h.t === 'closed') says.push(`The ${DECK_NAME[h.deck]} row is closed.`);
+  for (const h of happened)
+    if (h.t === 'keys' && h.seat === you)
+      says.push(`${amount(h.from.length, 'key')} from your cards ${h.from.length === 1 ? 'is' : 'are'} yours again.`);
   // The last card has been placed, by whomever, and there is gold of yours to place.
-  if (view.leftover?.purses && happened.some((h) => h.t !== 'stow' && h.t !== 'purse'))
+  if (view.leftover?.purses && happened.some((h) => !['stow', 'purse', 'keys'].includes(h.t)))
     says.push('All turns are played. Say where your gold goes.');
-  // A key of yours goes before your card: the turn is the same one. A card that asks has its own title.
-  const still = happened.some((h) => h.t === 'key' && h.seat === you);
+  // A key or a padlock of yours goes before your card: the turn is the same one. A card that asks has its own title.
+  const still = happened.some((h) => (h.t === 'key' || h.t === 'unlock') && h.seat === you);
   if (view.active === you && view.phase === 'turn' && !still && view.turn !== called) {
     const { number, of } = yourTurn(view);
     says.push(`Your turn, ${number} of ${of}.`);

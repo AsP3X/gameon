@@ -1,4 +1,4 @@
-/* Every name of the game: its own, the Messenger's, the decks', the shields' and the 78 cards'. They stand here and nowhere
+/* Every name of the game: its own, the Messenger's, the decks', the shields' and the 90 cards'. They stand here and nowhere
    else in the page, so a change of names is a change of this file (names.test.ts keeps it so).
    A card is found by its slug, which is part of the generated card data and of the pictures' file
    names and stays as it is when a name changes. A name that begins with "His" or "Her" is a title: a
@@ -110,4 +110,23 @@ export const CARD_NAME: Record<string, string> = {
   usurper: 'Usurper',
   mercenary: 'Mercenary',
   brigand: 'Brigand',
+  // The extra cards: six of Castle's and six of Village's
+  cartographer: 'Cartographer',
+  ambassador: 'Ambassador',
+  'relic-guard': 'Relic Guard',
+  'bell-ringer': 'Bell Ringer',
+  'grand-archivist': 'Grand Archivist',
+  'seal-cutter': 'Seal Cutter',
+  auctioneer: 'Auctioneer',
+  puppeteer: 'Puppeteer',
+  'night-watchman': 'Night Watchman',
+  'tax-collector': 'Tax Collector',
+  matchmaker: 'Matchmaker',
+  'village-elder': 'Village Elder',
+};
+
+/** The twelve together, as the game settings call them. */
+export const EXTRA = {
+  name: 'Extra cards',
+  line: '12 more, with padlocks',
 };

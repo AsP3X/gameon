@@ -25,6 +25,7 @@ import { gainOf, lastMove } from './moves';
 import type { Move } from './moves';
 import { waitsFor } from './own';
 import type { Own } from './own';
+import { Unlock, useUnlock } from './Padlock';
 import { Rivals } from './Rivals';
 import { RivalSheet } from './RivalSheet';
 import { Rows } from './Rows';
@@ -52,7 +53,13 @@ export interface TableProps {
 
 /** Every move changes one of these. */
 const mark = ({ turn, phase, seats, leftover }: View): string =>
-  [turn, phase, ...seats.map((s) => s.keys), 'gold', ...(leftover?.seats ?? [])].join(' ');
+  [
+    turn,
+    phase,
+    ...seats.map((s) => `${s.keys}+${s.castle.filter((c) => c.key).length}`),
+    'gold',
+    ...(leftover?.seats ?? []),
+  ].join(' ');
 
 /**
  * The last move anybody made, and what it brought you. Later views may tell of none: then it is still the
@@ -64,9 +71,9 @@ function useLastMove(view: View, forYou: boolean): Move | null {
   const [seen, setSeen] = useState<View | null>(null),
     [last, setLast] = useState<Move | null>(null);
   if (view === seen) return last;
-  const decided = seen?.phase === 'choice' && view.happened.length > 0,
+  const decided = (seen?.phase === 'choice' || seen?.phase === 'padlock') && view.happened.length > 0,
     missed = seen !== null && !decided && mark(view) !== mark(seen),
-    now = lastMove(view.happened),
+    now = lastMove(view.happened, view.seats),
     old = missed ? null : last,
     move = now
       ? { ...now, forYou, got: gainOf(view.happened, view.you) }
@@ -113,6 +120,7 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
     hand = useTaking(view, send, own),
     decision = useDecision(view, hand.busy),
     stowing = useStow(view, hand.busy),
+    locks = useUnlock(view, hand.busy),
     [asking, setAsking] = useState(false),
     [sheet, setSheet] = useState<Sheet>(null),
     asked = useRef(false),
@@ -131,6 +139,9 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
   if (covered && asking) setAsking(false);
 
   const { picked, busy } = hand,
+    // A card in your hand comes first: its spots are in your castle too.
+    unlocking = locks && !decision && !picked ? locks : null,
+    unlock = unlocking?.shown ? unlocking : null,
     turn = yourTurn(view),
     first = firstOf(view),
     yours = waitsFor(view, view.you),
@@ -151,40 +162,42 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
   const walking = stand !== null && stand.messenger !== view.messenger;
   useFollow(
     box,
-    decision || stowing ? 'choice' : taking && !walking ? 'rows' : null,
+    decision || stowing || unlock ? 'choice' : taking && !walking ? 'rows' : null,
     view.turn,
     !decision && picked !== null,
   );
 
-  // Escape puts the card back, wherever the keyboard is, unless something open above it takes the key.
-  const { back } = hand,
-    lifted = picked !== null && !asking && !sheet && !covered;
+  // Escape puts the card back, wherever the keyboard is, unless something open above it takes the key. So it
+  // does with a padlock.
+  const back = unlock ? unlock.back : picked && hand.back,
+    above = asking || sheet !== null || covered;
   useEffect(() => {
-    if (!lifted) return;
+    if (!back || above) return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape' && !e.defaultPrevented) back();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [lifted, back]);
+  }, [above, back]);
 
   // A pick or a move is over, and what the keyboard was on is gone with it (a spot, the button): it
   // goes to the card that was put back or, without one, to the line that says what comes next. On a
   // phone the words of a card that is picked stand in the place of the row out of reach, and of the
   // card itself if it lay there: then it goes to them. A picked card that is still there keeps it, and
   // where a tap gives no focus (Safari) nothing had it.
-  const before = useRef({ card: picked?.card, busy });
+  // A padlock that is closed again gives it back to the button that opened one.
+  const before = useRef({ card: picked?.card, busy, unlock: unlock !== null });
   useEffect(() => {
     const was = before.current,
       find = (selector: string) => box.current?.querySelector<HTMLElement>(selector),
       gone = picked && picked.card !== was.card && !find(`.ct-rows [data-card="${picked.card}"]`),
-      over = (was.card !== undefined && !picked) || (was.busy && !busy);
-    before.current = { card: picked?.card, busy };
+      shut = was.unlock && !unlock,
+      over = (was.card !== undefined && !picked) || (was.busy && !busy) || shut;
+    before.current = { card: picked?.card, busy, unlock: unlock !== null };
     if (!(over || gone) || busy || asking || sheet || document.activeElement !== document.body) return;
-    (find(gone ? '.ct-words [data-rest]' : `[data-card="${was.card}"]`) ?? find('[data-rest]'))?.focus({
-      preventScroll: true,
-    });
-  }, [picked, busy, asking, sheet]);
+    const to = gone ? '.ct-words [data-rest]' : shut ? '[data-lock]' : `[data-card="${was.card}"]`;
+    (find(to) ?? find('[data-rest]'))?.focus({ preventScroll: true });
+  }, [picked, busy, asking, sheet, unlock]);
 
   // Whoever does something at the table while a move is still to be seen sees what is so now.
   const onCard = (id: CardId): void => {
@@ -211,6 +224,16 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
     <Choice key="rows" view={view} sizes={sizes} decision={decision} busy={busy} onDecide={hand.decide} />
   ) : stowing ? (
     <Stow key="rows" view={view} sizes={sizes} stowing={stowing} busy={busy} onStow={hand.stow} />
+  ) : unlock ? (
+    <Unlock
+      key="rows"
+      view={view}
+      sizes={sizes}
+      unlocking={unlock}
+      busy={busy}
+      onUnlock={hand.unlock}
+      onEnd={hand.endTurn}
+    />
   ) : (
     <Rows
       key="rows"
@@ -246,14 +269,30 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
             onTurn={hand.turn}
           />
         ) : yours ? (
-          <Keys uses={busy ? [] : view.keyUses} onUse={hand.spend} />
+          <Keys
+            uses={busy ? [] : view.keyUses}
+            onUse={hand.spend}
+            onLock={
+              unlocking && !busy
+                ? () => {
+                    end();
+                    unlocking.press(null);
+                  }
+                : undefined
+            }
+          />
         ) : (
           last && <LastMove move={last} name={table.players[last.seat]?.name ?? ''} yours={last.seat === view.you} />
         )
       }
       hints={
         taking
-          ? ['One key a turn, before you take a card', 'Or pick a card to see what it does and what each spot is worth']
+          ? [
+              'One key a turn, before you take a card',
+              unlocking
+                ? 'One padlock a turn too, before you take a card or after it'
+                : 'Or pick a card to see what it does and what each spot is worth',
+            ]
           : planning
             ? ['Pick a card to see what it does and what each spot is worth']
             : []
@@ -261,7 +300,7 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
     />
   );
 
-  const news = hand.said ?? (own.forced && !picked && !decision && !stowing ? FORCED : null),
+  const news = hand.said ?? (own.forced && !picked && !decision && !stowing && !unlock ? FORCED : null),
     whose = (
       <WhoseTurn
         view={view}
@@ -269,6 +308,7 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
         sizes={sizes}
         messenger={(stand ?? view).messenger}
         picked={picked}
+        unlocking={unlock !== null}
         last={last}
         said={news}
       />
@@ -325,7 +365,12 @@ export function Table({ view, table, send, own, onLeave, onRules, covered = fals
         }}
         falls={there ? losesOn(there, view) : picked?.up ? offer?.loses : undefined}
         asks={decision?.asks}
-        purses={decision?.purses ?? stowing?.purses}
+        purses={decision?.purses ?? stowing?.purses ?? unlock?.deciding?.purses}
+        locks={
+          unlocking && !unlock?.deciding?.purses
+            ? { open: unlocking.open, chosen: unlock?.lock?.at ?? null, shown: unlock !== null, onTap: unlocking.press }
+            : undefined
+        }
         why={
           there ? (
             <Sum of={there} limit={sizes.line} most={asks !== undefined} />

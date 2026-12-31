@@ -30,16 +30,17 @@ fn the_sample_game_counts_to_81() {
     assert_eq!(shares(&castle.cards[5].counted), [(8, 4), (1, 2), (5, 2)]);
 }
 
+/// Castle and gold, the card, then the cards it counted in reading order with their shares.
+type Counted = (
+    &'static str,
+    u8,
+    &'static str,
+    &'static [(&'static str, i32)],
+);
+
 #[test]
 fn a_card_shows_what_it_counted_and_what_each_gave() {
-    // Castle and gold, the card, then the cards it counted in reading order with their shares.
-    type Row = (
-        &'static str,
-        u8,
-        &'static str,
-        &'static [(&'static str, i32)],
-    );
-    let rows: [Row; 16] = [
+    let rows: [Counted; 16] = [
         // 2 per type: Sch, then Fai and Pea. The Farmer's Pea are no new type.
         (
             "architect monk / #nun farmer",
@@ -110,7 +111,50 @@ fn a_card_shows_what_it_counted_and_what_each_gave() {
         // Nothing scored, nothing counted.
         ("philosopher knight", 0, "philosopher", &[]),
     ];
-    for (castle, gold, slug, expected) in rows {
+    all_counted(&rows);
+}
+
+#[test]
+fn an_extra_card_shows_it_too() {
+    let rows: [Counted; 7] = [
+        // The printed prices of the row.
+        (
+            "ambassador judge farmhand / patron",
+            0,
+            "ambassador",
+            &[("ambassador", 7), ("judge", 4)],
+        ),
+        // The Judge costs 4 as well, so his price is no new one.
+        (
+            "grand-archivist monk / judge steward",
+            0,
+            "grand-archivist",
+            &[("grand-archivist", 3), ("monk", 3), ("steward", 3)],
+        ),
+        // One Fai is enough, and the first has the points.
+        (
+            "relic-guard monk mother-superior",
+            0,
+            "relic-guard",
+            &[("monk", 5)],
+        ),
+        // Used or not.
+        (
+            "night-watchman -relic-guard #puppeteer",
+            0,
+            "night-watchman",
+            &[("night-watchman", 4), ("relic-guard", 4)],
+        ),
+        // What isn't there is no card, whether it scores or not.
+        ("bell-ringer judge", 0, "bell-ringer", &[]),
+        ("tax-collector steward", 0, "tax-collector", &[]),
+        ("village-elder #judge", 0, "village-elder", &[]),
+    ];
+    all_counted(&rows);
+}
+
+fn all_counted(rows: &[Counted]) {
+    for (castle, gold, slug, expected) in rows.iter().copied() {
         let count = counted(vec![holding(castle, gold, 3), holding("", 0, 0)]);
         let player = holding(castle, gold, 3);
         let name = |at: u8| {
@@ -502,6 +546,7 @@ fn sample() -> Player {
     let castle = stage::castle(
         cards
             .map(|(slug, row, col, purse)| Placed {
+                key: false,
                 purse,
                 ..placed(id(slug), row, col, true)
             })

@@ -7,6 +7,7 @@
     "seats": 4,
     "open": true,
     "level": "normal",
+    "extra": false,
     "members": [
       {
         "user": "user-1",

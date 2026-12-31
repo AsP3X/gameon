@@ -25,6 +25,10 @@ pub enum Rejection {
     BadOption,
     /// More gold for a card than its purse has room for. A card without a purse has none.
     NoRoom,
+    /// No key lies on that card, or there is nothing it could be used for.
+    NoPadlock,
+    /// The player has already used a padlock this turn.
+    PadlockUsed,
 }
 
 impl Rejection {
@@ -40,7 +44,9 @@ impl Rejection {
             | Self::NoKey
             | Self::KeyUsed
             | Self::BadOption
-            | Self::NoRoom => "ILLEGAL_MOVE",
+            | Self::NoRoom
+            | Self::NoPadlock
+            | Self::PadlockUsed => "ILLEGAL_MOVE",
         }
     }
 
@@ -57,6 +63,8 @@ impl Rejection {
             Self::KeyUsed => "You have used your key this turn.",
             Self::BadOption => "Choose one of the options.",
             Self::NoRoom => "That purse has no room for so much gold.",
+            Self::NoPadlock => "You can't use that padlock now.",
+            Self::PadlockUsed => "You have used a padlock this turn.",
         }
     }
 }

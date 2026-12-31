@@ -1,5 +1,5 @@
 /* The page that teaches the game (`Castle-Rules`, `Castle-Phone-Rules` and `Castle-Phone-Rules-Cards`
-   in design/web.quill): the rules in short beside real cards, every sign, and all 78 cards. On a wide
+   in design/web.quill): the rules in short beside real cards, every sign, and all the cards. On a wide
    window the rules stay in place while the signs and the cards scroll beside them.
 
    It says what the cards' data and this file say, so it needs neither a connection nor a session: it
@@ -27,14 +27,15 @@ function card(slug: string): CardInfo {
   if (!found) throw new Error(`No card is called ${slug}`);
   return found;
 }
-/** The card the turn is explained with, the one that takes 1 gold off, and the one with a purse. */
+/** The card the turn is explained with, the one that takes 1 gold off, the one with a purse, and with a padlock. */
 const TURN = card('monk'),
   LESS = card('princess'),
-  PURSE = card('vicar');
+  PURSE = card('vicar'),
+  LOCK = card('relic-guard');
 /** The nine of the sample game, as they lie at its end. */
 const FINISHED = 'professor vicar philosopher queen-mother princess jester monk farmer shepherd'
   .split(' ')
-  .map((slug, i): Placed => ({ row: Math.floor(i / 3), col: i % 3, card: card(slug).id, purse: null }));
+  .map((slug, i): Placed => ({ row: Math.floor(i / 3), col: i % 3, card: card(slug).id, purse: null, key: false }));
 
 const STEPS = [
   `Take one of the three cards in the ${MESSENGER}’s row, and pay its price.`,
@@ -77,6 +78,11 @@ const TOPICS: Topic[] = [
     title: 'Purses',
     says: 'Only gold on a purse scores, 2 points each, and it stays there. Here 5 gold make\u00a010.',
     picture: (width) => <CastleCard card={PURSE} width={width} points={10} purse={5} />,
+  },
+  {
+    title: 'Padlocks',
+    says: 'Only extra cards have one, with a key of its own on it. It works once, on any of your turns, before you take a card or after. One a turn. A key you never use is yours at the end.',
+    picture: (width) => <CastleCard card={LOCK} width={width} points={5} purse={null} locked />,
   },
   {
     title: 'The end',

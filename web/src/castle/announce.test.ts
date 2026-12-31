@@ -125,6 +125,24 @@ describe('what is said aloud', () => {
     ]);
   });
 
+  it('tells of a padlock, what it brought and what became of the keys on cards', () => {
+    const { view } = sample('new-row'),
+      spoke = (happened: Happening[], change: Partial<View> = {}): string[] =>
+        spoken({ ...view, happened, ...change }, table),
+      guard = `You used the ${cardName(CARDS.findIndex((card) => card.slug === 'relic-guard'))}’s padlock.`;
+    const used: Happening = { t: 'unlock', seat: 0, at: 3, beside: null };
+    // Your turn goes on, and is not called again.
+    expect(spoke([used, { ...gain(0, 2, 0), whose: 0 } as Happening])).toEqual([guard, '2 gold for you.']);
+    expect(spoke([{ t: 'keys', seat: 0, from: [0, 3] }], { phase: 'purses' })).toContain(
+      '2 keys from your cards are yours again.',
+    );
+    expect(spoke([{ t: 'keys', seat: 0, from: [3] }], { phase: 'purses' })).toContain(
+      '1 key from your cards is yours again.',
+    );
+    // What others get back is on the table to see.
+    expect(spoke([{ t: 'keys', seat: 2, from: [3] }], { phase: 'purses' }).join(' ')).not.toContain('yours again');
+  });
+
   it('calls no turn while your card asks you something: that has a title of its own', () => {
     expect(at(12, [take(0)], { phase: 'choice' })).toEqual([`You took the ${cardName(knight)} for 5 gold.`]);
   });

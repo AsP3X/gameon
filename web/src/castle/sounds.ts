@@ -1,5 +1,6 @@
 /* What the castle game's table sounds like. Each view is handed over once and plays once: a card for
-   every take, coins and keys when they are yours, a key when one is spent, and the bell for your turn.
+   every take, coins and keys when they are yours, a key when one is spent or opens a padlock, and the bell
+   for your turn.
 
    The sounds keep to the times of the motion (motion.ts), and sound where nothing moves too. One that
    is still to come goes with its view: the next one silences it, except the bell, which rings then. A
@@ -69,7 +70,7 @@ export class CastleSounds {
       gains = timeline(happened).find((scene) => scene.t === 'gains');
     let bell = 0;
     for (const h of happened) {
-      if (h.t === 'key') this.at(0, 'key');
+      if (h.t === 'key' || h.t === 'unlock') this.at(0, 'key');
       if (h.t !== 'take') continue;
       this.at(0, 'cardPlay', h.seat);
       bell = gains?.at ?? CARD_MS;

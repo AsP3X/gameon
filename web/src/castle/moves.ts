@@ -27,8 +27,11 @@ export const briefly = ({ card }: Move): string | undefined => (card === null ? 
 const stowed = ({ gold, left }: { gold: number; left: number }): string =>
   gold ? `put ${gold} gold on purses${left ? ` and kept ${left}` : ''}` : `kept ${left} gold`;
 
-/** The move of a view. None when no move was behind it, or only the decision that finished one. */
-export function lastMove(happened: Happening[]): Move | null {
+/**
+ * The move of a view. None when no move was behind it, or only the decision that finished one. `seats` are the
+ * view's own: they tell whose padlock was used.
+ */
+export function lastMove(happened: Happening[], seats: View['seats'] = []): Move | null {
   let move: Move | null = null;
   for (const h of happened) {
     if (h.t === 'key') move = { seat: h.seat, did: h.use === 'move' ? `moved the ${MESSENGER}` : 'brought new cards' };
@@ -39,6 +42,10 @@ export function lastMove(happened: Happening[]): Move | null {
         paid: h.paid,
         card: h.card,
       };
+    if (h.t === 'unlock') {
+      const card = seats[h.seat]?.castle[h.at]?.card ?? null;
+      move = { seat: h.seat, did: `used ${card === null ? 'a' : `${theCard(card)}’s`} padlock` };
+    }
     if (h.t === 'stow') move = { seat: h.seat, did: stowed(h) };
   }
   return move;
@@ -99,7 +106,7 @@ export function whereTo(card: CardId, before: View['rows'], { rows, happened }: 
     const [left] = now[h.deck].splice(h.slot, 1);
     if (left !== card) continue;
     if (h.t === 'take') gone = { seat: h.seat, did: `placed ${theCard(card)} face down` };
-    // Without a seat it was a key that swept the row.
+    // Without a seat it was a key of somebody's counter that swept the row.
     else if (h.seat !== null) gone = { seat: h.seat, did: `threw away ${theCard(card)}` };
     else if (spent !== null) gone = { seat: spent, did: `brought new cards, and ${theCard(card)} is gone` };
   }

@@ -116,9 +116,11 @@ pub(crate) fn gain(effect: Effect, player: &Player, players: &[Player], seat: us
             rooms.sort_unstable_by(|one, other| other.cmp(one));
             Gain::onto_purses(rooms.into_iter().take(2).fold(0, u8::saturating_add))
         }
-        Effect::Opponents { .. } | Effect::Discard { .. } | Effect::Discount { .. } => {
-            Gain::default()
-        }
+        Effect::Opponents { .. }
+        | Effect::Discard { .. }
+        | Effect::Discount { .. }
+        | Effect::NewRow { .. }
+        | Effect::Beside => Gain::default(),
     }
 }
 

@@ -3,13 +3,15 @@
 
    While you choose a spot it also shows what would become of them: the numbers before and after, the
    cards that lose points, and on each open spot a button (Spots.tsx). While a card of yours asks which
-   purses to fill, or your last gold is yours to place, the purses are the buttons.
+   purses to fill, or your last gold is yours to place, the purses are the buttons. A card with a key is one
+   while its padlock can be used.
 
    A purse always shows the gold that lies on it. Gold you hold never lies there by itself. */
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '../gameon/icons';
 import { CARDS } from '../protocol/generated/castle';
 import type { Deck, Offer, Outcome, Placed, View } from '../protocol/generated/castle';
+import { theCard } from './cardNames';
 import { CardBack, CastleCard } from './cards';
 import type { Sizes } from './measures';
 import { DECK_NAME } from './names';
@@ -30,6 +32,15 @@ export interface Purses {
   shown?: (at: number) => { purse: number; points: number | undefined };
 }
 
+/** The padlocks you can use, by their cards' places in the castle. */
+export interface Locks {
+  open: number[];
+  /** The one that the panel in the place of the rows is about, while that is open. */
+  chosen: number | null;
+  shown: boolean;
+  onTap: (at: number) => void;
+}
+
 export interface CastleProps {
   view: View;
   sizes: Sizes;
@@ -42,6 +53,7 @@ export interface CastleProps {
   /** The card that asks you for a decision, by its place in the castle. */
   asks?: number;
   purses?: Purses;
+  locks?: Locks;
   /** The line under the points, when it is not the usual one. */
   why?: ReactNode;
   /** On a wide window, the foot of the table: whose turn it is, or the main button. */
@@ -111,7 +123,7 @@ export function Says({ of: { whole, brief }, sizes }: { of: Sentence; sizes: Siz
 }
 
 export function Castle(p: CastleProps) {
-  const { view, sizes, choosing, after, purses } = p,
+  const { view, sizes, choosing, after, purses, locks } = p,
     you = view.seats[view.you],
     cards = you?.castle ?? [],
     lines = shape(cards, choosing !== undefined),
@@ -147,10 +159,23 @@ export function Castle(p: CastleProps) {
           width={width}
           points={points}
           purse={purse}
+          locked={own.key}
           falls={falls}
-          picked={chosen || p.asks === at}
+          picked={chosen || p.asks === at || (locks?.shown && locks.chosen === at)}
           dim={purses !== undefined && !purses.open.includes(at)}
         />
+      );
+    if (locks?.open.includes(at))
+      return (
+        <button
+          type="button"
+          className="ct-put ct-locked"
+          aria-pressed={locks.shown ? locks.chosen === at : undefined}
+          aria-label={`${name}: use ${theCard(card.id)}’s padlock. ${spokenPlaced(card, points, purse, { key: own.key })}`}
+          onClick={() => locks.onTap(at)}
+        >
+          {front}
+        </button>
       );
     if (!purses?.open.includes(at))
       return (

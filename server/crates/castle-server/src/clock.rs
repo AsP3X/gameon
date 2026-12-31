@@ -136,7 +136,9 @@ impl Clock {
                 Some(rand::rng().random_range(least..=most.max(least)))
             }
             (Mover::Away, _) => Some(self.waits.away),
-            (Mover::Person, Phase::Choice | Phase::Purses) => Some(self.waits.choice),
+            (Mover::Person, Phase::Choice | Phase::Padlock | Phase::Purses) => {
+                Some(self.waits.choice)
+            }
             (Mover::Person, Phase::Turn | Phase::Over) => Some(self.waits.turn),
         }
     }
@@ -240,6 +242,9 @@ mod tests {
         let cases = [
             (Phase::Turn, Mover::Person, Some(60_000)),
             (Phase::Choice, Mover::Person, Some(30_000)),
+            (Phase::Padlock, Mover::Person, Some(30_000)),
+            (Phase::Padlock, Mover::Away, Some(1_500)),
+            (Phase::Padlock, Mover::Unhurried, None),
             (Phase::Purses, Mover::Person, Some(30_000)),
             (Phase::Purses, Mover::Unhurried, None),
             (Phase::Turn, Mover::Away, Some(1_500)),

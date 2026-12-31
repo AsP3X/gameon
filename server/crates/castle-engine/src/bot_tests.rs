@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use crate::testing::{
     Dice, NoDice, before_turn_four, choose, down, holding, id, key, newcomers, play, setup, staged,
-    up,
+    unlock, up,
 };
 use crate::{BotLevel, Deck, Game, Intent, KeyUse, Phase, Player, Rejection, StepError, stage};
 
@@ -34,17 +34,40 @@ const GAMES: u64 = if cfg!(debug_assertions) { 100 } else { 1000 };
 /// of a debug build are too few to prove them, and only catch a level that has broken.
 const LEVEL_GAMES: u64 = if cfg!(debug_assertions) { 40 } else { 400 };
 
+/// The games are shared out over four tests, which run side by side.
 #[test]
 fn a_bot_never_makes_an_illegal_move() {
-    let (mut closed, mut choices, mut keys) = (0, 0, [0, 0]);
-    for number in 0..GAMES {
+    legal_games(0);
+}
+
+#[test]
+fn a_bot_never_makes_an_illegal_move_in_the_second_quarter() {
+    legal_games(1);
+}
+
+#[test]
+fn a_bot_never_makes_an_illegal_move_in_the_third_quarter() {
+    legal_games(2);
+}
+
+#[test]
+fn a_bot_never_makes_an_illegal_move_in_the_last_quarter() {
+    legal_games(3);
+}
+
+fn legal_games(quarter: u64) {
+    let (mut closed, mut choices, mut keys, mut padlocks) = (0, 0, [0, 0], [0, 0]);
+    let each = GAMES / 4;
+    for number in quarter * each..(quarter + 1) * each {
         let seats = 2 + u8::try_from(number % 4).expect("small");
         let mut dice = Dice(40_000 + number);
         // Every third game begins with small decks, so that a row runs out.
         let mut game = if number % 3 == 0 {
             short_of_cards(seats, &mut dice)
         } else {
-            Game::new(seats, &mut dice).expect("a game").0
+            // Half of the others have the extra cards.
+            let extra = number % 2 == 0;
+            Game::new(seats, extra, &mut dice).expect("a game").0
         };
         while game.phase() != Phase::Over {
             let seat = game.active();
@@ -60,6 +83,8 @@ fn a_bot_never_makes_an_illegal_move() {
             match intent {
                 Intent::Key { kind } => keys[usize::from(kind == KeyUse::Cards)] += 1,
                 Intent::Choose { .. } => choices += 1,
+                Intent::Unlock { .. } => padlocks[0] += 1,
+                Intent::EndTurn => padlocks[1] += 1,
                 Intent::Take { .. } | Intent::Stow { .. } => {}
             }
             game.apply(seat, intent, &mut dice)
@@ -67,9 +92,13 @@ fn a_bot_never_makes_an_illegal_move() {
         }
         closed += u64::from(game.castle.closed || game.village.closed);
     }
-    assert!(closed > GAMES / 5, "only {closed} games closed a row");
-    assert!(choices > GAMES / 2, "only {choices} choices came up");
-    assert!(keys[0] > GAMES && keys[1] > 0, "keys spent: {keys:?}");
+    assert!(closed > each / 5, "only {closed} games closed a row");
+    assert!(choices > each / 2, "only {choices} choices came up");
+    assert!(keys[0] > each && keys[1] > 0, "keys spent: {keys:?}");
+    assert!(
+        padlocks.iter().all(|many| *many > each / 2),
+        "padlocks used and left: {padlocks:?}"
+    );
 }
 
 /// A dealt game, but with a few cards of one deck only. With five players the Village deck has to
@@ -305,7 +334,8 @@ fn the_next_player_is_worked_out_as_the_engine_does() {
         let mut dice = Dice(50_000 + number);
         crate::testing::play_out(
             seats,
-            crate::testing::Habits::ANY,
+            [crate::testing::Habits::ANY, crate::testing::Habits::EXTRA]
+                [usize::from(number % 3 == 0)],
             &mut dice,
             |_, _, game| {
                 if matches!(game.phase(), Phase::Purses | Phase::Over) {
@@ -355,6 +385,126 @@ fn the_row_the_next_player_takes_from() {
     assert_eq!(row_after(&alone, "judge", true), Deck::Castle);
 }
 
+// ---------------------------------------------------------------- padlocks
+
+/// The Chaplain and the Cartographer are two Castle cards, so her padlock gives 2 gold.
+fn cartographer(gold: u8, village: &str) -> Game {
+    let players = vec![
+        holding("cartographer chaplain", gold, 0),
+        holding("", 15, 2),
+    ];
+    staged(setup(players, "nun knight judge", village, Deck::Village))
+}
+
+#[test]
+fn a_bot_uses_a_padlock_when_its_gold_pays_for_a_better_card() {
+    // The Philosopher costs 2 and adds 10. Nothing else adds much.
+    for level in [BotLevel::Normal, BotLevel::Hard] {
+        let mut game = cartographer(0, "philosopher squire woodcutter");
+        assert_eq!(moves(&game, level), unlock(0, 0), "{level:?}");
+        play(&mut game, 0, unlock(0, 0));
+        let philosopher = id("philosopher");
+        assert!(matches!(
+            moves(&game, level),
+            Intent::Take { card, up: true, .. } if card == philosopher
+        ));
+        // With the gold for him there is no need.
+        let rich = cartographer(9, "philosopher squire woodcutter");
+        assert!(matches!(moves(&rich, level), Intent::Take { .. }));
+        // And without a card that costs anything the gold is no use now.
+        let free = cartographer(0, "beggar squire woodcutter");
+        assert!(!matches!(moves(&free, level), Intent::Unlock { .. }));
+    }
+}
+
+/// The set-up in which Normal pays a key for new cards. A new row by a padlock costs no more, and
+/// leaves the key where it is.
+#[test]
+fn a_bot_turns_up_a_new_row_when_no_card_is_worth_taking() {
+    let players = vec![holding("ambassador", 0, 2), holding("", 15, 2)];
+    let village = "squire woodcutter executioner";
+    let game = staged(setup(players, "nun knight judge", village, Deck::Village));
+    for level in [BotLevel::Normal, BotLevel::Hard] {
+        // The Castle row first, then the Village row, which is the one in reach.
+        assert_eq!(moves(&game, level), unlock(0, 1), "{level:?}");
+    }
+}
+
+#[test]
+fn a_bot_leaves_a_padlock_for_later_while_it_brings_little() {
+    // 2 gold for a key, with 15 on the counter and seven turns to come.
+    let mut game = cartographer(15, "farmer squire woodcutter");
+    play(&mut game, 0, up("squire", 1, 0));
+    assert_eq!(game.phase(), Phase::Padlock);
+    for level in [BotLevel::Normal, BotLevel::Hard] {
+        assert_eq!(moves(&game, level), Intent::EndTurn, "{level:?}");
+    }
+    // 3 keys for each of the three purses in the Castle row are 8 points more.
+    let players = vec![holding("tax-collector", 9, 0), holding("", 15, 2)];
+    let castle = "steward gravedigger queen-mother";
+    let village = "farmer squire woodcutter";
+    let mut game = staged(setup(players, castle, village, Deck::Village));
+    play(&mut game, 0, up("squire", 1, 0));
+    for level in [BotLevel::Normal, BotLevel::Hard] {
+        assert_eq!(moves(&game, level), unlock(0, 0), "{level:?}");
+    }
+}
+
+/// After the last card nothing is worth waiting for. This is also what the server plays for a
+/// player who has run out of time.
+#[test]
+fn after_its_last_card_a_bot_uses_a_padlock_that_adds_points() {
+    let castle = "cartographer lookout chaplain / vicar steward general / patron officer .";
+    let last = |castle: &str| {
+        let other = "#duchess #nun #baker / #potter #farmhand #spy / #witch #armorer #monk";
+        let players = vec![holding(castle, 0, 0), holding(other, 0, 0)];
+        let setup = setup(
+            players,
+            "prince knight judge",
+            "squire beggar farmer",
+            Deck::Village,
+        );
+        let mut game = staged(stage::Setup { turn: 17, ..setup });
+        play(&mut game, 0, up("squire", 2, 2));
+        game
+    };
+    // 7 Castle cards: 5 gold for the Vicar's purse and 2 for the Steward's, 13 points with the key.
+    let game = last(castle);
+    let view = game.view(0, &[]).expect("a view");
+    assert_eq!(view.padlocks[0].options[0].adds, 13);
+    for level in [BotLevel::Normal, BotLevel::Hard] {
+        assert_eq!(moves(&game, level), unlock(0, 0), "{level:?}");
+    }
+    // Easy does so too, but for the one time in three that it is careless.
+    let careless = (0..600)
+        .filter(|number| {
+            let intent = crate::choose(&view, BotLevel::Easy, &mut Dice(*number));
+            intent.expect("a move") == Intent::EndTurn
+        })
+        .count();
+    assert!((160..=240).contains(&careless), "{careless}");
+    // With both purses full it would only cost the point of the key.
+    let full = last(
+        &castle
+            .replace("vicar", "vicar:5")
+            .replace("steward", "steward:3"),
+    );
+    for level in [BotLevel::Normal, BotLevel::Hard] {
+        assert_eq!(moves(&full, level), Intent::EndTurn, "{level:?}");
+    }
+}
+
+#[test]
+fn a_bot_reckons_with_the_extra_cards_only_when_they_are_in_the_game() {
+    for (extra, all) in [(false, 78), (true, 90)] {
+        let (game, _) = Game::new(2, extra, &mut Dice(1)).expect("a game");
+        let view = game.view(0, &[]).expect("a view");
+        let unseen: Vec<_> = crate::bots::unseen_cards(&view).collect();
+        assert_eq!(unseen.len(), all - 6, "all but the six open ones");
+        assert_eq!(unseen.iter().any(|card| card.id.0 >= 78), extra);
+    }
+}
+
 // ---------------------------------------------------------------- the levels
 
 /// One time in three Easy takes any card it can pay, face up or down, and it never spends a key.
@@ -388,11 +538,28 @@ fn easy_plays_any_move_one_time_in_three_and_spends_no_key() {
 /// the smallest, or less.
 #[test]
 fn levels_are_in_order() {
+    let [easy, normal, hard] = averages(false);
+    println!("{LEVEL_GAMES} games: Easy {easy:.2}, Normal {normal:.2}, Hard {hard:.2}");
+    assert!(normal - easy >= 8.0, "Easy {easy:.2}, Normal {normal:.2}");
+    assert!(hard - normal >= 1.8, "Normal {normal:.2}, Hard {hard:.2}");
+}
+
+/// The same with the extra cards.
+#[test]
+fn levels_are_in_order_with_the_extra_cards() {
+    let [easy, normal, hard] = averages(true);
+    println!("{LEVEL_GAMES} games: Easy {easy:.2}, Normal {normal:.2}, Hard {hard:.2}");
+    assert!(normal - easy >= 8.0, "Easy {easy:.2}, Normal {normal:.2}");
+    assert!(hard - normal >= 1.8, "Normal {normal:.2}, Hard {hard:.2}");
+}
+
+/// The points of each level on average, at tables where all of them sit.
+fn averages(extra: bool) -> [f64; 3] {
     let mut points = [0_i32; 3];
     let mut played = [0_i32; 3];
     for number in 0..LEVEL_GAMES {
         let mut dice = Dice(60_000 + number);
-        let (mut game, _) = Game::new(4, &mut dice).expect("a game");
+        let (mut game, _) = Game::new(4, extra, &mut dice).expect("a game");
         let mut chance = Dice(70_000 + number);
         // The table turns, so that each level sits everywhere.
         let level =
@@ -412,11 +579,7 @@ fn levels_are_in_order() {
             played[of] += 1;
         }
     }
-    let average = |of: usize| f64::from(points[of]) / f64::from(played[of]);
-    let (easy, normal, hard) = (average(0), average(1), average(2));
-    println!("{LEVEL_GAMES} games: Easy {easy:.2}, Normal {normal:.2}, Hard {hard:.2}");
-    assert!(normal - easy >= 8.0, "Easy {easy:.2}, Normal {normal:.2}");
-    assert!(hard - normal >= 1.8, "Normal {normal:.2}, Hard {hard:.2}");
+    [0, 1, 2].map(|of| f64::from(points[of]) / f64::from(played[of]))
 }
 
 /// The time of a Hard move with five players: the view and the choice. `cargo test --release
@@ -428,7 +591,8 @@ fn hard_speed() {
     let (mut slowest, mut all, mut count) = (Duration::ZERO, Duration::ZERO, 0);
     for number in 0..games {
         let mut dice = Dice(number);
-        let (mut game, _) = Game::new(5, &mut dice).expect("a game");
+        // Every second game has the extra cards, whose padlocks are more to look at.
+        let (mut game, _) = Game::new(5, number % 2 == 0, &mut dice).expect("a game");
         while game.phase() != Phase::Over {
             let seat = game.active();
             let start = Instant::now();

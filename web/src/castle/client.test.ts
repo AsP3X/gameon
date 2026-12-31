@@ -19,6 +19,7 @@ const lobby: Lobby = {
   seats: 2,
   open: true,
   level: 'normal',
+  extra: false,
   members: [{ user: 'u0', name: 'Remy', ready: true, bot: false }],
 };
 const view = () => ({ t: 'castle.view', ...sample('first') });
@@ -68,7 +69,7 @@ describe('the Castle Combo connection', () => {
     expect(fake.opened).toBe(1);
     // An open socket is not a connection yet.
     expect(castle.getState().link).toBe('connecting');
-    expect(fake.sent).toEqual([{ t: 'hello', id: 1, protocol: 2 }]);
+    expect(fake.sent).toEqual([{ t: 'hello', id: 1, protocol: 3 }]);
     fake.ok();
     expect(castle.getState().link).toBe('online');
   });
@@ -294,7 +295,7 @@ describe('the Castle Combo connection', () => {
     fake.drop();
     await tick(BACKOFF_BASE_MS);
     // It only says hello: the server tells where the account sits.
-    expect(fake.sent.slice(1)).toEqual([{ t: 'hello', id: 2, protocol: 2 }]);
+    expect(fake.sent.slice(1)).toEqual([{ t: 'hello', id: 2, protocol: 3 }]);
     fake.push({ t: 'ok', re: 2 });
     fake.push({ t: 'castle.home', home });
     // The last picture stays until that is said, so a game that goes on never flickers.
@@ -314,8 +315,8 @@ describe('the Castle Combo connection', () => {
     expect(seated()).toBe(false);
     // The table follows its `ok`: in between there is a seat, and nothing to show of it yet.
     for (const intent of [
-      { t: 'castle.solo', bots: 3, level: 'normal' },
-      { t: 'castle.open', seats: 4, open: true },
+      { t: 'castle.solo', bots: 3, level: 'normal', extra: false },
+      { t: 'castle.open', seats: 4, open: true, extra: false },
       { t: 'castle.join', code: 'QK7M2P' },
       { t: 'castle.joinOpen', table: 'l1' },
     ] as const) {

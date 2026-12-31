@@ -47,6 +47,14 @@ describe('the scenes of a move', () => {
     expect(all[2]).toMatchObject({ to: 'castle' });
   });
 
+  it('bring the keys home that are left on cards, from each of them', () => {
+    const all = scenes([take, { t: 'keys', seat: 1, from: [0, 4] }]);
+    expect(all[1]).toMatchObject({
+      t: 'gains',
+      gains: [{ t: 'gain', seat: 1, gold: 0, keys: 2, whose: 1, from: [0, 4] }],
+    });
+  });
+
   it('leave out what the move did not do, and wait for nothing', () => {
     expect(times(scenes([take, fill]))).toEqual([
       ['card', 0, 420],

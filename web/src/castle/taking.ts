@@ -6,7 +6,7 @@ import type { CardId, KeyUse, Offer, View } from '../protocol/generated/castle';
 import type { CastleClient } from './client';
 import { whereTo } from './moves';
 import type { Gone } from './moves';
-import { momentOf, onItsWay } from './own';
+import { endsTurn, momentOf, onItsWay } from './own';
 import type { Own } from './own';
 import { samePlace } from './sums';
 import type { Picked, Place } from './sums';
@@ -65,15 +65,16 @@ function follow({ view: before, picked, sent, said, told }: Hand, view: View, ow
   // The server was first: what you sent is no plan for your next turn.
   if (!picked || (own.forced && picked.card === sent)) return kept;
   const offer = offerOf(view, picked.card),
-    deciding = view.choice?.seat === view.you;
+    deciding = view.choice?.seat === view.you || endsTurn(view);
   if (offer && !deciding) return { ...kept, picked: settle(picked, offer, view) };
   // Face down it has no name in your castle, and the view that told of the move can have been missed.
   const yours = picked.card === sent || view.seats[view.you]?.castle.some((c) => c.card === picked.card);
   if (yours || deciding || inRows(view, picked.card)) return kept;
   const gone = whereTo(picked.card, before.rows, view);
   if (gone.seat === view.you) return kept;
-  // It stays while the card that took it still asks its owner something.
-  return { ...kept, said: { ...gone, did: `${gone.did}.`, until: view.turn + (view.phase === 'choice' ? 1 : 0) } };
+  // It stays while whoever took it still has something to decide.
+  const more = view.phase === 'choice' || view.phase === 'padlock';
+  return { ...kept, said: { ...gone, did: `${gone.did}.`, until: view.turn + (more ? 1 : 0) } };
 }
 
 export interface Taking {
@@ -88,6 +89,10 @@ export interface Taking {
   place: () => void;
   spend: (use: KeyUse) => void;
   decide: (option: number) => void;
+  /** Use the padlock of the card at this place in your castle, in this one of its ways. */
+  unlock: (at: number, option: number) => void;
+  /** Your turn is over without a padlock. */
+  endTurn: () => void;
   /** Put gold on your purses, by the places of their cards. */
   stow: (gold: number[]) => void;
 }
@@ -162,6 +167,8 @@ export function useTaking(view: View, send: CastleClient['send'], own: Own): Tak
     },
     spend: (use) => void submit({ t: 'castle.key', turn: view.turn, use }),
     decide: (option) => void submit({ t: 'castle.choose', turn: view.turn, option }),
+    unlock: (at, option) => void submit({ t: 'castle.unlock', turn: view.turn, at, option }),
+    endTurn: () => void submit({ t: 'castle.endTurn', turn: view.turn }),
     stow: (gold) => void submit({ t: 'castle.stow', turn: view.turn, gold }),
   };
 }

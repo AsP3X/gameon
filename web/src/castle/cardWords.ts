@@ -24,11 +24,15 @@ const forOthers = ({ effects }: CardInfo): boolean => effects.some((e) => e.kind
 
 const bare = (sentence: string): string => sentence.replace(/\.$/, '');
 
-/** "1 key for each Faith shield: 2 keys". */
+/** "1 key for each Faith shield: 2 keys". What a padlock does comes later, so it has no number yet. */
 export function nowLine(card: CardInfo, gives: Gives): string {
   const rule = bare(nowSentence(card))
       .replaceAll(' in your castle', '')
       .replace(' from now on', '')
+      .replace(/^Swap the three cards of a row you pick for new ones(, and gain)?/, (_, gains?: string) =>
+        gains ? 'New cards in a row you pick,' : 'New cards in a row you pick',
+      )
+      .replace('you throw away', 'thrown away')
       .replace('all other players', 'the others'),
     worth = comesTo(card, gives);
   // That the gold goes onto purses is in the rule.

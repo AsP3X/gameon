@@ -36,9 +36,9 @@ const holds = (text: string, word: string): boolean => new RegExp(`(?<![\\w-])${
 describe('the names', () => {
   const names = CARDS.map((card) => cardName(card.id));
 
-  it('are there for all 78 cards, each its own', () => {
+  it('are there for all 90 cards, each its own', () => {
     expect(names.every((name) => /^[A-Z]/.test(name))).toBe(true);
-    expect(new Set(names).size).toBe(78);
+    expect(new Set(names).size).toBe(90);
   });
 
   it('of the game is its two words, and stands in no other text of the page', () => {

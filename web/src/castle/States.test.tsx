@@ -173,7 +173,7 @@ describe('a deadline that was missed', () => {
       { t: 'fill', deck: 'village', slot: 2, card: 68 },
     ];
     next.view.rows.village.cards = [...before.view.rows.village.cards.slice(1), 68];
-    next.view.seats[0]?.castle.push({ row: 0, col: 1, card: null, purse: null });
+    next.view.seats[0]?.castle.push({ row: 0, col: 1, card: null, purse: null, key: false });
     return next;
   }
   const LINE = 'Time ran out. The table played for you.';
@@ -389,6 +389,7 @@ const waiting: { t: string; lobby: Lobby } = {
     seats: 3,
     open: true,
     level: 'normal',
+    extra: false,
     members: [
       { user: 'u1', name: 'Calico', ready: true, bot: false },
       { user: 'u0', name: 'Remy', ready: true, bot: false },

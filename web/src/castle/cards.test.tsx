@@ -96,10 +96,18 @@ describe('a card in a row', () => {
       const el = $('.ca-panel');
       return [el?.dataset.colours, el?.style.getPropertyValue('--one'), el?.style.getPropertyValue('--two')];
     };
+    // Three are stripes. No other card has the class or the third colour.
+    const third = (): (boolean | string | undefined)[] => [
+      $('.ca-panel')?.classList.contains('ca-striped'),
+      $('.ca-panel')?.style.getPropertyValue('--three'),
+    ];
+    expect(panel('village-elder')).toEqual(['military crafts peasantry', 'var(--c-military)', 'var(--c-crafts)']);
+    expect(third()).toEqual([true, 'var(--c-peasantry)']);
     expect(panel('knight')).toEqual(['military', 'var(--c-military)', 'var(--c-military)']);
     // Two shields: quartered in both colours, or in one when they are the same.
     expect(panel('monk')).toEqual(['faith peasantry', 'var(--c-faith)', 'var(--c-peasantry)']);
     expect(panel('duchess')).toEqual(['nobility', 'var(--c-nobility)', 'var(--c-nobility)']);
+    expect(third()).toEqual([false, '']);
   });
 
   it('shows its shields, and the hat only when the walk is on it', () => {
@@ -249,7 +257,7 @@ describe('a card face down', () => {
 });
 
 describe('a small castle', () => {
-  const at = (row: number, col: number, card: number | null): Placed => ({ row, col, card, purse: null });
+  const at = (row: number, col: number, card: number | null): Placed => ({ row, col, card, purse: null, key: false });
   /** The nine squares in reading order: a picture's name, `back`, or nothing. */
   const squares = (): (string | null)[] =>
     $$('.ca-square').map((el) => /castle\/([\w-]+)\.(?:webp|jpg)/.exec(el.innerHTML)?.[1] ?? null);
@@ -373,6 +381,27 @@ const LINES: [slug: string, now: string[], end: string][] = [
   ['duchess', ['[keys] [keys]'], '[points 8] if [topRow]'],
   ['fisherman', ['[discount castle −1]'], '[points 4] if [corner]'],
   ['baker', ['[gold 1] per [peasantry]', '[keys] per [village card]'], '[points 3] if [edgeMiddle]'],
+  // Behind a padlock.
+  ['relic-guard', ['[padlock] [gold 2] per [faith]'], '[points 5] if [faith row]'],
+  ['cartographer', ['[padlock] [gold 1] per [castle card]'], '[points 2] per [oneShield]'],
+  ['night-watchman', ['[padlock] [gold 1] per [castle card] of [neighbour]'], '[points 4] per [padlockCards]'],
+  ['bell-ringer', ['[padlock] [gold 2] per [military]'], '[points 8] if [discountCards −1] missing'],
+  [
+    'tax-collector',
+    ['[padlock] [newRow]', '[keys] [keys] [keys] per [purseCards]'],
+    '[points 10] if [purseCards] missing',
+  ],
+  [
+    'seal-cutter',
+    ['[padlock] [newRow]', '[keys] [keys] [keys] per [discountCards −1]'],
+    '[points 5] if [scholarship column]',
+  ],
+  ['ambassador', ['[padlock] [newRow]'], '[points 1] per [prices row]'],
+  ['auctioneer', ['[padlock] [newRow]'], '[points 1] per [prices column]'],
+  ['grand-archivist', ['[padlock] [newRow]', '[keys] [keys] per [crafts]'], '[points 3] per [differentPrices]'],
+  ['village-elder', ['[padlock] [newRow]', '[keys] [keys] per [scholarship]'], '[points 12] if [faceDown] missing'],
+  ['puppeteer', ['[padlock] use [beside]'], '[points 7] if [military row]'],
+  ['matchmaker', ['[padlock] use [beside]'], '[points 3] if [nobility column]'],
 ];
 
 describe('the signs on a card', () => {
@@ -404,17 +433,28 @@ describe('the signs on a card', () => {
           ? `discount ${e.castle} ${e.village}`
           : e.kind === 'discard'
             ? `discard ${e.from} ${e.unit}`
-            : e.kind;
+            : e.kind === 'newRow'
+              ? `new row ${e.per?.kind}`
+              : e.kind;
     const score = (s: Score): string =>
-      s.kind === 'per'
-        ? `per ${s.tally.kind} ${s.area}`
+      s.kind === 'per' || s.kind === 'any'
+        ? `${s.kind} ${s.tally.kind} ${s.area}`
         : s.kind === 'at'
           ? `at ${s.place}`
           : s.kind === 'three'
             ? `three ${s.village}`
             : s.kind;
     const kinds = (cards: readonly CardInfo[]): string[] =>
-      [...new Set(cards.flatMap((c) => [...c.effects.map(effect), score(c.score), `either ${c.either}`]))].sort();
+      [
+        ...new Set(
+          cards.flatMap((c) => [
+            ...c.effects.map(effect),
+            ...(c.padlock ? [`padlock ${effect(c.padlock)}`] : []),
+            score(c.score),
+            `either ${c.either}`,
+          ]),
+        ),
+      ].sort();
     expect(kinds(LINES.map(([slug]) => by(slug)))).toEqual(kinds(CARDS));
   });
 
@@ -493,8 +533,8 @@ describe('the signs on a card', () => {
   });
 });
 
-it('has a picture of at most 120 KB for each of the 78 cards', () => {
-  expect(CARDS).toHaveLength(78);
+it('has a picture of at most 120 KB for each of the 90 cards', () => {
+  expect(CARDS).toHaveLength(90);
   const large = CARDS.filter((card) => statSync(`public/cards/castle/${card.slug}.webp`).size > 120 * 1024);
   expect(large.map((card) => card.slug)).toEqual([]);
 });

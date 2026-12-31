@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { Happening } from '../protocol/generated/castle';
 import { arrived } from './clock';
 import { sample } from './fake';
-import { accepted, cutOff, following, momentOf, NOTHING, onItsWay, refused, sending } from './own';
+import { accepted, cutOff, endsTurn, following, momentOf, NOTHING, onItsWay, refused, sending } from './own';
 import type { Own, Seen } from './own';
 
 beforeEach(() => {
@@ -63,6 +63,42 @@ describe('a move of yours in a view', () => {
     expect(covered.forced).toBe(true);
     // Your card is still on its way, also now that the turn has another moment.
     expect(following(accepted(covered, momentOf(late.view)), key, theirs)).toEqual(NOTHING);
+  });
+});
+
+describe('a padlock', () => {
+  /** Your turn with these many padlocks to use, before your card or after it. */
+  function locks(phase: 'turn' | 'padlock', left: number, happened: Happening[] = []): Seen {
+    const { view, table } = sample('padlock-end');
+    Object.assign(view, { phase, happened });
+    view.padlocks.length = left;
+    Object.assign(table, { deadline: { at: 65_000, now: 5000, lengthMs: 60_000 } });
+    arrived(table);
+    return { view, table };
+  }
+  const USED: Happening = { t: 'unlock', seat: 0, at: 1, beside: null };
+
+  it('that you have used is no longer on its way with the view that has it, though the turn goes on', () => {
+    const before = locks('turn', 3),
+      after = locks('turn', 0, [USED]);
+    expect(momentOf(before.view)).not.toBe(momentOf(after.view));
+    expect(following(answered(before), before, after)).toEqual(NOTHING);
+  });
+
+  it('ends your turn or not: only the end of it is a moment of its own', () => {
+    expect(endsTurn(locks('turn', 3).view)).toBe(false);
+    expect(endsTurn(locks('padlock', 3).view)).toBe(true);
+    expect(endsTurn({ ...locks('padlock', 0).view, active: 1 })).toBe(false);
+  });
+
+  it('left unused by the table when your time ran out is the table’s word, not yours', () => {
+    const was = locks('padlock', 3),
+      next = seen(21, 1, 60_000, [{ t: 'endTurn', seat: 0 }]);
+    Object.assign(next.table, { id: was.table.id });
+    expect(following(answered(was), was, next).forced).toBe(false);
+    Object.assign(was.table, { deadline: { at: 5100, now: 5000, lengthMs: 30_000 } });
+    arrived(was.table);
+    expect(following(NOTHING, was, next).forced).toBe(true);
   });
 });
 

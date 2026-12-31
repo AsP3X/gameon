@@ -203,6 +203,24 @@ export const PurseSign = ({ holds, coin = false }: { holds?: number; coin?: bool
     )}
   </Svg>
 );
+/** A padlock on the grid of 24, 20 wide. Open, its shackle stands up and lets go on one side. */
+const lockAt = (open: boolean): ReactNode => {
+  const shackle = open ? 'M5.4 11V6A4.6 4.6 0 0 1 14.6 6V7.4' : 'M5.4 11V7.8A4.6 4.6 0 0 1 14.6 7.8V11';
+  return (
+    <>
+      <path className="ca-shackle-edge" d={shackle} />
+      <path className="ca-shackle" d={shackle} />
+      <rect className="ca-lock" x="2" y="10.6" width="16" height="12" rx="2.6" />
+      <path className="ca-keyhole" d="M10 13.2A1.9 1.9 0 0 1 11 16.7L11.6 19.8H8.4L9 16.7A1.9 1.9 0 0 1 10 13.2Z" />
+    </>
+  );
+};
+/** A padlock: what stands behind it can be done once, with the key that lies on the card. */
+export const LockSign = ({ open = false }: { open?: boolean }) => (
+  <Svg sign={open ? 'open padlock' : 'padlock'} wide={1} high={1.2} box="0 0 20 24">
+    {lockAt(open)}
+  </Svg>
+);
 /** All the purses you have: gold on top of one. */
 const PursesSign = () => (
   <Svg sign="allPurses" wide={1.72} high={1.28} box="3 -3 36 27.2">
@@ -291,6 +309,26 @@ const DiscardSign = ({ deck }: { deck: Deck }) => (
     <g transform="translate(45.6 0)">{thrown}</g>
   </Svg>
 );
+/** All three cards of a row you pick are thrown away, and new ones come. */
+const NewRowSign = () => (
+  <Svg sign="newRow" wide={3.1} high={1.3} box="0 0 62 26">
+    {[0, 13, 26].map((x) => (
+      <g key={x} transform={`translate(${x} 0)`}>
+        <rect className="ca-any" x=".7" y="4" width="11.6" height="18" rx="2" />
+        <path className="ca-cross" d="M3.4 8.6 9.6 17.4M9.6 8.6 3.4 17.4" />
+      </g>
+    ))}
+    <path className="ca-round" d="M43.4 11.4A8 8 0 0 1 58 9.4M58.8 14.6A8 8 0 0 1 44.2 16.6" />
+    <path className="ca-round-head" d="M60.6 4.4V11.6L53.8 9.8ZM41.6 21.6V14.4L48.4 16.2Z" />
+  </Svg>
+);
+/** A card, and the four that can lie against it. */
+export const BesideSign = () => (
+  <Svg sign="beside" wide={1.5} high={1.4} box="0 0 35.4 33.1">
+    <path className="ca-heads ca-of-plain" d={POINTS.cross} />
+    <rect className="ca-any" x="10.7" y="6.6" width="14" height="19.6" rx="2.2" />
+  </Svg>
+);
 /** The card you threw away, whose price you gain. */
 const ThrownSign = () => (
   <Svg sign="thrown" wide={0.95} high={1.3} box="-2 0 19 26">
@@ -314,6 +352,30 @@ const CardWithSign = ({
     {children}
   </Svg>
 );
+/** The printed prices of the cards in this row or column, all together. */
+export const PricesSign = ({ area }: { area: Area }) => {
+  if (area === 'castle' || area === 'cross')
+    return (
+      <CardWithSign sign={`prices ${area}`} x={10}>
+        {coinAt('', 'translate(0 0) scale(.8)')}
+      </CardWithSign>
+    );
+  const tall = area === 'column';
+  return (
+    <Svg
+      sign={`prices ${area}`}
+      wide={tall ? 1 : 1.7}
+      high={tall ? 1.4 : 1.15}
+      box={tall ? '-.8 0 23.7 33.1' : '0 0 35.4 24'}
+    >
+      <path className="ca-heads ca-of-plain" d={POINTS[area]} />
+      <g transform={tall ? 'translate(-1 4.5)' : 'translate(5.7 0)'}>
+        <rect className="ca-any" x="5" y="2.4" width="14" height="19.2" rx="2.2" />
+        {coinAt('', 'translate(3.6 3.4) scale(.7)')}
+      </g>
+    </Svg>
+  );
+};
 /** A card placed face down. */
 export const FaceDownSign = () => (
   <img className="ca-sign ca-back-sign" data-sign="faceDown" src="/cards/castle/back.jpg" alt="" draggable={false} />
@@ -404,6 +466,7 @@ const WORDS = {
   or: 0.81,
   full: 1.33,
   any: 1.34,
+  use: 1.3,
 };
 const word = (text: keyof typeof WORDS): Part =>
   part(WORDS[text], <b className={text === 'missing' ? 'ca-word ca-missing' : 'ca-word'}>{text}</b>);
@@ -489,10 +552,31 @@ function counted(tally: Tally, area: Area = 'castle'): Part[] {
           </CardWithSign>,
         ),
       ];
+    case 'prices':
+      return [part(area === 'column' ? 1 : area === 'row' ? 1.7 : 1.25, <PricesSign area={area} />)];
+    case 'differentPrices':
+      return [
+        part(
+          1.25,
+          <CardWithSign sign="differentPrices" x={10}>
+            {coinAt('', 'translate(0 0) scale(.8)')}
+            <path className="ca-unlike" d={EMBLEM.any} transform="translate(0 0) scale(.8)" />
+          </CardWithSign>,
+        ),
+      ];
+    case 'padlocks':
+      return [
+        part(
+          1.3,
+          <CardWithSign sign="padlockCards" wide={28}>
+            <g transform="translate(12 .6) scale(.74)">{lockAt(false)}</g>
+          </CardWithSign>,
+        ),
+      ];
   }
 }
 
-/** One line of signs, or two for a discard: what you throw away, and what that brings. */
+/** One line of signs, or two where cards are thrown away: which, and what that brings. */
 function effectParts(e: Effect): Part[][] {
   switch (e.kind) {
     case 'gain':
@@ -518,6 +602,10 @@ function effectParts(e: Effect): Part[][] {
       ];
     case 'discount':
       return [[part(3.5, <DiscountSign castle={e.castle} village={e.village} />)]];
+    case 'newRow':
+      return [[part(3.1, <NewRowSign />)], ...(e.per ? [[...much('keys', e.keys), PER, ...counted(e.per)]] : [])];
+    case 'beside':
+      return [[word('use'), part(1.5, <BesideSign />)]];
   }
 }
 /** What counts two types of shield is said in two lines, one for each. */
@@ -526,13 +614,16 @@ const apart = (e: Effect): Effect[] =>
     ? e.per.of.map((of) => ({ ...e, per: { kind: 'shields', of: [of] } }))
     : [e];
 
+const LOCK: Part = part(1, <LockSign />);
 /** The lines of signs for what a card does when it is placed: one or two. The second begins with "or"
-    when only one of them happens. */
+    when only one of them happens. What a padlock does stands behind one. */
 export const nowSigns = (card: CardInfo): Part[][] =>
-  card.effects
-    .flatMap(apart)
-    .flatMap(effectParts)
-    .map((line, i) => (card.either && i ? [word('or'), ...line] : line));
+  card.padlock
+    ? effectParts(card.padlock).map((line, i) => (i ? line : [LOCK, ...line]))
+    : card.effects
+        .flatMap(apart)
+        .flatMap(effectParts)
+        .map((line, i) => (card.either && i ? [word('or'), ...line] : line));
 
 function scoreParts(s: Score, holds: number | null): Part[] {
   switch (s.kind) {
@@ -562,6 +653,12 @@ function scoreParts(s: Score, holds: number | null): Part[] {
       return [seal(2), PER, part(2.13, <PurseSign holds={holds ?? undefined} coin />)];
     case 'allPurses':
       return [seal(1), PER, part(1.72, <PursesSign />)];
+    case 'any':
+      return [seal(s.points), word('if'), ...counted(s.tally, s.area)];
+    case 'noneOf':
+      return [seal(s.points), word('if'), ...counted(s.tally), word('missing')];
+    case 'allUp':
+      return [seal(s.points), word('if'), part(0.86, <FaceDownSign />), word('missing')];
   }
 }
 

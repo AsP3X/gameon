@@ -28,12 +28,7 @@ fn owner(slug: &str, gold: u8) -> Player {
     Player {
         gold,
         keys: 0,
-        castle: stage::castle(vec![Placed {
-            spot: Spot { row: 0, col: 0 },
-            card: id(slug),
-            up: true,
-            purse: 0,
-        }]),
+        castle: stage::castle(vec![Placed::new(id(slug), Spot { row: 0, col: 0 }, true)]),
         paid: 0,
     }
 }
@@ -59,7 +54,7 @@ fn turns_over(players: Vec<Player>) -> Game {
 fn house(castles: &'static [(&'static str, u8)]) -> (Arc<Hall>, Endings, Arc<Memory>) {
     let memory = Memory::new();
     let mut house = House::new(Waits::default(), Arc::<Memory>::clone(&memory));
-    house.deal = Box::new(move |seats, _| {
+    house.deal = Box::new(move |seats, _, _| {
         let players = castles.iter().map(|(slug, gold)| owner(slug, *gold));
         let players: Vec<Player> = players.take(usize::from(seats)).collect();
         // What the record says of the cards is not looked at here.
@@ -186,6 +181,7 @@ async fn bots_decide_first_and_solo_there_is_no_clock() {
         id,
         bots: 2,
         level: Level::Easy,
+        extra: false,
     };
     let (view, table) = last_view(&anna.say(solo).await);
     assert_eq!((undecided(&view), clock(&table)), (vec![0, 1, 2], None));
@@ -237,7 +233,7 @@ async fn whoever_leaves_now_leaves_their_gold_to_a_bot() {
 /// row.
 fn server(memory: &Arc<Memory>) -> Arc<Hall> {
     let mut house = House::new(Waits::default(), Arc::<Memory>::clone(memory));
-    house.deal = Box::new(|seats, _| {
+    house.deal = Box::new(|seats, _, _| {
         let village = "beekeeper innkeeper monk";
         Ok(laid_out(
             seats,

@@ -49,7 +49,11 @@ export function timeline(happened: Happening[]): Scene[] {
   if (!happened.length) return list;
   for (const { seat, deck, slot, row, col, up } of find('take'))
     add({ t: 'card', at, ms: MS.card, seat, deck, slot, row, col, up });
-  const gains = find('gain');
+  const gains: Gain[] = [
+    ...find('gain'),
+    // The keys left on cards go home when all turns are played.
+    ...find('keys').map(({ seat, from }): Gain => ({ t: 'gain', seat, gold: 0, keys: from.length, whose: seat, from })),
+  ];
   if (gains.length) add({ t: 'gains', at, ms: MS.gains, gains });
   for (const { to } of find('messenger')) add({ t: 'messenger', at, ms: MS.messenger, to });
   add({ t: 'rows', at, ms: MS.rows });
@@ -380,12 +384,15 @@ class TableMotion {
     return back;
   }
 
-  /** One coin and one key from every card that earned some. Where none did, the card just placed is it. */
+  /** One coin and one key from every card that earned some. Where none did, the card just placed is it, or the
+      one whose padlock was used. */
   private gains(scene: Extract<Scene, { t: 'gains' }>, before: View, view: View): () => void {
     const flights: [sign: HTMLElement, from: Box, to: Box][] = [];
     const last = (seat: number): number => {
       const castle = view.seats[seat]?.castle ?? [],
-        { choice } = before;
+        { choice } = before,
+        used = view.happened.find((h) => h.t === 'unlock');
+      if (used?.t === 'unlock' && used.seat === seat) return used.beside ?? used.at;
       return choice?.seat === seat ? castle.findIndex((c) => c.card === choice.card) : castle.length - 1;
     };
     for (const { seat, gold, keys, whose, from } of scene.gains)

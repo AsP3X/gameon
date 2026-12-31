@@ -267,8 +267,13 @@ impl Client {
     }
 
     async fn open(&mut self, seats: u8, open: bool) -> Lobby {
-        self.accepted(|id| ClientFrame::Open { id, seats, open })
-            .await;
+        self.accepted(|id| ClientFrame::Open {
+            id,
+            seats,
+            open,
+            extra: false,
+        })
+        .await;
         self.lobby().await
     }
 
@@ -356,6 +361,7 @@ async fn solo_starts_at_once_with_the_chosen_bots(pool: PgPool) {
         id,
         bots: 3,
         level: Level::Hard,
+        extra: false,
     })
     .await;
     let (mut view, table) = anna.view().await;
@@ -417,6 +423,7 @@ async fn an_open_table_is_listed_until_it_starts_and_a_private_one_never(pool: P
         host_name: name.to_owned(),
         seats: 2,
         seated,
+        extra: false,
     };
     assert_eq!(ben.tables().await, [row(&first, "Anna", 1)]);
     let second = dora.open(2, true).await;
@@ -502,6 +509,7 @@ async fn one_seat_at_a_time(pool: PgPool) {
         id: MessageId(0),
         bots: 1,
         level: Level::Easy,
+        extra: false,
     };
     anna.accepted(|id| with_id(&solo, id)).await;
     let again = [
@@ -510,6 +518,7 @@ async fn one_seat_at_a_time(pool: PgPool) {
             id: MessageId(0),
             seats: 2,
             open: true,
+            extra: false,
         },
         ClientFrame::Join {
             id: MessageId(0),

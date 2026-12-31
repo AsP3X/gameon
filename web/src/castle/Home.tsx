@@ -24,7 +24,7 @@ import type { Level } from '../protocol/generated/castle';
 import { AT } from '../router/addresses';
 import { Choice } from '../skullking/parts';
 import type { CastleClient, CastleState } from './client';
-import { MESSENGER } from './names';
+import { EXTRA, MESSENGER } from './names';
 import { Name } from './Name';
 import { useSitting } from './sitting';
 import { NoteOf } from './States';
@@ -39,6 +39,25 @@ const LEVELS = [
   ['normal', 'Normal'],
   ['hard', 'Hard'],
 ] as const;
+
+/** The extra cards are off until somebody turns them on, each time the page is opened. */
+const OFF_ON = [
+  ['off', 'Off'],
+  ['on', 'On'],
+] as const;
+function ExtraCards({ on, onTurn }: { on: boolean; onTurn: (on: boolean) => void }) {
+  return (
+    <div className="gh-extra">
+      <Pick
+        label={EXTRA.name}
+        line={EXTRA.line}
+        from={OFF_ON}
+        value={on ? 'on' : 'off'}
+        onPick={(value) => onTurn(value === 'on')}
+      />
+    </div>
+  );
+}
 
 /* ---------- the seat the player has ---------- */
 
@@ -88,8 +107,10 @@ export function Home({ castle, who, go, invite, onAgain, note = null }: HomeProp
   const [open, setOpen] = useState<Way | null>(invite === null ? 'solo' : 'online');
   const [bots, setBots] = useState(3);
   const [level, setLevel] = useState<Level>('normal');
+  const [extra, setExtra] = useState(false);
   const [seats, setSeats] = useState(4);
   const [listed, setListed] = useState(true);
+  const [tableExtra, setTableExtra] = useState(false);
   const [code, setCode] = useState(invite ?? '');
   const { take, busy, refused, forget, ask } = useSitting(castle, go);
   const [load, setLoad] = useState<'loading' | 'failed' | 'ready'>('loading');
@@ -185,8 +206,9 @@ export function Home({ castle, who, go, invite, onAgain, note = null }: HomeProp
           <li className="gh-solo gh-solo-short">
             <Numbers label="Bots" from={BOTS} value={bots} onPick={setBots} />
             <Pick label="Bot skill" from={LEVELS} value={level} onPick={setLevel} />
+            <ExtraCards on={extra} onTurn={setExtra} />
             {refusedOn === 'solo' && <Refused>{refused?.text}</Refused>}
-            <StartButton ready={ready} busy={busy} onStart={() => take({ t: 'castle.solo', bots, level })}>
+            <StartButton ready={ready} busy={busy} onStart={() => take({ t: 'castle.solo', bots, level, extra })}>
               {wide ? 'Start' : `Start with ${amount(bots, 'bot')}`}
             </StartButton>
           </li>
@@ -214,7 +236,7 @@ export function Home({ castle, who, go, invite, onAgain, note = null }: HomeProp
                   {table.hostName}
                 </Name>
               ),
-              line: `${table.seated} of ${table.seats} seats`,
+              line: `${table.seated} of ${table.seats} seats${table.extra ? ` · ${EXTRA.name}` : ''}`,
               onJoin: ready ? () => take({ t: 'castle.joinOpen', table: table.id }) : null,
             }))}
             load={load}
@@ -239,7 +261,12 @@ export function Home({ castle, who, go, invite, onAgain, note = null }: HomeProp
               <ChoiceButton label="Open" sub="Anyone can sit down" on={listed} onPick={() => setListed(true)} />
               <ChoiceButton label="Private" sub="By code only" on={!listed} onPick={() => setListed(false)} />
             </div>
-            <StartButton ready={ready} busy={busy} onStart={() => take({ t: 'castle.open', seats, open: listed })}>
+            <ExtraCards on={tableExtra} onTurn={setTableExtra} />
+            <StartButton
+              ready={ready}
+              busy={busy}
+              onStart={() => take({ t: 'castle.open', seats, open: listed, extra: tableExtra })}
+            >
               Open the table
             </StartButton>
           </li>

@@ -4,6 +4,7 @@
     "you": 0,
     "turn": 0,
     "turns": 36,
+    "extra": false,
     "phase": "turn",
     "active": 0,
     "messenger": "village",
@@ -63,6 +64,7 @@
       "move",
       "cards"
     ],
+    "padlocks": [],
     "choice": null,
     "leftover": null,
     "mine": {

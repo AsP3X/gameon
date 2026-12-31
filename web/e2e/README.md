@@ -84,7 +84,7 @@ there is none of them (CI), install Playwright's own once: `npx playwright-core 
 - `castle.e2e.ts`: Castle Combo. The home on a wide window, where nothing may lie over what sets up a
   solo game; the outline of a table that is still loading, which must stand where the table then is; a
   solo game on the smallest phone by tapping only, with its count, its result and the record on the
-  home; and five browsers at one table, where one cheats, one loses the network and one opens a second
+  home; a solo game with the extra cards and their padlocks; and five browsers at one table, where one cheats, one loses the network and one opens a second
   tab, up to the same points on all five and a second game.
 - `castle-rows.e2e.ts`: Castle Combo's two rows. When the Messenger walks, only he and the light move: on
   a wide window no title, pile or card may move with him, and on a phone the Castle row stays above the

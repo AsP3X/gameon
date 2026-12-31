@@ -230,10 +230,10 @@ describe("the class names of the castle's cards", () => {
     const tokens = sheet('tokens.css'),
       used = new Set([...castle.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1] ?? '')),
       // What castle.css sets, or a card's own style, is no token: its width, the letters of its name and
-      // the colours of its two shields, which are tokens themselves.
+      // the colours of its up to three shields, which are tokens themselves. The page rings a key it can use.
       own = new Set([...castle.matchAll(/(--[\w-]+):/g)].map((m) => m[1] ?? ''));
     const unknown = [...used].filter((name) => !own.has(name) && !tokens.includes(`${name}:`));
-    expect(unknown.sort()).toEqual(['--letters', '--one', '--two', '--w']);
+    expect(unknown.sort()).toEqual(['--ca-ring', '--letters', '--one', '--three', '--two', '--w']);
   });
 });
 
@@ -317,5 +317,28 @@ describe('the picked half of a switch', () => {
     const rules = picked('castle-home.css');
     expect(rules.some((rule) => /\.ch-waiting\b.*\.oc-on/s.test(rule.selector))).toBe(true);
     for (const rule of rules) expect(rule.body).toMatch(GREEN);
+  });
+});
+
+describe('what has the ground of another place behind it', () => {
+  /** What the rules whose selector is, or ends in, `selector` say of `property`. */
+  const says = (name: string, selector: string, property: string): string[] =>
+    [...sheet(name).matchAll(/([^{}]*)\{([^{}]*)\}/g)].flatMap(([, selectors = '', body = '']) =>
+      selectors.split(',').some((one) => one.trim() === selector || one.trim().endsWith(` ${selector}`))
+        ? (body.match(new RegExp(`(?<=(?:^|[\\s;])${property}: )[^;]+`, 'g')) ?? [])
+        : [],
+    );
+
+  it('is drawn with the pen of its ground when it is a sign without a card under it', () => {
+    // The list of signs lies on a dark ground in the dark theme, where --ink is not seen.
+    expect(says('castle.css', '.ca-round', 'stroke')).toEqual(['var(--ca-pen)']);
+    expect(says('castle.css', '.ca-round-head', 'fill')).toEqual(['var(--ca-pen)']);
+    expect(says('castle.css', '.ca-person', 'fill')).toEqual(['var(--ca-pen)']);
+  });
+
+  it('has the colours of its card when it is a choice on the home, green or not', () => {
+    // The first one is for the green Solo card, whose letters are dark in both themes.
+    expect(says('game-home.css', '.gh-part .gh-pick', 'color')).toEqual(['var(--fg)']);
+    expect(says('game-home.css', '.gh-part .gh-pick small', 'color')).toEqual(['var(--muted)']);
   });
 });

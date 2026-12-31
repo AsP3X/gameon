@@ -37,6 +37,12 @@ function thing(tally: Tally): Thing {
       return cards('with a purse');
     case 'discountCards':
       return cards('with a discount');
+    case 'prices':
+      return ['gold of the printed prices', 'gold of the printed prices'];
+    case 'differentPrices':
+      return ['printed price', 'different printed prices'];
+    case 'padlocks':
+      return cards('with a padlock');
   }
 }
 
@@ -93,6 +99,12 @@ export function whyCard(card: CardInfo, points: number, yours: boolean): string 
       return `There is ${points ? 'no' : 'a'} ${SHIELD_NAME[score.shield]} shield in ${castle}`;
     case 'faceDown':
       return `There is ${points ? 'a' : 'no'} face-down card in ${castle}`;
+    case 'allUp':
+      return `There is ${points ? 'no' : 'a'} face-down card in ${castle}`;
+    case 'any':
+      return `There is ${points ? 'a' : 'no'} ${thing(score.tally)[0]}${where(score.area, castle)}`;
+    case 'noneOf':
+      return `There is ${points ? 'no' : 'a'} ${thing(score.tally)[0]} in ${castle}`;
     case 'keys':
       return whyKeys(points, score.points);
     case 'purse':

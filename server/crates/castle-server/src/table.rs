@@ -67,6 +67,7 @@ pub(crate) enum Order {
     AddBot,
     RemoveBot(u8),
     Bots(Level),
+    Extra(bool),
     Again,
     Back,
     Move { turn: u16, intent: Intent },
@@ -434,6 +435,7 @@ impl Table {
             Order::AddBot => self.waiting_room()?.add_bot(user)?,
             Order::RemoveBot(index) => self.waiting_room()?.remove_bot(user, index)?,
             Order::Bots(level) => self.waiting_room()?.set_level(user, level)?,
+            Order::Extra(extra) => self.waiting_room()?.set_extra(user, extra)?,
             Order::Start => {
                 self.waiting_room()?.may_start(user)?;
                 self.deal(user).await?;

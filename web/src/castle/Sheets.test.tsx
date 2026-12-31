@@ -183,7 +183,7 @@ describe("another player's castle", () => {
 
   it('shows what is on their purses, not what they will count as', async () => {
     const drawn = sample('turn-4');
-    drawn.view.seats[1]?.castle.splice(0, 9, { row: 0, col: 0, card: idOf('vicar'), purse: 2 });
+    drawn.view.seats[1]?.castle.splice(0, 9, { row: 0, col: 0, card: idOf('vicar'), purse: 2, key: false });
     show(drawn);
     await press(rival('Calico'));
     expect(one('dialog .ca-stood').getAttribute('aria-label')).toContain('2 of 5 gold on its purse');

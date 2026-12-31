@@ -13,7 +13,7 @@ use crate::castle::{Castle, Placed, Player};
 pub struct Points {
     /// What each card gives, by its place in [`Castle::cards`]. 0 for a face-down card.
     pub cards: Vec<i32>,
-    /// One point for each key.
+    /// One point for each key, those that lie on cards included.
     pub keys: i32,
     /// Everything together.
     pub total: i32,
@@ -31,11 +31,12 @@ pub fn points_so_far(player: &Player) -> Points {
     final_points(&with_loose_gold(player))
 }
 
-/// The score of `player` as the castle lies: gold outside a purse is worth nothing.
+/// The score of `player` as the castle lies: gold outside a purse is worth nothing. A key on a card
+/// counts like any other, because it joins them at the end.
 #[must_use]
 pub fn final_points(player: &Player) -> Points {
-    let Player { castle, keys, .. } = player;
-    let keys = *keys;
+    let castle = &player.castle;
+    let keys = player.all_keys();
     let cards: Vec<i32> = castle
         .cards()
         .iter()
@@ -112,6 +113,19 @@ pub(crate) fn points(card: &CardInfo, placed: Placed, castle: &Castle, keys: u8)
                 .map(|placed| i32::from(placed.purse))
                 .sum();
         }
+        Score::Any {
+            points,
+            tally,
+            area,
+        } => {
+            let there = castle.tally(tally, |other| area.holds(placed.spot, other));
+            (points, u8::from(there > 0))
+        }
+        Score::NoneOf { points, tally } => (points, u8::from(castle.count(tally) == 0)),
+        Score::AllUp { points } => (
+            points,
+            u8::from(castle.cards().iter().all(|placed| placed.up)),
+        ),
     };
     i32::from(points) * i32::from(times)
 }

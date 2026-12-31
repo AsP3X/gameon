@@ -66,7 +66,7 @@ export interface Lies {
 /** Where the page's main button is, and what of the page could be scrolled. */
 export interface Fit {
   turn: number;
-  at: 'before a card' | 'a card and a spot' | 'a choice opens' | 'a choice' | 'the last gold';
+  at: 'before a card' | 'a card and a spot' | 'a choice opens' | 'a choice' | 'a padlock' | 'the last gold';
   /** The main button lies inside the window. Null where there is none yet. */
   inside: boolean | null;
   scrolls: string[];
@@ -81,6 +81,11 @@ export interface How {
   watch?: boolean;
   /** Take a card with a purse, if one can be had and you have none yet. */
   purse?: boolean;
+  /**
+   * Take a card with a padlock, if one can be had, and use a padlock before your card or once it is placed.
+   * Without it a turn that could end with one ends without.
+   */
+  lock?: 'before' | 'after';
 }
 
 /**
@@ -109,6 +114,8 @@ interface Look {
   /** A card is explained, over the table. */
   sheet: boolean;
   asks: 'gain' | 'purses' | null;
+  /** The panel of a padlock is open. */
+  lock: boolean;
   picked: boolean;
   spots: number;
   spotChosen: boolean;
@@ -332,9 +339,10 @@ export class CastlePlayer {
       const one = (s: string): HTMLElement | null => document.querySelector<HTMLElement>(s),
         all = (s: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(s)],
         choosing = one('.ct-castle [role="grid"]') != null,
-        // Where the last gold goes has a panel of its own (`stow`).
-        choice = one('.ct-choice:not(.ct-stow)'),
-        main = one(choice ? '.ct-choice .ct-main' : '.ct-foot .ct-main');
+        lock = one('.ct-panel') != null,
+        // Where the last gold goes has a panel of its own (`stow`), and so has a padlock.
+        choice = lock ? null : one('.ct-choice:not(.ct-stow)'),
+        main = one(choice || lock ? '.ct-choice .ct-main' : '.ct-foot .ct-main');
       return {
         over: one('.cc-page') != null,
         turn: Number(/\d+/.exec(one('.ct-turn')?.textContent ?? '')?.[0] ?? 0),
@@ -345,6 +353,7 @@ export class CastlePlayer {
         taking: one('.ct-near .ct-note')?.textContent === here,
         sheet: one('dialog[open]') != null,
         asks: !choice ? null : one('.ct-castle .ct-put') ? 'purses' : 'gain',
+        lock,
         picked: one('.ct-placing') != null,
         spots: all('.ct-castle [role="grid"] .ct-put').length,
         spotChosen: one('.ct-castle [role="grid"] .ct-put[aria-pressed="true"]') != null,
@@ -359,7 +368,7 @@ export class CastlePlayer {
    * what was to be measured has gone in the meantime: a choice closes with its answer.
    */
   private async measure(turn: number, at: Fit['at']): Promise<boolean> {
-    const choice = at === 'a choice opens' || at === 'a choice' || at === 'the last gold',
+    const choice = at !== 'before a card' && at !== 'a card and a spot',
       fit = await this.page.evaluate((choice) => {
         if (choice && !document.querySelector('.ct-choice')) return null;
         const main = document.querySelector(choice ? '.ct-choice .ct-main' : '.ct-main')?.getBoundingClientRect(),
@@ -415,6 +424,33 @@ export class CastlePlayer {
     );
   }
 
+  /** Your card is placed, and the server waits for a padlock, or for the end of your turn. */
+  private get ending(): boolean {
+    const { phase, active, you } = this.view;
+    return phase === 'padlock' && active === you;
+  }
+  /**
+   * The next tap on the way to a padlock's use: which card, if several have a key, then what of all it offers,
+   * and the button. `n` is the turn's, so that it is not the first one every time.
+   */
+  private async unlocks(n: number, see: Look): Promise<void> {
+    const { page } = this,
+      pick = async (what: Locator): Promise<void> => this.reach(what.nth(n % Math.max(1, await what.count())));
+    if (see.ready) {
+      const used = this.accepted('castle.unlock');
+      await this.reach(page.locator('.ct-choice .ct-main'));
+      // A card beside it can lead to its own ways first: then the button has not been pressed yet.
+      await until(
+        async () => this.accepted('castle.unlock') > used || !(await this.look()).ready,
+        'the key turns',
+        3000,
+      );
+    } else if (await page.locator('.ct-choice .ct-option').count()) await pick(page.locator('.ct-choice .ct-option'));
+    else if (await page.locator('.ct-choice .ct-filled').count())
+      await this.reach(page.locator('.ct-castle .ct-put[aria-pressed="false"]').first());
+    else await pick(page.locator('.ct-castle .ct-locked'));
+  }
+
   /**
    * Wait for your turn `n` and play it to its end: a key if asked for, a card, a spot, the button, and
    * an answer when the card asks for one. Whether it asks is the server's word, not the page's: a page
@@ -436,20 +472,22 @@ export class CastlePlayer {
           see = await this.look();
         this.seen = see;
         if (open && see.asks) showed.add(open);
-        if (see.over || see.turn > n || (see.placed >= n && !see.asks && !this.open)) return true;
+        if (see.over || see.turn > n || (see.placed >= n && !see.asks && !this.open && !this.ending)) return true;
         // It came after `open` was read: the next look has both.
         if (see.asks && !open) return false;
-        const at = see.asks
-          ? see.ready
-            ? 'a choice'
-            : 'a choice opens'
-          : see.picked
-            ? 'a card and a spot'
-            : 'before a card';
+        const at = see.lock
+          ? 'a padlock'
+          : see.asks
+            ? see.ready
+              ? 'a choice'
+              : 'a choice opens'
+            : see.picked
+              ? 'a card and a spot'
+              : 'before a card';
         // A choice that has been sent off has its button off once more, until the server has answered: that
         // is not another one that opens.
         const state = `${open ?? ''} ${at}`,
-          due = see.asks !== null || see.ready || at === 'before a card';
+          due = see.lock || see.asks !== null || see.ready || at === 'before a card';
         if (how.watch && due && !measured.has(state) && (await this.measure(n, at))) measured.add(state);
         if (see.asks) {
           if (see.ready) await this.reach(page.locator('.ct-choice .ct-main'));
@@ -461,13 +499,19 @@ export class CastlePlayer {
             await this.reach(options.nth(n % Math.max(1, await options.count())));
           }
         }
+        // At the end of a turn the panel is there by itself.
+        else if (see.lock)
+          if (how.lock || !this.ending) await this.unlocks(n, see);
+          else await this.reach(this.button('End turn'));
         // The card that was tapped had just gone, or is out of reach now: the page explains it instead, and
         // the sheet's button leads back to the table.
         else if (see.sheet) await this.reach(page.locator('dialog[open] .ct-main'));
         else if (!see.taking) {
           if (this.hurried && see.yours && !see.picked) await this.reach(page.locator('.ct-near [data-card]').first());
           return false;
-        } else if (!see.picked && key) {
+        } else if (!see.picked && how.lock === 'before' && this.view.padlocks.length)
+          await this.reach(page.locator('.ct-lock'));
+        else if (!see.picked && key) {
           const spend = this.button(key === 'move' ? `Move ${MESSENGER}` : 'New cards');
           // One key is all a turn has: once it is spent, or while none can be, the button is off.
           if (await spend.isEnabled()) {
@@ -478,8 +522,8 @@ export class CastlePlayer {
           key = undefined;
         } else if (!see.picked) {
           const near = page.locator('.ct-near [data-card]'),
-            bag = how.purse ? this.purseInReach() : null;
-          await this.reach(bag === null ? near.nth(n % 3) : page.locator(`.ct-near [data-card="${bag}"]`));
+            wanted = (how.lock ? this.lockInReach() : null) ?? (how.purse ? this.purseInReach() : null);
+          await this.reach(wanted === null ? near.nth(n % 3) : page.locator(`.ct-near [data-card="${wanted}"]`));
         } else if (how.down && !see.down) await this.reach(this.button(/^Face down/));
         else if (!see.spotChosen)
           await this.reach(page.locator('.ct-castle [role="grid"] .ct-put').nth((n * 2) % Math.max(1, see.spots)));
@@ -514,6 +558,20 @@ export class CastlePlayer {
     return 'played';
   }
 
+  /** A card with a padlock that you can take and pay. */
+  private lockInReach(): number | null {
+    return (
+      this.view.mine.offers.find((o) => o.reach && o.payable && (CARDS[o.card]?.padlock ?? null) !== null)?.card ?? null
+    );
+  }
+  /** The key to spend for a card with a padlock: none where one is in reach already. */
+  keyForLock(): How['key'] {
+    const { rows, messenger } = this.view,
+      has = (row: 'castle' | 'village'): boolean =>
+        rows[row].cards.some((card) => card !== null && (CARDS[card]?.padlock ?? null) !== null);
+    if (has(messenger)) return undefined;
+    return has(messenger === 'castle' ? 'village' : 'castle') ? 'move' : 'cards';
+  }
   /** A card with a purse that you can take and pay, as long as you have none. */
   private purseInReach(): number | null {
     const { mine, seats, you } = this.view,

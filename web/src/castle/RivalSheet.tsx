@@ -55,7 +55,7 @@ export function RivalSheet({ name, seat, holds, full, sizes, onClose }: RivalShe
         {!placed ? (
           <span className="ct-spot" />
         ) : card ? (
-          <CastleCard card={card} width={sizes.sheet} points={null} purse={placed.purse} />
+          <CastleCard card={card} width={sizes.sheet} points={null} purse={placed.purse} locked={placed.key} />
         ) : (
           <CardBack width={sizes.sheet} />
         )}

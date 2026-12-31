@@ -57,8 +57,8 @@ pub struct CountedCard {
     /// What it scores.
     pub points: i32,
     /// The cards it counted, in reading order, and what each gave. They add up to `points`. Empty
-    /// when it scores for something else than cards: a place, keys, its own purse, or a shield or
-    /// shield types that aren't there. Empty too when the card scores 0. Of a set, a pair or three
+    /// when it scores for something else than cards: a place, keys, its own purse, or something that
+    /// isn't there. Empty too when the card scores 0. Of a set, a pair or three
     /// of a kind, the card that completes it has the points and the others have 0.
     #[ts(inline)]
     pub counted: Vec<CardPoints>,
@@ -177,7 +177,7 @@ fn shares(scoring: Placed, player: &Player) -> Vec<CardPoints> {
     if matches!(info.score, Score::At { .. }) {
         return Vec::new();
     }
-    let score = |castle: &Castle| points(info, scoring, castle, player.keys);
+    let score = |castle: &Castle| points(info, scoring, castle, player.all_keys());
     let mut cards: Vec<(u8, Placed)> = (0u8..).zip(player.castle.cards().iter().copied()).collect();
     cards.sort_by_key(|(_, placed)| placed.spot);
 

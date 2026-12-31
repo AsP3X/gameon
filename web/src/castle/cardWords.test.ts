@@ -35,6 +35,11 @@ describe('what a picked card does, in one line', () => {
     ['steward', [gain(0, 0, 7)], 'Fill two of your purses to the top: 7 gold'],
     ['gravedigger', [gain(3)], 'Discard a card from the Village row and gain its price in gold: 3 gold'],
     ['innkeeper', [gain(0, 0, 4)], '2 gold on each of your purses, and the others gain 2 gold. For you: 4 gold'],
+    // What a padlock does comes later, and is counted then.
+    ['relic-guard', [], '2 gold for each Faith shield'],
+    ['ambassador', [], 'New cards in a row you pick'],
+    ['village-elder', [], 'New cards in a row you pick, 2 keys for each Scholarship shield thrown away'],
+    ['puppeteer', [], 'Do what a card above, below, left or right of it does'],
   ])('%s', (slug, now, says, upTo) => {
     expect(nowLine(by(slug), gives(now, upTo))).toBe(says);
   });
@@ -64,6 +69,7 @@ describe('the numbers behind an explained card', () => {
     expect(thatIs(by('innkeeper'), gives([gain(0, 0, 4)]))).toBe('For you that is 4 gold on purses.');
     expect(thatIs(by('judge'), gives([gain(0, 2)]))).toBeUndefined();
     expect(thatIs(by('philosopher'), gives([gain(0)]))).toBeUndefined();
+    expect(thatIs(by('relic-guard'), gives([]))).toBeUndefined();
   });
 
   it('give the range over the open spots, never the best one alone', () => {

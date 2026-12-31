@@ -10,7 +10,7 @@ import type { Shield } from "./Shield";
  */
 export type CardInfo = {
   /**
-   * The card's number, which is also its place in [`cards`].
+   * The card's number. Of the 78 it is also the place in [`cards`].
    */
   id: CardId;
   /**
@@ -34,7 +34,7 @@ export type CardInfo = {
    */
   messenger: boolean;
   /**
-   * What happens when it is placed face up.
+   * What happens when it is placed face up. Nothing for a card with a padlock.
    */
   effects: Array<Effect>;
   /**
@@ -49,4 +49,8 @@ export type CardInfo = {
    * The most gold its purse holds. `None` for a card without a purse.
    */
   purse: number | null;
+  /**
+   * What its owner can do once with the key that lies on it. Only the extra cards have a padlock.
+   */
+  padlock: Effect | null;
 };

@@ -11,7 +11,7 @@ use thiserror::Error;
 use ts_rs::TS;
 
 /// The protocol this server speaks.
-pub const PROTOCOL: u32 = 2;
+pub const PROTOCOL: u32 = 3;
 
 /// The number a client gives a frame, and that the reply names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -71,6 +71,9 @@ pub enum ClientFrame {
         bots: u8,
         /// How well they play.
         level: Level,
+        /// With the twelve extra cards. Off unless the page says so.
+        #[serde(default)]
+        extra: bool,
     },
     /// Open a table.
     #[serde(rename = "castle.open")]
@@ -82,6 +85,9 @@ pub enum ClientFrame {
         seats: u8,
         /// Listed for anyone, or by code only.
         open: bool,
+        /// With the twelve extra cards. Off unless the page says so.
+        #[serde(default)]
+        extra: bool,
     },
     /// Sit down at the table with this code.
     #[serde(rename = "castle.join")]
@@ -157,6 +163,15 @@ pub enum ClientFrame {
         /// The level.
         level: Level,
     },
+    /// The host puts the twelve extra cards in or takes them out.
+    #[serde(rename = "castle.extra")]
+    Extra {
+        /// The frame's number.
+        #[ts(type = "number")]
+        id: MessageId,
+        /// In or out.
+        extra: bool,
+    },
     /// Play again, when the game is over.
     #[serde(rename = "castle.again")]
     Again {
@@ -211,6 +226,28 @@ pub enum ClientFrame {
         turn: u16,
         /// The place of the option in `choice.options`, from 0.
         option: u8,
+    },
+    /// Use the padlock of a card with the key that lies on it.
+    #[serde(rename = "castle.unlock")]
+    Unlock {
+        /// The frame's number.
+        #[ts(type = "number")]
+        id: MessageId,
+        /// `view.turn` as the player saw it.
+        turn: u16,
+        /// The place of the card in your castle.
+        at: u8,
+        /// The place of the option in that padlock's `options`, from 0.
+        option: u8,
+    },
+    /// End the turn without using a padlock.
+    #[serde(rename = "castle.endTurn")]
+    EndTurn {
+        /// The frame's number.
+        #[ts(type = "number")]
+        id: MessageId,
+        /// `view.turn` as the player saw it.
+        turn: u16,
     },
     /// After the last turn: put gold you hold on your purses.
     #[serde(rename = "castle.stow")]
@@ -296,23 +333,27 @@ impl ClientFrame {
             | Self::AddBot { id }
             | Self::RemoveBot { id, .. }
             | Self::Bots { id, .. }
+            | Self::Extra { id, .. }
             | Self::Again { id }
             | Self::Back { id }
             | Self::Key { id, .. }
             | Self::Take { id, .. }
             | Self::Choose { id, .. }
+            | Self::Unlock { id, .. }
+            | Self::EndTurn { id, .. }
             | Self::Stow { id, .. } => *id,
         }
     }
 
-    /// The values a type alone does not bound. `option` is checked against the choice by the rules,
-    /// and so is `gold` against the purses.
+    /// The values a type alone does not bound. `option` is checked against the choice or the padlock by
+    /// the rules, and so is `gold` against the purses.
     fn in_range(&self) -> bool {
         const SPOT: std::ops::RangeInclusive<i8> = -2..=2;
         match self {
             Self::Solo { bots, .. } => (1..=4).contains(bots),
             Self::Open { seats, .. } => (2..=5).contains(seats),
             Self::RemoveBot { index, .. } => *index <= 4,
+            Self::Unlock { at, .. } => *at <= 8,
             Self::Take {
                 card: id, row, col, ..
             } => card(*id).is_some() && SPOT.contains(row) && SPOT.contains(col),
@@ -325,10 +366,12 @@ impl ClientFrame {
             | Self::Start { .. }
             | Self::AddBot { .. }
             | Self::Bots { .. }
+            | Self::Extra { .. }
             | Self::Again { .. }
             | Self::Back { .. }
             | Self::Key { .. }
             | Self::Choose { .. }
+            | Self::EndTurn { .. }
             | Self::Stow { .. } => true,
         }
     }
@@ -546,6 +589,8 @@ pub struct Lobby {
     pub open: bool,
     /// The level of every bot here.
     pub level: Level,
+    /// The game will be dealt with the twelve extra cards.
+    pub extra: bool,
     /// Who has sat down.
     #[ts(inline)]
     pub members: Vec<Member>,
@@ -581,6 +626,8 @@ pub struct OpenTable {
     pub seats: u8,
     /// How many are taken.
     pub seated: u8,
+    /// The game will be dealt with the twelve extra cards.
+    pub extra: bool,
 }
 
 // ---------------------------------------------------------------- the table of a game

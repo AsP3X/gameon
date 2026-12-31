@@ -124,6 +124,14 @@ describe('the sounds of the table', () => {
     expect(heard).toEqual([['coins', 0]]);
   });
 
+  it('are a key when anybody opens a padlock', () => {
+    const table = sounds();
+    table.view(at(13));
+    table.view(at(13, [{ t: 'unlock', seat: 1, at: 0, beside: null }]));
+    pass();
+    expect(heard).toEqual([['key', 0]]);
+  });
+
   it('are a key when anybody spends one', () => {
     const table = sounds();
     table.view(at(13));

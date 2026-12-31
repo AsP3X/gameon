@@ -11,7 +11,7 @@ use std::ops::RangeInclusive;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::cards::{CardId, Deck, Effect, Unit, card, cards};
+use crate::cards::{CardId, Deck, Effect, Tally, Unit, card, cards, extra_cards};
 use crate::castle::{Castle, Placed, Player, SPOTS, Spot, small};
 use crate::effects::{Gain, counted_at, gain, price};
 use crate::error::{CreateError, Rejection, ReplayError, StepError};
@@ -70,6 +70,16 @@ pub enum Intent {
         /// The place of the option in the list, from 0.
         option: u8,
     },
+    /// Use the padlock of a card in your castle, with the key that lies on it. Once a turn, before a
+    /// card is taken or at the end of the turn, which it then ends.
+    Unlock {
+        /// The place of the card in the castle.
+        at: u8,
+        /// The place of the option in the list of that card, from 0.
+        option: u8,
+    },
+    /// Use no padlock at the end of the turn.
+    EndTurn,
     /// After the last turn: put gold you hold on your purses. What you don't put there you keep.
     Stow {
         /// How much goes on each card, by its place in the castle. 0 for a card without a purse.
@@ -121,6 +131,9 @@ pub enum Phase {
     Turn,
     /// The active seat has placed a card whose effect waits for a decision.
     Choice,
+    /// The active seat has placed its card and the rows are full again. It can still use a padlock,
+    /// or end the turn. The turn waits here only for somebody who has a padlock to use.
+    Padlock,
     /// Everybody has had nine turns. Those who hold gold and have room on a purse say, all at the
     /// same time, how much of it goes there.
     Purses,
@@ -164,6 +177,27 @@ pub enum Happening {
         /// The gold paid.
         paid: u8,
     },
+    /// A player used the padlock of a card with the key that lay on it. What it did follows.
+    Unlock {
+        /// Who.
+        seat: u8,
+        /// The place of the card in their castle.
+        at: u8,
+        /// The place of the card beside it whose ability was used. `None`: its own.
+        beside: Option<u8>,
+    },
+    /// A player used no padlock at the end of their turn, though they could have.
+    EndTurn {
+        /// Who.
+        seat: u8,
+    },
+    /// All turns are played, and the keys that still lay on a player's cards joined their own.
+    Keys {
+        /// Whose.
+        seat: u8,
+        /// The places of those cards. One key from each.
+        from: Vec<u8>,
+    },
     /// Gold or keys reached a player's counters.
     Gain {
         /// Whose counters.
@@ -198,7 +232,7 @@ pub enum Happening {
     },
     /// A card of a row was thrown away.
     Discard {
-        /// Whose card did it. `None` when a key did.
+        /// Whose card did it. `None` when a key of the counter did.
         seat: Option<u8>,
         /// The row.
         deck: Deck,
@@ -271,6 +305,12 @@ pub(crate) enum Way {
     Fill(Vec<usize>),
     /// The card at `slot` of the row `from` is thrown away, and its printed cost gained in `unit`.
     Discard { from: Deck, slot: usize, unit: Unit },
+    /// All cards of this row are thrown away, for `keys` keys for each thing `per` counts on them.
+    NewRow {
+        deck: Deck,
+        keys: u8,
+        per: Option<Tally>,
+    },
 }
 
 /// Puts the discards of a deck in a new order. `None` when a record has no order for them.
@@ -293,6 +333,10 @@ pub struct Game {
     pub(crate) phase: Phase,
     /// The active seat has spent a key this turn.
     pub(crate) key_used: bool,
+    /// The active seat has used a padlock this turn.
+    pub(crate) padlock_used: bool,
+    /// The extra cards are in the game.
+    pub(crate) extra: bool,
     /// In [`Phase::Purses`] the seats that still have to decide, in ascending order. Else empty.
     pub(crate) deciding: Vec<u8>,
 }
@@ -329,16 +373,17 @@ impl Row {
 }
 
 impl Game {
-    /// Shuffle both decks and deal a game for `seats` players. Who begins is random.
+    /// Shuffle both decks and deal a game for `seats` players, with the extra cards or without them.
+    /// Who begins is random.
     ///
     /// The [`Step`] is the first of the game's record.
     ///
     /// # Errors
     ///
     /// [`CreateError::Seats`] unless there are 2 to 5 seats.
-    pub fn new(seats: u8, rng: &mut impl Rng) -> Result<(Self, Step), CreateError> {
-        let mut castle = whole(Deck::Castle);
-        let mut village = whole(Deck::Village);
+    pub fn new(seats: u8, extra: bool, rng: &mut impl Rng) -> Result<(Self, Step), CreateError> {
+        let mut castle = whole(Deck::Castle, extra);
+        let mut village = whole(Deck::Village, extra);
         rng::shuffle(rng, &mut castle);
         rng::shuffle(rng, &mut village);
         let first = small(rng::index_below(rng, usize::from(seats)));
@@ -352,6 +397,8 @@ impl Game {
         Ok((game, step))
     }
 
+    // Human: The deal says which game it is. A record from before the extra cards has 78 and is dealt like any other.
+    // Agent: READS both decks; RETURNS CreateError::Cards unless they are exactly the 78 cards or exactly the 90; WRITES extra from them.
     fn deal(
         seats: u8,
         first: u8,
@@ -364,7 +411,9 @@ impl Game {
         if first >= seats {
             return Err(CreateError::Turn);
         }
-        if !same_cards(castle, &whole(Deck::Castle)) || !same_cards(village, &whole(Deck::Village))
+        let extra = has_extra(castle.iter().chain(village));
+        if !same_cards(castle, &whole(Deck::Castle, extra))
+            || !same_cards(village, &whole(Deck::Village, extra))
         {
             return Err(CreateError::Cards);
         }
@@ -383,6 +432,8 @@ impl Game {
             turn: 0,
             phase: Phase::Turn,
             key_used: false,
+            padlock_used: false,
+            extra,
             deciding: Vec::new(),
         })
     }
@@ -481,6 +532,12 @@ impl Game {
         &self.deciding
     }
 
+    /// Whether the extra cards are in the game.
+    #[must_use]
+    pub const fn extra(&self) -> bool {
+        self.extra
+    }
+
     /// Where the game is.
     #[must_use]
     pub const fn phase(&self) -> Phase {
@@ -514,7 +571,7 @@ impl Game {
         self.players.get_mut(seat).ok_or(StepError::Broken)
     }
 
-    // Human: One move from beginning to end. While a choice waits nothing else moves: the Messenger, the new cards and the next player come after the decision. After the last turn only gold moves.
+    // Human: One move from beginning to end. While a choice waits nothing else moves: the Messenger, the new cards and the next player come after the decision. With the rows full again the turn passes, unless there is a padlock left to use. After the last turn only gold moves.
     // Agent: WRITES self, possibly only in part when it fails, so callers work on a copy or drop the game; CALLS shuffle when a deck is empty; RETURNS the public happenings in order.
     fn play(
         &mut self,
@@ -529,24 +586,30 @@ impl Game {
                 return Ok(happened);
             }
             (Phase::Purses | Phase::Over, _) => return Err(Rejection::NotNow.into()),
-            (Phase::Turn | Phase::Choice, _) if seat != self.active => {
+            (Phase::Turn | Phase::Choice | Phase::Padlock, _) if seat != self.active => {
                 return Err(Rejection::NotYourTurn.into());
             }
-            (Phase::Turn | Phase::Choice, _) => {}
+            (Phase::Turn | Phase::Choice | Phase::Padlock, _) => {}
         }
+        let at_the_end = self.phase == Phase::Padlock;
         match intent {
             Intent::Key { kind } => self.spend_key(kind, &mut happened)?,
             Intent::Take { card, spot, up } => self.take(card, spot, up, &mut happened)?,
             Intent::Choose { option } => self.choose(option, &mut happened)?,
-            Intent::Stow { .. } => return Err(Rejection::NotNow.into()),
+            Intent::Unlock { at, option } => self.unlock(at, option, &mut happened)?,
+            Intent::EndTurn if at_the_end => happened.push(Happening::EndTurn { seat }),
+            Intent::EndTurn | Intent::Stow { .. } => return Err(Rejection::NotNow.into()),
         }
         if self.phase == Phase::Choice {
             return Ok(happened);
         }
         self.fill(Deck::Castle, shuffle, &mut happened)?;
         self.fill(Deck::Village, shuffle, &mut happened)?;
-        if !matches!(intent, Intent::Key { .. }) {
-            self.pass_the_turn();
+        let placed = matches!(intent, Intent::Take { .. } | Intent::Choose { .. });
+        if at_the_end || (placed && self.usable().is_empty()) {
+            self.pass_the_turn(&mut happened);
+        } else if placed {
+            self.phase = Phase::Padlock;
         }
         Ok(happened)
     }
@@ -578,13 +641,7 @@ impl Game {
         happened.push(Happening::Key { seat, kind });
         match kind {
             KeyUse::Move => self.walk(happened),
-            KeyUse::Cards => {
-                // From the right, so that no card has to move up before it goes itself.
-                let deck = self.messenger;
-                for slot in (0..self.row(deck).cards.len()).rev() {
-                    self.throw_away(None, deck, slot, happened)?;
-                }
-            }
+            KeyUse::Cards => self.sweep(None, self.messenger, happened)?,
         }
         Ok(())
     }
@@ -653,12 +710,7 @@ impl Game {
         let paid = if up { price(player, info) } else { 0 };
         player.gold = player.gold.saturating_sub(paid);
         player.paid = player.paid.saturating_add(u16::from(paid));
-        player.castle.0.push(Placed {
-            spot,
-            card: id,
-            up,
-            purse: 0,
-        });
+        player.castle.0.push(Placed::new(id, spot, up));
         happened.push(Happening::Take {
             seat: small(seat),
             deck,
@@ -709,7 +761,7 @@ impl Game {
 
     /// The ways to carry out `effect`. One: it just happens. Several: the player decides. None: the
     /// row it discards from has no card.
-    fn ways(&self, seat: usize, effect: Effect) -> Vec<Way> {
+    pub(crate) fn ways(&self, seat: usize, effect: Effect) -> Vec<Way> {
         match effect {
             Effect::FillTwo => {
                 let open: Vec<usize> = self.players.get(seat).map_or_else(Vec::new, |player| {
@@ -731,6 +783,12 @@ impl Game {
             Effect::Discard { from, unit } => (0..self.row(from).cards.len())
                 .map(|slot| Way::Discard { from, slot, unit })
                 .collect(),
+            Effect::NewRow { keys, per } => self
+                .open_rows()
+                .map(|deck| Way::NewRow { deck, keys, per })
+                .collect(),
+            // What that card does is for `uses` to say.
+            Effect::Beside => Vec::new(),
             Effect::Gain { .. }
             | Effect::Everyone { .. }
             | Effect::Opponents { .. }
@@ -773,7 +831,10 @@ impl Game {
                 // It lies in the castle, and `price` finds it there.
                 Effect::Discount { .. } => Ok(()),
                 // `ways` never leaves these as printed, and no "or" card has one.
-                Effect::FillTwo | Effect::Discard { .. } => Err(StepError::Broken),
+                Effect::FillTwo
+                | Effect::Discard { .. }
+                | Effect::NewRow { .. }
+                | Effect::Beside => Err(StepError::Broken),
             },
             Way::Fill(purses) => {
                 for at in purses {
@@ -785,6 +846,16 @@ impl Game {
                 let gone = self.throw_away(Some(small(seat)), *from, *slot, happened)?;
                 let cost = card(gone).ok_or(StepError::Broken)?.cost;
                 self.receive(seat, Gain::of(*unit, cost), seat, &[], happened)
+            }
+            Way::NewRow { deck, keys, per } => {
+                // They are counted as a castle is, and where they would lie in it doesn't matter.
+                let nowhere = Spot { row: 0, col: 0 };
+                let cards = self.row(*deck).cards.iter();
+                let thrown = Castle(cards.map(|id| Placed::new(*id, nowhere, true)).collect());
+                self.sweep(Some(small(seat)), *deck, happened)?;
+                let times = per.map_or(0, |tally| thrown.count(tally));
+                let gain = Gain::of(Unit::Keys, keys.saturating_mul(times));
+                self.receive(seat, gain, seat, &[], happened)
             }
         }
     }
@@ -847,6 +918,20 @@ impl Game {
                 at: small(at),
                 gold,
             });
+        }
+        Ok(())
+    }
+
+    /// All open cards of a row are thrown away: from the right, so that no card has to move up
+    /// before it goes itself.
+    fn sweep(
+        &mut self,
+        seat: Option<u8>,
+        deck: Deck,
+        happened: &mut Vec<Happening>,
+    ) -> Result<(), StepError> {
+        for slot in (0..self.row(deck).cards.len()).rev() {
+            self.throw_away(seat, deck, slot, happened)?;
         }
         Ok(())
     }
@@ -936,11 +1021,13 @@ impl Game {
         Ok(())
     }
 
-    fn pass_the_turn(&mut self) {
+    fn pass_the_turn(&mut self, happened: &mut Vec<Happening>) {
         self.turn = self.turn.saturating_add(1);
         self.key_used = false;
+        self.padlock_used = false;
+        self.phase = Phase::Turn;
         if self.turn >= self.turns() {
-            self.end_the_turns();
+            self.end_the_turns(happened);
         } else {
             let next = self.active.saturating_add(1);
             self.active = if usize::from(next) < self.players.len() {
@@ -954,9 +1041,24 @@ impl Game {
 
 impl Game {
     // Human: The rules let a player put the gold they still hold on their purses before the castles are counted. It is theirs to decide, so the game waits for everybody who has gold and room for it, and for nobody else. It can't be asked at the end of a player's own ninth turn: the others' last cards can still give them gold.
-    // Agent: READS players once all turns are played; WRITES deciding, phase, active; without anybody to ask the game is over at once.
-    /// All turns are played. What is left are the purses.
-    pub(crate) fn end_the_turns(&mut self) {
+    // Agent: READS players once all turns are played; WRITES the keys on cards to their owners' counters, deciding, phase, active; without anybody to ask the game is over at once.
+    /// All turns are played. The keys that still lie on cards join those of their owners, and what is
+    /// left are the purses.
+    pub(crate) fn end_the_turns(&mut self, happened: &mut Vec<Happening>) {
+        for (seat, player) in (0u8..).zip(&mut self.players) {
+            let from = player.castle.keys();
+            if from.is_empty() {
+                continue;
+            }
+            player.keys = player.all_keys();
+            for placed in &mut player.castle.0 {
+                placed.key = false;
+            }
+            happened.push(Happening::Keys {
+                seat,
+                from: from.into_iter().map(small).collect(),
+            });
+        }
         let players = (0u8..).zip(&self.players);
         let asked = players.filter(|(_, player)| player.has_gold_to_place());
         self.deciding = asked.map(|(seat, _)| seat).collect();
@@ -1017,10 +1119,16 @@ const fn other(deck: Deck) -> Deck {
     }
 }
 
-/// All cards of a deck, by their number.
-fn whole(deck: Deck) -> Vec<CardId> {
-    let all = cards().iter().filter(|card| card.deck == deck);
+/// All cards of a deck, by their number, with the extra ones or without them.
+fn whole(deck: Deck, extra: bool) -> Vec<CardId> {
+    let more = extra_cards().iter().filter(|_| extra);
+    let all = cards().iter().chain(more).filter(|card| card.deck == deck);
     all.map(|card| card.id).collect()
+}
+
+/// Whether an extra card is among these.
+pub(crate) fn has_extra<'a>(mut some: impl Iterator<Item = &'a CardId>) -> bool {
+    some.any(|id| extra_cards().iter().any(|card| card.id == *id))
 }
 
 /// The same cards in any order.

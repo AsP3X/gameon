@@ -26,6 +26,8 @@ baker beggar carpenter executioner farmhand innkeeper spice-merchant squire trav
 beekeeper bombardier fisherman inventor master-at-arms militiaman miraculously-cured philosopher potter winemaker
 armorer clockmaker sculptor stonemason locksmith monk revolutionary spy stable-boy witch blacksmith doctor farmer
 shepherd usurper mercenary brigand
+cartographer ambassador relic-guard bell-ringer grand-archivist seal-cutter
+auctioneer puppeteer night-watchman tax-collector matchmaker village-elder
 """.split()
 MOST = 120_000  # bytes in one picture
 W, H = 1040, 1456  # a card, twice as large as its picture

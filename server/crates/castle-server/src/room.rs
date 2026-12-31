@@ -14,6 +14,8 @@ pub(crate) enum Plan {
         bots: u8,
         /// How well they play.
         level: Level,
+        /// With the twelve extra cards.
+        extra: bool,
     },
     /// With others.
     Online {
@@ -21,6 +23,8 @@ pub(crate) enum Plan {
         seats: u8,
         /// Listed for anyone.
         open: bool,
+        /// With the twelve extra cards.
+        extra: bool,
     },
 }
 
@@ -39,15 +43,17 @@ pub(crate) struct Room {
     seats: u8,
     open: bool,
     level: Level,
+    /// The next game is dealt with the twelve extra cards.
+    extra: bool,
     members: Vec<Member>,
 }
 
 impl Room {
     /// An empty room. The host sits down like everybody else.
     pub(crate) fn new(id: TableId, code: Option<String>, host: UserId, plan: Plan) -> Self {
-        let (seats, open, level) = match plan {
-            Plan::Solo { bots, level } => (bots.saturating_add(1), false, level),
-            Plan::Online { seats, open } => (seats, open, Level::Normal),
+        let (seats, open, level, extra) = match plan {
+            Plan::Solo { bots, level, extra } => (bots.saturating_add(1), false, level, extra),
+            Plan::Online { seats, open, extra } => (seats, open, Level::Normal, extra),
         };
         Self {
             id,
@@ -56,13 +62,14 @@ impl Room {
             seats,
             open,
             level,
+            extra,
             members: Vec::new(),
         }
     }
 
     /// The room behind a stored game, as it was when the game began, but for those who have given up
-    /// their seat since.
-    pub(crate) fn of_game(sheet: &Sheet) -> Self {
+    /// their seat since. Whether it has the `extra` cards only its deal says.
+    pub(crate) fn of_game(sheet: &Sheet, extra: bool) -> Self {
         let seats = sheet.seats.iter();
         let members = seats.clone().filter(|seat| !seat.gave_up);
         Self {
@@ -72,6 +79,7 @@ impl Room {
             seats: u8::try_from(seats.len()).unwrap_or(u8::MAX),
             open: sheet.open,
             level: seats.map(|seat| seat.level).next().unwrap_or(Level::Normal),
+            extra,
             members: members
                 .map(|seat| Member {
                     user: seat.user.clone(),
@@ -105,6 +113,10 @@ impl Room {
 
     pub(crate) const fn level(&self) -> Level {
         self.level
+    }
+
+    pub(crate) const fn extra(&self) -> bool {
+        self.extra
     }
 
     pub(crate) fn members(&self) -> &[Member] {
@@ -185,6 +197,12 @@ impl Room {
         Ok(())
     }
 
+    pub(crate) fn set_extra(&mut self, by: &UserId, extra: bool) -> Result<(), ErrorCode> {
+        self.only_host(by)?;
+        self.extra = extra;
+        Ok(())
+    }
+
     /// Whether this player may start now: the host, once every seat is filled and ready.
     pub(crate) fn may_start(&self, by: &UserId) -> Result<(), ErrorCode> {
         self.only_host(by)?;
@@ -217,6 +235,7 @@ impl Room {
             seats: self.seats,
             open: self.open,
             level: self.level,
+            extra: self.extra,
             members: self.members.clone(),
         })
     }
@@ -232,6 +251,7 @@ impl Room {
             host_name: host?.name.clone(),
             seats: self.seats,
             seated: u8::try_from(self.members.len()).ok()?,
+            extra: self.extra,
         })
     }
 
@@ -290,7 +310,11 @@ mod tests {
 
     /// A room for this many, with these people in it. The first is the host.
     fn room(seats: u8, names: &[&str]) -> Room {
-        let plan = Plan::Online { seats, open: true };
+        let plan = Plan::Online {
+            seats,
+            open: true,
+            extra: false,
+        };
         let code = Some("QK7M2P".to_owned());
         let mut room = Room::new(TableId("t".to_owned()), code, id(names[0]), plan);
         for name in names {
@@ -347,6 +371,24 @@ mod tests {
     }
 
     #[test]
+    fn only_the_host_says_whether_the_extra_cards_are_in() {
+        let mut room = room(3, &["Anna", "Ben"]);
+        let shown = |room: &Room| {
+            let (lobby, listing) = (room.lobby(), room.listing());
+            (lobby.expect("waiting").extra, listing.expect("open").extra)
+        };
+        assert_eq!(shown(&room), (false, false));
+        let refused = room.set_extra(&id("Ben"), true);
+        assert_eq!((refused, room.extra()), (Err(ErrorCode::NotHost), false));
+        room.set_ready(&id("Ben"), true);
+        room.set_extra(&id("Anna"), true).expect("the host may");
+        assert_eq!((shown(&room), room.extra()), ((true, true), true));
+        assert!(room.members()[1].ready, "nobody has to say it again");
+        room.wait_again(|_| true);
+        assert!(room.extra(), "it stays for the next game");
+    }
+
+    #[test]
     fn a_bot_takes_nobodys_name() {
         let mut room = room(5, &["Calico", "Anne"]);
         room.fill_with_bots();
@@ -392,12 +434,13 @@ mod tests {
         let plan = Plan::Solo {
             bots: 3,
             level: Level::Easy,
+            extra: true,
         };
         let mut room = Room::new(TableId("t".to_owned()), None, id("Anna"), plan);
         room.sit(&user("Anna")).expect("a free seat");
         room.fill_with_bots();
         assert_eq!(room.members().len(), 4);
-        assert!(room.solo());
+        assert!(room.solo() && room.extra());
         assert_eq!((room.lobby(), room.listing()), (None, None));
         let mut private = Room::new(
             TableId("t".to_owned()),
@@ -406,6 +449,7 @@ mod tests {
             Plan::Online {
                 seats: 2,
                 open: false,
+                extra: true,
             },
         );
         private.sit(&user("Anna")).expect("a free seat");

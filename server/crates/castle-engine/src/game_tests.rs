@@ -10,11 +10,11 @@ use crate::rng::{index_below, shuffle};
 use crate::stage::{self, Setup};
 use crate::testing::{
     Dice, Habits, NoDice, any_move, choose, down, holding, id, ids, info, key, newcomers, other,
-    placed, play, play_out, setup, spot, staged, start, stow, up, with_card_in_reach,
+    placed, play, play_out, setup, spot, staged, start, stow, unlock, up, with_card_in_reach,
 };
 use crate::{
     Applied, CardId, CreateError, Deck, Effect, Game, Happening, Intent, KeyUse, Phase, Player,
-    Rejection, ReplayError, Rng, Step, StepError, card, cards, gains, points_so_far,
+    Rejection, ReplayError, Rng, Spot, Step, StepError, card, cards, gains, points_so_far,
 };
 
 const CASTLE_ROW: &str = "knight jester banker | princess nun judge";
@@ -608,14 +608,15 @@ fn a_refused_move_changes_nothing() {
     let spenders = Habits {
         face_up: 100,
         key: Some(KeyUse::Cards),
+        extra: false,
     };
     for (seats, habits) in [
         (2, spenders),
-        (3, Habits::ANY),
+        (3, Habits::EXTRA),
         (4, spenders),
-        (5, Habits::ANY),
+        (5, Habits::EXTRA),
     ] {
-        let (mut game, deal) = Game::new(seats, &mut dice).expect("a game");
+        let (mut game, deal) = Game::new(seats, habits.extra, &mut dice).expect("a game");
         let mut steps = vec![deal];
         while game.phase() != Phase::Over {
             let seat = game.active();
@@ -635,6 +636,8 @@ fn a_refused_move_changes_nothing() {
             let more = [key(KeyUse::Move), key(KeyUse::Cards)]
                 .into_iter()
                 .chain((0..12).map(choose))
+                .chain((0..9).flat_map(|at| [0, 1, 9].map(|option| unlock(at, option))))
+                .chain([Intent::EndTurn])
                 .chain((0..9).flat_map(|at| [1, 6, 16].map(|much| stow(&[(at, much)]))));
             for intent in everything.chain(more) {
                 // On a copy, so that a move that is allowed doesn't change the game either.
@@ -660,7 +663,7 @@ fn a_refused_move_changes_nothing() {
         }
     }
     // Every reason but the one for the wrong seat came up.
-    assert_eq!(seen.len(), 8, "{seen:?}");
+    assert_eq!(seen.len(), 10, "{seen:?}");
 }
 
 #[test]
@@ -678,6 +681,8 @@ fn every_rejection_has_its_code_and_message() {
             Rejection::NoRoom,
             "That purse has no room for so much gold.",
         ),
+        (Rejection::NoPadlock, "You can't use that padlock now."),
+        (Rejection::PadlockUsed, "You have used a padlock this turn."),
     ] {
         let code = match rejection {
             Rejection::NotYourTurn => "NOT_YOUR_TURN",
@@ -856,6 +861,7 @@ fn a_five_player_game_with_every_key_spent_on_new_cards_finishes() {
         let habits = Habits {
             face_up: [0, 50, 100][usize::try_from(number % 3).expect("small")],
             key: Some(KeyUse::Cards),
+            extra: false,
         };
         let game = play_out(5, habits, &mut Dice(number), |_, applied, after| {
             shuffles += applied.steps.len() - 1;
@@ -980,9 +986,10 @@ fn replaying_the_steps_gives_the_same_game() {
             // Every fifth game runs a deck dry.
             face_up: if number % 5 == 0 { 0 } else { 70 },
             key: (number % 3 == 0).then_some(KeyUse::Cards),
+            extra: number % 2 == 1,
         };
         let mut dice = Dice(1000 + number);
-        let (mut game, deal) = Game::new(seats, &mut dice).expect("a game");
+        let (mut game, deal) = Game::new(seats, habits.extra, &mut dice).expect("a game");
         let mut steps = vec![deal];
         assert_eq!(Game::replay(&steps).as_ref(), Ok(&game));
         while game.phase() != Phase::Over {
@@ -1042,6 +1049,14 @@ fn the_record_keeps_its_shape() {
             seat: 1,
             intent: stow(&[(2, 3), (8, 1)]),
         },
+        Step::Move {
+            seat: 0,
+            intent: unlock(4, 1),
+        },
+        Step::Move {
+            seat: 0,
+            intent: Intent::EndTurn,
+        },
     ];
     let stored = json!([
         { "t": "deal", "seats": 2, "first": 1, "castle": [6], "village": [48, 39] },
@@ -1052,6 +1067,8 @@ fn the_record_keeps_its_shape() {
         { "t": "move", "seat": 0, "intent": { "t": "choose", "option": 2 } },
         { "t": "move", "seat": 1, "intent":
             { "t": "stow", "gold": [0, 0, 3, 0, 0, 0, 0, 0, 1] } },
+        { "t": "move", "seat": 0, "intent": { "t": "unlock", "at": 4, "option": 1 } },
+        { "t": "move", "seat": 0, "intent": { "t": "endTurn" } },
     ]);
     assert_eq!(serde_json::to_value(&steps).expect("json"), stored);
     let read: Vec<Step> = serde_json::from_value(stored).expect("steps");
@@ -1065,8 +1082,9 @@ fn a_record_that_does_not_fit_is_refused() {
     let habits = Habits {
         face_up: 0,
         key: Some(KeyUse::Cards),
+        extra: false,
     };
-    let (mut game, deal) = Game::new(5, &mut dice).expect("a game");
+    let (mut game, deal) = Game::new(5, false, &mut dice).expect("a game");
     let mut steps = vec![deal];
     while !matches!(steps.last(), Some(Step::Shuffled { .. })) {
         let intent = any_move(&game, habits, &mut dice);
@@ -1085,7 +1103,11 @@ fn a_record_that_does_not_fit_is_refused() {
         |deal: &mut Deal| deal.2.truncate(38),
         |deal: &mut Deal| deal.2[0] = deal.2[1],
         |deal: &mut Deal| std::mem::swap(&mut deal.2[0], &mut deal.3[0]),
-        |deal: &mut Deal| deal.3[0] = CardId(78),
+        |deal: &mut Deal| deal.3[0] = CardId(90),
+        // An extra card more, one in place of another, and all of one deck without the other's.
+        |deal: &mut Deal| deal.2.push(CardId(78)),
+        |deal: &mut Deal| deal.3[0] = CardId(84),
+        |deal: &mut Deal| deal.2.extend((78..84).map(CardId)),
     ] {
         let mut steps = steps.clone();
         if let Step::Deal {
@@ -1210,6 +1232,7 @@ fn what_happened_retells_every_move() {
         let habits = Habits {
             face_up: [0, 60, 100][usize::try_from(number % 3).expect("small")],
             key: (number % 4 == 0).then_some(KeyUse::Cards),
+            extra: number % 8 >= 4,
         };
         let seats = 2 + u8::try_from(number % 4).expect("small");
         let mut dice = Dice(number);
@@ -1234,7 +1257,7 @@ fn what_happened_retells_every_move() {
             assert_each_card_is_somewhere_once(after);
         });
     }
-    assert_eq!(kinds.len(), 9, "{kinds:?}");
+    assert_eq!(kinds.len(), 12, "{kinds:?}");
 }
 
 /// [`gains`] is what a player is shown before a move. It has to be what the move then gives.
@@ -1248,7 +1271,8 @@ fn gains_are_what_a_move_really_gives() {
     for number in 0..300u64 {
         let seats = 2 + u8::try_from(number % 4).expect("small");
         let mut dice = Dice(5000 + number);
-        play_out(seats, Habits::ANY, &mut dice, |before, applied, after| {
+        let habits = [Habits::ANY, Habits::EXTRA][usize::from(number % 3 == 0)];
+        play_out(seats, habits, &mut dice, |before, applied, after| {
             let Happening::Take {
                 card: Some(taken),
                 row,
@@ -1272,14 +1296,16 @@ fn gains_are_what_a_move_really_gives() {
 
             let (you, then) = (&players[seat], &after.players[seat]);
             assert_eq!(then.gold, you.gold + gain.gold, "{}", card.slug);
-            assert_eq!(then.keys, you.keys + gain.keys, "{}", card.slug);
+            // Those that lie on cards too: they join the others with the last turn.
+            let keys = you.all_keys() + gain.keys;
+            assert_eq!(then.all_keys(), keys, "{}", card.slug);
             let purses = on_purses(you) + gain.purses;
             assert_eq!(on_purses(then), purses, "{}", card.slug);
             checked.insert(card.slug);
         });
     }
     // All but the five "or" cards and the three that discard. The Steward doesn't always ask.
-    assert_eq!(checked.len(), 70, "{checked:?}");
+    assert_eq!(checked.len(), 70 + 12, "{checked:?}");
 }
 
 // ---------------------------------------------------------------- hidden cards, and set-ups
@@ -1294,7 +1320,7 @@ fn a_log_line_shows_no_hidden_card() {
     player.castle.0.push(face);
     assert!(!format!("{player:?}").contains("55"));
 
-    let (mut game, _) = Game::new(3, &mut Dice(1)).expect("a game");
+    let (mut game, _) = Game::new(3, false, &mut Dice(1)).expect("a game");
     game.active = 2;
     game.turn = 8;
     assert_eq!(
@@ -1327,7 +1353,7 @@ fn a_new_game_starts_as_the_rules_say() {
     let mut first_players = BTreeSet::new();
     let mut first_cards = BTreeSet::new();
     for number in 0..60 {
-        let (game, deal) = Game::new(5, &mut Dice(number)).expect("a game");
+        let (game, deal) = Game::new(5, false, &mut Dice(number)).expect("a game");
         assert_eq!(counters(&game), [(15, 2); 5]);
         assert_eq!(game.messenger, Deck::Village);
         assert_eq!((game.turn(), game.phase()), (0, Phase::Turn));
@@ -1354,7 +1380,7 @@ fn a_new_game_starts_as_the_rules_say() {
     assert!(first_cards.len() > 20);
     for seats in [0, 1, 6, u8::MAX] {
         assert_eq!(
-            Game::new(seats, &mut Dice(1)).err(),
+            Game::new(seats, false, &mut Dice(1)).err(),
             Some(CreateError::Seats)
         );
     }
@@ -1410,7 +1436,7 @@ fn a_stage_refuses_what_cannot_be() {
             });
         stage::castle(cards.collect())
     };
-    let cases: [(CreateError, Change<Setup>); 21] = [
+    let cases: [(CreateError, Change<Setup>); 23] = [
         (CreateError::Seats, &|it| it.players.truncate(1)),
         (CreateError::Seats, &|it| it.players = newcomers(6)),
         (CreateError::Turn, &|it| it.active = 2),
@@ -1418,7 +1444,7 @@ fn a_stage_refuses_what_cannot_be() {
         // In a castle too, twice in a deck, not a card, in the wrong row, no such card in a castle.
         (CreateError::Cards, &|it| it.village.discard = ids("vicar")),
         (CreateError::Cards, &|it| it.castle.deck.push(id("knight"))),
-        (CreateError::Cards, &|it| it.castle.deck.push(CardId(78))),
+        (CreateError::Cards, &|it| it.castle.deck.push(CardId(90))),
         (CreateError::Cards, &|it| it.castle.cards[0] = id("baker")),
         (CreateError::Cards, &|it| {
             it.players[1].castle.0[0].card = CardId(200);
@@ -1456,6 +1482,14 @@ fn a_stage_refuses_what_cannot_be() {
         }),
         (CreateError::Castle, &|it| {
             it.players[1].castle = castle(&[("steward", 0, 0, false, 1)]);
+        }),
+        // A key on a card without a padlock, and on a padlock that lies face down.
+        (CreateError::Castle, &|it| {
+            it.players[1].castle.0[0].key = true;
+        }),
+        (CreateError::Castle, &|it| {
+            it.players[1].castle = castle(&[("matchmaker", 0, 0, false, 0)]);
+            it.players[1].castle.0[0].key = true;
         }),
     ];
     for (nth, (error, change)) in cases.into_iter().enumerate() {
@@ -1572,7 +1606,7 @@ fn filled(deck: Deck, slot: u8, slug: &str) -> Happening {
 
 // ---------------------------------------------------------------- the table as everyone sees it
 
-/// All 78 cards are there, none twice, except what left the game with a closed row.
+/// All 78 cards are there, or all 90, none twice, except what left the game with a closed row.
 fn assert_each_card_is_somewhere_once(game: &Game) {
     let mut seen = BTreeSet::new();
     let castles = game.players.iter().flat_map(|player| player.castle.cards());
@@ -1582,11 +1616,12 @@ fn assert_each_card_is_somewhere_once(game: &Game) {
     }
     assert!(all.iter().all(|card| seen.insert(*card)), "a card is twice");
     let gone = game.castle.closed || game.village.closed;
-    assert_eq!(seen.len(), if gone { 76 } else { 78 });
+    let all = if game.extra() { 90 } else { 78 };
+    assert_eq!(seen.len(), if gone { all - 2 } else { all });
 }
 
-/// A card in a castle as everyone sees it: row, column, front, purse.
-type Seen = (i8, i8, Option<CardId>, u8);
+/// A card in a castle as everyone sees it: row, column, front, purse, and whether a key lies on it.
+type Seen = (i8, i8, Option<CardId>, u8, bool);
 
 /// What everyone at the table can see.
 #[derive(Debug, PartialEq)]
@@ -1613,7 +1648,8 @@ impl Table {
                 .map(|player| {
                     let cards = player.castle.cards().iter().map(|placed| {
                         let front = placed.up.then_some(placed.card);
-                        (placed.spot.row, placed.spot.col, front, placed.purse)
+                        let Spot { row, col } = placed.spot;
+                        (row, col, front, placed.purse, placed.key)
                     });
                     (player.gold, player.keys, cards.collect())
                 })
@@ -1648,7 +1684,23 @@ impl Table {
                 assert_eq!(card, up.then_some(taken));
                 let seat = &mut self.seats[usize::from(seat)];
                 seat.0 -= paid;
-                seat.2.push((row, col, card, 0));
+                let padlock = card.and_then(crate::card).and_then(|card| card.padlock);
+                seat.2.push((row, col, card, 0, padlock.is_some()));
+            }
+            Happening::Unlock { seat, at, beside } => {
+                let castle = &mut self.seats[usize::from(seat)].2;
+                assert!(beside.is_none_or(|beside| usize::from(beside) < castle.len()));
+                let key = &mut castle[usize::from(at)].4;
+                assert!(std::mem::take(key), "the key it was used with");
+            }
+            Happening::EndTurn { .. } => {}
+            Happening::Keys { seat, ref from } => {
+                assert!(!from.is_empty(), "no keys are told");
+                let seat = &mut self.seats[usize::from(seat)];
+                for at in from {
+                    assert!(std::mem::take(&mut seat.2[usize::from(*at)].4));
+                    seat.1 += 1;
+                }
             }
             Happening::Gain {
                 seat,

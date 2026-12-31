@@ -99,6 +99,8 @@ const MOVES: ReadonlySet<Intent['t']> = new Set<Intent['t']>([
   'castle.key',
   'castle.take',
   'castle.choose',
+  'castle.unlock',
+  'castle.endTurn',
   'castle.stow',
 ]);
 /** The intents that take a seat when they are accepted. */

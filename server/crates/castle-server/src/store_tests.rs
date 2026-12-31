@@ -171,6 +171,7 @@ const fn solo(bots: u8) -> impl Fn(crate::wire::MessageId) -> ClientFrame + Copy
         id,
         bots,
         level: Level::Hard,
+        extra: false,
     }
 }
 
@@ -303,6 +304,7 @@ async fn one_account_has_one_seat_in_the_database_too(pool: PgPool) {
         let plan = Plan::Online {
             seats: 2,
             open: true,
+            extra: false,
         };
         let code = Some(table.to_uppercase());
         let mut room = Room::new(TableId(table.to_owned()), code, id(people[0]), plan);
@@ -362,6 +364,8 @@ async fn a_running_game_survives_a_restart(pool: PgPool) {
         level: Level::Hard,
     };
     guests[0].say(level).await;
+    let extra = |id| ClientFrame::Extra { id, extra: true };
+    guests[0].say(extra).await;
     start(&mut guests).await;
     play_until(&mut guests, first_thing, |view| view.turn > 20).await;
     let before = all_standing(&mut guests).await;
@@ -380,6 +384,7 @@ async fn a_running_game_survives_a_restart(pool: PgPool) {
     assert_eq!(lobby.id, before[0].1.id);
     assert_eq!((lobby.host, lobby.seats), (id("Anna"), 5));
     assert_eq!((lobby.open, lobby.level), (true, Level::Hard));
+    assert!(before[0].0.extra && lobby.extra, "read from the deal");
     let bots: Vec<bool> = lobby.members.iter().map(|member| member.bot).collect();
     assert_eq!(bots, [false, false, false, true, true]);
 }
@@ -389,7 +394,7 @@ async fn a_restart_during_a_choice_brings_the_same_options_back(pool: PgPool) {
     let names = ["Anna", "Ben"];
     sign_up(&pool, &names).await;
     let mut first = house(&pool, unhurried());
-    first.deal = Box::new(|seats, _| {
+    first.deal = Box::new(|seats, _, _| {
         let castle = "princess judge professor";
         Ok(laid_out(seats, castle, ASKING, Deck::Village))
     });
@@ -566,6 +571,7 @@ async fn giving_up_leaves_no_result(pool: PgPool) {
             id,
             seats: 2,
             open: false,
+            extra: false,
         })
         .await;
     let code = last_lobby(&opened).code;
@@ -916,6 +922,7 @@ async fn hidden_cards_are_in_no_frame_no_error_and_no_log_line(pool: PgPool) {
     let plan = Plan::Solo {
         bots: 1,
         level: Level::Easy,
+        extra: false,
     };
     let mut room = Room::new(TableId("t".to_owned()), None, id("Cleo"), plan);
     let user = User {

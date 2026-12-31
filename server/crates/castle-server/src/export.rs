@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use castle_engine::{CardInfo, View, cards};
+use castle_engine::{CardInfo, View, cards, extra_cards};
 use thiserror::Error;
 use ts_rs::TS;
 
@@ -212,13 +212,13 @@ fn write_index(dir: &Path) -> Result<(), ExportError> {
     write(&dir.join("index.ts"), &body)
 }
 
-/// `cards.ts`: all 78 cards, one a line.
+/// `cards.ts`: the 78 cards and the twelve extra ones, one a line.
 fn write_cards(dir: &Path) -> Result<(), ExportError> {
     let mut body = format!(
         "{HEADER}import type {{ CardInfo }} from \"./CardInfo\";\n\n\
          export const CARDS: readonly CardInfo[] = [\n"
     );
-    for card in cards() {
+    for card in cards().iter().chain(extra_cards()) {
         let _ = writeln!(body, "  {},", serde_json::to_string(card)?);
     }
     body.push_str("];\n");

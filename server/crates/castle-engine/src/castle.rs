@@ -1,5 +1,6 @@
 //! A castle: its shape, the spots a card can go to, and counting what lies in it.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -77,9 +78,24 @@ pub struct Placed {
     pub up: bool,
     /// Gold on its purse. 0 for a card without one.
     pub purse: u8,
+    /// A key lies on it, for its padlock. It is not among its owner's keys before the game ends.
+    pub key: bool,
 }
 
 impl Placed {
+    /// A card as it is placed: nothing on its purse, and a key on it when it lies face up and has a
+    /// padlock.
+    #[must_use]
+    pub fn new(id: CardId, spot: Spot, up: bool) -> Self {
+        Self {
+            spot,
+            card: id,
+            up,
+            purse: 0,
+            key: up && card(id).is_some_and(|card| card.padlock.is_some()),
+        }
+    }
+
     // Human: A face-down card has no shields, deck, price, purse or score. Everything that reads a card in a castle goes through here, so no rule can forget it.
     // Agent: READS card, up; RETURNS None for a face-down card or an unknown id; hidden information stays inside the engine.
     pub(crate) fn front(self) -> Option<&'static CardInfo> {
@@ -94,6 +110,7 @@ impl Placed {
             card: CardId(u8::MAX),
             up: false,
             purse: 0,
+            key: false,
         }
     }
 
@@ -110,7 +127,9 @@ impl fmt::Debug for Placed {
         let mut out = f.debug_struct("Placed");
         out.field("spot", &self.spot).field("up", &self.up);
         if self.up {
-            out.field("card", &self.card).field("purse", &self.purse);
+            out.field("card", &self.card)
+                .field("purse", &self.purse)
+                .field("key", &self.key);
         }
         out.finish()
     }
@@ -134,6 +153,11 @@ pub struct Player {
 }
 
 impl Player {
+    /// The keys on the counter and those that lie on cards, which join them when the game ends.
+    pub(crate) fn all_keys(&self) -> u8 {
+        self.keys.saturating_add(small(self.castle.keys().len()))
+    }
+
     /// Whether they hold gold that a purse of theirs has room for.
     pub(crate) fn has_gold_to_place(&self) -> bool {
         self.gold > 0 && self.castle.cards().iter().any(|placed| placed.room() > 0)
@@ -177,16 +201,41 @@ impl Castle {
         Some(gold)
     }
 
+    /// The places of the cards a key lies on.
+    pub(crate) fn keys(&self) -> Vec<usize> {
+        let cards = self.0.iter().enumerate();
+        cards
+            .filter(|(_, placed)| placed.key)
+            .map(|(at, _)| at)
+            .collect()
+    }
+
+    // Human: What "a card beside it" is. A face-down card has nothing to use, but it is for the rules of the ability to say so.
+    // Agent: READS the spots; RETURNS the places of the up to four cards that touch the one at `at` by a side, in ascending order; empty when there is no such card.
+    /// The places of the cards above, below, left and right of the card at `at`.
+    pub(crate) fn beside(&self, at: usize) -> Vec<usize> {
+        let Some(placed) = self.0.get(at) else {
+            return Vec::new();
+        };
+        let near = placed.spot.beside();
+        let cards = self.0.iter().enumerate();
+        cards
+            .filter(|(other, placed)| *other != at && near.contains(&placed.spot))
+            .map(|(other, _)| other)
+            .collect()
+    }
+
     /// The face-up cards.
     fn fronts(&self) -> impl Iterator<Item = &'static CardInfo> {
         self.0.iter().filter_map(|placed| placed.front())
     }
 
     // Human: Counts for effects and scores alike. Only face-up cards count; Placed and Empty count spots, and a face-down card fills one.
-    // Agent: READS the cards whose spot is `within`; Empty is what is left of nine, so ask it of the whole castle; RETURNS a count of at most 18.
+    // Agent: READS the cards whose spot is `within`; Empty is what is left of nine, so ask it of the whole castle; RETURNS a count of at most 19, the shields of nine cards, or for Prices a sum of at most 72.
     pub(crate) fn tally(&self, tally: Tally, within: impl Fn(Spot) -> bool) -> u8 {
         let placed = || self.0.iter().filter(|placed| within(placed.spot));
         let fronts = || placed().filter_map(|placed| placed.front());
+        let costs = || fronts().map(|card| card.cost);
         let types = || {
             Shield::ALL
                 .iter()
@@ -215,6 +264,9 @@ impl Castle {
                         .any(|effect| matches!(effect, Effect::Discount { .. }))
                 })
                 .count(),
+            Tally::Prices => costs().map(usize::from).sum(),
+            Tally::DifferentPrices => costs().collect::<BTreeSet<u8>>().len(),
+            Tally::Padlocks => fronts().filter(|card| card.padlock.is_some()).count(),
         })
     }
 

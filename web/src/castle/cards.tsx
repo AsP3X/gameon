@@ -14,7 +14,18 @@ import { CARDS } from '../protocol/generated/castle';
 import type { CardInfo, Deck, Placed } from '../protocol/generated/castle';
 import { cardName } from './cardNames';
 import { spokenCard, spokenPlaced } from './sentences';
-import { CannotSign, endSigns, FACE_DOWN_SIGNS, HatSign, nowSigns, purseSigns, ShieldSign, SignLine } from './signs';
+import {
+  CannotSign,
+  endSigns,
+  FACE_DOWN_SIGNS,
+  HatSign,
+  KeySign,
+  LockSign,
+  nowSigns,
+  purseSigns,
+  ShieldSign,
+  SignLine,
+} from './signs';
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
@@ -41,15 +52,21 @@ function Picture({ file }: { file: string }) {
     />
   );
 }
-/** The figure before its panel, which has the colour of the card's shield, or is quartered in those of two. */
+/** The figure before its panel, which has the colour of the card's shield, or is quartered in those of two, or
+    has three stripes. */
 const Panel = ({ card }: { card: CardInfo }) => (
-  <span className="ca-panel" data-colours={[...new Set(card.shields)].join(' ')} style={panelColours(card)}>
+  <span
+    className={classes('ca-panel', card.shields.length > 2 && 'ca-striped')}
+    data-colours={[...new Set(card.shields)].join(' ')}
+    style={panelColours(card)}
+  >
     <Picture key={card.slug} file={`${card.slug}.webp`} />
   </span>
 );
-const panelColours = ({ shields: [one, two = one] }: CardInfo): Vars => ({
+const panelColours = ({ shields: [one, two = one, three] }: CardInfo): Vars => ({
   '--one': `var(--c-${one})`,
   '--two': `var(--c-${two})`,
+  ...(three && { '--three': `var(--c-${three})` }),
 });
 /** The back. */
 const Back = () => <Picture file="back.jpg" />;
@@ -140,6 +157,9 @@ export function CardFront(p: { card: CardInfo; width: number; price?: number; pa
  * place of the price, the points it is worth now; `points` is null where nobody is told them. A card
  * with a purse shows how full that is instead of the sign.
  *
+ * `locked`: a key lies on it, for its padlock. Once that is used the padlock stands open. Left out, or for a
+ * card that has no padlock, nothing is said of it.
+ *
  * `falls`: its points are certain to become fewer with the card that is picked. The badge turns
  * orange and shows both numbers.
  */
@@ -149,11 +169,13 @@ export function CastleCard(
     width: number;
     points: number | null;
     purse: number | null;
+    locked?: boolean;
     falls?: { before: number; after: number };
   } & State,
 ) {
   const { card, width, points, purse, falls } = p;
-  const big = width > 100,
+  const locked = card.padlock ? p.locked : undefined,
+    big = width > 100,
     unit = width / 100;
   return (
     <span
@@ -164,11 +186,12 @@ export function CastleCard(
         big && 'ca-big',
         width < READABLE && 'ca-tiny',
         falls && 'ca-falling',
+        locked !== undefined && 'ca-keyed',
         state(p),
       )}
       style={{ '--w': `${width}px` } as Vars}
       role="img"
-      aria-label={spokenPlaced(card, falls?.before ?? points, purse, falls?.after)}
+      aria-label={spokenPlaced(card, falls?.before ?? points, purse, { after: falls?.after, key: locked })}
     >
       <Panel card={card} />
       {width >= NAMED && <Banner card={card} width={width} />}
@@ -187,6 +210,7 @@ export function CastleCard(
       ) : (
         points !== null && <span className="ca-worth">{points}</span>
       )}
+      {locked !== undefined && <span className="ca-holds">{locked ? <KeySign /> : <LockSign open />}</span>}
       {width >= READABLE && (
         <span className="ca-scroll">
           <SignLine

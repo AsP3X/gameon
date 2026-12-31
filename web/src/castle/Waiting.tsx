@@ -1,7 +1,8 @@
 /* The waiting room: who has sat down, the code for the others, and the bots. It is Ocho's
    (src/ocho/Ocho.tsx), with its classes and its words, without what the castle game has no choice
    of. The host adds and removes bots, sets the skill of all of them and starts. All of it is only
-   asked for: the server checks who may, and the next `castle.lobby` is the answer.
+   asked for: the server checks who may, and the next `castle.lobby` is the answer. Whether the extra cards are
+   in is the host's to say, and everybody reads it.
 
    Names are text React escapes. Nothing a player typed is put into a class, a style, an attribute or
    an address. */
@@ -15,7 +16,7 @@ import { Sound } from '../sound/sound';
 import { Avatar, seatColor } from './Avatar';
 import type { CastleClient, CastleLink } from './client';
 import { Name } from './Name';
-import { GAME } from './names';
+import { EXTRA, GAME } from './names';
 import { amount, plain } from './words';
 import type { Intent } from './wire';
 
@@ -26,6 +27,11 @@ const LEVELS: Record<Level, { name: string; line: string }> = {
   hard: { name: 'Hard', line: 'Reads the table' },
 };
 const ORDER: Level[] = ['easy', 'normal', 'hard'];
+/** Without the extra cards, and with them. */
+const EXTRAS: [on: boolean, label: string, line: string][] = [
+  [false, 'Off', 'The 78 cards'],
+  [true, 'On', EXTRA.line],
+];
 
 export interface WaitingProps {
   castle: CastleClient;
@@ -75,6 +81,7 @@ export function Waiting({ castle, lobby, meId, link, up }: WaitingProps) {
             </h1>
             <p className="oc-muted">
               {lobby.seats} players · {lobby.open ? 'Open table' : 'Private table'}
+              {lobby.extra && ` · ${EXTRA.name}`}
             </p>
           </div>
           <div className="oc-field">
@@ -165,6 +172,30 @@ export function Waiting({ castle, lobby, meId, link, up }: WaitingProps) {
               </div>
             )
           )}
+          <div className="oc-field">
+            <h2 className="oc-label" id="ch-wait-extra">
+              {EXTRA.name}
+            </h2>
+            {host ? (
+              <div className="oc-choices" role="group" aria-labelledby="ch-wait-extra">
+                {EXTRAS.map(([value, label, sub]) => (
+                  <ChoiceButton
+                    key={label}
+                    label={label}
+                    sub={sub}
+                    on={lobby.extra === value}
+                    onPick={() => {
+                      if (value !== lobby.extra && !off) void send({ t: 'castle.extra', extra: value });
+                    }}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="oc-skill-text">
+                <b>{lobby.extra ? 'On' : 'Off'}</b> · {EXTRAS[lobby.extra ? 1 : 0]?.[2]}
+              </p>
+            )}
+          </div>
           <p className="oc-muted" role="status">
             {missing > 0
               ? `Waiting for ${amount(missing, 'more player')}`

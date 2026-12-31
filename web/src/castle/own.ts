@@ -31,6 +31,8 @@ export interface Seen {
  */
 export const waitsFor = ({ phase, active, leftover }: View, seat: number): boolean =>
   leftover ? leftover.seats.includes(seat) : phase !== 'over' && active === seat;
+/** Your card is placed, and a padlock is all that is left of your turn. */
+export const endsTurn = ({ phase, active, you }: View): boolean => phase === 'padlock' && active === you;
 
 /** A view can be longer on its way than the one before, so your time seems not quite out when it comes. */
 const SLACK_MS = 5000;
@@ -39,8 +41,11 @@ const SLACK_MS = 5000;
  * Every move of yours that is accepted changes one of these. As long as they are the same, the table waits.
  * Where your gold goes you say beside the others, and none of theirs changes your moment.
  */
-export const momentOf = ({ turn, phase, keyUses, leftover }: View): string =>
-  `${turn} ${phase} ${keyUses.length}${leftover?.purses ? ' yours' : ''}`;
+export const momentOf = ({ turn, phase, keyUses, padlocks, leftover }: View): string =>
+  `${turn} ${phase} ${keyUses.length} ${padlocks.length}${leftover?.purses ? ' yours' : ''}`;
+
+/** What a move of a seat's own begins with in `View.happened`. A decision that finishes one has no such line. */
+const MOVES = ['key', 'take', 'unlock', 'endTurn', 'stow'];
 
 /** You make a move. */
 export const sending = (own: Own, view: View): Own => ({
@@ -79,7 +84,7 @@ export function following(own: Own, was: Seen | null, { view, table }: Seen): Ow
     yours = waitsFor(view, you),
     next = view.turn !== was.view.turn,
     moved =
-      happened.some((h) => (h.t === 'take' || h.t === 'key' || h.t === 'stow') && h.seat === you) ||
+      happened.some((h) => MOVES.includes(h.t) && 'seat' in h && h.seat === you) ||
       (happened.length > 0 && was.view.choice?.seat === you && !view.choice),
     // Somebody who goes away makes a view too, and changes nothing about a move that is on its way. Nor
     // does a move of the server's: yours has still to be answered.

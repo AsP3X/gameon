@@ -85,7 +85,7 @@ function turn(seat: number, more: Happening[] = [], change?: (next: View) => voi
   before.view.turn = 8 + seat;
   next.turn = 9 + seat;
   next.active = (seat + 1) % 4;
-  next.seats[seat]?.castle.push({ ...spot, card: null, purse: null });
+  next.seats[seat]?.castle.push({ ...spot, card: null, purse: null, key: false });
   next.rows.village.cards.splice(1, 1);
   next.rows.village.cards.push(NEW);
   next.happened = [
@@ -519,7 +519,7 @@ describe('one move after another', () => {
       { cards } = next.rows.village;
     next.turn++;
     next.active = (seat + 1) % 4;
-    next.seats[seat]?.castle.push({ row: 2, col: 0, card: null, purse: null });
+    next.seats[seat]?.castle.push({ row: 2, col: 0, card: null, purse: null, key: false });
     cards.splice(slot, 1);
     cards.push(card);
     next.happened = [

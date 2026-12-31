@@ -38,7 +38,7 @@ fn the_generator_clears_no_other_folder() {
 }
 
 #[test]
-fn the_card_data_has_all_78_cards_in_order() {
+fn the_card_data_has_all_90_cards_in_order() {
     let text = fs::read_to_string(typescript_dir().join("cards.ts")).expect("cards.ts");
     assert!(text.contains("export const CARDS: readonly CardInfo[] = ["));
     let cards: Vec<Value> = text
@@ -46,7 +46,7 @@ fn the_card_data_has_all_78_cards_in_order() {
         .filter(|line| line.starts_with("  {"))
         .map(|line| serde_json::from_str(line.trim().trim_end_matches(',')).expect(line))
         .collect();
-    assert_eq!(cards.len(), 78);
+    assert_eq!(cards.len(), 90);
     for (id, printed) in (0u8..).zip(&cards) {
         let card = card(CardId(id)).expect("a card");
         assert_eq!(*printed, serde_json::to_value(card).expect("json"));
@@ -141,7 +141,7 @@ fn what_is_not_a_frame_is_refused() {
     }
     // `t` is a name, never the place of a kind in the list.
     refused(
-        r#"{"t":0,"id":1,"protocol":2}"#,
+        r#"{"t":0,"id":1,"protocol":3}"#,
         ErrorCode::Validation,
         Some(1),
     );
@@ -175,6 +175,14 @@ fn a_wrong_value_is_refused() {
         json!({"t": "castle.open", "id": 7, "seats": 1, "open": true}),
         json!({"t": "castle.open", "id": 7, "seats": 6, "open": true}),
         json!({"t": "castle.open", "id": 7, "seats": 2, "open": "yes"}),
+        json!({"t": "castle.open", "id": 7, "seats": 2, "open": true, "extra": "yes"}),
+        json!({"t": "castle.solo", "id": 7, "bots": 2, "level": "easy", "extra": null}),
+        json!({"t": "castle.extra", "id": 7}),
+        json!({"t": "castle.extra", "id": 7, "extra": 1}),
+        json!({"t": "castle.unlock", "id": 7, "turn": 0, "at": 9, "option": 0}),
+        json!({"t": "castle.unlock", "id": 7, "turn": 0, "at": -1, "option": 0}),
+        json!({"t": "castle.unlock", "id": 7, "turn": 0, "at": 0}),
+        json!({"t": "castle.endTurn", "id": 7}),
         json!({"t": "castle.removeBot", "id": 7, "index": 5}),
         json!({"t": "castle.bots", "id": 7, "level": 1}),
         json!({"t": "castle.bots", "id": 7, "level": {"easy": null}}),
@@ -182,7 +190,7 @@ fn a_wrong_value_is_refused() {
         json!({"t": "castle.key", "id": 7, "turn": 0, "use": {"move": null}}),
         json!({"t": "castle.key", "id": 7, "turn": 0, "use": "open"}),
         json!({"t": "castle.key", "id": 7, "turn": -1, "use": "move"}),
-        json!({"t": "castle.take", "id": 7, "turn": 0, "card": 78, "row": 0, "col": 0, "up": true}),
+        json!({"t": "castle.take", "id": 7, "turn": 0, "card": 90, "row": 0, "col": 0, "up": true}),
         json!({"t": "castle.take", "id": 7, "turn": 0, "card": 1, "row": 3, "col": 0, "up": true}),
         json!({"t": "castle.take", "id": 7, "turn": 0, "card": 1, "row": 0, "col": -3, "up": true}),
         json!({"t": "castle.take", "id": 7, "turn": 0, "card": 1, "row": 0.5, "col": 0, "up": true}),
@@ -202,13 +210,16 @@ fn a_wrong_value_is_refused() {
 
 #[test]
 fn another_protocol_is_not_spoken() {
-    // The page from before players placed their leftover gold could not finish a game.
-    let other = r#"{"t":"hello","id":1,"protocol":1}"#;
-    refused(other, ErrorCode::ProtocolUnsupported, Some(1));
+    // The page from before players placed their leftover gold could not finish a game, and the one
+    // from before there were padlocks could not end a turn.
+    for old in [1, 2] {
+        let other = format!(r#"{{"t":"hello","id":1,"protocol":{old}}}"#);
+        refused(&other, ErrorCode::ProtocolUnsupported, Some(1));
+    }
     // Whatever else a newer page puts into its first frame.
-    let newer = r#"{"t":"hello","protocol":3,"session":{}}"#;
+    let newer = r#"{"t":"hello","protocol":4,"session":{}}"#;
     refused(newer, ErrorCode::ProtocolUnsupported, None);
-    assert!(ClientFrame::parse(r#"{"t":"hello","id":1,"protocol":2}"#).is_ok());
+    assert!(ClientFrame::parse(r#"{"t":"hello","id":1,"protocol":3}"#).is_ok());
 }
 
 #[test]
@@ -234,15 +245,39 @@ fn unknown_fields_are_ignored() {
         ClientFrame::parse(back),
         Ok(ClientFrame::Back { id: MessageId(3) })
     );
-    let solo = r#"{"t":"castle.solo","id":2,"bots":4,"level":"hard"}"#;
-    assert_eq!(
-        ClientFrame::parse(solo),
-        Ok(ClientFrame::Solo {
-            id: MessageId(2),
-            bots: 4,
-            level: Level::Hard
-        })
-    );
+}
+
+#[test]
+fn the_extra_cards_are_off_unless_somebody_turns_them_on() {
+    let id = MessageId(2);
+    for (field, extra) in [
+        ("", false),
+        (r#","extra":false"#, false),
+        (r#","extra":true"#, true),
+    ] {
+        let solo = format!(r#"{{"t":"castle.solo","id":2,"bots":4,"level":"hard"{field}}}"#);
+        let level = Level::Hard;
+        let bots = 4;
+        assert_eq!(
+            ClientFrame::parse(&solo),
+            Ok(ClientFrame::Solo {
+                id,
+                bots,
+                level,
+                extra
+            })
+        );
+        let open = format!(r#"{{"t":"castle.open","id":2,"seats":3,"open":true{field}}}"#);
+        assert_eq!(
+            ClientFrame::parse(&open),
+            Ok(ClientFrame::Open {
+                id,
+                seats: 3,
+                open: true,
+                extra
+            })
+        );
+    }
 }
 
 #[test]
@@ -254,7 +289,7 @@ fn every_client_sample_is_accepted() {
             seen += 1;
         }
     }
-    assert_eq!(seen, 18);
+    assert_eq!(seen, 21);
 }
 
 #[test]
@@ -399,6 +434,50 @@ fn the_sample_purses_wait_for_you_and_then_for_the_others() {
         gold: 3,
     };
     assert_eq!(waiting.happened, [stow, purse]);
+}
+
+#[test]
+fn the_sample_padlocks_can_be_used_before_and_after_the_card() {
+    let (yours, _) = view("view-padlocks");
+    assert_eq!((yours.phase, yours.extra), (Phase::Turn, true));
+    let keys: Vec<bool> = yours.seats[0].castle.iter().map(|one| one.key).collect();
+    assert_eq!(keys, [true, true, false, true, false]);
+    let on_others = yours.seats[1..].iter().flat_map(|seat| &seat.castle);
+    assert!(on_others.filter(|one| one.key).count() > 0);
+    let at: Vec<u8> = yours.padlocks.iter().map(|padlock| padlock.at).collect();
+    assert_eq!(at, [0, 1, 3]);
+    // Of the Village Elder a new row, of the Puppeteer what the Elder, the Relic Guard and the Nun do.
+    let [puppeteer, elder, _] = yours.padlocks.as_slice() else {
+        panic!("three padlocks");
+    };
+    let rows: Vec<_> = elder
+        .options
+        .iter()
+        .map(|one| (one.row, one.keys))
+        .collect();
+    assert_eq!(rows, [(Some(Deck::Castle), 6), (Some(Deck::Village), 4)]);
+    let beside: BTreeSet<_> = puppeteer.options.iter().map(|one| one.beside).collect();
+    assert_eq!(beside, BTreeSet::from([Some(1), Some(3), Some(4)]));
+
+    let (after, _) = view("view-new-row");
+    assert_eq!((after.turn, after.phase), (yours.turn, Phase::Turn));
+    assert_eq!(after.padlocks, []);
+    assert_eq!(after.seats[0].keys, yours.seats[0].keys + 6);
+    assert!(!after.seats[0].castle[1].key);
+    assert!(matches!(
+        after.happened[0],
+        Happening::Unlock {
+            seat: 0,
+            at: 1,
+            beside: None
+        }
+    ));
+
+    let (end, table) = view("view-padlock-end");
+    assert_eq!((end.turn, end.active), (yours.turn, 0));
+    assert_eq!((end.phase, end.padlocks.len()), (Phase::Padlock, 3));
+    assert_eq!(end.key_uses, []);
+    assert_eq!(table.deadline.expect("a clock").length_ms, 30_000);
 }
 
 // ---------------------------------------------------------------- reading folders

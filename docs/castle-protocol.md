@@ -38,9 +38,9 @@ at 1: an `err` for a frame whose `id` can't be read carries `re: 0`.
 
 | `t` | Fields | Who |
 | --- | --- | --- |
-| `hello` | `id`, `protocol` (`2`) | first frame |
-| `castle.solo` | `id`, `bots` (1–4), `level` | anyone not seated. The game starts at once |
-| `castle.open` | `id`, `seats` (2–5), `open` (true: listed for anyone; false: by code only) | anyone not seated |
+| `hello` | `id`, `protocol` (`3`) | first frame |
+| `castle.solo` | `id`, `bots` (1–4), `level`, `extra` | anyone not seated. The game starts at once |
+| `castle.open` | `id`, `seats` (2–5), `open` (true: listed for anyone; false: by code only), `extra` | anyone not seated |
 | `castle.join` | `id`, `code` | anyone not seated |
 | `castle.tables` | `id` | anyone |
 | `castle.joinOpen` | `id`, `table` (the `id` of an open table) | anyone not seated |
@@ -50,20 +50,26 @@ at 1: an `err` for a frame whose `id` can't be read carries `re: 0`.
 | `castle.addBot` | `id` | the host, while waiting and a seat is open. The bot is ready and plays at `lobby.level` |
 | `castle.removeBot` | `id`, `index` (place in `lobby.members`) | the host, while waiting. That member must be a bot |
 | `castle.bots` | `id`, `level` | the host, while waiting. Every bot takes that level |
+| `castle.extra` | `id`, `extra` | the host, while waiting. Nobody has to be ready again |
 | `castle.again` | `id` | a member, when the game is over. See [Playing again](#playing-again) |
 | `castle.back` | `id` | a member: "I'm back". When you are not away it is `ok` and changes nothing |
 | `castle.key` | `id`, `turn`, `use` | the active seat |
 | `castle.take` | `id`, `turn`, `card`, `row`, `col`, `up` | the active seat |
 | `castle.choose` | `id`, `turn`, `option` (place in `choice.options`, from 0) | the seat with the open choice |
+| `castle.unlock` | `id`, `turn`, `at` (place in your castle), `option` (place in the `options` of that padlock, from 0) | the active seat, with a padlock of `padlocks` ([Padlocks](#padlocks)) |
+| `castle.endTurn` | `id`, `turn` | the active seat, in the phase `padlock` |
 | `castle.stow` | `id`, `turn`, `gold` (nine numbers, by the place of the card in your castle) | a seat of `leftover.seats` ([Leftover gold](#leftover-gold)) |
 
 `level` is `easy`, `normal` or `hard`. `use` is `move` (the Messenger walks to the other row) or
 `cards` (the Messenger's row is replaced). A key is spent before the card is taken, one a turn.
 
+`extra` is true to deal the game with the twelve extra cards ([Card data](#card-data)). They are **off
+unless somebody turns them on**: a frame without `extra` means false.
+
 In `castle.take`, `card` is the card's id, `row` and `col` are the spot it goes to, and `up` is
 true to pay for it and place it face up, false to place it face down.
 
-In the four moves, `turn` is `view.turn` as the player saw it. A move for any other turn is
+In every move, `turn` is `view.turn` as the player saw it. A move for any other turn is
 refused with `STALE`, so a move sent twice, or one that arrives after the turn was played for
 you, never counts for a later turn.
 
@@ -132,10 +138,10 @@ interface Home {
   running: { solo: boolean; turn: number; bots: number; people: number } | null;
 }
 interface Lobby {
-  id: string; code: string; host: string; seats: number; open: boolean; level: Level;
+  id: string; code: string; host: string; seats: number; open: boolean; level: Level; extra: boolean;
   members: { user: string; name: string; ready: boolean; bot: boolean }[];
 }
-interface OpenTable { id: string; hostName: string; seats: number; seated: number }
+interface OpenTable { id: string; hostName: string; seats: number; seated: number; extra: boolean }
 ```
 
 | Field | Meaning |
@@ -151,9 +157,11 @@ interface OpenTable { id: string; hostName: string; seats: number; seated: numbe
 | `Lobby.seats` | Seats the table will deal, 2 to 5 |
 | `Lobby.open` | True when the table is listed for anyone |
 | `Lobby.level` | The skill of every bot at this table |
+| `Lobby.extra` | True when the game will be dealt with the extra cards |
 | `Lobby.members` | Who has sat down: user id, name, ready, and whether it is a bot |
 | `OpenTable.id` | What `castle.joinOpen` takes as `table` |
 | `OpenTable.hostName`, `seats`, `seated` | The host's name, the seats, and how many are taken |
+| `OpenTable.extra` | As `Lobby.extra` |
 
 `castle.tables` lists the open tables that are still waiting, full ones included, oldest first. When
 there are more than 100, it lists the 100 newest. A private table is not on it, and neither is any
@@ -166,18 +174,18 @@ type Deck = 'castle' | 'village';
 type KeyUse = 'move' | 'cards';
 
 interface View {
-  you: number; turn: number; turns: number;
-  phase: 'turn' | 'choice' | 'purses' | 'over'; active: number;
+  you: number; turn: number; turns: number; extra: boolean;
+  phase: 'turn' | 'choice' | 'padlock' | 'purses' | 'over'; active: number;
   messenger: Deck; rows: { castle: Row; village: Row };
   seats: Seat[];
-  keyUses: KeyUse[];
+  keyUses: KeyUse[]; padlocks: Padlock[];
   choice: { seat: number; card: number; options: Option[] | null } | null;
   leftover: Leftover | null;
   mine: Mine; happened: Happening[]; count: Count | null;
 }
 interface Row { cards: number[]; deck: number; discard: number; closed: boolean }
 interface Seat { gold: number; keys: number; castleOff: number; villageOff: number; castle: Placed[] }
-interface Placed { row: number; col: number; card: number | null; purse: number | null }
+interface Placed { row: number; col: number; card: number | null; purse: number | null; key: boolean }
 
 interface TableInfo {
   id: string; code: string | null; solo: boolean;
@@ -186,7 +194,7 @@ interface TableInfo {
 }
 ```
 
-Cards are named by their id, a number from 0 to 77 (see [Card data](#card-data)). Seats are
+Cards are named by their id, a number from 0 to 89 (see [Card data](#card-data)). Seats are
 numbered from 0 in the order of play; `seats`, `players` and every `seat` field use that number.
 
 **Spots.** `row` and `col` count from the first card of that castle, which lies at 0,0. Rows grow
@@ -202,12 +210,14 @@ Once all turns are played, `turn` equals `turns`.
 | --- | --- |
 | `View.you` | Your seat |
 | `View.turn`, `turns` | The turn being played, and how many the game has |
-| `View.phase` | `turn`: the active seat may spend a key and takes a card. `choice`: an effect waits for a decision. `purses`: all turns are played, and somebody still has to say where their gold goes. `over`: the game has ended |
+| `View.extra` | True when this game was dealt with the extra cards |
+| `View.phase` | `turn`: the active seat may spend a key and takes a card. `choice`: an effect waits for a decision. `padlock`: the active seat has placed its card, and can use a padlock or end the turn. `purses`: all turns are played, and somebody still has to say where their gold goes. `over`: the game has ended |
 | `View.active` | The seat whose turn it is. In `purses`, the first of `leftover.seats`; in `over`, the seat that moved last |
 | `View.messenger` | The row the Messenger stands at; cards are taken from it |
 | `View.rows` | The two rows, Castle and Village |
 | `View.seats` | Every castle and what its owner holds |
 | `View.keyUses` | What you may do with a key right now; empty when you may not |
+| `View.padlocks` | The padlocks **you** can use right now, by the place of their card ([Padlocks](#padlocks)); empty when you can't, and on everyone else's turn |
 | `View.choice` | The open decision, or `null` |
 | `choice.seat`, `card` | Who decides, and the card that asks |
 | `choice.options` | The options, only to the seat that decides; `null` to everyone else |
@@ -224,6 +234,7 @@ Once all turns are played, `turn` equals `turns`.
 | `Placed.row`, `col` | Where the card lies |
 | `Placed.card` | The card, or `null` when it lies face down |
 | `Placed.purse` | Gold that lies on the card's purse; `null` for a card without a purse and for a face-down card |
+| `Placed.key` | True while a key lies on the card, for its padlock. It is not among `Seat.keys` |
 | `TableInfo.id` | The table |
 | `TableInfo.code` | The join code; `null` for a solo game |
 | `TableInfo.solo` | True for a game against bots that only you sit at |
@@ -233,8 +244,8 @@ Once all turns are played, `turn` equals `turns`.
 | `deadline.now` | Server time when this frame was sent, milliseconds, so the page can correct its own |
 | `deadline.lengthMs` | The full length of this clock, for the ring |
 
-**A face-down card** looks the same to everyone, its owner included: a spot with `card: null` and
-`purse: null`. Before it was taken it lay open in the row, as at a real table; after that no
+**A face-down card** looks the same to everyone, its owner included: a spot with `card: null`,
+`purse: null` and `key: false`. Before it was taken it lay open in the row, as at a real table; after that no
 message says which card it is.
 
 ### Rows
@@ -273,11 +284,12 @@ interface Option {
   have: { gold: number; keys: number };
   changes: { at: number; before: number; after: number }[];
   discard: number | null; fill: number[];
+  beside: number | null; row: Deck | null;
 }
 ```
 
 **Points so far** is your score if the game ended now, by the end rules: the gold you hold counted as
-if you put it on your purses, one point per key, and a position counted only once it is settled. No
+if you put it on your purses, one point per key, those on cards included, and a position counted only once it is settled. No
 gold is moved for that: what lies on a purse is `Placed.purse`. In `purses` and `over`, `points` and
 `cards` are what your castle is worth as it lies, and gold you hold is worth nothing. **`adds`** is the
 change of points so far: what it would be afterwards minus what it is now.
@@ -288,7 +300,7 @@ change of points so far: what it would be afterwards minus what it is now.
 | Field | Meaning |
 | --- | --- |
 | `Mine.points` | Points so far |
-| `Mine.keys` | The part of `points` that your keys give |
+| `Mine.keys` | The part of `points` that your keys give, those on cards included |
 | `Mine.cards` | Each card in your castle and the points it gives now |
 | `Mine.offers` | One entry for each card in the two rows, the Castle row first, each from left to right; or none, as said above |
 | `Mine.down` | One outcome per open spot for placing a card face down. It is the same for every card |
@@ -314,12 +326,12 @@ change of points so far: what it would be afterwards minus what it is now.
 | --- | --- | --- | --- |
 | `card` | the card placed face up | what that card would score | `null` |
 | `down` | `null` | what the face-down card itself scores: 0 | `null` |
-| `keys` | `null` | the change in points from keys | `null` |
+| `keys` | `null` | the change in points from keys, the one that comes to lie on the card included | `null` |
 | `other` | another card of yours whose points change | the change, negative for a loss | the gold that left your counter in the end, after what the card gives, and so caused the whole change; negative when gold came in; `null` when all or part of the change has another reason |
 
 Parts of 0 points are left out, except `card` and `down`, which are always there.
 
-An `Option`, one way to decide an open choice:
+An `Option`, one way to decide an open choice or to use a padlock:
 
 | Field | Meaning |
 | --- | --- |
@@ -330,9 +342,39 @@ An `Option`, one way to decide an open choice:
 | `changes` | Your cards whose points it changes, for better or worse: the card's place, its points now (`before`) and its points afterwards (`after`). The biggest change comes first, a loss of 4 before a gain of 3; of equals the lower place. A card that keeps its points is not listed |
 | `discard` | The card of the other row that this option throws away, or `null` |
 | `fill` | The places (`at`) of the purses this option fills; empty when it picks none |
+| `beside` | Only of a padlock: the place of the card beside it whose ability this is, or `null` when it is its own |
+| `row` | Only of a padlock: the row that gets three new cards, or `null` |
 
-`changes` and the new keys, at one point each, add up to `adds`. So the page can give the reason for an
+`changes` and the new keys, at one point each, add up to `adds`; of a padlock, less one point for the key
+that is used. So the page can give the reason for an
 option's points without working anything out.
+
+## Padlocks
+
+Only extra cards have a padlock ([Card data](#card-data)). When one is placed face up, a key from the supply
+comes to lie on it (`Placed.key`). That key pays for the card's ability, once a game.
+
+```ts
+interface Padlock { at: number; options: Option[] }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `Padlock.at` | The place of the card in your castle |
+| `Padlock.options` | The ways to use it, at least one. For a card that uses one beside it, they are ordered by the place of that card and then as that card asks; for a new row, the Castle row comes first |
+
+**When.** The active seat can use one padlock a turn: in the phase `turn`, before or after a key is spent, and
+in the phase `padlock`. That phase comes when the card is placed, its choice is made and the rows are full
+again, but only if no padlock was used in this turn and one can be. `castle.unlock` ends the turn there, and
+so does `castle.endTurn`. In the phase `turn` it leaves the turn as it was.
+
+**What is offered.** A use that gives you nothing and throws no card away is not among the `options`, and a
+padlock without options is not in `padlocks`. A card that uses one beside it can use another padlock, whose own
+key stays where it is, but not a discount, and not another card that uses one beside it. The Messenger never
+walks. No option tells which cards a new row would bring.
+
+**At the end.** When all turns are played, the keys that still lie on cards join those of their owners, before
+anything else (`keys` in [What happened](#what-happened)).
 
 ## Leftover gold
 
@@ -372,6 +414,9 @@ a reconnect) `happened` is `[]`.
 type Happening =
   | { t: 'key'; seat: number; use: KeyUse }
   | { t: 'take'; seat: number; deck: Deck; slot: number; up: boolean; card: number | null; row: number; col: number; paid: number }
+  | { t: 'unlock'; seat: number; at: number; beside: number | null }
+  | { t: 'endTurn'; seat: number }
+  | { t: 'keys'; seat: number; from: number[] }
   | { t: 'gain'; seat: number; gold: number; keys: number; whose: number; from: number[] }
   | { t: 'purse'; seat: number; at: number; gold: number }
   | { t: 'stow'; seat: number; gold: number; left: number }
@@ -390,10 +435,13 @@ order.
 | --- | --- |
 | `key` | `seat` spent a key on `use` |
 | `take` | `seat` took the card at `slot` and put it at `row`, `col`. `up` says which way; `card` is `null` face down; `paid` is the gold paid |
+| `unlock` | `seat` used the padlock of the card at `at` with the key that lay on it. `beside` is the place of the card whose ability it used, `null` when it was its own. What it did follows |
+| `endTurn` | `seat` used no padlock at the end of the turn, though it could have |
+| `keys` | All turns are played, and the key on each of the cards at `from` joined those of `seat` |
 | `gain` | `seat` received `gold` and `keys`. `from` are the places, in the castle of seat `whose`, of the cards that earned them; empty when no card did, and then `whose` equals `seat` |
 | `purse` | `gold` was added to the purse of the card at `at` in the castle of `seat`. It comes from the supply, or after a `stow` from the hand of `seat` |
 | `stow` | After the last turn `seat` put `gold` in all on their purses and keeps `left`. A `purse` follows for each purse that got some |
-| `discard` | The card at `slot` was thrown away. `seat` is whose card effect did it, `null` when a key replaced the row |
+| `discard` | The card at `slot` was thrown away. `seat` is whose card did it, by its effect or its padlock, and `null` when `castle.key` replaced the row |
 | `messenger` | The Messenger walked to the row `to` |
 | `fill` | `card` was turned up at `slot` |
 | `closed` | That row left the game |
@@ -443,7 +491,8 @@ list. A card that scores 0 has an empty list.
 | `set`, `pair`, `three` | The card that completes one has all its points, the others it needs have 0. Cards left over are not listed |
 | `faceDown` | The first face-down card, with all the points |
 | `allPurses` | Each card with gold on its purse, with a point per gold |
-| `at`, `without`, `keys`, `purse` | Empty, because no card is counted |
+| `any` | The first card that shows what is asked for, with all the points |
+| `at`, `without`, `noneOf`, `allUp`, `keys`, `purse` | Empty, because no card is counted |
 
 The count moves no gold. In the `over` view, `Seat.gold` and `Placed.purse` are what the players
 decided, and `CastleCount.gold` is the same as `Seat.gold`.
@@ -456,6 +505,7 @@ The server keeps the time. The page only shows it.
 | --- | --- |
 | A turn | 60 s |
 | A choice | 30 s |
+| The end of a turn (`padlock`) | 30 s |
 | Leftover gold | 30 s for everybody who still has to decide. It starts once the bots and away seats among them have |
 | An away seat | played after 1.5 s |
 | A bot | moves after 0.8 to 1.5 s |
@@ -463,7 +513,8 @@ The server keeps the time. The page only shows it.
 | A guest without a connection in a waiting room | loses the seat after 2 minutes ([Leaving](#leaving)) |
 | The host without a connection in a waiting room | loses the seat after 5 minutes, once somebody else is connected ([Leaving](#leaving)) |
 
-A missed deadline plays a Normal bot's move for that turn. With leftover gold, a bot puts all it can on
+A missed deadline plays a Normal bot's move for that turn. In `padlock`, that is a use that adds enough points, or
+the end of the turn. With leftover gold, a bot puts all it can on
 its purses, in the order the cards were placed, and so does the server for everybody whose time is up.
 Two missed deadlines in a row mark the
 seat away. `castle.back`, or any move, ends that.
@@ -471,8 +522,8 @@ seat away. `castle.back`, or any move, ends that.
 ## Playing again
 
 After a solo game, `castle.again` starts a new solo game at once, with the same number of bots and
-the same level. After an online game, everyone still there goes back to the waiting room. People
-are not ready; bots are ready. "Still there" means connected: anyone else loses the seat.
+the same level, with the extra cards if it had them. After an online game, everyone still there goes back to the waiting room. People
+are not ready; bots are ready. The table keeps its settings. "Still there" means connected: anyone else loses the seat.
 
 ## Leaving
 
@@ -525,7 +576,7 @@ connection is closed with 1011. The others get the new `castle.lobby`, and a hos
 `NOT_READY`.
 
 **After a restart of the server**, a running game is as it was: the same seats, names, bots and level, who
-is away and how many of their cards the server took, seats given up, the join code, and an open choice with
+is away and how many of their cards the server took, whether the extra cards are in it, seats given up, the join code, and an open choice with
 the same options. The clock that was running starts anew with its full length. The page notices only that
 its connection was lost, and `hello` is answered with the view. Nobody has to come back: the ten minutes
 without a person at the table begin with the restart.
@@ -538,9 +589,11 @@ online, in which a player kept the seat and the server took fewer than five card
 
 ## Card data
 
-The 78 cards reach the page as a generated file, `cards.ts`, under
+The 78 cards and the twelve extra ones reach the page as a generated file, `cards.ts`, under
 `web/src/protocol/generated/castle/`. A card id is a number: 0 to 38 are Castle cards, 39 to 77
-Village cards. Names are not in it.
+Village cards. The extra cards are 78 to 83 (Castle) and 84 to 89 (Village). Names are not in it.
+
+A game is dealt with the 78 cards, or with all 90 when its table was set up with the extra cards.
 
 ```ts
 type Shield = 'nobility' | 'faith' | 'scholarship' | 'military' | 'crafts' | 'peasantry';
@@ -548,7 +601,7 @@ type Deck = 'castle' | 'village';
 type Unit = 'gold' | 'keys';
 interface CardInfo {
   id: number; slug: string; deck: Deck; cost: number; shields: Shield[]; messenger: boolean;
-  effects: Effect[]; either: boolean; score: Score; purse: number | null;
+  effects: Effect[]; either: boolean; score: Score; purse: number | null; padlock: Effect | null;
 }
 type Effect =
   | { kind: 'gain'; unit: Unit; amount: number; per: Tally | null; neighbour: boolean }
@@ -557,7 +610,9 @@ type Effect =
   | { kind: 'purses'; gold: number }
   | { kind: 'fillTwo' }
   | { kind: 'discard'; from: Deck; unit: Unit }
-  | { kind: 'discount'; castle: boolean; village: boolean };
+  | { kind: 'discount'; castle: boolean; village: boolean }
+  | { kind: 'newRow'; keys: number; per: Tally | null }
+  | { kind: 'beside' };
 type Tally =
   | { kind: 'shields'; of: Shield[] }
   | { kind: 'types' } | { kind: 'missingTypes' }
@@ -565,7 +620,8 @@ type Tally =
   | { kind: 'placed' } | { kind: 'empty' }
   | { kind: 'oneShield' } | { kind: 'twoShields' }
   | { kind: 'cost'; is: number } | { kind: 'costFrom'; least: number }
-  | { kind: 'purseCards' } | { kind: 'discountCards' };
+  | { kind: 'purseCards' } | { kind: 'discountCards' }
+  | { kind: 'prices' } | { kind: 'differentPrices' } | { kind: 'padlocks' };
 type Area = 'castle' | 'row' | 'column' | 'cross';
 type Place = 'topRow' | 'middleRow' | 'bottomRow' | 'leftColumn' | 'middleColumn' | 'rightColumn' | 'corner' | 'edgeMiddle';
 type Score =
@@ -578,7 +634,10 @@ type Score =
   | { kind: 'faceDown'; points: number }
   | { kind: 'keys'; points: number }
   | { kind: 'purse' }
-  | { kind: 'allPurses' };
+  | { kind: 'allPurses' }
+  | { kind: 'any'; points: number; tally: Tally; area: Area }
+  | { kind: 'noneOf'; points: number; tally: Tally }
+  | { kind: 'allUp'; points: number };
 ```
 
 | Type | Meaning |
@@ -586,8 +645,8 @@ type Score =
 | `Shield` | One of the six shield types |
 | `Deck` | Which of the two decks, and which row |
 | `Unit` | What an effect pays in |
-| `CardInfo` | One card: its `id`, `slug` (for file names), `deck`, printed `cost`, `shields`, whether it moves the Messenger, its `effects`, `either` (true: you get one of the two, "or"), how it scores, and `purse`, the most gold its purse holds, or `null` |
-| `Effect` | What happens when the card is placed face up (below) |
+| `CardInfo` | One card: its `id`, `slug` (for file names), `deck`, printed `cost`, `shields`, whether it moves the Messenger, its `effects`, `either` (true: you get one of the two, "or"), how it scores, `purse`, the most gold its purse holds, or `null`, and `padlock`, what its owner can do once with the key on it, or `null`. A card with a padlock has no `effects` |
+| `Effect` | What happens when the card is placed face up, or when its padlock is used (below) |
 | `Tally` | What is counted (below) |
 | `Area` | Where it is counted: the whole castle, the card's row, its column, or both (`cross`, the card itself once) |
 | `Place` | A position that scores; `edgeMiddle` is the middle of an edge |
@@ -602,6 +661,8 @@ type Score =
 | `fillTwo` | Two of your purses are filled |
 | `discard` | Throw away one card of the row `from`; gain its printed cost in `unit` |
 | `discount` | Later cards cost 1 gold less: Castle cards (`castle`), Village cards (`village`) |
+| `newRow` | Only a padlock: throw away the three cards of a row you pick and turn up three new ones. You gain `keys` keys for each thing `per` counts on the cards thrown away; none when `per` is `null` |
+| `beside` | Only a padlock: do what a card above, below, left or right of this one does ([Padlocks](#padlocks)) |
 
 | `Tally.kind` | Counts |
 | --- | --- |
@@ -612,6 +673,8 @@ type Score =
 | `oneShield`, `twoShields` | Cards with one shield; with two |
 | `cost`, `costFrom` | Cards with printed cost `is`; with printed cost `least` or more |
 | `purseCards`, `discountCards` | Cards with a purse; with a discount |
+| `prices`, `differentPrices` | The printed costs together; different printed costs, 0 among them |
+| `padlocks` | Cards with a padlock, used or not |
 
 | `Score.kind` | Scores |
 | --- | --- |
@@ -625,12 +688,16 @@ type Score =
 | `keys` | `points` for each key |
 | `purse` | 2 points for each gold on this card's purse |
 | `allPurses` | 1 point for each gold on all your purses |
+| `any` | `points` once if `tally` counts at least one in `area` |
+| `noneOf` | `points` if `tally` counts nothing in the whole castle |
+| `allUp` | `points` if no card of the castle lies face down |
 
 ## What is never sent
 
 - The order of either deck.
 - The front of a face-down card, to anyone, its owner included.
 - Another player's points, before the count.
-- Another player's `mine` numbers or choice options.
+- Another player's `mine` numbers, choice options or padlock options.
+- The cards a new row would bring, before it is there.
 
 Shuffles use the operating system's randomness. Bots get the view a player in that seat gets.

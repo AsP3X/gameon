@@ -3,4 +3,4 @@
 /**
  * Where the game is.
  */
-export type Phase = "turn" | "choice" | "purses" | "over";
+export type Phase = "turn" | "choice" | "padlock" | "purses" | "over";

@@ -42,4 +42,7 @@ export type Tally =
     least: number;
   }
   | { "kind": "purseCards" }
-  | { "kind": "discountCards" };
+  | { "kind": "discountCards" }
+  | { "kind": "prices" }
+  | { "kind": "differentPrices" }
+  | { "kind": "padlocks" };

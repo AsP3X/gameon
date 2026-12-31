@@ -53,6 +53,12 @@ function ringed(card: Counted, castle: Placed[]): Ring[] {
   const giver = (at: number): number => card.counted.find((c) => c.at === at)?.points ?? 0;
 
   if (score.kind === 'allPurses') return whole('purse');
+  // One that shows it is enough, and it has all the points.
+  if (score.kind === 'any' && score.tally.kind === 'shields') {
+    const { of } = score.tally,
+      hit = all.find((s) => of.includes(s.kind));
+    return hit ? [{ at: hit.at, on: hit.on, gives: giver(hit.at) || null }] : [];
+  }
   if (score.kind === 'per' && (score.tally.kind === 'shields' || score.tally.kind === 'types')) {
     const { tally } = score;
     const hit = all.filter((s, i) =>

@@ -339,13 +339,18 @@ export function Numbers(props: {
 /** One of a few words, in the browser's own list. A wide window has its label in the pill. */
 export function Pick<T extends string>(props: {
   label: string;
+  /** What it is about, below the label where that is on screen. */
+  line?: string;
   from: readonly (readonly [T, string])[];
   value: T;
   onPick: (value: T) => void;
 }) {
   return (
     <label className="gh-pick">
-      <span className="gh-pick-name">{props.label}</span>
+      <span className="gh-pick-name">
+        {props.label}
+        {props.line && <small> {props.line}</small>}
+      </span>
       <select
         value={props.value}
         onChange={(e) => {

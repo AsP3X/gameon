@@ -161,6 +161,8 @@ impl From<StepError> for Refusal {
                     | Rejection::NoKey
                     | Rejection::KeyUsed
                     | Rejection::BadOption
+                    | Rejection::NoPadlock
+                    | Rejection::PadlockUsed
                     | Rejection::NoRoom => ErrorCode::IllegalMove,
                 },
                 message: rejection.message(),

@@ -22,4 +22,8 @@ export type Placed = {
    * Gold on its purse. `None` without a purse, and when it lies face down.
    */
   purse: number | null;
+  /**
+   * A key lies on it, for its padlock. False once that is used, and for every other card.
+   */
+  key: boolean;
 };

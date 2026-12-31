@@ -20,4 +20,8 @@ export type OpenTable = {
    * How many are taken.
    */
   seated: number;
+  /**
+   * The game will be dealt with the twelve extra cards.
+   */
+  extra: boolean;
 };

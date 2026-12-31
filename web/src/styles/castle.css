@@ -146,6 +146,39 @@
   stroke-width: max(1px, 0.05em);
   stroke-linejoin: round;
 }
+/* A padlock of steel. Its shackle is a line with an edge, as a key is. */
+.ca-sign .ca-lock {
+  fill: var(--c-lock);
+  stroke: var(--ink);
+  stroke-width: max(0.8px, 0.06em);
+}
+.ca-keyhole {
+  fill: var(--ink);
+}
+.ca-sign :is(.ca-shackle, .ca-shackle-edge) {
+  vector-effect: none;
+  fill: none;
+  stroke: var(--c-lock);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.ca-sign .ca-shackle-edge {
+  stroke: var(--ink);
+  stroke-width: 4.8;
+}
+/* Round and round: old cards go, new ones come. */
+.ca-sign .ca-round {
+  vector-effect: none;
+  fill: none;
+  stroke: var(--ca-pen);
+  stroke-width: 3;
+}
+.ca-round-head {
+  fill: var(--ca-pen);
+}
+.ca-unlike {
+  fill: var(--ink);
+}
 .ca-tie {
   fill: none;
   stroke: var(--ink);
@@ -328,6 +361,11 @@
   width: calc(var(--w) * 0.94);
   height: calc(var(--w) * 1.316);
 }
+/* Three shields are three stripes, in their order. */
+.ca-panel.ca-striped {
+  --last: color-mix(in srgb, var(--three) 62%, var(--white));
+  background: linear-gradient(90deg, var(--light) 33.3%, var(--other) 0 66.6%, var(--last) 0);
+}
 /* The quiet emblem of the deck on the panel: three towers, or three houses. */
 .ca-panel::before {
   content: '';
@@ -410,7 +448,7 @@
   --cut: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - var(--u) * 5), 0 100%);
   position: absolute;
   top: calc(var(--u) * 10);
-  bottom: calc(var(--scroll) + var(--u) * 5);
+  bottom: calc(var(--scroll) + var(--foot, 0px) + var(--u) * 5);
   left: calc(var(--u) * 7);
   width: calc(var(--u) * 13);
   background: var(--ink);
@@ -443,7 +481,9 @@
   color: var(--on-cloth);
   font-size: min(
     calc(var(--u) * 8.6),
-    calc((var(--w) * 1.4 - var(--u) * 21 - var(--scroll) - var(--name-from)) / (var(--letters) * 0.56))
+    calc(
+      (var(--w) * 1.4 - var(--u) * 21 - var(--scroll) - var(--foot, 0px) - var(--name-from)) / (var(--letters) * 0.56)
+    )
   );
   font-weight: 800;
   white-space: nowrap;
@@ -583,6 +623,10 @@
 .ca-front .ca-shields {
   font-size: calc(var(--u) * 24);
 }
+/* Three of them end where the panel does. */
+.ca-front .ca-shields:has(> :nth-child(3)) {
+  font-size: calc(var(--u) * 21);
+}
 .ca-walks {
   --name-from: calc(var(--u) * 37);
 }
@@ -655,6 +699,28 @@
 .ca-long svg {
   width: 0.54em;
   height: 0.54em;
+}
+/* What its padlock comes to: the key that lies on it or, once that is used, the open padlock. It has the place of
+   the banner's foot. */
+.ca-keyed {
+  --foot: calc(var(--u) * 27);
+}
+.ca-holds {
+  position: absolute;
+  bottom: calc(var(--under) + var(--u) * 1);
+  left: calc(var(--u) * 7);
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 26);
+  height: calc(var(--u) * 26);
+  border-radius: 50%;
+  background: var(--white);
+  /* Around it a ring in the colour the page gives it while its padlock can be used. */
+  box-shadow:
+    0 0 0 max(1px, calc(var(--u) * 1.4)) var(--ink),
+    0 0 0 max(3px, calc(var(--u) * 4)) var(--ca-ring, transparent);
+  font-size: calc(var(--u) * 19);
+  line-height: 0;
 }
 /* As small as four rows of spots make it, `Castle-Small-Four-rows`: no banner and no scroll, points and
    shields a little larger for the card, and the figure lower, so that they don't cover the face. */

@@ -8,8 +8,11 @@
    3. a solo game against four bots on the smallest phone, by tapping only: nine turns with a key
       and a card face down among them, the last gold put on a purse, the count as it comes, the result,
       and the record on the home;
-   4. five browsers at one table, three wide windows and two phones: a table opened, joined by its
+   4. a solo game on a phone with the extra cards turned on: a padlock is used before a card and after one,
+      a turn ends without, and the points under a castle still add up;
+   5. five browsers at one table, three wide windows and two phones: a table opened, joined by its
       code, made ready and started, and nine turns each. On the way
+        - the host turns the extra cards on in the waiting room and off again, and everybody reads it,
         - player 2 cheats from "the console" and is refused, and nobody sees a thing,
         - player 3 loses the network on turn 4 and comes back to the same castle,
         - player 1 opens a second tab, and the first keeps quiet.
@@ -301,6 +304,56 @@ describe('a solo game against four bots, on a phone of 360 by 664', () => {
   });
 });
 
+describe('a solo game with the extra cards, on a phone of 390 by 844', () => {
+  it('has them once they are turned on, and is played to its last card with their padlocks', async () => {
+    const solo = await join('Extra', { width: 390, height: 844, theme: 'dark', still: true }),
+      extra = solo.page.getByRole('combobox', { name: 'Extra cards' });
+    // Nobody has them who did not ask for them.
+    expect(await extra.inputValue()).toBe('off');
+    await extra.selectOption({ label: 'On' });
+    await solo.tap(botsButton(solo, 2));
+    await solo.tap(solo.button('Start with 2 bots'));
+    await solo.page.locator('.ct-table').waitFor();
+    expect(solo.view.extra).toBe(true);
+
+    /** What the padlock was used for: before a card, or once one was placed. */
+    const uses: string[] = [];
+    for (const n of TURNS) {
+      await solo.arrives(n);
+      const used = solo.accepted('castle.unlock'),
+        ended = solo.accepted('castle.endTurn'),
+        // Every third turn ends without: those keys stay where they are.
+        lock = n % 3 === 0 ? undefined : n % 3 === 1 ? 'after' : 'before',
+        key = solo.keyForLock(),
+        keys = solo.view.padlocks.length;
+      expect(await solo.turn(n, { lock, key, watch: true }), `turn ${n}`).toBe('played');
+      if (solo.accepted('castle.unlock') > used) uses.push(`turn ${n}, ${lock}`);
+      // One padlock a turn, and never one that nobody asked for.
+      expect(solo.accepted('castle.unlock') - used).toBeLessThanOrEqual(lock ? 1 : 0);
+      if (lock === 'before' && keys) expect(solo.accepted('castle.unlock') - used, `turn ${n}`).toBe(1);
+      if (solo.accepted('castle.endTurn') > ended) uses.push(`turn ${n}, ended without`);
+      if (n === 5) await picture(solo, 'extra-turn-5');
+    }
+    console.info(`Padlocks: ${uses.join('; ') || 'no card with one could be had: run it once more to see one used'}`);
+    await solo.stow();
+    await until(() => solo.view.phase === 'over', 'the game ends', 15_000);
+    // No key stays on a card: what was not used has gone home.
+    expect(solo.view.seats.flatMap((seat) => seat.castle).filter((c) => c.key)).toEqual([]);
+    expect(solo.fits.filter((f) => f.inside === false || f.scrolls.length > 0)).toEqual([]);
+
+    await skip(solo).click();
+    await result(solo).waitFor();
+    const mine = (await solo.places()).find((p) => p.you);
+    await solo.tap(solo.page.locator('.cw-you'));
+    const made = ((await solo.page.locator('.cc-made').textContent()) ?? '').match(/\d+/g)?.map(Number) ?? [];
+    expect([made[0] + made[1], made[2]]).toEqual([mine?.points, mine?.points]);
+    await picture(solo, 'extra-result-castle');
+    expect(solo.framesOf('err')).toEqual([]);
+    expect(solo.errors).toEqual([]);
+    await solo.context.close();
+  });
+});
+
 describe('five browsers at one table', () => {
   const wide: Device = { width: 1440, height: 900, theme: 'dark' },
     phone: Device = { width: 390, height: 844, theme: 'dark' };
@@ -401,7 +454,20 @@ describe('five browsers at one table', () => {
     await expect.poll(() => start.isEnabled()).toBe(false);
     await player(4).tap(player(4).button('Ready', { exact: true }));
     await expect.poll(() => start.isEnabled()).toBe(true);
+    // The extra cards are off, and the host's to turn on. The others read what the host has chosen.
+    const extra = (on: 'On' | 'Off') =>
+      host.page.getByRole('group', { name: 'Extra cards' }).getByRole('button', { name: on });
+    const read = (says: string): Promise<boolean[]> =>
+      Promise.all(guests.map((p) => appears(p.page.getByText(says, { exact: true }))));
+    expect(await player(2).page.getByRole('group', { name: 'Extra cards' }).count()).toBe(0);
+    expect(await read('Off')).toEqual([true, true, true, true]);
+    await host.tap(extra('On'));
+    expect(await read('On')).toEqual([true, true, true, true]);
     await picture(host, 'waiting-room');
+    await picture(player(4), 'waiting-room-guest');
+    await host.tap(extra('Off'));
+    expect(await read('Off')).toEqual([true, true, true, true]);
+    await expect.poll(() => start.isEnabled()).toBe(true);
 
     await host.tap(start);
     await Promise.all(players.map((p) => p.page.locator('.ct-table').waitFor()));

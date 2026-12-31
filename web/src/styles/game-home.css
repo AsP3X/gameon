@@ -540,6 +540,36 @@
   background: var(--ink);
   color: var(--white);
 }
+/* The extra cards are a line of their own, over everything beside each other above it. */
+.gh-solo > .gh-extra {
+  grid-column: 1 / -1;
+}
+/* Off or On says nothing alone, so its name is there on a phone too. */
+.gh-page .gh-extra .gh-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.gh-extra .gh-pick-name {
+  flex: 1;
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+.gh-page .gh-extra .gh-pick select {
+  width: 112px;
+}
+.gh-page .gh-extra .go-icon {
+  top: calc(50% - 9px);
+}
+.gh-extra small {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
 /* A few words to pick from are the browser's own list, over the whole pill. */
 .gh-pick {
   position: relative;
@@ -572,6 +602,17 @@
 .gh-pick option {
   background: var(--white);
   color: var(--ink);
+}
+/* On the green card it is white in both themes. Where a table is opened it has that card's colours, as what
+   stands beside it does. */
+.gh-part .gh-pick {
+  color: var(--fg);
+}
+.gh-part .gh-pick select {
+  background: var(--bg);
+}
+.gh-part .gh-pick small {
+  color: var(--muted);
 }
 .gh-pick .go-icon {
   position: absolute;
@@ -1055,10 +1096,14 @@ div.gh-tables-note {
     box-shadow: none;
     font-size: 17px;
   }
+  /* With a line more, a window of 1440 by 900 still holds all of it. */
+  #gameon .gh-solo > .gh-extra + .btn.gh-start {
+    margin-top: 0;
+  }
   .gh-part h3 {
     font-size: 18px;
   }
-  #gameon .gh-part :is(.oc-choice, .gh-numbers, .gh-code input, .btn.ghost),
+  #gameon .gh-part :is(.oc-choice, .gh-numbers, .gh-pick select, .gh-code input, .btn.ghost),
   #gameon .gh-ways > .sk-choice:not(:first-child) .sk-opt,
   .gh-tables-note,
   .gh-tables-wait > span {

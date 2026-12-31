@@ -4,6 +4,7 @@
     "you": 0,
     "turn": 12,
     "turns": 36,
+    "extra": false,
     "phase": "turn",
     "active": 0,
     "messenger": "village",
@@ -40,19 +41,22 @@
             "row": 0,
             "col": 0,
             "card": 73,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": -1,
             "col": 0,
             "card": 6,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": -2,
             "col": 0,
             "card": 48,
-            "purse": 0
+            "purse": 0,
+            "key": false
           }
         ]
       },
@@ -66,19 +70,22 @@
             "row": 0,
             "col": 0,
             "card": 0,
-            "purse": 2
+            "purse": 2,
+            "key": false
           },
           {
             "row": 0,
             "col": 1,
             "card": 29,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": -1,
             "card": 9,
-            "purse": null
+            "purse": null,
+            "key": false
           }
         ]
       },
@@ -92,19 +99,22 @@
             "row": 0,
             "col": 0,
             "card": 38,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": 1,
             "card": 67,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": -1,
             "card": 18,
-            "purse": null
+            "purse": null,
+            "key": false
           }
         ]
       },
@@ -118,19 +128,22 @@
             "row": 0,
             "col": 0,
             "card": null,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": 1,
             "card": 76,
-            "purse": null
+            "purse": null,
+            "key": false
           },
           {
             "row": 0,
             "col": -1,
             "card": 27,
-            "purse": null
+            "purse": null,
+            "key": false
           }
         ]
       }
@@ -139,6 +152,7 @@
       "move",
       "cards"
     ],
+    "padlocks": [],
     "choice": null,
     "leftover": null,
     "mine": {

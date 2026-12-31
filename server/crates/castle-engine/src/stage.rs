@@ -9,7 +9,8 @@ use crate::castle::{Castle, Placed, Player};
 use crate::error::CreateError;
 use crate::game::{self, Game, Phase, ROW, SEATS, TURNS_EACH};
 
-/// What lies on the table before the next move. Cards named nowhere are not in the game.
+/// What lies on the table before the next move. Cards named nowhere are not in the game. It is a
+/// game with the extra cards as soon as one of them is named.
 #[derive(Clone)]
 pub struct Setup {
     /// The players by seat. [`castle`] makes a castle from its cards.
@@ -76,6 +77,13 @@ pub fn game(setup: Setup) -> Result<Game, CreateError> {
         let left = (turns - turn + u16::from(seats - 1 - wait)) / u16::from(seats);
         check_castle(&player.castle, left)?;
     }
+    let castles = players.iter().flat_map(|player| player.castle.cards());
+    let extra = game::has_extra(
+        castles
+            .map(|placed| &placed.card)
+            .chain(castle.all())
+            .chain(village.all()),
+    );
     let mut game = Game {
         players,
         castle: castle.into(),
@@ -85,10 +93,13 @@ pub fn game(setup: Setup) -> Result<Game, CreateError> {
         turn,
         phase: Phase::Turn,
         key_used: false,
+        padlock_used: false,
+        extra,
         deciding: Vec::new(),
     };
     if turn == turns {
-        game.end_the_turns();
+        // Nobody sees the last move of a game that is set up by hand, so nobody is told of the keys.
+        game.end_the_turns(&mut Vec::new());
     }
     Ok(game)
 }
@@ -157,13 +168,14 @@ fn check_rows(
     }
 }
 
-/// The cards can have been placed one after the other, no purse holds too much, and there is room
-/// for `turns_left` more.
+/// The cards can have been placed one after the other, no purse holds too much, a key lies only on
+/// a padlock, and there is room for `turns_left` more.
 fn check_castle(castle: &Castle, turns_left: u16) -> Result<(), CreateError> {
     let mut built = Castle::default();
     for placed in castle.cards() {
         let limit = placed.front().and_then(|card| card.purse).unwrap_or(0);
-        if placed.purse > limit || !built.open_spots().contains(&placed.spot) {
+        let key_to_nothing = placed.key && !Placed::new(placed.card, placed.spot, placed.up).key;
+        if placed.purse > limit || key_to_nothing || !built.open_spots().contains(&placed.spot) {
             return Err(CreateError::Castle);
         }
         built.0.push(*placed);

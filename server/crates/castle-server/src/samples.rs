@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use castle_engine::stage::{self, Setup};
 use castle_engine::{
     BotLevel, CardId, CardInfo, Deck, Game, Happening, Intent, KeyUse, Phase, Placed, Player, Rng,
-    Spot, card, cards, choose,
+    Spot, cards, choose, extra_cards,
 };
 
 use crate::export::ExportError;
@@ -73,6 +73,7 @@ fn client() -> Result<Vec<(&'static str, ClientFrame)>, ExportError> {
                 id: id(2),
                 bots: 3,
                 level: Level::Normal,
+                extra: false,
             },
         ),
         (
@@ -81,6 +82,7 @@ fn client() -> Result<Vec<(&'static str, ClientFrame)>, ExportError> {
                 id: id(3),
                 seats: 4,
                 open: true,
+                extra: true,
             },
         ),
         (
@@ -124,12 +126,19 @@ fn client() -> Result<Vec<(&'static str, ClientFrame)>, ExportError> {
         ),
         ("castle.again", ClientFrame::Again { id: id(13) }),
         ("castle.back", ClientFrame::Back { id: id(14) }),
+        (
+            "castle.extra",
+            ClientFrame::Extra {
+                id: id(19),
+                extra: true,
+            },
+        ),
     ];
     frames.extend(moves()?);
     Ok(frames)
 }
 
-/// The four moves.
+/// The moves.
 fn moves() -> Result<Vec<(&'static str, ClientFrame)>, ExportError> {
     let id = MessageId;
     let monk = info("monk")?.id;
@@ -169,6 +178,22 @@ fn moves() -> Result<Vec<(&'static str, ClientFrame)>, ExportError> {
                 gold: [0, 0, 3, 0, 0, 0, 0, 0, 0],
             },
         ),
+        (
+            "castle.unlock",
+            ClientFrame::Unlock {
+                id: id(20),
+                turn: 20,
+                at: 1,
+                option: 0,
+            },
+        ),
+        (
+            "castle.endTurn",
+            ClientFrame::EndTurn {
+                id: id(21),
+                turn: 20,
+            },
+        ),
     ])
 }
 
@@ -187,6 +212,7 @@ fn server() -> Vec<(&'static str, ServerFrame)> {
         seats: 4,
         open: true,
         level: Level::Normal,
+        extra: false,
         members: vec![
             member(1, you, true, false),
             member(2, calico, false, false),
@@ -232,6 +258,7 @@ fn server() -> Vec<(&'static str, ServerFrame)> {
                     host_name: "Calico".into(),
                     seats: 5,
                     seated: 2,
+                    extra: true,
                 }],
             },
         ),
@@ -276,6 +303,9 @@ fn views() -> Result<Vec<(&'static str, ServerFrame)>, ExportError> {
         ("view-purses", purses()?),
         ("view-purses-waiting", purses_waiting()?),
         ("view-over", over()?),
+        ("view-padlocks", padlocks()?),
+        ("view-new-row", new_row()?),
+        ("view-padlock-end", padlock_end()?),
     ])
 }
 
@@ -541,6 +571,56 @@ fn before_turn_four(messenger: Deck) -> Result<Layout, ExportError> {
     Ok(layout)
 }
 
+/// A game with the extra cards, before your sixth turn. Of your four padlocks the Cartographer's is
+/// used. The Puppeteer in the middle can use what the three beside him do.
+fn with_padlocks() -> Result<Layout, ExportError> {
+    let cartographer = Placed {
+        key: false,
+        ..placed("cartographer", (1, 1))?
+    };
+    let you = Player {
+        gold: 6,
+        keys: 1,
+        castle: stage::castle(vec![
+            placed("puppeteer", (0, 0))?,
+            placed("village-elder", (0, 1))?,
+            cartographer,
+            placed("relic-guard", (1, 0))?,
+            placed("nun", (0, -1))?,
+        ]),
+        paid: 18,
+    };
+    let castle = "astronomer judge banker | baron knight";
+    let village = "inventor woodcutter monk | baker auctioneer witch";
+    let mine = "village-elder puppeteer cartographer relic-guard nun";
+    let used = names(&[castle, village, mine]);
+    let mut pool = Pool::with_the_extra_cards(&used)?;
+    let players = vec![you, pool.player(5)?, pool.player(5)?, pool.player(5)?];
+    let mut layout = Layout::new(players, castle, village);
+    layout.turn = 20;
+    layout.extra = true;
+    Ok(layout)
+}
+
+/// Your turn, and three of your padlocks have a key and something to do.
+fn padlocks() -> Result<ServerFrame, ExportError> {
+    frame(&with_padlocks()?.staged()?, &[], TURN)
+}
+
+/// The Village Elder has turned up a new Castle row, for 2 keys a Scholarship. Your turn goes on.
+fn new_row() -> Result<ServerFrame, ExportError> {
+    let mut game = with_padlocks()?.staged()?;
+    let happened = apply(&mut game, Intent::Unlock { at: 1, option: 0 })?;
+    frame(&game, &happened, TURN)
+}
+
+/// You have taken the Woodcutter, and can still use a padlock or end the turn.
+fn padlock_end() -> Result<ServerFrame, ExportError> {
+    let mut game = with_padlocks()?.staged()?;
+    let happened = take(&mut game, "woodcutter", (1, -1), true)?;
+    frame(&game, &happened, CHOICE)
+}
+
 // ---------------------------------------------------------------- laying out a table
 
 /// A table before the next move. A row is written as its open cards from left to right and, after
@@ -554,6 +634,8 @@ struct Layout {
     turn: u16,
     /// The Castle row has its open cards and nothing to refill them from.
     castle_has_no_more: bool,
+    /// The twelve extra cards are in the game.
+    extra: bool,
 }
 
 impl Layout {
@@ -567,6 +649,7 @@ impl Layout {
             active: 0,
             turn: 0,
             castle_has_no_more: false,
+            extra: false,
         }
     }
 
@@ -582,8 +665,10 @@ impl Layout {
             let (open, next) = text.split_once('|').unwrap_or((text, ""));
             let mut pile = ids(next)?;
             if filled {
+                let extra = extra_cards().iter().filter(|_| self.extra);
                 let below = cards()
                     .iter()
+                    .chain(extra)
                     .filter(|card| card.deck == deck && !taken.contains(&card.id));
                 pile.extend(below.map(|card| card.id));
             }
@@ -614,13 +699,25 @@ struct Pool {
 impl Pool {
     /// All cards but `used`, in a fixed order that mixes both decks.
     fn without(used: &[&str]) -> Result<Self, ExportError> {
+        Self::mixed(&cards().iter().collect::<Vec<_>>(), used)
+    }
+
+    /// The same of all 90.
+    fn with_the_extra_cards(used: &[&str]) -> Result<Self, ExportError> {
+        Self::mixed(
+            &cards().iter().chain(extra_cards()).collect::<Vec<_>>(),
+            used,
+        )
+    }
+
+    fn mixed(all: &[&'static CardInfo], used: &[&str]) -> Result<Self, ExportError> {
         let mut left = Vec::new();
-        // 29 and 78 have no common divisor, so every card comes up once.
-        for nth in 0..78_u8 {
-            let id = u8::try_from(u16::from(nth) * 29 % 78).map_err(|_| sample("no such card"))?;
-            let card = card(CardId(id)).ok_or_else(|| sample("no such card"))?;
+        // 29 has no common divisor with 78 or 90, so every card comes up once.
+        for nth in 0..all.len() {
+            let card = all.get(nth * 29 % all.len());
+            let card = card.ok_or_else(|| sample("no such card"))?;
             if !used.contains(&card.slug) {
-                left.push(card);
+                left.push(*card);
             }
         }
         left.reverse();
@@ -640,10 +737,8 @@ impl Pool {
             }
             let purse = card.purse.filter(|_| up).map_or(0, |limit| limit.min(2));
             castle.push(Placed {
-                spot: Spot { row, col },
-                card: card.id,
-                up,
                 purse,
+                ..Placed::new(card.id, Spot { row, col }, up)
             });
         }
         let dealt = u8::try_from(self.dealt % 11).map_err(|_| sample("too many cards"))?;
@@ -755,6 +850,7 @@ fn sample(what: &str) -> ExportError {
 fn info(slug: &str) -> Result<&'static CardInfo, ExportError> {
     cards()
         .iter()
+        .chain(extra_cards())
         .find(|card| card.slug == slug)
         .ok_or_else(|| sample(&format!("no card {slug}")))
 }
@@ -776,10 +872,5 @@ fn ids(slugs: &str) -> Result<Vec<CardId>, ExportError> {
 }
 
 fn placed(slug: &str, (row, col): (i8, i8)) -> Result<Placed, ExportError> {
-    Ok(Placed {
-        spot: Spot { row, col },
-        card: info(slug)?.id,
-        up: true,
-        purse: 0,
-    })
+    Ok(Placed::new(info(slug)?.id, Spot { row, col }, true))
 }

@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use castle_engine::stage::{self, Row, Setup};
 use castle_engine::{
-    CardId, Castle, Deck, Game, Intent, Outcome, Player, Rng, Spot, Step, View, cards,
+    CardId, CardInfo, Castle, Deck, Game, Intent, Outcome, Phase, Player, Rng, Spot, Step, View,
+    cards, extra_cards,
 };
 use tokio::time::sleep;
 
@@ -37,8 +38,24 @@ pub(crate) const ASKING: &str = "executioner barbarian bombardier militiaman bla
 
 /// The card with this slug.
 pub(crate) fn id(slug: &str) -> CardId {
-    let found = cards().iter().find(|card| card.slug == slug);
+    let found = all().find(|card| card.slug == slug);
     found.unwrap_or_else(|| panic!("no card {slug}")).id
+}
+
+fn all() -> impl Iterator<Item = &'static CardInfo> {
+    cards().iter().chain(extra_cards())
+}
+
+/// The cards that lie below the named ones in this deck. The extra cards are in the game when one of
+/// them is named in either row.
+fn rest(rows: [&str; 2], deck: Deck) -> Vec<CardId> {
+    let named = rows.into_iter().flat_map(str::split_whitespace).map(id);
+    let named: Vec<CardId> = named.collect();
+    let is_extra = |id: &CardId| extra_cards().iter().any(|card| card.id == *id);
+    let extra = named.iter().any(is_extra);
+    let rest = all().filter(|card| card.deck == deck && (extra || !is_extra(&card.id)));
+    let rest = rest.map(|card| card.id);
+    rest.filter(|id| !named.contains(id)).collect()
 }
 
 /// The first turn of a game in which nobody has anything yet and seat 0 begins. The first three of
@@ -46,11 +63,7 @@ pub(crate) fn id(slug: &str) -> CardId {
 pub(crate) fn staged(seats: u8, castle: &str, village: &str, messenger: Deck) -> Game {
     let row = |named: &str, deck: Deck| {
         let mut open: Vec<CardId> = named.split_whitespace().map(id).collect();
-        let rest = cards().iter().filter(|card| card.deck == deck);
-        let rest: Vec<CardId> = rest
-            .map(|card| card.id)
-            .filter(|id| !open.contains(id))
-            .collect();
+        let rest = rest([castle, village], deck);
         let mut deck = open.split_off(3);
         deck.extend(rest);
         Row {
@@ -81,12 +94,7 @@ pub(crate) fn staged(seats: u8, castle: &str, village: &str, messenger: Deck) ->
 pub(crate) fn laid_out(seats: u8, castle: &str, village: &str, messenger: Deck) -> (Game, Step) {
     let whole = |named: &str, deck: Deck| {
         let mut ids: Vec<CardId> = named.split_whitespace().map(id).collect();
-        let rest = cards().iter().filter(|card| card.deck == deck);
-        let rest: Vec<CardId> = rest
-            .map(|card| card.id)
-            .filter(|id| !ids.contains(id))
-            .collect();
-        ids.extend(rest);
+        ids.extend(rest([castle, village], deck));
         ids
     };
     let step = Step::Deal {
@@ -112,9 +120,12 @@ fn first_spot(spots: &[Outcome]) -> Spot {
     Spot { row, col }
 }
 
-/// The first card in reach, face down: always allowed, asks nothing, and the turn passes. After the
-/// last turn all gold is kept.
+/// The first card in reach, face down: always allowed, asks nothing, and the turn passes, at the
+/// latest with the next of these. After the last turn all gold is kept.
 pub(crate) fn face_down(view: &View) -> Intent {
+    if view.phase == Phase::Padlock {
+        return Intent::EndTurn;
+    }
     if view.leftover.is_some() {
         return Intent::Stow { gold: [0; 9] };
     }
@@ -131,8 +142,15 @@ pub(crate) fn face_down(view: &View) -> Intent {
     }
 }
 
-/// What a player could do who takes the first card they can pay, and the first option.
+/// What a player could do who uses the first padlock they can, takes the first card they can pay, and
+/// the first option.
 pub(crate) fn first_thing(view: &View) -> Intent {
+    if let Some(padlock) = view.padlocks.first() {
+        return Intent::Unlock {
+            at: padlock.at,
+            option: 0,
+        };
+    }
     if view.choice.is_some() {
         return Intent::Choose { option: 0 };
     }
@@ -165,6 +183,13 @@ pub(crate) fn frame(id: MessageId, turn: u16, intent: Intent) -> ClientFrame {
         },
         Intent::Choose { option } => ClientFrame::Choose { id, turn, option },
         Intent::Stow { gold } => ClientFrame::Stow { id, turn, gold },
+        Intent::Unlock { at, option } => ClientFrame::Unlock {
+            id,
+            turn,
+            at,
+            option,
+        },
+        Intent::EndTurn => ClientFrame::EndTurn { id, turn },
     }
 }
 
@@ -348,6 +373,7 @@ pub(crate) async fn waiting_with(hall: &Arc<Hall>, names: &[&str], bots: usize) 
             id,
             seats,
             open: true,
+            extra: false,
         })
         .await;
     let code = last_lobby(&opened).code;

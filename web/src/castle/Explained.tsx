@@ -11,7 +11,7 @@ import type { CardInfo } from '../protocol/generated/castle';
 import { cardName } from './cardNames';
 import { CardFront } from './cards';
 import { DECK_NAME, MESSENGER, SHIELD_NAME } from './names';
-import { inFull } from './sentences';
+import { inFull, WITH_KEY } from './sentences';
 import { CoinSign, DeckSign, ShieldSign } from './signs';
 
 function Says({ title, children }: { title: string; children: ReactNode }) {
@@ -102,7 +102,7 @@ export function Explained({ card, onClose, price = card.cost, now, end, night, c
                 {DECK_NAME[card.deck]} card
               </li>
               {card.shields.map((shield, i) => (
-                // Two shields can be the same, and they never change places.
+                // Two of them can be the same, and they never change places.
                 <li key={i} className="cr-has">
                   <ShieldSign of={shield} />
                   {SHIELD_NAME[shield]}
@@ -115,7 +115,7 @@ export function Explained({ card, onClose, price = card.cost, now, end, night, c
             </ul>
           </div>
         </div>
-        <Says title="Now, when you place it">
+        <Says title={card.padlock ? WITH_KEY : 'Now, when you place it'}>
           {says.now}
           {now && ` ${now}`}
         </Says>

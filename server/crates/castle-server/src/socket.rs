@@ -326,12 +326,16 @@ async fn ask(hall: &Arc<Hall>, user: &User, line: &Line, frame: ClientFrame) -> 
             line.send(&ServerFrame::Ok { re: id });
             return Ok(());
         }
-        ClientFrame::Solo { bots, level, .. } => {
-            let plan = Plan::Solo { bots, level };
+        ClientFrame::Solo {
+            bots, level, extra, ..
+        } => {
+            let plan = Plan::Solo { bots, level, extra };
             return settled(hall.open(user, line, id, plan)?, ErrorCode::Internal).await;
         }
-        ClientFrame::Open { seats, open, .. } => {
-            let plan = Plan::Online { seats, open };
+        ClientFrame::Open {
+            seats, open, extra, ..
+        } => {
+            let plan = Plan::Online { seats, open, extra };
             return settled(hall.open(user, line, id, plan)?, ErrorCode::Internal).await;
         }
         ClientFrame::Join { code, .. } => {
@@ -359,6 +363,7 @@ async fn ask(hall: &Arc<Hall>, user: &User, line: &Line, frame: ClientFrame) -> 
         ClientFrame::AddBot { .. } => Order::AddBot,
         ClientFrame::RemoveBot { index, .. } => Order::RemoveBot(index),
         ClientFrame::Bots { level, .. } => Order::Bots(level),
+        ClientFrame::Extra { extra, .. } => Order::Extra(extra),
         ClientFrame::Again { .. } => Order::Again,
         ClientFrame::Back { .. } => Order::Back,
         ClientFrame::Key { turn, key_use, .. } => Order::Move {
@@ -383,6 +388,16 @@ async fn ask(hall: &Arc<Hall>, user: &User, line: &Line, frame: ClientFrame) -> 
         ClientFrame::Choose { turn, option, .. } => Order::Move {
             turn,
             intent: Intent::Choose { option },
+        },
+        ClientFrame::Unlock {
+            turn, at, option, ..
+        } => Order::Move {
+            turn,
+            intent: Intent::Unlock { at, option },
+        },
+        ClientFrame::EndTurn { turn, .. } => Order::Move {
+            turn,
+            intent: Intent::EndTurn,
         },
         ClientFrame::Stow { turn, gold, .. } => Order::Move {
             turn,

@@ -8,7 +8,7 @@ import type { ClientFrame, ServerFrame } from '../protocol/generated/castle';
 export type { ServerFrame };
 
 /** The integer in `hello`. A server that does not speak it answers `PROTOCOL_UNSUPPORTED`. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 
 /** A frame to the server before it is given its `id`. `hello` is the connection's own to send. */
 export type Intent = ClientFrame extends infer F

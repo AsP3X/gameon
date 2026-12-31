@@ -471,12 +471,24 @@
   font-size: 17px;
 }
 .cr-spacious .cr-count {
+  white-space: nowrap;
   display: inline;
   font-size: 15px;
 }
 .cr-cards {
   grid-column: 1 / -1;
   margin-top: 12px;
+}
+/* The extra cards of the deck, below its others. */
+.cr-extra {
+  margin-top: 26px;
+  font-size: 20px;
+  font-weight: 900;
+}
+.cr-extra-says {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-weight: 700;
 }
 .cr-cards ul {
   display: grid;

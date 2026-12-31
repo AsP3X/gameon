@@ -66,6 +66,17 @@ describe('the last move in words', () => {
     expect(lastMove([{ t: 'key', seat: 2, use: 'cards' }])).toEqual({ seat: 2, did: 'brought new cards' });
   });
 
+  it('says whose padlock was used, and nothing for a turn that ended without one', () => {
+    const { view } = sample('new-row'),
+      used: Happening = { t: 'unlock', seat: 0, at: 1, beside: null };
+    const did = `used the ${cardName(idOf('village-elder'))}’s padlock`;
+    expect(lastMove([used], view.seats)).toEqual({ seat: 0, did });
+    // What another card does is still done with this one's padlock.
+    expect(lastMove([{ ...used, beside: 0 }], view.seats)).toEqual({ seat: 0, did });
+    expect(lastMove([{ ...used, at: 40 }], view.seats)).toEqual({ seat: 0, did: 'used a padlock' });
+    expect(lastMove([{ t: 'endTurn', seat: 0 }], view.seats)).toBeNull();
+  });
+
   it('is none where nobody moved, and where a decision only finished a move', () => {
     expect(lastMove([])).toBeNull();
     expect(lastMove([{ t: 'gain', seat: 1, gold: 2, keys: 0, whose: 1, from: [] }])).toBeNull();

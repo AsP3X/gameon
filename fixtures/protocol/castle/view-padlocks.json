@@ -1,0 +1,1335 @@
+{
+  "t": "castle.view",
+  "view": {
+    "you": 0,
+    "turn": 20,
+    "turns": 36,
+    "extra": true,
+    "phase": "turn",
+    "active": 0,
+    "messenger": "village",
+    "rows": {
+      "castle": {
+        "cards": [
+          18,
+          13,
+          34
+        ],
+        "deck": 31,
+        "discard": 0,
+        "closed": false
+      },
+      "village": {
+        "cards": [
+          54,
+          49,
+          66
+        ],
+        "deck": 33,
+        "discard": 0,
+        "closed": false
+      }
+    },
+    "seats": [
+      {
+        "gold": 6,
+        "keys": 1,
+        "castleOff": 0,
+        "villageOff": 0,
+        "castle": [
+          {
+            "row": 0,
+            "col": 0,
+            "card": 85,
+            "purse": null,
+            "key": true
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "card": 89,
+            "purse": null,
+            "key": true
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "card": 78,
+            "purse": null,
+            "key": false
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "card": 80,
+            "purse": null,
+            "key": true
+          },
+          {
+            "row": 0,
+            "col": -1,
+            "card": 5,
+            "purse": null,
+            "key": false
+          }
+        ]
+      },
+      {
+        "gold": 7,
+        "keys": 2,
+        "castleOff": 1,
+        "villageOff": 0,
+        "castle": [
+          {
+            "row": 0,
+            "col": 0,
+            "card": 0,
+            "purse": 2,
+            "key": false
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "card": 29,
+            "purse": null,
+            "key": false
+          },
+          {
+            "row": 0,
+            "col": -1,
+            "card": 58,
+            "purse": null,
+            "key": false
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "card": 87,
+            "purse": null,
+            "key": true
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "card": 26,
+            "purse": null,
+            "key": false
+          }
+        ]
+      },
+      {
+        "gold": 12,
+        "keys": 3,
+        "castleOff": 0,
+        "villageOff": 0,
+        "castle": [
+          {
+            "row": 0,
+            "col": 0,
+            "card": 55,
+            "purse": 2,
+            "key": false
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "card": null,
+            "purse": null,
+            "key": false
+          },
+          {
+            "row": 0,
+            "col": -1,
+            "card": 52,
+            "purse": null,
+            "key": false
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "card": 81,
+            "purse": null,
+            "key": true
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "card": 20,
+            "purse": null,
+            "key": false
+          }
+        ]
+      },
+      {
+        "gold": 6,
+        "keys": 1,
+        "castleOff": 1,
+        "villageOff": 2,
+        "castle": [
+          {
+            "row": 0,
+            "col": 0,
+            "card": 17,
+            "purse": null,
+            "key": false
+          },
+          {
+            "row": 0,
+            "col": 1,
+            "card": 46,
+            "purse": null,
+            "key": false
+          },
+          {
+            "row": 0,
+            "col": -1,
+            "card": 75,
+            "purse": null,
+            "key": false
+          },
+          {
+            "row": 1,
+            "col": 0,
+            "card": null,
+            "purse": null,
+            "key": false
+          },
+          {
+            "row": 1,
+            "col": 1,
+            "card": 43,
+            "purse": 2,
+            "key": false
+          }
+        ]
+      }
+    ],
+    "keyUses": [
+      "move",
+      "cards"
+    ],
+    "padlocks": [
+      {
+        "at": 0,
+        "options": [
+          {
+            "gold": 0,
+            "keys": 6,
+            "purses": 0,
+            "points": 39,
+            "adds": 5,
+            "have": {
+              "gold": 6,
+              "keys": 7
+            },
+            "changes": [],
+            "discard": null,
+            "fill": [],
+            "beside": 1,
+            "row": "castle"
+          },
+          {
+            "gold": 0,
+            "keys": 4,
+            "purses": 0,
+            "points": 37,
+            "adds": 3,
+            "have": {
+              "gold": 6,
+              "keys": 5
+            },
+            "changes": [],
+            "discard": null,
+            "fill": [],
+            "beside": 1,
+            "row": "village"
+          },
+          {
+            "gold": 2,
+            "keys": 0,
+            "purses": 0,
+            "points": 33,
+            "adds": -1,
+            "have": {
+              "gold": 8,
+              "keys": 1
+            },
+            "changes": [],
+            "discard": null,
+            "fill": [],
+            "beside": 3,
+            "row": null
+          },
+          {
+            "gold": 3,
+            "keys": 0,
+            "purses": 0,
+            "points": 33,
+            "adds": -1,
+            "have": {
+              "gold": 9,
+              "keys": 1
+            },
+            "changes": [],
+            "discard": null,
+            "fill": [],
+            "beside": 4,
+            "row": null
+          }
+        ]
+      },
+      {
+        "at": 1,
+        "options": [
+          {
+            "gold": 0,
+            "keys": 6,
+            "purses": 0,
+            "points": 39,
+            "adds": 5,
+            "have": {
+              "gold": 6,
+              "keys": 7
+            },
+            "changes": [],
+            "discard": null,
+            "fill": [],
+            "beside": null,
+            "row": "castle"
+          },
+          {
+            "gold": 0,
+            "keys": 4,
+            "purses": 0,
+            "points": 37,
+            "adds": 3,
+            "have": {
+              "gold": 6,
+              "keys": 5
+            },
+            "changes": [],
+            "discard": null,
+            "fill": [],
+            "beside": null,
+            "row": "village"
+          }
+        ]
+      },
+      {
+        "at": 3,
+        "options": [
+          {
+            "gold": 2,
+            "keys": 0,
+            "purses": 0,
+            "points": 33,
+            "adds": -1,
+            "have": {
+              "gold": 8,
+              "keys": 1
+            },
+            "changes": [],
+            "discard": null,
+            "fill": [],
+            "beside": null,
+            "row": null
+          }
+        ]
+      }
+    ],
+    "choice": null,
+    "leftover": null,
+    "mine": {
+      "points": 34,
+      "keys": 4,
+      "cards": [
+        {
+          "at": 0,
+          "points": 7
+        },
+        {
+          "at": 1,
+          "points": 12
+        },
+        {
+          "at": 2,
+          "points": 8
+        },
+        {
+          "at": 3,
+          "points": 0
+        },
+        {
+          "at": 4,
+          "points": 3
+        }
+      ],
+      "offers": [
+        {
+          "card": 18,
+          "price": 5,
+          "reach": false,
+          "payable": true,
+          "now": [
+            {
+              "gold": 0,
+              "keys": 0,
+              "purses": 0
+            }
+          ],
+          "upTo": null,
+          "least": 0,
+          "most": 8,
+          "loses": [],
+          "spots": [
+            {
+              "row": -1,
+              "col": -1,
+              "gold": 1,
+              "keys": 1,
+              "points": 42,
+              "adds": 8,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 18,
+                  "points": 8,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": -1,
+              "col": 0,
+              "gold": 1,
+              "keys": 1,
+              "points": 34,
+              "adds": 0,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 18,
+                  "points": 0,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": -1,
+              "col": 1,
+              "gold": 1,
+              "keys": 1,
+              "points": 34,
+              "adds": 0,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 18,
+                  "points": 0,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 1,
+              "col": -1,
+              "gold": 1,
+              "keys": 1,
+              "points": 42,
+              "adds": 8,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 18,
+                  "points": 8,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 2,
+              "col": 0,
+              "gold": 1,
+              "keys": 1,
+              "points": 34,
+              "adds": 0,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 18,
+                  "points": 0,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 2,
+              "col": 1,
+              "gold": 1,
+              "keys": 1,
+              "points": 34,
+              "adds": 0,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 18,
+                  "points": 0,
+                  "spent": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "card": 13,
+          "price": 4,
+          "reach": false,
+          "payable": true,
+          "now": [
+            {
+              "gold": 0,
+              "keys": 2,
+              "purses": 0
+            }
+          ],
+          "upTo": null,
+          "least": 6,
+          "most": 6,
+          "loses": [],
+          "spots": [
+            {
+              "row": -1,
+              "col": -1,
+              "gold": 2,
+              "keys": 3,
+              "points": 44,
+              "adds": 10,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 13,
+                  "points": 6,
+                  "spent": null
+                },
+                {
+                  "kind": "keys",
+                  "card": null,
+                  "points": 2,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 78,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": -1,
+              "col": 0,
+              "gold": 2,
+              "keys": 3,
+              "points": 44,
+              "adds": 10,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 13,
+                  "points": 6,
+                  "spent": null
+                },
+                {
+                  "kind": "keys",
+                  "card": null,
+                  "points": 2,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 78,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": -1,
+              "col": 1,
+              "gold": 2,
+              "keys": 3,
+              "points": 44,
+              "adds": 10,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 13,
+                  "points": 6,
+                  "spent": null
+                },
+                {
+                  "kind": "keys",
+                  "card": null,
+                  "points": 2,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 78,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 1,
+              "col": -1,
+              "gold": 2,
+              "keys": 3,
+              "points": 44,
+              "adds": 10,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 13,
+                  "points": 6,
+                  "spent": null
+                },
+                {
+                  "kind": "keys",
+                  "card": null,
+                  "points": 2,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 78,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 2,
+              "col": 0,
+              "gold": 2,
+              "keys": 3,
+              "points": 44,
+              "adds": 10,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 13,
+                  "points": 6,
+                  "spent": null
+                },
+                {
+                  "kind": "keys",
+                  "card": null,
+                  "points": 2,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 78,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 2,
+              "col": 1,
+              "gold": 2,
+              "keys": 3,
+              "points": 44,
+              "adds": 10,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 13,
+                  "points": 6,
+                  "spent": null
+                },
+                {
+                  "kind": "keys",
+                  "card": null,
+                  "points": 2,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 78,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "card": 34,
+          "price": 7,
+          "reach": false,
+          "payable": false,
+          "now": [
+            {
+              "gold": 0,
+              "keys": 0,
+              "purses": 0
+            },
+            {
+              "gold": 0,
+              "keys": 3,
+              "purses": 0
+            }
+          ],
+          "upTo": null,
+          "least": 0,
+          "most": 0,
+          "loses": [],
+          "spots": []
+        },
+        {
+          "card": 54,
+          "price": 2,
+          "reach": true,
+          "payable": true,
+          "now": [
+            {
+              "gold": 4,
+              "keys": 0,
+              "purses": 0
+            }
+          ],
+          "upTo": null,
+          "least": 3,
+          "most": 3,
+          "loses": [],
+          "spots": [
+            {
+              "row": -1,
+              "col": -1,
+              "gold": 8,
+              "keys": 1,
+              "points": 37,
+              "adds": 3,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 54,
+                  "points": 3,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": -1,
+              "col": 0,
+              "gold": 8,
+              "keys": 1,
+              "points": 37,
+              "adds": 3,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 54,
+                  "points": 3,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": -1,
+              "col": 1,
+              "gold": 8,
+              "keys": 1,
+              "points": 37,
+              "adds": 3,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 54,
+                  "points": 3,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 1,
+              "col": -1,
+              "gold": 8,
+              "keys": 1,
+              "points": 37,
+              "adds": 3,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 54,
+                  "points": 3,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 2,
+              "col": 0,
+              "gold": 8,
+              "keys": 1,
+              "points": 37,
+              "adds": 3,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 54,
+                  "points": 3,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 2,
+              "col": 1,
+              "gold": 8,
+              "keys": 1,
+              "points": 37,
+              "adds": 3,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 54,
+                  "points": 3,
+                  "spent": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "card": 49,
+          "price": 0,
+          "reach": true,
+          "payable": true,
+          "now": [
+            {
+              "gold": 6,
+              "keys": 0,
+              "purses": 0
+            }
+          ],
+          "upTo": null,
+          "least": 0,
+          "most": 5,
+          "loses": [],
+          "spots": [
+            {
+              "row": -1,
+              "col": -1,
+              "gold": 12,
+              "keys": 1,
+              "points": 36,
+              "adds": 2,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 49,
+                  "points": 0,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 78,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": -1,
+              "col": 0,
+              "gold": 12,
+              "keys": 1,
+              "points": 36,
+              "adds": 2,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 49,
+                  "points": 0,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 78,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": -1,
+              "col": 1,
+              "gold": 12,
+              "keys": 1,
+              "points": 41,
+              "adds": 7,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 49,
+                  "points": 5,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 78,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 1,
+              "col": -1,
+              "gold": 12,
+              "keys": 1,
+              "points": 36,
+              "adds": 2,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 49,
+                  "points": 0,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 78,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 2,
+              "col": 0,
+              "gold": 12,
+              "keys": 1,
+              "points": 36,
+              "adds": 2,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 49,
+                  "points": 0,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 78,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 2,
+              "col": 1,
+              "gold": 12,
+              "keys": 1,
+              "points": 41,
+              "adds": 7,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 49,
+                  "points": 5,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 78,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "card": 66,
+          "price": 4,
+          "reach": true,
+          "payable": true,
+          "now": [
+            {
+              "gold": 0,
+              "keys": 2,
+              "purses": 0
+            }
+          ],
+          "upTo": null,
+          "least": 2,
+          "most": 4,
+          "loses": [],
+          "spots": [
+            {
+              "row": -1,
+              "col": -1,
+              "gold": 2,
+              "keys": 3,
+              "points": 41,
+              "adds": 7,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 66,
+                  "points": 2,
+                  "spent": null
+                },
+                {
+                  "kind": "keys",
+                  "card": null,
+                  "points": 2,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 5,
+                  "points": 3,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": -1,
+              "col": 0,
+              "gold": 2,
+              "keys": 3,
+              "points": 38,
+              "adds": 4,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 66,
+                  "points": 2,
+                  "spent": null
+                },
+                {
+                  "kind": "keys",
+                  "card": null,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": -1,
+              "col": 1,
+              "gold": 2,
+              "keys": 3,
+              "points": 40,
+              "adds": 6,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 66,
+                  "points": 4,
+                  "spent": null
+                },
+                {
+                  "kind": "keys",
+                  "card": null,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 1,
+              "col": -1,
+              "gold": 2,
+              "keys": 3,
+              "points": 46,
+              "adds": 12,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 66,
+                  "points": 2,
+                  "spent": null
+                },
+                {
+                  "kind": "keys",
+                  "card": null,
+                  "points": 2,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 80,
+                  "points": 5,
+                  "spent": null
+                },
+                {
+                  "kind": "other",
+                  "card": 5,
+                  "points": 3,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 2,
+              "col": 0,
+              "gold": 2,
+              "keys": 3,
+              "points": 38,
+              "adds": 4,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 66,
+                  "points": 2,
+                  "spent": null
+                },
+                {
+                  "kind": "keys",
+                  "card": null,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            },
+            {
+              "row": 2,
+              "col": 1,
+              "gold": 2,
+              "keys": 3,
+              "points": 40,
+              "adds": 6,
+              "parts": [
+                {
+                  "kind": "card",
+                  "card": 66,
+                  "points": 4,
+                  "spent": null
+                },
+                {
+                  "kind": "keys",
+                  "card": null,
+                  "points": 2,
+                  "spent": null
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "down": [
+        {
+          "row": -1,
+          "col": -1,
+          "gold": 12,
+          "keys": 3,
+          "points": 24,
+          "adds": -10,
+          "parts": [
+            {
+              "kind": "down",
+              "card": null,
+              "points": 0,
+              "spent": null
+            },
+            {
+              "kind": "keys",
+              "card": null,
+              "points": 2,
+              "spent": null
+            },
+            {
+              "kind": "other",
+              "card": 89,
+              "points": -12,
+              "spent": null
+            }
+          ]
+        },
+        {
+          "row": -1,
+          "col": 0,
+          "gold": 12,
+          "keys": 3,
+          "points": 24,
+          "adds": -10,
+          "parts": [
+            {
+              "kind": "down",
+              "card": null,
+              "points": 0,
+              "spent": null
+            },
+            {
+              "kind": "keys",
+              "card": null,
+              "points": 2,
+              "spent": null
+            },
+            {
+              "kind": "other",
+              "card": 89,
+              "points": -12,
+              "spent": null
+            }
+          ]
+        },
+        {
+          "row": -1,
+          "col": 1,
+          "gold": 12,
+          "keys": 3,
+          "points": 24,
+          "adds": -10,
+          "parts": [
+            {
+              "kind": "down",
+              "card": null,
+              "points": 0,
+              "spent": null
+            },
+            {
+              "kind": "keys",
+              "card": null,
+              "points": 2,
+              "spent": null
+            },
+            {
+              "kind": "other",
+              "card": 89,
+              "points": -12,
+              "spent": null
+            }
+          ]
+        },
+        {
+          "row": 1,
+          "col": -1,
+          "gold": 12,
+          "keys": 3,
+          "points": 24,
+          "adds": -10,
+          "parts": [
+            {
+              "kind": "down",
+              "card": null,
+              "points": 0,
+              "spent": null
+            },
+            {
+              "kind": "keys",
+              "card": null,
+              "points": 2,
+              "spent": null
+            },
+            {
+              "kind": "other",
+              "card": 89,
+              "points": -12,
+              "spent": null
+            }
+          ]
+        },
+        {
+          "row": 2,
+          "col": 0,
+          "gold": 12,
+          "keys": 3,
+          "points": 24,
+          "adds": -10,
+          "parts": [
+            {
+              "kind": "down",
+              "card": null,
+              "points": 0,
+              "spent": null
+            },
+            {
+              "kind": "keys",
+              "card": null,
+              "points": 2,
+              "spent": null
+            },
+            {
+              "kind": "other",
+              "card": 89,
+              "points": -12,
+              "spent": null
+            }
+          ]
+        },
+        {
+          "row": 2,
+          "col": 1,
+          "gold": 12,
+          "keys": 3,
+          "points": 24,
+          "adds": -10,
+          "parts": [
+            {
+              "kind": "down",
+              "card": null,
+              "points": 0,
+              "spent": null
+            },
+            {
+              "kind": "keys",
+              "card": null,
+              "points": 2,
+              "spent": null
+            },
+            {
+              "kind": "other",
+              "card": 89,
+              "points": -12,
+              "spent": null
+            }
+          ]
+        }
+      ]
+    },
+    "happened": [],
+    "count": null
+  },
+  "table": {
+    "id": "8f14e45f-ea3b-4a7c-9d21-3c6b5a0f7d92",
+    "code": "QK7M2P",
+    "solo": false,
+    "players": [
+      {
+        "name": "Niklas",
+        "bot": false,
+        "away": false
+      },
+      {
+        "name": "Calico",
+        "bot": false,
+        "away": false
+      },
+      {
+        "name": "Morgan",
+        "bot": false,
+        "away": false
+      },
+      {
+        "name": "Anne",
+        "bot": false,
+        "away": false
+      }
+    ],
+    "deadline": {
+      "at": 1798300047000,
+      "now": 1798300000000,
+      "lengthMs": 60000
+    }
+  }
+}

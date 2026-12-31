@@ -527,6 +527,10 @@ body .ct-table .ct-card:focus-visible {
 .ct-keyed button:disabled svg {
   opacity: 0.6;
 }
+/* The padlock beside them is a sign without words. */
+.ct-table .ct-keyed .ct-lock {
+  font-size: 21px;
+}
 .ct-last {
   display: flex;
   align-items: center;
@@ -745,6 +749,10 @@ body .ct-table .ct-put:focus-visible {
 .ct-put[aria-pressed='false']:not(:focus-visible) > :not(.ct-spot) {
   outline: 2px dashed var(--lime);
   outline-offset: 1px;
+}
+/* A card whose padlock you can use: its key has a ring. The one that is chosen has the card's own outline. */
+.ct-locked {
+  --ca-ring: var(--lime);
 }
 .ct-spot {
   width: var(--card);
@@ -1192,6 +1200,13 @@ body .ct-table .ct-put:focus-visible {
 .ct-table.ct-phone .ct-keyed > :last-child {
   flex-grow: 164;
 }
+.ct-table.ct-phone .ct-keyed .ct-lock {
+  flex: 0 0 44px;
+}
+/* With less room for the two, each has as much beside its words as the other. */
+.ct-table.ct-phone .ct-with-lock > :last-child {
+  flex-grow: 140;
+}
 .ct-phone .ct-last {
   height: 44px;
   gap: 9px;
@@ -1595,6 +1610,10 @@ body .ct-table .ct-put:focus-visible {
 }
 .ct-table.ct-wide .ct-keyed > :last-child {
   flex-grow: 274;
+}
+.ct-table.ct-wide .ct-keyed .ct-lock {
+  flex: 0 0 calc(48px + 8px * var(--high));
+  font-size: 25px;
 }
 .ct-wide .ct-last {
   height: calc(48px + 8px * var(--high));
@@ -2138,8 +2157,53 @@ body .ct-table .ct-put:focus-visible {
 .ct-filled > .ct-stays > span {
   display: inline-block;
 }
-.ct-choice > .ct-main {
+.ct-choice > :is(.ct-main, .ct-give) {
   flex: none;
+}
+/* The way out stands beside the button that does it. */
+.ct-acts {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+  gap: 9px;
+}
+
+/* ---------- a padlock ----------
+   The same panel (Padlock.tsx). What wraps its steps has no box. */
+.ct-panel {
+  display: contents;
+}
+.ct-choice h2:focus {
+  outline: 0;
+}
+body .ct-choice h2:focus-visible {
+  border-radius: 8px;
+  outline: 3px solid var(--ice);
+}
+/* A row to swap: its three cards, what that brings, and what it leads to. */
+.ct-options:has(.ct-swap) {
+  align-content: center;
+}
+.ct-table .ct-swap {
+  padding: 2px;
+  align-content: center;
+  row-gap: 8px;
+}
+.ct-goes {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+.ct-swap .ct-brings {
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 15px;
+}
+.ct-swap .ct-brings b {
+  font-size: 19px;
+}
+.ct-swap .ct-brings [data-sign] {
+  font-size: 20px;
 }
 
 /* ---------- another player's castle in full ---------- */

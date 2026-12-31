@@ -5,7 +5,7 @@ import { shape } from './shape';
 
 /** A castle of face-down cards at these places, each `[row, col]`. */
 const castle = (...places: [number, number][]): Placed[] =>
-  places.map(([row, col]) => ({ row, col, card: null, purse: null }));
+  places.map(([row, col]) => ({ row, col, card: null, purse: null, key: false }));
 
 describe('the rows and columns a castle is drawn in', () => {
   it('are three by three round the first card until a side is three long', () => {

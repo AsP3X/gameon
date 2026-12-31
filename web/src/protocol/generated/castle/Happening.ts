@@ -54,6 +54,36 @@ export type Happening = {
    */
   paid: number;
 } | {
+  "t": "unlock";
+  /**
+   * Who.
+   */
+  seat: number;
+  /**
+   * The place of the card in their castle.
+   */
+  at: number;
+  /**
+   * The place of the card beside it whose ability was used. `None`: its own.
+   */
+  beside: number | null;
+} | {
+  "t": "endTurn";
+  /**
+   * Who.
+   */
+  seat: number;
+} | {
+  "t": "keys";
+  /**
+   * Whose.
+   */
+  seat: number;
+  /**
+   * The places of those cards. One key from each.
+   */
+  from: Array<number>;
+} | {
   "t": "gain";
   /**
    * Whose counters.
@@ -106,7 +136,7 @@ export type Happening = {
 } | {
   "t": "discard";
   /**
-   * Whose card did it. `None` when a key did.
+   * Whose card did it. `None` when a key of the counter did.
    */
   seat: number | null;
   /**

@@ -134,10 +134,11 @@ Where the setting lives:
 - `Phase::Padlock`: the active seat has placed its card and the rows are full; it may use a padlock or end the turn.
   The phase comes only when a padlock can be used.
 - `Intent::Unlock { at, option }` and `Intent::EndTurn`.
-- `Happening::Unlock { seat, at, card, beside }` and `Happening::EndTurn { seat }`.
+- `Happening::Unlock { seat, at, beside }` and `Happening::EndTurn { seat }`; `at` and `beside` are places in the castle.
 - **Points so far** count a key on a card as one point, because it joins your keys at the end. So using a padlock
   costs a point, and the numbers say so.
-- When all turns are played, keys on cards go to their owners. It is told as a `gain` from those cards.
+- When all turns are played, keys on cards go to their owners. It is told as `Happening::Keys { seat, from }`, so that
+  it can't be mistaken for the gain of a last card.
 - `Game::new` takes whether the extra cards are in. `deal` accepts the 78 or the 90 cards and nothing else.
 
 ## What each player is sent
@@ -155,8 +156,8 @@ The contract is `docs/castle-protocol.md`. An older page can't draw the new card
 - **The card.** The strip under the picture begins with a padlock and then has the ability's signs. Three shields
   share the banner.
 - **In a castle** the key lies on the card. When it is used, the padlock stands open.
-- **Before you take a card,** a padlock you can use is a button on its card in your castle, and one line under the rows
-  says that there is one. It opens in the place of the two rows, as a card's choice does: each way with what it
+- **Before you take a card,** a padlock you can use is a button on its card in your castle, and a third button with a
+  padlock stands beside the two for keys. It opens in the place of the two rows, as a card's choice does: each way with what it
   brings and where your points go, one button that does it, and a way back.
 - **At the end of the turn** the same place asks: the padlocks you can use, and "End turn".
 - **A card beside it:** first which card, then, only if that card asks something itself, which way.

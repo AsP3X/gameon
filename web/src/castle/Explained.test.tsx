@@ -68,9 +68,10 @@ describe('a card explained', () => {
   it('says both sentences of every card, and nothing a table would have to know', () => {
     for (const card of CARDS) {
       draw(<Explained key={card.id} card={card} onClose={nothing} />);
-      const { 'Now, when you place it': now, 'At the end': end } = boxes();
-      expect(now).toBe(inFull(card).now);
-      expect(end).toBe(inFull(card).end);
+      const says = boxes(),
+        when = card.padlock ? 'Once, with the key on it' : 'Now, when you place it';
+      expect([says[when], says['At the end']]).toEqual([inFull(card).now, inFull(card).end]);
+      expect(Object.keys(says)).toHaveLength(card.messenger ? 3 : 2);
     }
   });
 

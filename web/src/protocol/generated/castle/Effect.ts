@@ -4,7 +4,7 @@ import type { Tally } from "./Tally";
 import type { Unit } from "./Unit";
 
 /**
- * What happens when a card is placed face up.
+ * What happens when a card is placed face up, or when its padlock is used.
  */
 export type Effect =
   | {
@@ -77,4 +77,16 @@ export type Effect =
      * Village cards cost less.
      */
     village: boolean;
-  };
+  }
+  | {
+    "kind": "newRow";
+    /**
+     * Keys for each thing `per` counts on the cards thrown away.
+     */
+    keys: number;
+    /**
+     * What is counted there. `None`: no keys.
+     */
+    per: Tally | null;
+  }
+  | { "kind": "beside" };

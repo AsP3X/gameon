@@ -35,6 +35,8 @@ export interface Sizes {
   /** And into one that says why an option gives its points: a gain, and a card to throw away. */
   gain: number;
   thrown: number;
+  /** The room for options beside each other, in px. */
+  field: number;
 }
 
 const between = (least: number, n: number, most: number): number => Math.min(most, Math.max(least, n));
@@ -52,6 +54,12 @@ const SUM = 0.5,
 /** Those of `n` options beside each other, in a field of this width. */
 const options = (width: number, n: number, between: number, edges: number, size: number): number =>
   letters((width - (n - 1) * between) / n - edges, size, SUM);
+
+/** How wide a card is of `cards` in one of `n` options beside each other: they are 2 px apart, and so far from its edge. */
+export function cardIn({ field, wide: roomy }: Sizes, n: number, cards: number): number {
+  const between = (n - 1) * (roomy ? 16 : 9);
+  return Math.min(100, Math.floor(((field - between) / n - 4 - 2 * (cards + 1)) / cards));
+}
 
 /** The least a card in your castle shrinks to: below it the page scrolls. */
 const LEAST = 50;
@@ -87,6 +95,7 @@ function phone(vw: number, vh: number): Sizes {
       words: letters(width - 126, 15, WORDS),
       gain: options(width - 40, 2, 9, 16, 13),
       thrown: options(width - 40, 3, 9, 14, 12),
+      field: width - 40,
     };
   }
   const small = Math.min(vw, 390),
@@ -111,6 +120,7 @@ function phone(vw: number, vh: number): Sizes {
     words: letters(small - 118, 15, WORDS),
     gain: options(small - 36, 2, 9, 16, 13),
     thrown: options(small - 36, 3, 9, 14, 12),
+    field: small - 36,
   };
 }
 
@@ -155,6 +165,7 @@ function wide(vw: number, vh: number, seats: number): Sizes {
     // The field has 16 to 40 px on either side.
     gain: options((3 + pile) * row + mix(10, -14, broad), 2, 16, 16, 15),
     thrown: options((3 + pile) * row + mix(10, -14, broad), 3, 16, 14, 14),
+    field: (3 + pile) * row + mix(10, -14, broad),
   };
 }
 

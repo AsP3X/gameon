@@ -11,7 +11,7 @@ export type Mine = {
    */
   points: number;
   /**
-   * The part of `points` that keys give.
+   * The part of `points` that keys give, those that lie on cards included.
    */
   keys: number;
   /**

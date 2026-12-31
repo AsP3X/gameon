@@ -45,6 +45,9 @@ const SENT = {
   'castle.take': true,
   'castle.choose': true,
   'castle.stow': true,
+  'castle.extra': true,
+  'castle.unlock': true,
+  'castle.endTurn': true,
 } satisfies Record<ClientFrame['t'], true>;
 
 describe("Castle Combo's wire", () => {

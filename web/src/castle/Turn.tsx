@@ -42,7 +42,7 @@ export function Words(p: {
         {!up && ', face down'}
       </h3>{' '}
       <p>
-        <b>Now</b> <span>{says.now}</span>
+        <b>{up && card.padlock ? 'Once' : 'Now'}</b> <span>{says.now}</span>
       </p>{' '}
       <p>
         <b>End</b> <span>{says.end}</span>

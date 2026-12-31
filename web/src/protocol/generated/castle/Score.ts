@@ -89,4 +89,37 @@ export type Score =
     points: number;
   }
   | { "kind": "purse" }
-  | { "kind": "allPurses" };
+  | { "kind": "allPurses" }
+  | {
+    "kind": "any";
+    /**
+     * The points.
+     */
+    points: number;
+    /**
+     * What there has to be.
+     */
+    tally: Tally;
+    /**
+     * Where.
+     */
+    area: Area;
+  }
+  | {
+    "kind": "noneOf";
+    /**
+     * The points.
+     */
+    points: number;
+    /**
+     * What must be missing.
+     */
+    tally: Tally;
+  }
+  | {
+    "kind": "allUp";
+    /**
+     * The points.
+     */
+    points: number;
+  };

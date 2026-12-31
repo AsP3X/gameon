@@ -1,5 +1,5 @@
-/* What stands under the row in reach: on your turn the two things a key can buy, on another
-   player's the last move in words. */
+/* What stands under the row in reach: on your turn the two things a key can buy, and the padlock while one
+   of yours can be used; on another player's turn the last move in words. */
 import type { ReactNode } from 'react';
 import type { Gain, KeyUse } from '../protocol/generated/castle';
 import { Avatar, seatColor } from './Avatar';
@@ -9,10 +9,10 @@ import type { Move } from './moves';
 import { Name } from './Name';
 import { MESSENGER } from './names';
 import { gainWords } from './sentences';
-import { KeySign } from './signs';
+import { KeySign, LockSign } from './signs';
 
-/** The two uses of a key. Off is whatever the server does not offer now. */
-export function Keys({ uses, onUse }: { uses: KeyUse[]; onUse: (use: KeyUse) => void }) {
+/** The two uses of a key. Off is whatever the server does not offer now. `onLock` opens a padlock. */
+export function Keys({ uses, onUse, onLock }: { uses: KeyUse[]; onUse: (use: KeyUse) => void; onLock?: () => void }) {
   const key = (use: KeyUse, says: string) => (
     <button type="button" disabled={!uses.includes(use)} onClick={() => onUse(use)}>
       {says}
@@ -23,7 +23,13 @@ export function Keys({ uses, onUse }: { uses: KeyUse[]; onUse: (use: KeyUse) => 
     </button>
   );
   return (
-    <div className="ct-keyed">
+    <div className={onLock ? 'ct-keyed ct-with-lock' : 'ct-keyed'}>
+      {onLock && (
+        <button type="button" className="ct-lock" data-lock onClick={onLock}>
+          <LockSign />
+          <span className="go-sr">Use a padlock</span>
+        </button>
+      )}
       {key('move', `Move ${MESSENGER} `)}
       {key('cards', 'New cards ')}
     </div>

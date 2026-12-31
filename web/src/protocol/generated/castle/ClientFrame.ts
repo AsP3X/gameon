@@ -33,6 +33,10 @@ export type ClientFrame = {
    * How well they play.
    */
   level: Level;
+  /**
+   * With the twelve extra cards. Off unless the page says so.
+   */
+  extra: boolean;
 } | {
   "t": "castle.open";
   /**
@@ -47,6 +51,10 @@ export type ClientFrame = {
    * Listed for anyone, or by code only.
    */
   open: boolean;
+  /**
+   * With the twelve extra cards. Off unless the page says so.
+   */
+  extra: boolean;
 } | {
   "t": "castle.join";
   /**
@@ -122,6 +130,16 @@ export type ClientFrame = {
    */
   level: Level;
 } | {
+  "t": "castle.extra";
+  /**
+   * The frame's number.
+   */
+  id: number;
+  /**
+   * In or out.
+   */
+  extra: boolean;
+} | {
   "t": "castle.again";
   /**
    * The frame's number.
@@ -187,6 +205,34 @@ export type ClientFrame = {
    * The place of the option in `choice.options`, from 0.
    */
   option: number;
+} | {
+  "t": "castle.unlock";
+  /**
+   * The frame's number.
+   */
+  id: number;
+  /**
+   * `view.turn` as the player saw it.
+   */
+  turn: number;
+  /**
+   * The place of the card in your castle.
+   */
+  at: number;
+  /**
+   * The place of the option in that padlock's `options`, from 0.
+   */
+  option: number;
+} | {
+  "t": "castle.endTurn";
+  /**
+   * The frame's number.
+   */
+  id: number;
+  /**
+   * `view.turn` as the player saw it.
+   */
+  turn: number;
 } | {
   "t": "castle.stow";
   /**

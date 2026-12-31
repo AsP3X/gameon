@@ -11,7 +11,7 @@ use crate::rng::index_below;
 use crate::stage::{self, Setup};
 use crate::{
     Applied, CardId, Deck, Game, Happening, Intent, KeyUse, Phase, Player, Rng, Step, card, cards,
-    price,
+    extra_cards, price,
 };
 
 // ---------------------------------------------------------------- setting up and playing
@@ -53,7 +53,8 @@ pub(crate) fn newcomers(seats: usize) -> Vec<Player> {
     vec![holding("", 15, 2); seats]
 }
 
-/// Seat 0 is to move, in the first turn for which the largest castle has room.
+/// Seat 0 is to move, in the first turn for which the largest castle has room. The extra cards are in
+/// the game as soon as one is named.
 pub(crate) fn setup(players: Vec<Player>, castle: &str, village: &str, messenger: Deck) -> Setup {
     let named: BTreeSet<CardId> = players
         .iter()
@@ -62,10 +63,12 @@ pub(crate) fn setup(players: Vec<Player>, castle: &str, village: &str, messenger
         .chain(ids(&castle.replace('|', " ")))
         .chain(ids(&village.replace('|', " ")))
         .collect();
+    let extra = extra_cards().iter().any(|card| named.contains(&card.id));
     let row = |text: &str, deck: Deck| {
         let (open, next) = text.split_once('|').unwrap_or((text, ""));
         let below = cards()
             .iter()
+            .chain(extra_cards().iter().filter(|_| extra))
             .filter(|card| card.deck == deck && !named.contains(&card.id))
             .map(|card| card.id);
         stage::Row {
@@ -157,6 +160,12 @@ pub(crate) const fn choose(option: u8) -> Intent {
     Intent::Choose { option }
 }
 
+/// The padlock of the card at `at`, and one of its options.
+pub(crate) fn unlock(at: usize, option: usize) -> Intent {
+    let [at, option] = [at, option].map(|number| u8::try_from(number).expect("small"));
+    Intent::Unlock { at, option }
+}
+
 /// Gold for the cards at these places, and none for the others.
 pub(crate) fn stow(on: &[(usize, u8)]) -> Intent {
     let mut gold = [0; SPOTS];
@@ -195,12 +204,20 @@ pub(crate) struct Habits {
     pub(crate) face_up: usize,
     /// `Some`: a key is spent on this whenever there is one. `None`: now and then, on either.
     pub(crate) key: Option<KeyUse>,
+    /// The game is dealt with the extra cards.
+    pub(crate) extra: bool,
 }
 
 impl Habits {
     pub(crate) const ANY: Self = Self {
         face_up: 80,
         key: None,
+        extra: false,
+    };
+    /// The same with the extra cards.
+    pub(crate) const EXTRA: Self = Self {
+        extra: true,
+        ..Self::ANY
     };
 }
 
@@ -222,6 +239,17 @@ pub(crate) fn any_move(game: &Game, habits: Habits, dice: &mut Dice) -> Intent {
             left -= *on;
         }
         return Intent::Stow { gold };
+    }
+    let usable = game.usable();
+    let ending = game.phase() == Phase::Padlock;
+    // One time in three the padlock waits, so that all of them come up early and late.
+    if !usable.is_empty() && index_below(dice, 3) > 0 {
+        let (at, uses) = &usable[index_below(dice, usable.len())];
+        let option = index_below(dice, uses.len());
+        return unlock(*at, option);
+    }
+    if ending {
+        return Intent::EndTurn;
     }
     if player.keys > 0 && !game.key_used {
         let either = [KeyUse::Cards, KeyUse::Move][index_below(dice, 2)];
@@ -251,7 +279,7 @@ pub(crate) fn play_out(
     dice: &mut Dice,
     mut look: impl FnMut(&Game, &Applied, &Game),
 ) -> Game {
-    let (mut game, _) = Game::new(seats, dice).expect("a game");
+    let (mut game, _) = Game::new(seats, habits.extra, dice).expect("a game");
     while game.phase() != Phase::Over {
         let before = game.clone();
         let intent = any_move(&game, habits, dice);

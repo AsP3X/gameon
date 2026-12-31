@@ -1,7 +1,7 @@
 //! The 78 cards against Appendix B of the design, and the rules they share.
 //!
 //! Castles are written as a grid: `/` starts a row, `.` is an empty spot, `#slug` lies face down,
-//! `slug:3` has 3 gold on its purse. Every expected number is worked out from Appendix B, and the
+//! `slug:3` has 3 gold on its purse, and the padlock of `-slug` was used. Every expected number is worked out from Appendix B, and the
 //! comment above a row holds the sum. A face-down card in a row is there to be counted by mistake.
 
 use std::collections::BTreeSet;
@@ -12,7 +12,7 @@ use serde_json::json;
 
 use crate::{
     Area, CardId, CardInfo, Castle, Deck, Effect, Gain, Placed, Player, Points, Shield, Spot,
-    Tally, Unit, card, cards, gains, points_so_far, price,
+    Tally, Unit, card, cards, extra_cards, gains, points_so_far, price,
 };
 
 // ---------------------------------------------------------------- the design's table
@@ -58,10 +58,10 @@ fn cards_match_the_design() {
             .map(|limit| limit.parse::<u8>().expect("a limit"));
         assert_eq!(info.purse, purse, "{name}: purse");
     }
-    assert_eq!(card(CardId(78)), None);
+    assert_eq!(card(CardId(90)), None);
 }
 
-fn design_rows(text: &str) -> Vec<Vec<String>> {
+pub(crate) fn design_rows(text: &str) -> Vec<Vec<String>> {
     text.lines()
         .filter(|line| line.starts_with("| ") && !line.starts_with("| Card "))
         .map(|line| {
@@ -73,7 +73,7 @@ fn design_rows(text: &str) -> Vec<Vec<String>> {
         .collect()
 }
 
-fn design_shield(short: &str) -> Shield {
+pub(crate) fn design_shield(short: &str) -> Shield {
     match short {
         "Nob" => Shield::Nobility,
         "Fai" => Shield::Faith,
@@ -131,7 +131,7 @@ fn card_data_reads_as_the_contract_says() {
             }],
             "either": false,
             "score": { "kind": "at", "points": 6, "place": "leftColumn" },
-            "purse": null
+            "purse": null, "padlock": null
         })
     );
     assert_eq!(
@@ -140,7 +140,7 @@ fn card_data_reads_as_the_contract_says() {
             "id": 0, "slug": "steward", "deck": "castle", "cost": 0,
             "shields": ["nobility"], "messenger": false,
             "effects": [{ "kind": "fillTwo" }], "either": false,
-            "score": { "kind": "purse" }, "purse": 3
+            "score": { "kind": "purse" }, "purse": 3, "padlock": null
         })
     );
     assert_eq!(
@@ -1337,6 +1337,7 @@ fn an_area_is_measured_from_the_card() {
 pub(crate) fn info(slug: &str) -> &'static CardInfo {
     cards()
         .iter()
+        .chain(extra_cards())
         .find(|card| card.slug == slug)
         .unwrap_or_else(|| panic!("no card is called {slug}"))
 }
@@ -1349,13 +1350,9 @@ pub(crate) const fn spot(row: i8, col: i8) -> Spot {
     Spot { row, col }
 }
 
-pub(crate) const fn placed(card: CardId, row: i8, col: i8, up: bool) -> Placed {
-    Placed {
-        spot: spot(row, col),
-        card,
-        up,
-        purse: 0,
-    }
+/// A card as it lies once it was placed: an extra card has its key.
+pub(crate) fn placed(card: CardId, row: i8, col: i8, up: bool) -> Placed {
+    Placed::new(card, spot(row, col), up)
 }
 
 /// A castle of face-up cards on `spots`; which cards doesn't matter.
@@ -1389,12 +1386,12 @@ fn castle_of(text: &str) -> Castle {
             }
             let (name, purse) = token.split_once(':').unwrap_or((token, "0"));
             let face_down = name.strip_prefix('#');
-            waiting.push(Placed {
-                spot: spot(row, col),
-                card: id(face_down.unwrap_or(name)),
-                up: face_down.is_none(),
-                purse: purse.parse().expect("gold on a purse"),
-            });
+            let used = name.strip_prefix('-');
+            let card = id(face_down.or(used).unwrap_or(name));
+            let mut placed = placed(card, row, col, face_down.is_none());
+            placed.purse = purse.parse().expect("gold on a purse");
+            placed.key &= used.is_none();
+            waiting.push(placed);
         }
     }
     let origin = waiting.first().map_or(spot(0, 0), |first| first.spot);
@@ -1422,7 +1419,7 @@ fn at<'a>(castle: &'a Castle, slug: &str) -> &'a Placed {
         .unwrap_or_else(|| panic!("{slug} is not in the castle"))
 }
 
-fn points_of(player: &Player, slug: &str) -> i32 {
+pub(crate) fn points_of(player: &Player, slug: &str) -> i32 {
     let place = player
         .castle
         .cards()

@@ -1,15 +1,16 @@
 # Castle Combo card pictures
 
-Made with ChatGPT image generation (Codex CLI) on 2026-12-26. Style references: `../fronts/pirate.png`,
-`../fronts/mermaid.png` and, for the back, `../back.png`. All 78 characters are made. Use the same brief and the
+Made with ChatGPT image generation (Codex CLI), 78 characters on 2026-12-26 and the twelve of the extra cards on
+2026-12-31. Style references: `../fronts/pirate.png`,
+`../fronts/mermaid.png` and, for the back, `../back.png`. All 90 characters are made. Use the same brief and the
 same references to make one again, so that the deck stays one family. Descriptions are our own; never describe or
 attach the published game's art.
 
-- `figures/`: each figure cut out, as ChatGPT returned it, except the seven named at the end of this file: six were
-  mirrored and one was made smaller. The later 51 are stored as WebP at quality 95.
+- `figures/`: each figure cut out, as ChatGPT returned it, except the ten named at the end of this file: nine were
+  mirrored and one was made smaller. The later 63 are stored as WebP at quality 95.
 - `wall.webp`, `back-art.webp`: the stone wall at the foot of the fronts until 2026-12-28, which no card has any more,
   and the art of the back.
-- `fronts/` (27 of the 78), `back.webp`: finished cards, 1040 by 1456, the fronts in the look they had until 2026-12-28.
+- `fronts/` (27 of the 90), `back.webp`: finished cards, 1040 by 1456, the fronts in the look they had until 2026-12-28.
   Price, shields, name and rules are drawn, never part of the picture; the editable version is the frame
   `Castle-Deck` in `design/web.quill`.
 - `tools/plates.py OUT`: rebuilds the pictures of the page (each figure alone, the back, the Messenger's head)
@@ -128,7 +129,19 @@ Make the matching foot for a sister deck about castles: a wide stretch of CASTLE
 - **usurper**: a usurper of about thirty-six, a gaunt handsome man with pale skin, slicked black hair and a sharp black goatee, black and acid-green doublet with a high collar, holding up a stolen gold crown in both hands at chest height, not on the head, greedy delighted smirk.
 - **mercenary**: a mercenary of about forty-four, a woman with tanned South Asian features, long black braid, a scar across the chin, mismatched armour pieces over an ochre quilted coat, holding up one plain gold coin with a blank face between finger and thumb near the shoulder, the other hand on a sword hilt at the chest.
 - **brigand**: a brigand of about thirty-two, a stocky man with ruddy tan skin, shaggy brown beard, red bandana tied over the head, a second scarf pulled down around the neck, rough sheepskin vest over a dark shirt, holding a bulging loot sack over one shoulder and a wooden cudgel close to the chest, roguish grin.
+- **cartographer**: a mapmaker of about forty-four, a cheerful woman with medium brown skin and a cloud of dark curls streaked with grey, a pair of brass dividers stuck through the curls, a sea-green coat with ink-stained cuffs over a cream shirt with a high collar, holding a small painted wooden globe with plain green land and blue sea, no lettering, in both hands at chest height, bright curious eyes.
+- **ambassador**: an ambassador of about fifty, a tall poised woman with very dark skin, a high wrapped ivory headdress with a gold band, a long sky blue robe with wide silver-embroidered sleeves and a high closed collar, holding an open fan of white peacock feathers against the chest with one hand, the other hand open in a gracious gesture close to the body, a smooth diplomatic smile.
+- **relic-guard**: a guardian of relics of about sixty, a massive man with olive skin, a broken nose, a square grey stubbled jaw and a plain steel skullcap, chainmail under a dark crimson tabard without any emblem, hugging a small domed golden casket with coloured stones tightly to the chest with both thick arms, suspicious side glance.
+- **bell-ringer**: a bell-ringer of about twenty-two, a lanky young woman with light golden brown skin, short messy black hair, big tufts of wool in both ears, a violet tunic with rolled-up sleeves and a rope belt, both hands clenched one above the other around one thick upright bell rope with a striped red and white woollen grip in front of the chest, cheeks puffed with effort, merry eyes.
+- **grand-archivist**: a grand archivist of about seventy-two, a small round man with deep brown skin, a fringe of fluffy white hair around a bald head, gold-rimmed half-moon spectacles low on the nose, a heavy robe in panels of royal blue, violet and moss green with gold trim, hugging three very thick closed leather books with brass clasps and blank covers to the chest, a proud secretive little smile.
+- **seal-cutter**: a seal cutter of about thirty-four, a slim man with pale freckled skin, curly dark red hair tied back, short red beard, burnt orange work shirt and a wax-spattered leather apron, holding a round brass seal with a simple carved flower in one hand and a fine engraving tool in the other at chest height, one eye squeezed shut to check the work.
+- **auctioneer**: an auctioneer of about forty, a stout lively woman with tan East Asian features, black hair in a high bun with a coral comb, an apricot brocade jacket with big buttons over a white high collar, holding up a gilded three-armed candelabrum without candles close to the shoulder with one hand and pointing out at the crowd with the other hand in front of the chest, mouth wide open in a shout.
+- **puppeteer**: a puppeteer of about sixty-five, a thin man with light brown South Asian features, long silver hair in a loose ponytail, thick black eyebrows, a leaf green velvet coat with a white ruffled shirt, holding a wooden control cross in one raised hand at chest height with one small jointed wooden marionette of a crowned dragon hanging on strings in front of the chest, a sly delighted smile at the puppet.
+- **night-watchman**: a town night watchman of about fifty-two, a heavy man with dark brown skin, sleepy eyes with bags beneath, a grey walrus moustache, a wide mustard-yellow woollen scarf up to the chin, a thick brown hooded coat with the hood down and a soft knitted cap, holding a glowing square iron lantern at chest height in one hand and a curved cow horn in the other, in the middle of a yawn that turns into a smile.
+- **tax-collector**: a tax collector of about forty-eight, a narrow tall man with sallow light skin, a long pointed nose, thin lips, neat short black hair with a grey streak, a long goose feather behind one ear, a stiff brick-red coat with a black stand-up collar and silver buttons, holding a small iron-bound wooden strongbox with a slot in the lid in both hands at chest height, one demanding raised eyebrow.
+- **matchmaker**: a village matchmaker of about fifty-five, a plump motherly woman with rosy light skin, thick honey-blond braids pinned around the head with small flowers, a sunflower-yellow dress with a high white lace collar and a green embroidered bodice, two small white doves sitting beak to beak on her joined hands at chest height, a knowing happy wink.
+- **village-elder**: a village elder of about eighty, a small upright woman with very dark wrinkled skin, close-cropped white hair, large round wooden earrings, a broad woven shawl in stripes of red, orange and yellow closed at the neck with a carved wooden pin, holding a young oak sapling in a small clay pot in both hands at chest height, a warm wise smile that has seen everything.
 
 Afterwards mirrored left to right, so that what the figure holds is not under the price coin and the hat: apothecary,
-barbarian, militiaman, pawnbroker, pilgrim, scribe. Made a little smaller in its frame, so that the glass stays
+auctioneer, barbarian, militiaman, night-watchman, pawnbroker, pilgrim, puppeteer, scribe. Made a little smaller in its frame, so that the glass stays
 inside the card: glassblower.

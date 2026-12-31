@@ -66,7 +66,7 @@ const ANNE: Me = {
 const princess = CARDS.find((c) => c.slug === 'princess')?.id ?? -1;
 
 describe('the rules in short', () => {
-  it('say the goal, the start, a turn in three steps and six things more', () => {
+  it('say the goal, the start, a turn in three steps and seven things more', () => {
     draw(<Rules onBack={nothing} />);
     expect($('h1')?.textContent).toBe('How to play');
     expect(host.textContent).toContain('Build a castle of nine cards. The most points win.');
@@ -92,6 +92,10 @@ describe('the rules in short', () => {
           `With the ${cardName(princess)}, Castle cards cost you 1\u00a0gold less. A small −1 marks the price.`,
         ],
         ['Purses', 'Only gold on a purse scores, 2 points each, and it stays there. Here 5 gold make\u00a010.'],
+        [
+          'Padlocks',
+          'Only extra cards have one, with a key of its own on it. It works once, on any of your turns, before you take a card or after. One a turn. A key you never use is yours at the end.',
+        ],
         [
           'The end',
           'After nine turns you can put the gold you have left on your purses. Each card scores, and each key is 1\u00a0point. A tie goes to the most gold left over.',
@@ -120,7 +124,7 @@ describe('the rules in short', () => {
     vi.stubGlobal('fetch', ask);
     vi.stubGlobal('WebSocket', ask);
     draw(<Rules onBack={nothing} />);
-    expect($$('.cr-card')).toHaveLength(39);
+    expect($$('.cr-card')).toHaveLength(45);
     expect(ask).not.toHaveBeenCalled();
   });
 
@@ -160,11 +164,13 @@ const meaning = (sign: string): string =>
     ? 'a set'
     : sign.startsWith('discard a ')
       ? 'a discard'
-      : PLACES.includes(sign)
-        ? 'spots'
-        : sign.startsWith('discount ')
-          ? 'a discount'
-          : (/ (row|column|cross)$/.exec(sign)?.[1] ?? sign);
+      : sign.startsWith('prices ')
+        ? 'prices'
+        : PLACES.includes(sign)
+          ? 'spots'
+          : sign.startsWith('discount ')
+            ? 'a discount'
+            : (/ (row|column|cross)$/.exec(sign)?.[1] ?? sign);
 /** Every sign under `selector`, and every word that stands between them. */
 const signs = (selector: string): string[] => $$(`${selector} [data-sign]`).map((el) => meaning(el.dataset.sign ?? ''));
 const words = (selector: string): string[] => $$(`${selector} .ca-word`).map((el) => el.textContent ?? '');
@@ -221,10 +227,10 @@ describe('the legend', () => {
 
   it('has the thirteen rarer signs in a group of their own, each beside its own words', () => {
     draw(<Legend columns={3} />);
-    expect($('.cr-rarer')?.textContent).toBe('Rarer signs');
+    expect($$('.cr-rarer').map((h) => h.textContent)).toEqual(['Rarer signs', 'Extra cards']);
     expect(
       rows()
-        .slice(27)
+        .slice(27, 40)
         .map((r) => [r.sign, r.says]),
     ).toEqual([
       ['a set', 'Each set of these shields'],
@@ -243,6 +249,22 @@ describe('the legend', () => {
     ]);
   });
 
+  it('has the six signs that are only on the extra cards below them', () => {
+    draw(<Legend columns={3} />);
+    expect(
+      rows()
+        .slice(40)
+        .map((r) => [r.sign, r.says]),
+    ).toEqual([
+      ['padlock', 'Once, with the key on the card'],
+      ['newRow', 'A row you pick gets new cards'],
+      ['beside', 'What a card beside it does'],
+      ['prices', 'Each gold of the printed prices'],
+      ['differentPrices', 'Each different printed price'],
+      ['padlockCards', 'Each card with a padlock'],
+    ]);
+  });
+
   it('has the same signs in two columns, where pairs stand side by side', () => {
     draw(<Legend columns={3} />);
     const wide = rows().map((r) => `${r.sign}: ${r.says}`);
@@ -252,12 +274,12 @@ describe('the legend', () => {
     expect(narrow.toSorted()).toEqual(wide.toSorted());
   });
 
-  it('explains every sign that is on any of the 78 cards, each once', () => {
+  it('explains every sign that is on any of the 90 cards, each once', () => {
     draw(<Legend columns={3} />);
     const explained = rows().map((r) => r.sign);
     expect(new Set(explained).size).toBe(explained.length);
     // Words and numbers that say themselves what they mean, where they stand.
-    const plain = /^(per|if|of|any|gain|on each|full|empty|cost of|as)$/;
+    const plain = /^(per|if|of|any|gain|on each|full|empty|cost of|as|use)$/;
     const missing = new Map<string, string>();
     for (const card of CARDS) {
       draw(<CardFront card={card} width={164} />);
@@ -278,31 +300,41 @@ describe('the legend', () => {
 
 describe('all the cards', () => {
   const shown = (): string[] => $$('.cr-card [role="img"]').map((el) => el.getAttribute('aria-label') ?? '');
-  /** By price, then by name. */
+  /** By price, then by name, and the extra ones after the others. */
   const sorted = (deck: Deck): CardInfo[] =>
     CARDS.filter((c) => c.deck === deck).toSorted(
-      (a, b) => a.cost - b.cost || cardName(a.id).localeCompare(cardName(b.id), 'en'),
+      (a, b) =>
+        Number(a.padlock !== null) - Number(b.padlock !== null) ||
+        a.cost - b.cost ||
+        cardName(a.id).localeCompare(cardName(b.id), 'en'),
     );
   const tab = (deck: string): HTMLElement => {
     const found = $$('[role="tab"]').find((t) => t.textContent?.startsWith(deck));
     if (!found) throw new Error(`No tab for ${deck}`);
     return found;
   };
-  const chosen = (): string | undefined => $('[role="tab"][aria-selected="true"]')?.textContent?.replace(/\d+/, '');
+  const chosen = (): string | undefined =>
+    $('[role="tab"][aria-selected="true"]')?.textContent?.replace(/\d+ \+ \d+/, '');
   const press = (key: string): void =>
     act(() => {
       document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     });
 
-  it('stand under two tabs, Castle first, 39 in each, by price and then by name', () => {
+  it('stand under two tabs, Castle first, 39 in each and six extra ones, by price and then by name', () => {
     draw(<Rules onBack={nothing} />);
-    expect($$('[role="tab"]').map((t) => t.textContent)).toEqual(['Castle39', 'Village39']);
+    expect($$('[role="tab"]').map((t) => t.textContent)).toEqual(['Castle39 + 6', 'Village39 + 6']);
     expect(chosen()).toBe('Castle');
     expect(shown()).toEqual(sorted('castle').map((c) => spokenCard(c, c.cost)));
     act(() => tab('Village').click());
     expect(chosen()).toBe('Village');
     expect(shown()).toEqual(sorted('village').map((c) => spokenCard(c, c.cost)));
-    expect(shown()).toHaveLength(39);
+    expect(shown()).toHaveLength(45);
+    // The extra ones have a list and a heading of their own.
+    const [always, extra] = $$('[role="tabpanel"] ul');
+    expect([always?.children.length, extra?.children.length]).toEqual([39, 6]);
+    expect($('.cr-extra')?.textContent).toBe('Extra cards');
+    expect(extra?.getAttribute('aria-labelledby')).toBe($('.cr-extra')?.id);
+    expect(CARDS.filter((c) => c.padlock).map((c) => c.id)).toEqual(CARDS.slice(78).map((c) => c.id));
   });
 
   it('change with the arrow keys, and the panel names its tab', () => {
@@ -326,7 +358,7 @@ describe('all the cards', () => {
   it('load their pictures only as they come into view', () => {
     draw(<Rules onBack={nothing} />);
     const pictures = $$<HTMLImageElement>('.cr-card img.ca-picture');
-    expect(pictures).toHaveLength(39);
+    expect(pictures).toHaveLength(45);
     expect(pictures.every((img) => img.getAttribute('loading') === 'lazy')).toBe(true);
   });
 
@@ -409,7 +441,7 @@ describe('the page at its address', { timeout: 2 * SLOW }, () => {
     const castle = fakeCastle();
     castle.refuse = true;
     const places = await openRules(null, castle);
-    expect($$('.cr-card')).toHaveLength(39);
+    expect($$('.cr-card')).toHaveLength(45);
     act(() => button('Back').click());
     expect(places.path()).toBe(HOME);
   });

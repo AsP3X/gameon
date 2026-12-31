@@ -11,7 +11,7 @@ use crate::cards::{CardId, Deck};
 use crate::castle::{Placed, Player, small};
 use crate::count::{Count, count};
 use crate::game::{self, Game, Happening, KeyUse, Phase};
-use crate::sums::{ChoiceOption, Mine, Room};
+use crate::sums::{ChoiceOption, Mine, Padlock, Room};
 
 /// The game as one seat sees it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -24,6 +24,8 @@ pub struct View {
     pub turn: u16,
     /// How many turns the game has.
     pub turns: u16,
+    /// The game was dealt with the extra cards.
+    pub extra: bool,
     /// Where the game is.
     pub phase: Phase,
     /// The seat whose turn it is. In the phase `purses` the first of `leftover.seats`.
@@ -37,6 +39,9 @@ pub struct View {
     pub seats: Vec<Seat>,
     /// What `you` may spend a key on right now.
     pub key_uses: Vec<KeyUse>,
+    /// The padlocks `you` can use right now, by the place of their card. Empty for everybody whose
+    /// turn it isn't.
+    pub padlocks: Vec<Padlock>,
     /// The open decision.
     pub choice: Option<Choice>,
     /// Who still has to put gold on their purses. `None` in every phase but `purses`.
@@ -106,6 +111,8 @@ pub struct PlacedView {
     pub card: Option<CardId>,
     /// Gold on its purse. `None` without a purse, and when it lies face down.
     pub purse: Option<u8>,
+    /// A key lies on it, for its padlock. False once that is used, and for every other card.
+    pub key: bool,
 }
 
 /// A decision somebody has to make.
@@ -135,7 +142,7 @@ pub struct Leftover {
 }
 
 impl Game {
-    // Human: The one door out of the engine. Everybody gets the same table; the numbers in `mine`, the options of a choice and what gold brings on a purse go only to the seat they are about.
+    // Human: The one door out of the engine. Everybody gets the same table; the numbers in `mine`, the options of a choice or a padlock and what gold brings on a purse go only to the seat they are about.
     // Agent: READS the whole game; the decks leave as counts, a face-down card as `card: null`; other seats' points only in `count`, once the game is over; RETURNS None for a seat that isn't in the game, or when an invariant fails.
     /// What the player at `seat` is sent. `happened` is what the move behind it did
     /// ([`Applied::happened`](crate::Applied::happened)), and empty when no move did.
@@ -146,11 +153,16 @@ impl Game {
         let mine = self.mine(usize::from(seat)).ok()?;
         let choice = match self.phase {
             Phase::Choice => Some(self.choice_for(seat)?),
-            Phase::Turn | Phase::Purses | Phase::Over => None,
+            Phase::Turn | Phase::Padlock | Phase::Purses | Phase::Over => None,
         };
         let leftover = match self.phase {
             Phase::Purses => Some(self.leftover_for(seat)?),
-            Phase::Turn | Phase::Choice | Phase::Over => None,
+            Phase::Turn | Phase::Choice | Phase::Padlock | Phase::Over => None,
+        };
+        let padlocks = if seat == self.active {
+            self.padlocks().ok()?
+        } else {
+            Vec::new()
         };
         let key_uses = [KeyUse::Move, KeyUse::Cards]
             .into_iter()
@@ -160,6 +172,7 @@ impl Game {
             you: seat,
             turn: self.turn,
             turns: self.turns(),
+            extra: self.extra,
             phase: self.phase,
             active: self.active,
             messenger: self.messenger,
@@ -169,6 +182,7 @@ impl Game {
             },
             seats: self.players.iter().map(Seat::of).collect(),
             key_uses,
+            padlocks,
             choice,
             leftover,
             mine,
@@ -246,6 +260,7 @@ impl PlacedView {
             col: placed.spot.col,
             card: front.map(|card| card.id),
             purse: front.and_then(|card| card.purse).map(|_| placed.purse),
+            key: placed.key,
         }
     }
 }

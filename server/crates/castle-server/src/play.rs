@@ -39,10 +39,11 @@ impl castle_engine::Rng for GameRng {
     }
 }
 
-/// How a game for this many seats begins, and the first step of its record. The server shuffles;
-/// tests lay the cards out.
-pub(crate) type Deal =
-    Box<dyn Fn(u8, &mut GameRng) -> Result<(Game, Step), CreateError> + Send + Sync + 'static>;
+/// How a game for this many seats begins, with the extra cards or without, and the first step of its
+/// record. The server shuffles; tests lay the cards out.
+pub(crate) type Deal = Box<
+    dyn Fn(u8, bool, &mut GameRng) -> Result<(Game, Step), CreateError> + Send + Sync + 'static,
+>;
 
 impl From<Level> for BotLevel {
     fn from(level: Level) -> Self {
@@ -126,7 +127,7 @@ impl Play {
         let members = room.members();
         let seats = u8::try_from(members.len()).map_err(|_| CreateError::Seats)?;
         let mut rng = GameRng::new();
-        let (game, step) = deal(seats, &mut rng)?;
+        let (game, step) = deal(seats, room.extra(), &mut rng)?;
         let seats = members.iter().map(|member| Sitting {
             user: member.user.clone(),
             name: member.name.clone(),
@@ -165,8 +166,8 @@ impl Play {
     // Agent: READS the hidden cards of the record; CALLS Game::replay; RETURNS ReplayError, which names no card.
     /// The game that was written down, and the room of those who sit at it.
     pub(crate) fn restore(saved: &SavedGame, waits: Waits) -> Result<(Room, Self), ReplayError> {
-        let room = Room::of_game(&saved.sheet);
         let game = Game::replay(&saved.steps)?;
+        let room = Room::of_game(&saved.sheet, game.extra());
         let seats = saved.sheet.seats.iter();
         let play = Self {
             id: saved.id.clone(),
@@ -411,7 +412,7 @@ impl State {
     fn next_mover(&self, solo: bool) -> Option<(u8, Mover)> {
         let active = [self.game.active()];
         let waiting: &[u8] = match self.game.phase() {
-            Phase::Turn | Phase::Choice => &active,
+            Phase::Turn | Phase::Choice | Phase::Padlock => &active,
             Phase::Purses => self.game.deciding(),
             Phase::Over => &[],
         };
